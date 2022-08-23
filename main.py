@@ -21,7 +21,7 @@ warning = ['\33[93m', '\33[0m']
 error = ['\33[91m', '\33[0m']
 
 #######################################################################################################################
-#                            Initialization - read and check input data                                               #
+#                                                1. Initialization                                                    #
 #######################################################################################################################
 # parameterization for global solution
 # read input files
@@ -31,8 +31,8 @@ print('----------------------------------------------')
 print('|             1. INITIALIZATION              |')
 print('----------------------------------------------')
 
-# parameterization for global solution
-print('\nA ... Read and check parametrization for global solution')
+######################################## parameterization for global solution #########################################
+print('A ... Read and check parametrization for global solution')
 ## get parameterization from GUI - TODO: parameters and paths will be defined via GUI
 filepath_parameter = 'parameterGS.txt'
 filepath_path = 'pathGS.txt'
@@ -77,9 +77,8 @@ with open(os.path.join(path2out, 'paramGS.txt'), 'w') as file:
 print('Done! Parameters used in the global solution are saved in DATA/OUT/' + PathGS['out'] + '/paramGS.txt!')
 file.close()
 
-# read input files
+############################################### read input files ######################################################
 print('\nB ... Read input files')
-
 ## Stations
 ### get CDP of stations ('ns-codes.txt')
 sta_info = dict()
@@ -210,7 +209,7 @@ if ParamGS['APLRG'] == 1:
     del path2aplrg
 
 #### get reference pressure and APL regression coefficient
-##### 1) APL_RC_vievs1.txt
+##### APL_RC_vievs1.txt
 vie_aplrc = dict()
 path2apl = os.path.join('DATA/GLOB/TRF/APL_RC_vievs1.txt')
 if os.path.exists(path2apl):
@@ -225,7 +224,7 @@ else:
     exit()
 del path2apl
 
-##### 2) GPT3
+##### GPT3
 gpt3 = []
 path2gpt3 = os.path.join('DATA/GLOB/TRF/gpt3_5.grd')
 if os.path.exists(path2gpt3):
@@ -281,29 +280,28 @@ if (ParamGS['LOVE'] == 1) or (ParamGS['SHIDA'] == 1):
     NotImplementedError('NOT IMPLEMENTED YET!')  # not implemented --> extra GUI (Line 196)
     # hl = ...
 
-# save data for backward solution of session-wise reduced parameters - TODO
+########################## save data for backward solution of session-wise reduced parameters #########################
+print('\nC ... Save data for backward solution')  # TODO
 if int(PathGS['bckwrdsol']) == 1:
     path2bckwrdsol = os.path.join('DATA/OUT/' + PathGS['out'] + '/BACKWARD_DATA/')
     if not os.path.exists(path2bckwrdsol):
         os.makedirs(path2bckwrdsol)  # make new directory
-    print('Data for backward solution saved in DATA/OUT/' + PathGS['out'] + '/BACKWARD_DATA/file.txt!')
+    print('... saved in DATA/OUT/' + PathGS['out'] + '/BACKWARD_DATA/file.txt!')
 
-print('Initialization successfully completed!')
+print('\nInitialization successfully completed!')
 
 #######################################################################################################################
-#                                          Processing of SINEX files                                                  #
+#                                         2. Processing of SINEX files                                                #
 #######################################################################################################################
 # read all SINEX files within a given folder
-# get solution statistics and skip sessions with big a posteriori sigma
-# extract source, station and EOP, ... information and generate dictionarys of all sessions in the global solution
-# extract normal equation vector b and normal equation matrix N of all sessions in the global solution
+# check station and source information
 
 print('\n----------------------------------------------')
-print('|        2. PROCESSING OF SINEX FILES          |')
+print('|        2. PROCESSING OF SINEX FILES        |')
 print('----------------------------------------------')
-print('A ... Reading SINEX files')
 
-# reading SINEX files and extracting information for global solution
+####################### reading SINEX files and extracting information for global solution ############################
+print('A ... Reading SINEX files')
 snxfiles = glob.glob(os.path.join(PathGS['in'], '*.snx'))  # list with available SINEX files
 snxfiles = [os.path.basename(file).split()[-1] for file in snxfiles]
 
@@ -323,23 +321,22 @@ if not len(snxfiles) == 0:
             print('Selected reference frames: ' + SNX.fileComment[0] + ' / ' + SNX.fileComment[1] + '\n')
         print(' - ' + snx + ' ... ' + str(idx_sess + 1) + ' out of ' + str(len(snxfiles)))
 
-        # solution statistics
+        ## get solution statistics and skip sessions with big a posteriori sigma
         num_obs, num_unk, vTPv, = float(SNX.solSTAT[0]), float(SNX.solSTAT[1]), float(SNX.solSTAT[2])
         var_fac, weightedSquareSumO_C = float(SNX.solSTAT[3]), float(SNX.solSTAT[4])
 
-        ## skip sessions with big a posteriori sigma
-        mo = math.sqrt(vTPv / (num_obs - num_unk))  # TODO: calculated mo with size of Hblk
+        mo = math.sqrt(vTPv / (num_obs - num_unk))  # skip sessions with mo > maxRMS TODO: calculated mo with size of Hblk
         if mo > float(PathGS['maxRMS']):
             sess_removed.append(snx)  # save removed sessions
             continue  # skip session with high RMS
 
         sess_name = snx.split("_")[0]
 
-        # source information
-        glob_sou[sess_name] = [SNX.sourceID[sou][0] for sou in
-                               SNX.sourceID]  # dictionary with source information (IERS source name)
+        ## extract source, station and EOP information and generate dictionarys of all sessions in the global solution
+        ### source information
+        glob_sou[sess_name] = [SNX.sourceID[sou][0] for sou in SNX.sourceID]  # dictionary with source information (IERS source name)
 
-        # station information
+        ### station information
         sess_sta_name, sess_sta_firstObs, sess_sta_firstObsMJD, sess_sta_lastObsMJD = [], [], [], []
         sess_sta_cdp = SNX.siteID[0]  # CDP codes of stations of current session
         for i, line in enumerate(sess_sta_cdp):
@@ -349,7 +346,7 @@ if not len(snxfiles) == 0:
             sess_sta_lastObsMJD.append(datetime2mjd(yydoysssss2datetime(SNX.solEP[1][i])))
         sess[sess_name] = [min(sess_sta_firstObsMJD), max(sess_sta_lastObsMJD)]  # first/ last scan per session
 
-        ## get station coordinates and velocities from selected reference frame
+        #### get station coordinates and velocities from selected reference frame
         if SNX.fileComment[0] == 'itrf2014':
             sess_sta = readTRF('ITRF2014-IVS-TRF.snx', sess_sta_name, sess_sta_cdp, sess_sta_firstObsMJD)
         elif SNX.fileComment[0] == 'itrf2020':
@@ -360,7 +357,7 @@ if not len(snxfiles) == 0:
             NotImplementedError(error[0] + 'Error: The selected TRF ' + SNX.fileComment[0] + ' has not been implemented yet! Please use ITRF2014, ITRF2020 or vievsTRF!' + error[1])
             exit()
 
-        ## get APL reference pressure and regression coefficient for stations included in session
+        #### get APL reference pressure and regression coefficient for stations included in session
         use_APL_vievs1 = 0  # TODO - which file should be used when?
         use_GPT3 = 1
         for i, line in enumerate(sess_sta_name):  # loop over antennas
@@ -373,12 +370,10 @@ if not len(snxfiles) == 0:
                 ell = xyz2ell(sess_sta[i][2:5])  # get ellipsoidal coordinates of station [rad]
                 sess_sta[i].append([getgpt3_5(sess_sta_firstObs[i], ell[0], ell[1], ell[2], 0, gpt3), 0])
 
-        ## dictionary with station information of all sessions [name, CDP, x, y, z, vx, vy, vz, epoch, start, end, firstObsmjd, [aplrg]]
-        glob_sta[sess_name] = sess_sta  # dictionary with all sessions
+        glob_sta[sess_name] = sess_sta  # dictionary with station information of all sessions [name, CDP, x, y, z, vx, vy, vz, epoch, start, end, firstObsmjd, [aplrg]]
 
-        # EOP, ZWD and tropospheric gradient information
+        ### EOP, ZWD and tropospheric gradient information
         param = ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y', 'TROTOT', 'TGETOT', 'TGNTOT']
-
         for line in SNX.solEST:
             item = line.split()
             if item[1] in param:
@@ -403,8 +398,8 @@ if not len(snxfiles) == 0:
                     gn_dict[item[2]].append(mjd)
                     gn_dict[item[2]] = list(set(gn_dict[item[2]]))
 
-        # extract normal equation vector b and normal equation matrix N
-        ## b (nx1 vector)
+        ## extract normal equation vector b and normal equation matrix N of all sessions in the global solution
+        ### b (nx1 vector)
         data = np.zeros([len(SNX.NormalEquationVector), 1])
         index = []  # generate list of tuples with indices: type, code, epoch
         for i, line in enumerate(SNX.NormalEquationVector):
@@ -443,7 +438,7 @@ if not len(snxfiles) == 0:
         glob_b[sess_name] = sess_b  # dictionary with all normal equation vectors
         del i, line, entry, j, breaks, t, mjd, k, data, index, flag
 
-        ## N (nxn matrix)
+        ### N (nxn matrix)
         data = np.zeros([len(sess_b["b"]), len(sess_b["b"])])
         for row in SNX.NormalEquationMatrix:
             entry = row.split()
@@ -468,7 +463,7 @@ else:  # error message if there are no SINEX files selected
     exit()
 print('\nFinished reading SINEX files!')
 
-# print skipped/ removed sessions due to high RMS
+## print skipped/ removed sessions due to high RMS
 if len(sess_removed) != 0:
     print(warning[0] + '\nWarning: The following sessions are removed from the global solution due to a high RMS:' +
           warning[1])
@@ -479,18 +474,11 @@ del snx, SNX, num_obs, num_unk, vTPv, var_fac, weightedSquareSumO_C, mo, sess_st
     sess_sta_firstObsMJD, sess_sta_lastObsMJD, sess_sta, sess_sta_cdp, ell, idx_sess, item, row, r, c, Psd, entry, \
     freq_cpsd, vie_aplrc, sess_name, gpt3, sol2sid, use_GPT3, use_APL_vievs1
 
-#######################################################################################################################
-#                                       Checking stations and sources                                                 #
-#######################################################################################################################
-# get list of sources participating in global adjustment (+ activity plot)
-# get list of stations participating in global adjustment (+ activity plot)
-# check for breaks, seasonal variations, axis offsets, APL regression coefficient, ...
-
-# sort sessions according to time
-sess_time = dict(sorted(sess.items(), key=lambda t: t[1]))
-
+####################################### check station and source information ##########################################
 print('\nB ... Checking stations and sources')
-# Sources: get list of sources participating in global adjustment (+ activity plot)
+sess_time = dict(sorted(sess.items(), key=lambda t: t[1])) # sort sessions according to time
+
+## Sources: get list of sources participating in global adjustment (+ activity plot)
 sou_all = []  # list of all sources
 sou_active_all = np.zeros([len(glob_sou[list(sess_time.keys())[0]]), len(glob_sou)])  # mask
 for i, line in enumerate(glob_sou):
@@ -506,7 +494,7 @@ for i, line in enumerate(glob_sou):
         else:
             sou_active_all[sou_all.index(line)][i] = 1
 
-## remove sources that are fixed or reduced
+### remove sources that are fixed or reduced
 sou_gs = copy.deepcopy(sou_all)  # deep copy lists of station names and
 sou_active_gs = copy.deepcopy(sou_active_all)  # and active sources per session
 
@@ -530,7 +518,7 @@ if len(check4sou) > 0:
         del sou_gs[sou_gs.index(line)]
         print(' - ' + line)
 
-## get datum sources
+### get datum sources
 sou_datum_gs = []  # datum sources
 check4sou = list(set(sou_datum) & set(sou_gs))
 if len(check4sou) > 0:
@@ -539,11 +527,11 @@ if len(check4sou) > 0:
         sou_datum_gs.append(line)
         print(' - ' + line)
 
-## PLOT: activity of sources
+### PLOT: activity of sources
 plotactivity(sou_active_gs, list(sess_time.keys()), sou_gs, PathGS['out'], 'source_activity.pdf')
 del check4sou, sou_active_all, sou_fixed, sou_reduced, sou_datum, sou_active_gs, new_sou
 
-# Stations: get list of stations participating in global adjustment (+ activity plot)
+## Stations: get list of stations participating in global adjustment (+ activity plot)
 sta_all = []  # list of all stations [name, cdp, coordinates, velocities, epochs, indicator/counter]
 interv = []
 sta_active_all = np.zeros([len(glob_sta[list(sess_time.keys())[0]]), len(glob_sta)])  # mask with stations participating per session
@@ -579,7 +567,7 @@ for i, line in enumerate(glob_sta):  # get all names and breaks of all stations
         interv = []  # clear variable for next iteration/ station
 del mjd, interval_flag, interval, idx_ant, ii, gg, interv, in_list
 
-## remove stations that won't be in the global adjustment (= are reduced)
+### remove stations that won't be in the global adjustment (= are reduced)
 sta_gs = copy.deepcopy(sta_all)  # list of stations and breaks [name, cdp, breaks, intervals] in global solution
 sta_active_gs = copy.deepcopy(sta_active_all)  # and active stations per session
 sta_name_gs = [item[0] for item in sta_gs]  # list of names of stations
@@ -596,7 +584,7 @@ if len(check4sta) > 0:
         del sta_name_gs[sta_name_gs.index(line)]
         print(' - ' + line)
 
-## get datum stations
+### get datum stations
 sta_datum_gs = []  # datum stations
 check4sta = list(set(sta_datum) & set(sta_name_gs))
 if len(check4sta) > 0:
@@ -605,15 +593,15 @@ if len(check4sta) > 0:
         sta_datum_gs.append(line)
         print(' - ' + line)
 
-## PLOT: activity of stations
+### PLOT: activity of stations
 print('\nPlotting source and station activity and network of global solution ...')
 plotactivity(sta_active_gs, list(sess_time.keys()), sta_name_gs, PathGS['out'], 'station_activity.pdf')
 plotnetwork(sta_gs, PathGS['out'], 'station_network.pdf')
 print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
 del sta_active_all, sta_reduced, sta_datum, sta_active_gs, sess_time, sta_info
 
-# Stations: check for seasonal variations, axis offsets, APL regression coefficient, ...
-## seasonal variations
+## Stations: check for seasonal variations, axis offsets, APL regression coefficient, ...
+### seasonal variations
 sta_stseason_gs = []
 check4sta = list(set(sta_stseason) & set(sta_name_gs))
 if len(check4sta) > 0:
@@ -622,7 +610,7 @@ if len(check4sta) > 0:
         sta_stseason_gs.append(sta_cdp_gs[sta_name_gs.index(line)])
         print(' - ' + line)
 
-## axis offsets
+### axis offsets
 sta_ao_gs = []
 check4sta = list(set(sta_ao) & set(sta_name_gs))
 if len(check4sta) > 0:
@@ -631,7 +619,7 @@ if len(check4sta) > 0:
         sta_ao_gs.append(sta_cdp_gs[sta_name_gs.index(line)])
         print(' - ' + line)
 
-## APL regression coefficient
+### APL regression coefficient
 sta_aplrg_gs = []
 check4sta = list(set(sta_aplrg) & set(sta_name_gs))
 if len(check4sta) > 0:
@@ -643,14 +631,18 @@ if len(check4sta) > 0:
 del check4sta, j, line, sta_stseason, sta_ao, sta_aplrg
 
 #######################################################################################################################
-#                                Reduction and Stacking - global N-matrix/ b-vector                                   #
+#                                         3. PREPARING GLOBAL N-MATRIX                                                #
 #######################################################################################################################
-# check old N-matrices
-# analyse parameters to be estimated/ reduced
+# analysing session-wise N-matrices
 # constraining, reducing and stacking of N-matrices/ b-vectors
 
-print('\nC ... Preparing global N-matrix')
-# check old N-matrices
+print('\n----------------------------------------------')
+print('|        3. PREPARING GLOBAL N-MATRIX        |')
+print('----------------------------------------------')
+print('A ... Analysing session-wise N-matrices')
+
+# analysing session-wise N-matrices
+## check if parameters are in N-matrices
 for line in glob_N:
     n = list(glob_N[line].index)
     N_type = list(set([idx[0] for idx in n]))  # unique list of estimated parameters in N
@@ -664,17 +656,36 @@ for line in glob_N:
             print(warning[0] + 'Warning: The reduced parameter ' + param + ' is not included in the N-matrix of session ' + line + '!' + warning[1])
 del n, N_type, param
 
-# analyse parameters to be estimated/ reduced
+## analyse parameters to be estimated/ reduced
 nest, nred = dict(), dict()  # dictionaries with number of estimates/ reduced parameter per parameter
 index_est, index_red = [], []  # indices of all estimated/ reduced parameters
 nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_reduced_gs, sta_stseason_gs, Acs_spec, sta_aplrg_gs,   # TODO: in function
                                           sta_ao_gs, sou_gs, sou_reduced_gs, glob_param_mjd, nest, nred, index_est, index_red)
 
 # constraining, reducing and stacking of N-matrices/ b-vectors
-print('\nConstraining, reducing and stacking of N-matrices/ b-vectors ...')
+print('\nB ... Constraining, reducing and stacking of N-matrices/ b-vectors ...')
 for idx_sess, sess in enumerate(glob_N):
     print(' - ' + sess + ' ... ' + str(idx_sess + 1) + ' out of ' + str(len(glob_N)))
     N, b = glob_N[sess], glob_b[sess]  # extract original/ old N-matrix/ b-vector
+
+    ## reapply constraints - form H and Pc matrices
+    ### (1) PWCLK, (2) RQCLK - are already reduced
+    ### TODO: how? I got N_sinex which is the inverse of A_glob = [A_global; H_global(wo constraints)] - how do I apply constraints to an N matrix?
+    ### TODO: N = ATPA ... Cholesky decomposition? bzw LDL decomposition
+    ### (3) TROTOT/ZWD, (4) TGNTOT/NGR, (5) TGETOT/EGR
+
+    ### (6) XPO, (7) YPO, (8) UT, (9) NUT_X, (10) NUT_Y
+
+    ### (11) RS_RA, (12) RS_DE
+
+    ### (13) STAX, (14) STAY, (15) STAZ
+
+    ### (16) SAT_pos1, (17) SAT_pos2, (18) SAT_pos3
+
+    ### (19) SCALE
+
+    ### (20) BDCO
+
 
     ## splitting N-matrix/ b-vector
     print('\tSplitting N-matrix/ b-vector', end=' ')
