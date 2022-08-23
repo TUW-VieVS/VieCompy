@@ -647,7 +647,7 @@ del check4sta, j, line, sta_stseason, sta_ao, sta_aplrg
 #######################################################################################################################
 # check old N-matrices
 # analyse parameters to be estimated/ reduced
-# reduction and stacking of N-matrices/ b-vectors
+# constraining, reducing and stacking of N-matrices/ b-vectors
 
 print('\nC ... Preparing global N-matrix')
 # check old N-matrices
@@ -667,12 +667,11 @@ del n, N_type, param
 # analyse parameters to be estimated/ reduced
 nest, nred = dict(), dict()  # dictionaries with number of estimates/ reduced parameter per parameter
 index_est, index_red = [], []  # indices of all estimated/ reduced parameters
-nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_reduced_gs, sta_stseason_gs, Acs_spec,
-                                          sta_aplrg_gs, sta_ao_gs, sou_gs, sou_reduced_gs, glob_param_mjd,
-                                          nest, nred, index_est, index_red)  # TODO: in function
+nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_reduced_gs, sta_stseason_gs, Acs_spec, sta_aplrg_gs,   # TODO: in function
+                                          sta_ao_gs, sou_gs, sou_reduced_gs, glob_param_mjd, nest, nred, index_est, index_red)
 
-# reduction and stacking of N-matrices/ b-vectors
-print('\nReduction and stacking of N-matrices/ b-vectors ...')
+# constraining, reducing and stacking of N-matrices/ b-vectors
+print('\nConstraining, reducing and stacking of N-matrices/ b-vectors ...')
 for idx_sess, sess in enumerate(glob_N):
     print(' - ' + sess + ' ... ' + str(idx_sess + 1) + ' out of ' + str(len(glob_N)))
     N, b = glob_N[sess], glob_b[sess]  # extract original/ old N-matrix/ b-vector
