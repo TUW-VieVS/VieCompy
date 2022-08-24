@@ -40,32 +40,8 @@ ParamGS = getGSparam(filepath_parameter)
 PathGS = getGSpath(filepath_path)
 del filepath_parameter, filepath_path
 
-## check parametrization for global solution
-### check if station velocities AND coordinates are estimated (otherwise velocities are fixed)
-if (ParamGS['STAX'] == 0) and (ParamGS['VX'] == 1):
-    ParamGS['VX'], ParamGS['VY'], ParamGS['VZ'] = 0, 0, 0
-    print(warning[0] + 'Warning: Station velocities cannot be estimated without station coordinates! Station '
-                       'velocities will be fixed!' + warning[1])
-
-### check if station coordinates are fixed AND seasonal variations are estimated (otherwise variations are fixed)
-if (ParamGS['STAX'] == 0) and (ParamGS['ACR'] == 1) or (ParamGS['STAX'] == 0) and (ParamGS['ACE'] == 1) or \
-   (ParamGS['STAX'] == 0) and (ParamGS['ACN'] == 1):
-    ParamGS['ACR'], ParamGS['ASR'] = 0, 0
-    ParamGS['ACE'], ParamGS['ASE'] = 0, 0
-    ParamGS['ACN'], ParamGS['ASN'] = 0, 0
-    print(warning[0] + 'Warning: Seasonal variations of station position cannot be estimated if the station '
-                       'coordinates are fixed! Seasonal variations will be fixed!' + warning[1])
-
-### check if source velocities AND source coordinates are estimated (otherwise velocities are fixed)
-if (ParamGS['RS_RA'] == 0) and (ParamGS['RS_VRA'] == 1):
-    ParamGS['RS_VRA'], ParamGS['RS_VDE'] = 0, 0
-    print(warning[0] + 'Warning: Source velocities cannot be estimated without source coordinates! Source velocities '
-                       'will be fixed!' + warning[1])
-
-### check if clock, zenith wet delays and tropospheric gradients are reduced - TODO: redundant using GUI
-if ParamGS['PWCK'] != 2 or ParamGS['RQCK'] != 2 or ParamGS['TROTOT'] != 2 or ParamGS['TGNTOT'] != 2 or ParamGS['TGETOT'] != 2:
-    print(error[0] + 'Clock parameters, ZWDs and gradients can only be reduced!' + error[1])
-    exit()
+## check parametrization for global solution - TODO: redundant if checked using GUI
+ParamGS = checkInput(ParamGS)
 
 ## save final parametrization of global solution
 path2out = os.path.join('DATA/OUT', PathGS['out'])
@@ -80,193 +56,20 @@ file.close()
 ############################################### read input files ######################################################
 print('\nB ... Read input files')
 ## Stations
-### get CDP of stations ('ns-codes.txt')
-sta_info = dict()
-path2ns_codes = os.path.join('DATA/GLOB/TRF/ns-codes.txt')  # path to file with station codes and names
-if os.path.exists(path2ns_codes):  # check if file exists
-    print('Reading ns-codes.txt ...')
-    file = open(path2ns_codes, 'r')
-    for line in file:
-        if not line.startswith('*'):
-            cdp, name = line[23:27], line[4:12]
-            if not cdp.startswith('--'):
-                sta_info[cdp] = name.replace(" ", "")  # dictionary with CDP as key and station name as value
-    file.close()
-else:
-    print(error[0] + 'Error: File ns-codes.txt could not be found in the DATA/GLOB/TRF/ directory!' + error[1])
-    exit()
-del path2ns_codes, cdp, name
-
-### position discontinuities/ breaks ('VLBI-DISCONT.txt', file provided by IVS analysis coordinator A. Nothnagel, Bonn)
-path2discont = os.path.join('DATA/GLOB/TRF/DISCONT', PathGS['sta_discont'])
-if os.path.exists(path2discont):
-    print('Reading VLBI-DISCONT.txt ...')
-    sta_info = readVLBIDiscont(path2discont, sta_info)
-else:
-    print(error[0] + 'Error: File ' + PathGS['sta_discont'] + ' could not be found in the ' +
-          os.path.basename(path2discont) + ' directory!' + error[1])
-    exit()
-del path2discont
-
-### get datum and session-wise reduced stations - TODO: get information using GUI (like in VieSched++)
-sta_datum, sta_reduced = [], []
-if ParamGS['STAX'] == 1:
-    # path to file with station names for NNT/NNR condition
-    path2datumsta = os.path.join('DATA/GLOB/TRF/DATUM', PathGS['sta_datum'])
-    if os.path.exists(path2datumsta):
-        print('Reading ' + PathGS['sta_datum'] + ' ...')
-        sta_datum = readFiles(path2datumsta)
-    else:
-        print(error[0] + 'Error: File ' + PathGS['sta_datum'] + ' could not be found in the ' +
-              os.path.basename(path2datumsta) + ' directory!' + error[1])
-        exit()
-
-    # session-wise reduced stations
-    path2redsta = os.path.join('DATA/GLOB/TRF/REDUCE', PathGS['sta_reduced'])
-    if os.path.exists(path2redsta):
-        print('Reading ' + PathGS['sta_reduced'] + ' ...')
-        sta_reduced = readFiles(path2redsta)
-    del path2datumsta, path2redsta
-
-### constant velocities and velocity ties
-sta_velconst = dict()  # dictionary with station names and intervals - TODO: intervals?
-if ParamGS['VX'] == 1:  # if station velocities are estimated ...
-    # ... check for which stations constant velocities should be estimated
-    path2velconst = os.path.join('DATA/GLOB/TRF/VELOC', PathGS['sta_velconst'])
-    if os.path.exists(path2velconst):  # check if file exists
-        print('Reading ' + PathGS['sta_velconst'] + ' ...')
-        file = open(path2velconst, 'r')
-        for line in file:
-            item = line.split()
-            if len(item) == 2:
-                sta_velconst[item[0]] = item[1]
-            else:
-                sta_velconst[item[0]] = []
-        file.close()
-    else:
-        print(error[0] + 'Error: File ' + PathGS['sta_velconst'] + ' could not be found in the ' +
-              os.path.basename(path2velconst) + ' directory!' + error[1])
-        exit()
-    # ... check for which stations velocity ties exist (velocity should be equal)
-    path2velties = os.path.join('DATA/GLOB/TRF/VELOC/TIES', PathGS['sta_velties'])
-    if os.path.exists(path2velties):
-        print('Reading ' + PathGS['sta_velties'] + ' ...')
-        sta_velties = readFiles(path2velties)
-    else:
-        print(error[0] + 'Error: File ' + PathGS['sta_velties'] + ' could not be found in the ' +
-              os.path.basename(path2velties) + ' directory!' + error[1])
-        exit()
-    del path2velconst, path2velties
-
-### get station list of stations where axis offset needs to be estimated
-sta_ao = []
-if ParamGS['AO'] == 1:
-    path2ao = os.path.join('DATA/GLOB/TRF/AO', PathGS['sta_ao'])
-    if os.path.exists(path2ao):
-        print('Reading ' + PathGS['sta_ao'] + ' ...')
-        sta_ao = readFiles(path2ao)
-    else:
-        print(error[0] + 'Error: File ' + PathGS['sta_ao'] + ' could not be found in the ' +
-              os.path.basename(path2ao) + ' directory!' + error[1])
-        exit()
-    del path2ao
+sta_discont, sta_datum, sta_reduced, sta_velconst, sta_velties, sta_ao, sta_stseason, sta_aplrg, vie_aplrc, gpt3 = readStationFiles(ParamGS, PathGS)
 
 ### seasonal variations in station position
-freq_cpsd = np.array([0.005461,  # semi-annual (ssa)
-                      0.002730375267416])  # annual (365.25 solar days)
+freq_cpsd = np.array([0.005461, 0.002730375267416])  # semi-annual (ssa), annual (365.25 solar days)
 sol2sid = 366.2422 / 365.2422  # ratio between solar and sideral day
 Psd = 1 / freq_cpsd  # periods sideral day
 P_stseaspos = Psd / sol2sid  # periods solar day
-
-Acs_spec = {'Ar': [1, 1], 'Ae': [1, 1],
-            'An': [1, 1]}  # cosine and sine amplitudes are always estimated together for all stations!
-
-#### get station list of stations where seasonal harmonics of station positions need to be estimated
-sta_stseason = []
-if ParamGS['ACR'] == 1 or ParamGS['ACE'] == 1 or ParamGS['ACN'] == 1:
-    path2stseason = os.path.join('DATA/GLOB/TRF/STSEASON', PathGS['sta_stseason'])
-    if os.path.exists(path2stseason):
-        print('Reading ' + PathGS['sta_stseason'] + ' ...')
-        sta_stseason = readFiles(path2stseason)
-    else:
-        print(error[0] + 'Error: File ' + PathGS['sta_stseason'] + ' could not be found in the ' +
-              os.path.basename(path2stseason) + ' directory!' + error[1])
-        exit()
-    del path2stseason
-
-### atmopshere pressure loading
-#### get station list of stations where APL regression need to be estimated
-sta_aplrg = []
-if ParamGS['APLRG'] == 1:
-    path2aplrg = os.path.join('DATA/GLOB/TRF/APLRG', PathGS['sta_aplrg'])
-    if os.path.exists(path2aplrg):
-        print('Reading ' + PathGS['sta_aplrg'] + ' ...')
-        sta_aplrg = readFiles(path2aplrg)
-    else:
-        print(error[0] + 'Error: File ' + PathGS['sta_aplrg'] + ' could not be found in the ' +
-              os.path.basename(path2aplrg) + ' directory!' + error[1])
-        exit()
-    del path2aplrg
-
-#### get reference pressure and APL regression coefficient
-##### APL_RC_vievs1.txt
-vie_aplrc = dict()
-path2apl = os.path.join('DATA/GLOB/TRF/APL_RC_vievs1.txt')
-if os.path.exists(path2apl):
-    file = open(path2apl, 'r')
-    for line in file:
-        if not line.startswith('%'):
-            vie_aplrc[line.split()[0]] = [float(line.split()[1]), float(line.split()[2])]
-    file.close()
-else:
-    print(error[0] + 'Error: File ' + os.path.basename(
-        path2apl) + ' could not be found in the DATA/GLOB/TRF/ directory!' + error[1])
-    exit()
-del path2apl
-
-##### GPT3
-gpt3 = []
-path2gpt3 = os.path.join('DATA/GLOB/TRF/gpt3_5.grd')
-if os.path.exists(path2gpt3):
-    file = open(path2gpt3, 'r')
-    for line in file:
-        if not line.startswith('%'):
-            item = line.split()
-            val = [float(i) for i in item[0:-1]]
-            gpt3.append(val)
-    gpt3 = np.array(gpt3)
-else:
-    print(error[0] + 'Error: File ' + os.path.basename(
-        path2gpt3) + ' could not be found in the DATA/GLOB/TRF/ directory!' + error[1])
-    exit()
-del path2gpt3, item, val, file
+Acs_spec = {'Ar': [1, 1], 'Ae': [1, 1], 'An': [1, 1]}  # cosine and sine amplitudes are always estimated together for all stations!
 
 ## Sources
 ### get datum, fixed and reduced sources
 sou_datum, sou_fixed, sou_reduced = [], [], []
 if ParamGS['RS_RA'] == 1:
-    # path to file with source names for NNT/NNR condition
-    path2datumsou = os.path.join('DATA/GLOB/CRF/DATUM', PathGS['sou_datum'])
-    if os.path.exists(path2datumsou):
-        print('Reading ' + PathGS['sou_datum'] + ' ...')
-        sou_datum = readFiles(path2datumsou)
-    else:
-        print(error[0] + 'Error: File ' + PathGS['sou_datum'] + ' could not be found in the ' +
-              os.path.basename(path2datumsou) + ' directory!' + error[1])
-        exit()
-
-    # path to file with sources that will be fixed to apriori values
-    path2fixedsou = os.path.join('DATA/GLOB/CRF/FIXED', PathGS['sou_fixed'])
-    if os.path.exists(path2fixedsou):
-        print('Reading ' + PathGS['sou_fixed'] + ' ...')
-        sou_fixed = readFiles(path2fixedsou)
-
-    # path to file with sources that will be session-wise reduced
-    path2redsou = os.path.join('DATA/GLOB/CRF/REDUCE', PathGS['sou_reduced'])
-    if os.path.exists(path2redsou):
-        print('Reading ' + PathGS['sou_reduced'] + ' ...')
-        sou_reduced = readFiles(path2redsou)
-    del path2datumsou, path2fixedsou, path2redsou
+    sou_datum, sou_fixed, sou_reduced = readSourceFiles(ParamGS, PathGS)
 
 ## ERP tidal variations - TODO
 ### initialize special tide parameters for tidal ERP terms from 'tidalERPvar_list.txt'
@@ -286,7 +89,7 @@ if int(PathGS['bckwrdsol']) == 1:
     path2bckwrdsol = os.path.join('DATA/OUT/' + PathGS['out'] + '/BACKWARD_DATA/')
     if not os.path.exists(path2bckwrdsol):
         os.makedirs(path2bckwrdsol)  # make new directory
-    print('... saved in DATA/OUT/' + PathGS['out'] + '/BACKWARD_DATA/file.txt!')
+    print('Data is saved to DATA/OUT/' + PathGS['out'] + '/BACKWARD_DATA/!')
 
 print('\nInitialization successfully completed!')
 
@@ -340,22 +143,14 @@ if not len(snxfiles) == 0:
         sess_sta_name, sess_sta_firstObs, sess_sta_firstObsMJD, sess_sta_lastObsMJD = [], [], [], []
         sess_sta_cdp = SNX.siteID[0]  # CDP codes of stations of current session
         for i, line in enumerate(sess_sta_cdp):
-            sess_sta_name.append(sta_info[line][0])  # list with station names
+            sess_sta_name.append(sta_discont[line][0])  # list with station names
             sess_sta_firstObs.append(SNX.solEP[0][i])  # list with first observations 'yy:doy:sssss'
             sess_sta_firstObsMJD.append(datetime2mjd(yydoysssss2datetime(SNX.solEP[0][i])))
             sess_sta_lastObsMJD.append(datetime2mjd(yydoysssss2datetime(SNX.solEP[1][i])))
         sess[sess_name] = [min(sess_sta_firstObsMJD), max(sess_sta_lastObsMJD)]  # first/ last scan per session
 
         #### get station coordinates and velocities from selected reference frame
-        if SNX.fileComment[0] == 'itrf2014':
-            sess_sta = readTRF('ITRF2014-IVS-TRF.snx', sess_sta_name, sess_sta_cdp, sess_sta_firstObsMJD)
-        elif SNX.fileComment[0] == 'itrf2020':
-            sess_sta = readTRF('ITRF2020-IVS-TRF.snx', sess_sta_name, sess_sta_cdp, sess_sta_firstObsMJD)
-        elif SNX.fileComment[0] == 'vievsTrf':
-            sess_sta = readTRF('vievsTrf.txt', sess_sta_name, sess_sta_cdp, sess_sta_firstObsMJD)
-        else:
-            NotImplementedError(error[0] + 'Error: The selected TRF ' + SNX.fileComment[0] + ' has not been implemented yet! Please use ITRF2014, ITRF2020 or vievsTRF!' + error[1])
-            exit()
+        sess_sta = readTRF(SNX.fileComment[0], sess_sta_name, sess_sta_cdp, sess_sta_firstObsMJD)
 
         #### get APL reference pressure and regression coefficient for stations included in session
         use_APL_vievs1 = 0  # TODO - which file should be used when?
@@ -399,64 +194,13 @@ if not len(snxfiles) == 0:
                     gn_dict[item[2]] = list(set(gn_dict[item[2]]))
 
         ## extract normal equation vector b and normal equation matrix N of all sessions in the global solution
-        ### b (nx1 vector)
-        data = np.zeros([len(SNX.NormalEquationVector), 1])
-        index = []  # generate list of tuples with indices: type, code, epoch
-        for i, line in enumerate(SNX.NormalEquationVector):
-            entry = line.split()
-            # get indices for rows/columns of b and N
-            t_type, t_code = entry[1], entry[2]
-            if t_code == '----':
-                t_code = '0000'
-            if t_type in ['STAX', 'STAY', 'STAZ', 'VX', 'VY', 'VZ']:  # station coordinates/ velocties - check for breaks
-                if t_code in list(sta_info.keys()):
-                    for j, breaks in enumerate(sta_info.keys()):
-                        if t_code == breaks:
-                            mjd = sess[sess_name][0]  # first scan MJD
-                            for k in range(len(sta_info[breaks][-1]) - 1):
-                                flag = int(sta_info[breaks][-1][k] < mjd < sta_info[breaks][-1][
-                                    k + 1])  # check in which interval session is located
-                                if flag == 1:
-                                    t_refep = str(sta_info[breaks][-1][k]) + '_' + str(sta_info[breaks][-1][k + 1])
-                            break
-                else:  # if station not in file
-                    t_refep = str(0) + '_' + str(99999)
-            elif t_type in ['RS_RA', 'RS_DE']:  # source coordinates - no refepoch + get source name
-                t_refep = 99999
-                t_code = SNX.sourceID[t_code][0]
-            else:  # time dependent parameter (EOP, ZWD, ... ) - include refepoch
-                t_refep = datetime2mjd(yydoysssss2datetime(entry[5]))
-            t = (t_type, t_code, t_refep)
-            index.append(t)
-            del t_type, t_code, t_refep
-
-            # get b vector
-            data[i] = entry[-1]
-
-        multi_index = pd.MultiIndex.from_tuples(index, names=["type", "code", "refepoch"])
-        sess_b = pd.DataFrame(data, index=multi_index, columns={"b"})
+        sess_b, sess_N = extractNEQ(SNX, sta_discont, sess[sess_name][0])
         glob_b[sess_name] = sess_b  # dictionary with all normal equation vectors
-        del i, line, entry, j, breaks, t, mjd, k, data, index, flag
-
-        ### N (nxn matrix)
-        data = np.zeros([len(sess_b["b"]), len(sess_b["b"])])
-        for row in SNX.NormalEquationMatrix:
-            entry = row.split()
-            r, c = int(entry[0]) - 1, int(entry[1]) - 1  # row and column
-            if len(entry) == 3:
-                data[r, c] = float(entry[2])
-            elif len(entry) == 4:
-                data[r, c:c + 2] = [float(entry[2]), float(entry[3])]
-                data[c:c + 2, r] = [float(entry[2]), float(entry[3])]
-            else:
-                data[r, c:c + 3] = [float(entry[2]), float(entry[3]), float(entry[4])]
-                data[c:c + 3, r] = [float(entry[2]), float(entry[3]), float(entry[4])]
-        sess_N = pd.DataFrame(data, index=multi_index, columns=multi_index)
-        glob_N[sess_name] = sess_N  # dictionary with all normal equation vectors
-        del data, sess_b, sess_N, multi_index
+        glob_N[sess_name] = sess_N  # dictionary with all normal equation matrices
+        del sess_b, sess_N
 
     glob_param_mjd['TROTOT'], glob_param_mjd['TGETOT'], glob_param_mjd['TGNTOT'] = zwd_dict, ge_dict, gn_dict
-    del param, zwd_dict, gn_dict, ge_dict
+    del param, mjd, zwd_dict, gn_dict, ge_dict
 
 else:  # error message if there are no SINEX files selected
     print(error[0] + 'Error: There are no files in the ' + PathGS['in'] + ' directory!' + error[1])
@@ -465,170 +209,36 @@ print('\nFinished reading SINEX files!')
 
 ## print skipped/ removed sessions due to high RMS
 if len(sess_removed) != 0:
-    print(warning[0] + '\nWarning: The following sessions are removed from the global solution due to a high RMS:' +
-          warning[1])
+    print(warning[0] + '\nWarning: The following sessions are removed from the global solution due to a high RMS:' + warning[1])
     for item in sess_removed:
         print(warning[0] + ' - ' + item + warning[1])
 
 del snx, SNX, num_obs, num_unk, vTPv, var_fac, weightedSquareSumO_C, mo, sess_sta_name, sess_sta_firstObs, \
-    sess_sta_firstObsMJD, sess_sta_lastObsMJD, sess_sta, sess_sta_cdp, ell, idx_sess, item, row, r, c, Psd, entry, \
-    freq_cpsd, vie_aplrc, sess_name, gpt3, sol2sid, use_GPT3, use_APL_vievs1
+    sess_sta_firstObsMJD, sess_sta_lastObsMJD, sess_sta, sess_sta_cdp, ell, idx_sess, item, Psd, \
+    freq_cpsd, vie_aplrc, sess_name, gpt3, sol2sid, use_GPT3, use_APL_vievs1, i, line
 
 ####################################### check station and source information ##########################################
 print('\nB ... Checking stations and sources')
-sess_time = dict(sorted(sess.items(), key=lambda t: t[1])) # sort sessions according to time
+sess = dict(sorted(sess.items(), key=lambda tmp: tmp[1]))  # sort sessions according to time
 
-## Sources: get list of sources participating in global adjustment (+ activity plot)
-sou_all = []  # list of all sources
-sou_active_all = np.zeros([len(glob_sou[list(sess_time.keys())[0]]), len(glob_sou)])  # mask
-for i, line in enumerate(glob_sou):
-    for j, line in enumerate(glob_sou[line]):
-        if not line in sou_all:
-            sou_all.append(line)
-            if len(sou_all) > len(glob_sou[list(sess_time.keys())[0]]):
-                new_sou = np.zeros(len(glob_sou))
-                new_sou[i] = 1
-                sou_active_all = np.row_stack([sou_active_all, new_sou])
-            else:
-                sou_active_all[j][i] = 1
-        else:
-            sou_active_all[sou_all.index(line)][i] = 1
-
-### remove sources that are fixed or reduced
-sou_gs = copy.deepcopy(sou_all)  # deep copy lists of station names and
-sou_active_gs = copy.deepcopy(sou_active_all)  # and active sources per session
-
-sou_fixed_gs = []  # removed sources
-check4sou = list(set(sou_fixed) & set(sou_gs))
-if len(check4sou) > 0:
-    print('The following sources are fixed:')
-    for line in check4sou:  # remove fixed sources
-        sou_fixed_gs.append(line)
-        sou_active_gs = np.delete(sou_active_gs, sou_gs.index(line), axis=0)
-        del sou_gs[sou_gs.index(line)]
-        print(' - ' + line)
-
-sou_reduced_gs = []  # reduced sources
-check4sou = list(set(sou_reduced) & set(sou_gs))
-if len(check4sou) > 0:
-    print('The following sources are reduced:')
-    for line in check4sou:  # remove reduced sources
-        sou_reduced_gs.append(line)
-        sou_active_gs = np.delete(sou_active_gs, sou_gs.index(line), axis=0)
-        del sou_gs[sou_gs.index(line)]
-        print(' - ' + line)
-
-### get datum sources
-sou_datum_gs = []  # datum sources
-check4sou = list(set(sou_datum) & set(sou_gs))
-if len(check4sou) > 0:
-    print('The following sources are used for NNT/NNR conditions:')  # TODO: NNT/NNR?
-    for line in check4sou:
-        sou_datum_gs.append(line)
-        print(' - ' + line)
+## Sources: get list of sources participating in global adjustment
+sou_fixed, sou_reduced, sou_datum, sou_gs, sou_active_gs = makeSourceList(glob_sou, sess, sou_fixed, sou_reduced, sou_datum)
 
 ### PLOT: activity of sources
-plotactivity(sou_active_gs, list(sess_time.keys()), sou_gs, PathGS['out'], 'source_activity.pdf')
-del check4sou, sou_active_all, sou_fixed, sou_reduced, sou_datum, sou_active_gs, new_sou
+plotactivity(sou_active_gs, list(sess.keys()), sou_gs, PathGS['out'], 'source_activity.pdf')
+del sou_active_gs
 
-## Stations: get list of stations participating in global adjustment (+ activity plot)
-sta_all = []  # list of all stations [name, cdp, coordinates, velocities, epochs, indicator/counter]
-interv = []
-sta_active_all = np.zeros([len(glob_sta[list(sess_time.keys())[0]]), len(glob_sta)])  # mask with stations participating per session
-for i, line in enumerate(glob_sta):  # get all names and breaks of all stations
-    mjd = sess_time[line][0]  # first scan MJD
-    for line in glob_sta[line]:
-        # check and flag intervals of station positions
-        in_list = [item[0] for item in sta_all]  # get stations which are already in sta_all
-        if not line[0] in in_list:  # if current station not in sta_all - add it to list
-            if line[1] in sta_info.keys():  # if station in VLBI-DISCONT.txt file - get values from txt file
-                interval = sta_info[line[1]][-1]
-                interval_flag = [0] * int(len(sta_info[line[1]]) - 1)
-            else:  # else use [0, 99999]
-                interval = [0, 99999]
-                interval_flag = [0]
-            idx_ant = len(sta_all)  # get position of station in list
-            sta_all.append(line[0:8] + [interval, interval_flag])
-            if idx_ant >= len(sta_active_all):
-                new_ant = np.zeros(len(glob_sta))
-                new_ant[i] = 1
-                sta_active_all = np.row_stack([sta_active_all, new_ant])
-                del new_ant
-            else:
-                sta_active_all[idx_ant][i] = 1
-        if line[0] in in_list:  # if current station is already in sta_all
-            idx_ant = in_list.index(line[0])  # get position of station in list
-            interval = sta_all[idx_ant][8]  # extract epochs
-            sta_active_all[idx_ant][i] = 1
-        for ii in range(len(interval) - 1):
-            gg = int(interval[ii] < mjd < interval[ii + 1])  # see if MJD is between the breaks
-            interv.append(gg)
-        sta_all[idx_ant][-1] = list(np.array(sta_all[idx_ant][-1]) + np.array(interv))
-        interv = []  # clear variable for next iteration/ station
-del mjd, interval_flag, interval, idx_ant, ii, gg, interv, in_list
-
-### remove stations that won't be in the global adjustment (= are reduced)
-sta_gs = copy.deepcopy(sta_all)  # list of stations and breaks [name, cdp, breaks, intervals] in global solution
-sta_active_gs = copy.deepcopy(sta_active_all)  # and active stations per session
-sta_name_gs = [item[0] for item in sta_gs]  # list of names of stations
-sta_cdp_gs = [item[1] for item in sta_gs]  # list of CDPs of stations
-
-sta_reduced_gs = []
-check4sta = list(set(sta_reduced) & set(sta_name_gs))  # check if those stations are participating in sessions
-if len(check4sta) > 0:
-    print('The following stations are session-wise reduced:')
-    for line in check4sta:
-        sta_reduced_gs.append(line)
-        sta_active_gs = np.delete(sta_active_gs, sta_name_gs.index(line), 0)
-        del sta_gs[sta_name_gs.index(line)]  # remove station from lists
-        del sta_name_gs[sta_name_gs.index(line)]
-        print(' - ' + line)
-
-### get datum stations
-sta_datum_gs = []  # datum stations
-check4sta = list(set(sta_datum) & set(sta_name_gs))
-if len(check4sta) > 0:
-    print('The following stations are used in the NNR/NNT adjustment:')
-    for line in check4sta:
-        sta_datum_gs.append(line)
-        print(' - ' + line)
+## Stations: get list of stations participating in global adjustment and check for seasonal - TODO: what if ao considered for reduced station?
+## variations, axis offsets, APL regression coefficient, ...
+sta_reduced, sta_datum, sta_stseason, sta_ao, sta_aplrg, sta_all, sta_gs, sta_active_gs = makeStationList(glob_sta, sess, sta_discont, sta_reduced, sta_datum, sta_stseason, sta_ao, sta_aplrg)
 
 ### PLOT: activity of stations
 print('\nPlotting source and station activity and network of global solution ...')
-plotactivity(sta_active_gs, list(sess_time.keys()), sta_name_gs, PathGS['out'], 'station_activity.pdf')
+plotactivity(sta_active_gs, list(sess.keys()), [item[0] for item in sta_gs], PathGS['out'], 'station_activity.pdf')
 plotnetwork(sta_gs, PathGS['out'], 'station_network.pdf')
 print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
-del sta_active_all, sta_reduced, sta_datum, sta_active_gs, sess_time, sta_info
+del sta_active_gs, sta_discont
 
-## Stations: check for seasonal variations, axis offsets, APL regression coefficient, ...
-### seasonal variations
-sta_stseason_gs = []
-check4sta = list(set(sta_stseason) & set(sta_name_gs))
-if len(check4sta) > 0:
-    print('\nHarmonic seasonal station variations are estimated for the following stations:')
-    for line in check4sta:
-        sta_stseason_gs.append(sta_cdp_gs[sta_name_gs.index(line)])
-        print(' - ' + line)
-
-### axis offsets
-sta_ao_gs = []
-check4sta = list(set(sta_ao) & set(sta_name_gs))
-if len(check4sta) > 0:
-    print('\nAxis offsets are estimated for the following stations:')
-    for line in check4sta:
-        sta_ao_gs.append(sta_cdp_gs[sta_name_gs.index(line)])
-        print(' - ' + line)
-
-### APL regression coefficient
-sta_aplrg_gs = []
-check4sta = list(set(sta_aplrg) & set(sta_name_gs))
-if len(check4sta) > 0:
-    print('\nAtmosphere pressure loading regression coefficients are estimated for the following stations:')
-    for line in check4sta:
-        sta_aplrg_gs.append(sta_cdp_gs[sta_name_gs.index(line)])
-        print(' - ' + line)
-
-del check4sta, j, line, sta_stseason, sta_ao, sta_aplrg
 
 #######################################################################################################################
 #                                         3. PREPARING GLOBAL N-MATRIX                                                #
@@ -659,8 +269,8 @@ del n, N_type, param
 ## analyse parameters to be estimated/ reduced
 nest, nred = dict(), dict()  # dictionaries with number of estimates/ reduced parameter per parameter
 index_est, index_red = [], []  # indices of all estimated/ reduced parameters
-nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_reduced_gs, sta_stseason_gs, Acs_spec, sta_aplrg_gs,   # TODO: in function
-                                          sta_ao_gs, sou_gs, sou_reduced_gs, glob_param_mjd, nest, nred, index_est, index_red)
+nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_reduced, sta_stseason, Acs_spec, sta_aplrg,   # TODO: in function
+                                          sta_ao, sou_gs, sou_reduced, glob_param_mjd, nest, nred, index_est, index_red)
 
 # constraining, reducing and stacking of N-matrices/ b-vectors
 print('\nB ... Constraining, reducing and stacking of N-matrices/ b-vectors ...')
