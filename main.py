@@ -269,7 +269,7 @@ del n, N_type, param
 ## analyse parameters to be estimated/ reduced
 nest, nred = dict(), dict()  # dictionaries with number of estimates/ reduced parameter per parameter
 index_est, index_red = [], []  # indices of all estimated/ reduced parameters
-nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_reduced, sta_stseason, Acs_spec, sta_aplrg,   # TODO: in function
+nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_reduced, sta_stseason, Acs_spec, sta_aplrg,  # TODO: in function
                                           sta_ao, sou_gs, sou_reduced, glob_param_mjd, nest, nred, index_est, index_red)
 
 # constraining, reducing and stacking of N-matrices/ b-vectors
