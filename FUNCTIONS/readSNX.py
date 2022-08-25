@@ -108,13 +108,12 @@ def readSNX(filepath, filename):
 
     ### get information of individual blocks
     #### defining lists containing the information of the different blocks in the SINEX file
-    refbl, combl, nutbl, prebl, sourceIDbl, siteIDbl, siteECCbl, solEPbl, solSTATbl, solESTbl, \
-    solAPRbl, solBbl, solNbl = [], [], [], [], [], [], [], [], [], [], [], [], []
-
+    refbl, nutbl, prebl, sourceIDbl, siteIDbl, siteECCbl, solEPbl, solSTATbl, solESTbl, \
+    solAPRbl, solBbl, solNbl = [], [], [], [], [], [], [], [], [], [], [], []
+    combl = dict()
     sta_code, pt, domes, t, desc, approxLon, approxLat, approxHei = [], [], [], [], [], [], [], []  # site ID
-    sou_code, name, designator, comments = [], [], [], []  # source ID
-
     firstObs, lastObs, meanEp = [], [], []  # solution epochs
+
     idx = 0
     for line in block_idx:
         idx += 1
@@ -127,13 +126,26 @@ def readSNX(filepath, filename):
                     var = entry.split()
                     refbl.append(' '.join(var[1:end]))
             if blockNames[1] in file[start]:  # +FILE/COMMENT
-                for entry in block:
+                for i, entry in enumerate(block):
                     if "A priori TRF" in entry:
                         trf = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                        combl.append(trf)
+                        combl['TRF'] = trf
                     if "A priori CRF" in entry:
                         crf = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                        combl.append(crf)
+                        combl['CRF'] = crf
+                    if "zenith wet delay:" in entry:  # TODO: implement for absolute constraints
+                        zwd = entry.split(" ")
+                        if "offsets" in zwd:
+                            combl['ZWD_int_min'] = float(zwd[zwd.index("offsets")-2])  # estimation interval [min]
+                        if "rel." in zwd:
+                            combl['ZWD_rel_cons_cm'] = float(zwd[zwd.index("rel.") + 2])  # relative constraint [cm]
+                    if "troposphere horizontal gradients:" in entry:  # TODO: implement for absolute constraints
+                        grad = block[i+1].split(" ")
+                        if "offsets" in zwd:
+                            combl['GR_int_min'] = float(grad[grad.index("offsets")-2])  # estimation interval [min]
+                        if "rel." in grad:
+                            combl['GR_rel_cons_cm'] = float(grad[grad.index("rel.") + 2])  # relative constraint [cm]
+
             if blockNames[2] in file[start]:  # +NUTATION/DATA
                 nutbl = block
             if blockNames[3] in file[start]:  # +PRECESSION/DATA
