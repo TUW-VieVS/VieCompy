@@ -30,7 +30,7 @@ print('|             1. INITIALIZATION              |')
 print('----------------------------------------------')
 
 ######################################## parameterization for global solution #########################################
-print('A ... Read and check parametrization for global solution')
+print('A ... Read and check parameterization for global solution')
 ## get parameterization from GUI - TODO: parameters and paths will be defined via GUI
 filepath_parameter = 'parameterGS.txt'
 filepath_path = 'pathGS.txt'
@@ -38,10 +38,10 @@ ParamGS = getGSparam(filepath_parameter)
 PathGS = getGSpath(filepath_path)
 del filepath_parameter, filepath_path
 
-## check parametrization for global solution - TODO: redundant if checked using GUI
+## check parameterization for global solution - TODO: redundant if checked using GUI
 ParamGS = checkInput(ParamGS)
 
-## save final parametrization of global solution
+## save final parameterization of global solution
 path2out = os.path.join('DATA/OUT', PathGS['out'])
 if not os.path.exists(path2out):
     os.makedirs(path2out)
@@ -94,7 +94,7 @@ print('\nInitialization successfully completed!')
 #######################################################################################################################
 #                                         2. Processing of SINEX files                                                #
 #######################################################################################################################
-# read all SINEX files within a given folder
+# reading SINEX files and extracting information for global solution
 # check station and source information
 
 print('\n----------------------------------------------')
@@ -199,18 +199,11 @@ if not len(snxfiles) == 0:
         #    sess_param[p].append(getEstint(sess_param[p]))
         # glob_param[sess_name] = sess_param  # dictionary with parameter information of all sessions [mjd ...]
 
-        ############################################################################################
-        # TODO: make default H/Ph matrix with all parameter (clk, zwd, ...) + define multiindex? sort before multiplyign?
-        x = 0
-
-        glob_H[sess_name], glob_Ph[sess_name] = formHPh(SNX, zwd_dict, gn_dict, ge_dict, sess_param)
-
-
         ## extract normal equation vector b and normal equation matrix N of all sessions in the global solution
-        sess_b, sess_N = extractNEQ(SNX, sta_discont, sess[sess_name][0])
-        glob_b[sess_name] = sess_b  # dictionary with all normal equation vectors
-        glob_N[sess_name] = sess_N  # dictionary with all normal equation matrices
-        del sess_b, sess_N
+        glob_b[sess_name], glob_N[sess_name] = extractNEQ(SNX, sta_discont, sess[sess_name][0])  # dictionaries with normal equation vectors/ matrices
+
+        ## form design matrix H and weight matrix Ph of pseudo-observations/ constraints per session - TODO sorting/indices??
+        glob_H[sess_name], glob_Ph[sess_name] = formHPh(SNX, zwd_dict, gn_dict, ge_dict, sess_param)
 
     glob_param_mjd['TROTOT'], glob_param_mjd['TGETOT'], glob_param_mjd['TGNTOT'] = zwd_dict, ge_dict, gn_dict
     del mjd, zwd_dict, gn_dict, ge_dict
@@ -256,15 +249,19 @@ del sta_active_gs, sta_discont
 #######################################################################################################################
 #                                         3. PREPARING GLOBAL N-MATRIX                                                #
 #######################################################################################################################
-# analysing session-wise N-matrices
-# constraining, reducing and stacking of N-matrices/ b-vectors
+# analysing session-wise NEQs
+# adapting a priori values
+# applying parameter constraints (absolute + relative)
+# reduction and stacking of normal equation systems
+# expansion of normal equation system
+# appying datum conditions
 
 print('\n----------------------------------------------')
 print('|        3. PREPARING GLOBAL N-MATRIX        |')
 print('----------------------------------------------')
-print('A ... Analysing session-wise N-matrices')
 
-# analysing session-wise N-matrices
+########################################### analyse session-wise NEQs #################################################
+print('A ... Analysing session-wise NEQs')
 ## check if parameters are in N-matrices
 for line in glob_N:
     n = list(glob_N[line].index)
@@ -285,17 +282,52 @@ index_est, index_red = [], []  # indices of all estimated/ reduced parameters
 nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_reduced, sta_stseason, Acs_spec, sta_aplrg,  # TODO: in function
                                           sta_ao, sou_gs, sou_reduced, glob_param_mjd, nest, nred, index_est, index_red)
 
-# constraining, reducing and stacking of N-matrices/ b-vectors
-print('\nB ... Constraining, reducing and stacking of N-matrices/ b-vectors ...')
 for idx_sess, sess in enumerate(glob_N):
-    print(' - ' + sess + ' ... ' + str(idx_sess + 1) + ' out of ' + str(len(glob_N)))
     N, b = glob_N[sess], glob_b[sess]  # extract original/ old N-matrix/ b-vector
 
-    ## reapply constraints - form H and Pc matrices
+    ########################################## adapting a priori values ############################################### -TODO
+    if idx_sess == 0:
+        print('\nB ... Adapting a priori values', end=' ')
+    print(error[0] + '- not implemented yet!' + error[1])
+    # print('- done!')
 
+    ############################ applying parameter constraints (absolute + relative) ################################# -TODO
+    if idx_sess == 0:
+        print('\nC ... Applying parameter constraints', end=' ')
+    print(error[0] + '- not implemented yet!' + error[1])
+    # print('- done!')
 
-    ## splitting N-matrix/ b-vector
-    print('\tSplitting N-matrix/ b-vector', end=' ')
+    ### station coordinates
+    # if len(idx_redsta_Nb) != 0:
+    #     H = np.zeros([len(idx_redsta_Nb), len(idx_red_Nb)])  # TODO: shouldn't H look different (ref Teke)
+    #     H[np.arange(len(H)), np.array(idx_redsta_Nb)] = 1  # design matrix of pseudo-observations
+    #     sta_std_constraint = 2  # 2cm
+    #     Pc = np.diag(np.ones(len(idx_redsta_Nb)) * 1 / pow(sta_std_constraint, 2))  # form weight matrix of pseudo-observations using standard deviation/ variance of constraint
+    #     Nc = np.matmul(np.matmul(H.transpose(), Pc), H)
+    #     h = np.ones([len(idx_redsta_Nb), 1]) * 0  # reduced pseudo-observation vector (0 mas - ideal value)
+
+    #     N22_array = N22_array + Nc
+    #     b2_array[idx_redsta_Nb] = b2_array[idx_redsta_Nb] + np.matmul(Pc, h)
+    #     del H, Pc, Nc, h
+
+    ### source coordinates
+    # if len(idx_redsou_Nb) != 0:
+    #     H = np.zeros([len(idx_redsou_Nb), len(idx_red_Nb)])
+    #     H[np.arange(len(H)), np.array(idx_redsou_Nb)] = 1  # design matrix of pseudo-observations
+    #     sou_std_constraint = 2  # TODO: why?
+    #     Pc = np.diag(np.ones(len(idx_redsou_Nb)) * 1 / pow(sta_std_constraint, 2))  # form weight matrix of pseudo-observations using standard deviation/ variance of constraint
+    #     Nc = np.matmul(np.matmul(H.transpose(), Pc), H)
+    #     h = np.ones([len(idx_redsou_Nb), 1]) * 0  # reduced pseudo-observation vector (0 mas - ideal value)
+
+    #     N22_array = N22_array + Nc
+    #     b2_array[idx_redsou_Nb] = b2_array[idx_redsou_Nb] + np.matmul(Pc, h)
+    #     del H, Pc, Nc, h
+
+    ############################# reduction and stacking of normal equation systems ###################################
+    if idx_sess == 0:
+        print('\tD ... Reduction and stacking of normal equation systems', end=' ')
+
+    ## splitting matrices for redcution
     ### locate estimates and reduced parameters in old N-matrix/ b-vector
     Nb_param = [r for (r, c) in N.iteritems()]  # get parameters included in old N-matrix/ b-vector
     idx_est_Nb, idx_red_Nb = [], []  # get index/ position of estimated/ reduced parameter in current N-matrix/ b-vector
@@ -321,73 +353,38 @@ for idx_sess, sess in enumerate(glob_N):
     N21 = N12.transpose()
     N11_array, N22_array, N12_array, N21_array = N11.values, N22.values, N12.values, N21.values
     b1_array, b2_array = b1.values, b2.values
-    print('- done!')
 
-    ## applying constraints
-    print('\tApplying constraints', end=' ')
-    ### station coordinates
-    if len(idx_redsta_Nb) != 0:
-        H = np.zeros([len(idx_redsta_Nb), len(idx_red_Nb)])  # TODO: shouldn't H look different (ref Teke)
-        H[np.arange(len(H)), np.array(idx_redsta_Nb)] = 1  # design matrix of pseudo-observations
-        sta_std_constraint = 2  # 2cm
-        Pc = np.diag(np.ones(len(idx_redsta_Nb)) * 1 / pow(sta_std_constraint, 2))  # form weight matrix of pseudo-observations using standard deviation/ variance of constraint
-        Nc = np.matmul(np.matmul(H.transpose(), Pc), H)
-        h = np.ones([len(idx_redsta_Nb), 1]) * 0  # reduced pseudo-observation vector (0 mas - ideal value)
-
-        N22_array = N22_array + Nc
-        b2_array[idx_redsta_Nb] = b2_array[idx_redsta_Nb] + np.matmul(Pc, h)
-        del H, Pc, Nc, h
-
-    ### source coordinates
-    if len(idx_redsou_Nb) != 0:
-        H = np.zeros([len(idx_redsou_Nb), len(idx_red_Nb)])
-        H[np.arange(len(H)), np.array(idx_redsou_Nb)] = 1  # design matrix of pseudo-observations
-        sou_std_constraint = 2  # TODO: why?
-        Pc = np.diag(np.ones(len(idx_redsou_Nb)) * 1 / pow(sta_std_constraint, 2))  # form weight matrix of pseudo-observations using standard deviation/ variance of constraint
-        Nc = np.matmul(np.matmul(H.transpose(), Pc), H)
-        h = np.ones([len(idx_redsou_Nb), 1]) * 0  # reduced pseudo-observation vector (0 mas - ideal value)
-
-        N22_array = N22_array + Nc
-        b2_array[idx_redsou_Nb] = b2_array[idx_redsou_Nb] + np.matmul(Pc, h)
-        del H, Pc, Nc, h
-
-    # TODO: constraints for ZWD
-    print('- done!')
-
-    ## reduction of N-matrix/ b-vector - TODO: find missing lines in N-matrix (clk + bdco) - no we dont need them
-    print('\tReduction', end=' ')
-    #if np.linalg.det(N22_array) == 0.0:
-    #    print(error[0] + 'Error: N22 is singular and can not be inverted.')
-    #    exit()
-    #N22_array_inv = np.linalg.inv(N22_array)
-    N22_array_inv = 0
-    #Nred = N11_array - np.matmul(np.matmul(N12_array, N22_array_inv), N21_array)
-    Nred = N11_array
-    #bred = b1_array - np.matmul(np.matmul(N12_array, N22_array_inv), b2_array)
-    bred = b1_array
-    print('- done!')
+    ## reduction of N-matrix/ b-vector
+    if np.linalg.det(N22_array) == 0.0:
+        print(error[0] + 'Error: N22 is singular and can not be inverted.')
+        exit()
+    N22_array_inv = np.linalg.inv(N22_array)
+    Nred = N11_array - np.matmul(np.matmul(N12_array, N22_array_inv), N21_array)
+    bred = b1_array - np.matmul(np.matmul(N12_array, N22_array_inv), b2_array)
 
     ## stacking of N-matrix/ b-vector - TODO: add ltPl calculation
-    print('\tStacking', end=' ')
     if idx_sess == 0:
         Nstack, bstack = Nred, bred
     else:
         Nstack, bstack = Nstack.add(Nred, fill_value=0.0), bstack.add(bred, fill_value=0.0)
     print('- done!')
 
-    # save data for bachward solution - TODO: save b2, N22, N21 - csv?
+    del idx_sess, sess, N, b, Nb_param, r, c, idx_est_Nb, idx_red_Nb, row, N11, N12, N21, N22, b1, b2, N11_array, \
+        N22_array, N12_array, N21_array, b1_array, b2_array, N22_array_inv, Nred
 
+################################## expansion of normal equation system ################################################ - TODO
+print('\tE ... Expansion of normal equation system', end=' ')
+print(error[0] + '- not implemented yet!' + error[1])
+# print('- done!')
 
-    x = 0
-    del idx_sess, sess, N, b, Nb_param, r, c, idx_est_Nb, idx_red_Nb, row, N11, N12, N21, N22, b1, b2, N11_array, N22_array, N12_array, N21_array,
-    b1_array, b2_array, N22_array_inv, Nred
-
-
+####################################### appying datum conditions ###################################################### - TODO
+print('\tF ... Appying NNT/ NNR conditions', end=' ')
+print(error[0] + '- not implemented yet!' + error[1])
+# print('- done!')
 
 #######################################################################################################################
 #                                Reduction and Stacking - global N-matrix/ b-vector                                   #
 #######################################################################################################################
-# apply conditions (NNT/ NNR)
 # global solution (final inversion) - estimates for global parameter
 # backward solution - estimates for session-wise reduced paramater
 # derivation of covariance information for global and session-wise parameter
@@ -396,15 +393,12 @@ print('\n----------------------------------------------')
 print('|            3. GLOBAL SOLUTION              |')
 print('----------------------------------------------')
 
-# apply conditions (NNT/ NNR)
-print('\nA ... Applying NNT/ NNR conditions')
+####################### global solution (final inversion) - estimates for global parameter ############################ - TODO
+print('\nA ... Global solution - final inversion')
 
-# global solution (final inversion) - estimates for global parameter
-print('\nB ... Global solution')
+######################## backward solution - estimates for session-wise reduced paramater ############################# - TODO
+print('\nB ... Backward solution')
 
-# backward solution - estimates for session-wise reduced paramater
-print('\nC ... Backward solution')
-
-# derivation of covariance information for global and session-wise parameter
-print('\nD ... Derivation of covariance information for global and session-wise parameter')
+#################### derivation of covariance information for global and session-wise parameter ####################### - TODO
+print('\nC ... Derivation of covariance information for global and session-wise parameter')
 x = 0
