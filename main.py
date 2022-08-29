@@ -106,12 +106,10 @@ print('A ... Reading SINEX files')
 snxfiles = glob.glob(os.path.join(PathGS['in'], '*.snx'))  # list with available SINEX files
 snxfiles = [os.path.basename(file).split()[-1] for file in snxfiles]
 
-glob_sta, glob_sou, glob_param, glob_b, glob_N, glob_H, glob_Ph = dict(), dict(), dict(), dict(), dict(), dict(), dict()
-param = ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y', 'TROTOT', 'TGETOT', 'TGNTOT']
-glob_param_mjd = dict.fromkeys(param, [])
+glob_sta, glob_sou, glob_param, glob_b, glob_N, glob_x0, glob_H, glob_Ph = dict(), dict(), dict(), dict(), dict(), dict(), dict(), dict()
+param_mjd = dict()  # dictionary with all MJDs of parameters of all sessions in global adjustment
 sess = dict()  # dictionary with session information
 sess_removed = []
-zwd_dict, gn_dict, ge_dict = dict(), dict(), dict()
 
 if not len(snxfiles) == 0:
     for idx_sess, snx in enumerate(snxfiles):
@@ -158,7 +156,7 @@ if not len(snxfiles) == 0:
                 if line in vie_aplrc:
                     sess_sta[i].append(vie_aplrc[line])
                 else:
-                    print(error[0] + 'No atmosphere pressure loading for station ' + line + ' found in file: ' + os.path.basename(path2apl) + error[1])
+                    print(error[0] + 'No atmosphere pressure loading for station ' + line + ' found in file: ' + os.path.basename(os.path.join('DATA/GLOB/TRF/APLRG', PathGS['sta_aplrg'])) + error[1])
             elif use_GPT3 == 1:
                 ell = xyz2ell(sess_sta[i][2:5])  # get ellipsoidal coordinates of station [rad]
                 sess_sta[i].append([getgpt3_5(sess_sta_firstObs[i], ell[0], ell[1], ell[2], 0, gpt3), 0])
@@ -166,47 +164,47 @@ if not len(snxfiles) == 0:
         glob_sta[sess_name] = sess_sta  # dictionary with station information of all sessions [name, CDP, x, y, z, vx, vy, vz, epoch, start, end, firstObsmjd, [aplrg]]
 
         ### EOP, ZWD and tropospheric gradient information
-        eop = ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']
-        sess_param = dict.fromkeys(param, [])
+        # TODO: what if additional parameter like CLOCK, TROWET, TGNWET, .. are estimated and therefore in N, b, x0, ... (https://files.igs.org/pub/data/format/sinex_v210_proposal.pdf)
+        sess_param = dict()
         for line in SNX.solEST:
             item = line.split()
-            if item[1] in param:
+            if item[1] in ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y', 'TROTOT', 'TGETOT', 'TGNTOT']:
                 mjd = datetime2mjd(yydoysssss2datetime(item[5]))
-                if item[1] in eop:  # for session-wise parameter (= EOP) get unique/sorted list of mjds
-                    glob_param_mjd[item[1]].append(mjd)  # collect all mjds in separate dict glob_param_mjd
-                    glob_param_mjd[item[1]] = list(set(glob_param_mjd[item[1]]))
-                    glob_param_mjd[item[1]].sort()
+                if item[1] in ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:  # for each EOP get unique/sorted list of mjds
+                    if item[1] not in list(param_mjd.keys()):  # collect all MJDs in param_mjd
+                        param_mjd[item[1]] = []
+                    param_mjd[item[1]].append(mjd)
+                    param_mjd[item[1]] = list(set(param_mjd[item[1]]))
+                    param_mjd[item[1]].sort()
+                    if item[1] not in list(sess_param.keys()):  # save session-wise parameters MJDs in sess_param/ glob_param
+                        sess_param[item[1]] = []
                     sess_param[item[1]].append(mjd)
                     sess_param[item[1]] = list(set(sess_param[item[1]]))
                     sess_param[item[1]].sort()
-                elif item[1] == 'TROTOT':
-                    if item[2] not in zwd_dict.keys():
-                        zwd_dict[item[2]] = []
-                    zwd_dict[item[2]].append(mjd)
-                    zwd_dict[item[2]] = list(set(zwd_dict[item[2]]))
-                elif item[1] == 'TGETOT':
-                    if item[2] not in ge_dict.keys():
-                        ge_dict[item[2]] = []
-                    ge_dict[item[2]].append(mjd)
-                    ge_dict[item[2]] = list(set(ge_dict[item[2]]))
-                elif item[1] == 'TGNTOT':
-                    if item[2] not in gn_dict.keys():
-                        gn_dict[item[2]] = []
-                    gn_dict[item[2]].append(mjd)
-                    gn_dict[item[2]] = list(set(gn_dict[item[2]]))
+                elif item[1] in ['TROTOT', 'TGETOT', 'TGNTOT']:  # for each atmospheric parameter get unique/sorted list of mjds PER STATION
+                    if item[1] not in list(param_mjd.keys()):  # collect all MJDs in param_mjd
+                        param_mjd[item[1]] = dict()
+                    if item[2] not in list(param_mjd[item[1]].keys()):
+                        param_mjd[item[1]][item[2]] = []
+                    param_mjd[item[1]][item[2]].append(mjd)
+                    param_mjd[item[1]][item[2]] = list(set(param_mjd[item[1]][item[2]]))
+                    param_mjd[item[1]][item[2]].sort()
+                    if item[1] not in list(sess_param.keys()):  # save session-wise parameters MJDs in sess_param/ glob_param
+                        sess_param[item[1]] = dict()
+                    if item[2] not in list(sess_param[item[1]].keys()):
+                        sess_param[item[1]][item[2]] = []
+                    sess_param[item[1]][item[2]].append(mjd)
+                    sess_param[item[1]][item[2]] = list(set(sess_param[item[1]][item[2]]))
+                    sess_param[item[1]][item[2]].sort()
 
-        # for p in list(sess_param.keys()):  # TODO: glob_param/ sess_param redundant?
-        #    sess_param[p].append(getEstint(sess_param[p]))
-        # glob_param[sess_name] = sess_param  # dictionary with parameter information of all sessions [mjd ...]
+        glob_param[sess_name] = sess_param  # dictionary with parameter information of all sessions [mjd ...]
 
-        ## extract normal equation vector b and normal equation matrix N of all sessions in the global solution
-        glob_b[sess_name], glob_N[sess_name] = extractNEQ(SNX, sta_discont, sess[sess_name][0])  # dictionaries with normal equation vectors/ matrices
+        ## extract normal equation vector b, normal equation matrix N and a priori values x0 of all sessions in the global solution
+        glob_b[sess_name], glob_N[sess_name], glob_x0[sess_name], multiIndex = extractSOL(SNX, sta_discont, sess[sess_name][0])  # dictionaries with normal equation vectors/ matrices
 
         ## form design matrix H and weight matrix Ph of pseudo-observations/ constraints per session - TODO sorting/indices??
-        glob_H[sess_name], glob_Ph[sess_name] = formHPh(SNX, zwd_dict, gn_dict, ge_dict, sess_param)
-
-    glob_param_mjd['TROTOT'], glob_param_mjd['TGETOT'], glob_param_mjd['TGNTOT'] = zwd_dict, ge_dict, gn_dict
-    del mjd, zwd_dict, gn_dict, ge_dict
+        glob_H[sess_name], glob_Ph[sess_name] = formHPh(SNX, sess_param, multiIndex)  # TODO: constraints?
+        del sess_param, multiIndex
 
 else:  # error message if there are no SINEX files selected
     print(error[0] + 'Error: There are no files in the ' + PathGS['in'] + ' directory!' + error[1])
@@ -221,7 +219,7 @@ if len(sess_removed) != 0:
 
 del snx, SNX, num_obs, num_unk, vTPv, var_fac, weightedSquareSumO_C, mo, sess_sta_name, sess_sta_firstObs, \
     sess_sta_firstObsMJD, sess_sta_lastObsMJD, sess_sta, sess_sta_cdp, ell, idx_sess, item, Psd, \
-    freq_cpsd, vie_aplrc, sess_name, gpt3, sol2sid, use_GPT3, use_APL_vievs1, i, line, sess_param, eop
+    freq_cpsd, vie_aplrc, sess_name, gpt3, sol2sid, use_GPT3, use_APL_vievs1, i, line, mjd
 
 ####################################### check station and source information ##########################################
 print('\nB ... Checking stations and sources')
@@ -279,8 +277,7 @@ del n, N_type, param
 ## analyse parameters to be estimated/ reduced
 nest, nred = dict(), dict()  # dictionaries with number of estimates/ reduced parameter per parameter
 index_est, index_red = [], []  # indices of all estimated/ reduced parameters
-nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_reduced, sta_stseason, Acs_spec, sta_aplrg,  # TODO: in function
-                                          sta_ao, sou_gs, sou_reduced, glob_param_mjd, nest, nred, index_est, index_red)
+nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_reduced, sta_stseason, Acs_spec, sta_aplrg, sta_ao, sou_gs, sou_reduced, param_mjd, nest, nred, index_est, index_red)  # TODO: in function
 
 for idx_sess, sess in enumerate(glob_N):
     N, b = glob_N[sess], glob_b[sess]  # extract original/ old N-matrix/ b-vector
@@ -288,13 +285,13 @@ for idx_sess, sess in enumerate(glob_N):
     ########################################## adapting a priori values ############################################### -TODO
     if idx_sess == 0:
         print('\nB ... Adapting a priori values', end=' ')
-    print(error[0] + '- not implemented yet!' + error[1])
+    print('- not implemented yet!')
     # print('- done!')
 
     ############################ applying parameter constraints (absolute + relative) ################################# -TODO
     if idx_sess == 0:
         print('\nC ... Applying parameter constraints', end=' ')
-    print(error[0] + '- not implemented yet!' + error[1])
+    print('- not implemented yet!')
     # print('- done!')
 
     ### station coordinates
@@ -325,15 +322,17 @@ for idx_sess, sess in enumerate(glob_N):
 
     ############################# reduction and stacking of normal equation systems ###################################
     if idx_sess == 0:
-        print('\tD ... Reduction and stacking of normal equation systems', end=' ')
+        print('\nD ... Reduction and stacking of normal equation systems', end=' ')
 
-    ## splitting matrices for redcution
+    ## splitting matrices for reduction
     ### locate estimates and reduced parameters in old N-matrix/ b-vector
     Nb_param = [r for (r, c) in N.iteritems()]  # get parameters included in old N-matrix/ b-vector
-    idx_est_Nb, idx_red_Nb = [], []  # get index/ position of estimated/ reduced parameter in current N-matrix/ b-vector
-    for row in index_est:  # get positions of estimates
+    idx_est_Nb, idx_add_zero_line_est, idx_red_Nb = [], [], []  # get index/ position of estimated/ reduced parameter in current N-matrix/ b-vector
+    for idx, row in enumerate(index_est):  # get positions of estimates
         if row in Nb_param:
             idx_est_Nb.append(Nb_param.index(row))
+        else:  # parameter not in current N-matrix/ b-vector = add zero line
+            idx_add_zero_line_est.append(idx)
     idx_redsta_Nb, idx_redsou_Nb = [], []  # extra: get index/ position of reduced station and source coordinates
     for row in index_red:  # get positions of reduced parameters
         if row in Nb_param:
@@ -342,6 +341,8 @@ for idx_sess, sess in enumerate(glob_N):
                 idx_redsta_Nb.append(len(idx_red_Nb) - 1)
             if row[0] in ['RS_RA', 'RS_DE']:  # if reduced parameter is source coordinate, save index/ position of parameter in idx_red_Nb(!) separatly for application of constraints
                 idx_redsou_Nb.append(len(idx_red_Nb) - 1)
+        else:  # parameter not in current N-matrix/ b-vector = add zero line
+            x = 0  # TODO: necessary?
 
     ### extracting information from old N-matrix/ b-vector - forming N11, N12/N21, N22 and b1, b2
     N11 = N.iloc[idx_est_Nb, idx_est_Nb]
@@ -350,36 +351,44 @@ for idx_sess, sess in enumerate(glob_N):
     b1 = b.iloc[idx_est_Nb]
     b2 = b.iloc[idx_red_Nb]
 
-    N21 = N12.transpose()
-    N11_array, N22_array, N12_array, N21_array = N11.values, N22.values, N12.values, N21.values
+    N11_array, N22_array, N12_array = N11.values, N22.values, N12.values
     b1_array, b2_array = b1.values, b2.values
+
+    ### if necessary: add zero lines
+    for line in idx_add_zero_line_est:
+        N11_array = np.insert(N11_array, line, np.zeros(N11_array.shape[1]), axis=0)
+        N11_array = np.insert(N11_array, line, np.zeros(N11_array.shape[0]), axis=1)
+        N12_array = np.insert(N12_array, line, np.zeros(N12_array.shape[1]), axis=0)
+        b1_array = np.insert(b1_array, line, 0, axis=0)
 
     ## reduction of N-matrix/ b-vector
     if np.linalg.det(N22_array) == 0.0:
         print(error[0] + 'Error: N22 is singular and can not be inverted.')
         exit()
     N22_array_inv = np.linalg.inv(N22_array)
-    Nred = N11_array - np.matmul(np.matmul(N12_array, N22_array_inv), N21_array)
-    bred = b1_array - np.matmul(np.matmul(N12_array, N22_array_inv), b2_array)
+    N_red = N11_array - np.matmul(np.matmul(N12_array, N22_array_inv), np.transpose(N12_array))
+    b_red = b1_array - np.matmul(np.matmul(N12_array, N22_array_inv), b2_array)
 
     ## stacking of N-matrix/ b-vector - TODO: add ltPl calculation
     if idx_sess == 0:
-        Nstack, bstack = Nred, bred
+        N_stack, b_stack = N_red, b_red
     else:
-        Nstack, bstack = Nstack.add(Nred, fill_value=0.0), bstack.add(bred, fill_value=0.0)
-    print('- done!')
+        N_stack, b_stack = N_stack + N_red, b_stack + b_red
 
-    del idx_sess, sess, N, b, Nb_param, r, c, idx_est_Nb, idx_red_Nb, row, N11, N12, N21, N22, b1, b2, N11_array, \
-        N22_array, N12_array, N21_array, b1_array, b2_array, N22_array_inv, Nred
+    if idx_sess == len(glob_N)-1:
+        print('- done!')
+
+    del idx_sess, sess, N, b, Nb_param, idx_est_Nb, idx_red_Nb, row, N11, N12, N22, b1, b2, N11_array, \
+        N22_array, N12_array, b1_array, b2_array, N22_array_inv, N_red
 
 ################################## expansion of normal equation system ################################################ - TODO
 print('\tE ... Expansion of normal equation system', end=' ')
-print(error[0] + '- not implemented yet!' + error[1])
+NotImplementedError('- not implemented yet!')
 # print('- done!')
 
 ####################################### appying datum conditions ###################################################### - TODO
 print('\tF ... Appying NNT/ NNR conditions', end=' ')
-print(error[0] + '- not implemented yet!' + error[1])
+NotImplementedError('- not implemented yet!')
 # print('- done!')
 
 #######################################################################################################################
@@ -395,6 +404,8 @@ print('----------------------------------------------')
 
 ####################### global solution (final inversion) - estimates for global parameter ############################ - TODO
 print('\nA ... Global solution - final inversion')
+dx_global = np.matmul(np.linalg.inv(N_stack), b_stack)
+print(dx_global)
 
 ######################## backward solution - estimates for session-wise reduced paramater ############################# - TODO
 print('\nB ... Backward solution')

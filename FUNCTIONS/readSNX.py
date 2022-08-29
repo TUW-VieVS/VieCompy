@@ -133,18 +133,22 @@ def readSNX(filepath, filename):
                     if "A priori CRF" in entry:
                         crf = entry.split(":")[-1].replace(" ", "").replace("\n", "")
                         combl['CRF'] = crf
+
                     if "zenith wet delay:" in entry:  # TODO: implement for absolute constraints
                         zwd = entry.split(" ")
                         if "offsets" in zwd:
                             combl['ZWD_int_min'] = float(zwd[zwd.index("offsets")-2])  # estimation interval [min]
                         if "rel." in zwd:
                             combl['ZWD_rel_cons_cm'] = float(zwd[zwd.index("rel.") + 2])  # relative constraint [cm]
-                    if "troposphere horizontal gradients:" in entry:  # TODO: implement for absolute constraints
+
+                    if "troposphere horizontal gradients:" in entry:
                         grad = block[i+1].split(" ")
                         if "offsets" in zwd:
                             combl['GR_int_min'] = float(grad[grad.index("offsets")-2])  # estimation interval [min]
                         if "rel." in grad:
                             combl['GR_rel_cons_cm'] = float(grad[grad.index("rel.") + 2])  # relative constraint [cm]
+                        if "abs." in grad:
+                            combl['GR_abs_cons_cm'] = float(grad[grad.index("abs.") + 2])  # absolute constraint [cm]
 
             if blockNames[2] in file[start]:  # +NUTATION/DATA
                 nutbl = block
@@ -163,9 +167,7 @@ def readSNX(filepath, filename):
                     t.append(entry[19])
                     desc.append(entry[21:43])
                     approxLon.append(float(entry[44:47]) + float(entry[48:50]) / 60 + float(entry[51:55]) / 3600)
-                    approxLat.append(
-                        math.copysign(abs(float(entry[56:59])) + float(entry[60:62]) / 60 + float(entry[63:67]) / 3600,
-                                      float(entry[56:59])))
+                    approxLat.append(math.copysign(abs(float(entry[56:59])) + float(entry[60:62]) / 60 + float(entry[63:67]) / 3600, float(entry[56:59])))
                     approxHei.append(float(entry[68:75]))
                 siteIDbl = [sta_code, pt, domes, t, desc, approxLon, approxLat, approxHei]
             if blockNames[6] in file[start]:  # +SITE/ECCENTRICITY

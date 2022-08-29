@@ -1,4 +1,4 @@
-in=DATA/SNX/2017
+in=DATA/SNX/CONT17_wotropo
 out=glob_stacoord
 bckwrdsol=1
 sta_datum_scale=0

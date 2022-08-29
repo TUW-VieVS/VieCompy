@@ -1,5 +1,5 @@
 def numPar(ParamGS, sta_all, sta_reduced_gs, sta_stseason_gs, Acs_spec, sta_aplrg_gs, sta_ao_gs, sou_gs,
-           sou_reduced_gs, glob_param_mjd, nest, nred, index_est, index_red):
+           sou_reduced_gs, param_mjd, nest, nred, index_est, index_red):
     """ This function determines the number of estimated and reduced parameters, writes them to console and checks
     which parameters need to be in new N-matrix (global parameters, e.g. love, shida numbers, ...)(=N11) and which need
     to be reduced (=N22).
@@ -12,7 +12,7 @@ def numPar(ParamGS, sta_all, sta_reduced_gs, sta_stseason_gs, Acs_spec, sta_aplr
            - sta_ao_gs ... list of stations where axis offset should be estimated
            - sou_gs ... list of all sources in global adjustment
            - sou_reduced_gs ... list of all reduced sources
-           - glob_param_mjd ... dicitonary with time steps per parameter (EOP, gradient, ZWD, ..)
+           - param_mjd ... dicitonary with time steps per parameter (EOP, gradient, ZWD, ..)
            - nest (EMPTY) ... dictionaries with number of estimates per parameter
            - nred (EMPTY) ... dictionaries with number of reduded parameters
            - index_est (EMPTY) ... indices of parameters which are also estimated (seasonal variations, APLRG, ...) and need to be added to N (N11)
@@ -104,25 +104,25 @@ def numPar(ParamGS, sta_all, sta_reduced_gs, sta_stseason_gs, Acs_spec, sta_aplr
 
     ## EOP, ZWD, tropo gradients - time steps
     nest['EOP'], nred['EOP'], nred['TGENTOT'], nred['TROTOT'] = 0, 0, 0, 0
-    for line in glob_param_mjd.keys():
+    for line in param_mjd.keys():
         if line in {'XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y'}:  # EOP
             if ParamGS[line] == 0:  # TODO what if EOP are fixed + mjds?
                 x = 0
             elif ParamGS[line] == 1:
-                nest['EOP'] = nest['EOP'] + len(glob_param_mjd[line])  # number of estimated EOP
+                nest['EOP'] = nest['EOP'] + len(param_mjd[line])  # number of estimated EOP
             elif ParamGS[line] == 2:
-                nred['EOP'] = nred['EOP'] + len(glob_param_mjd[line])  # number of reduced EOP - TODO: mjds?
-                for mjd in glob_param_mjd[line]:
+                nred['EOP'] = nred['EOP'] + len(param_mjd[line])  # number of reduced EOP - TODO: mjds?
+                for mjd in param_mjd[line]:
                     index_red = [*index_red, (line, '0000', mjd)]
         elif line in {'TGETOT', 'TGNTOT'}:
-            for cdp in glob_param_mjd[line]:
-                nred['TGENTOT'] = nred['TGENTOT'] + len(glob_param_mjd[line][cdp])  # number of reduced tropospheric gradient - TODO: mjds?
-                for mjd in glob_param_mjd[line][cdp]:
+            for cdp in param_mjd[line]:
+                nred['TGENTOT'] = nred['TGENTOT'] + len(param_mjd[line][cdp])  # number of reduced tropospheric gradient - TODO: mjds?
+                for mjd in param_mjd[line][cdp]:
                     index_red = [*index_red, (line, cdp, mjd)]
         elif line == 'TROTOT':
-            for cdp in glob_param_mjd[line]:
-                nred['TROTOT'] = nred['TROTOT'] + len(glob_param_mjd[line][cdp])  # number of reduced tropospheric gradient - TODO: mjds?
-                for mjd in glob_param_mjd[line][cdp]:
+            for cdp in param_mjd[line]:
+                nred['TROTOT'] = nred['TROTOT'] + len(param_mjd[line][cdp])  # number of reduced tropospheric gradient - TODO: mjds?
+                for mjd in param_mjd[line][cdp]:
                     index_red = [*index_red, (line, cdp, mjd)]
 
     ## tidal ERP variations TODO: implement numpar_next.m line 113
