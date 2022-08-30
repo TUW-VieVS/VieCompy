@@ -67,7 +67,7 @@ Acs_spec = {'Ar': [1, 1], 'Ae': [1, 1], 'An': [1, 1]}  # cosine and sine amplitu
 ### get datum, fixed and reduced sources
 sou_datum, sou_fixed, sou_reduced = [], [], []
 if ParamGS['RS_RA'] == 1:
-    sou_datum, sou_fixed, sou_reduced = readSourceFiles(ParamGS, PathGS)
+    sou_datum, sou_fixed, sou_reduced = readSourceFiles(PathGS)
 
 ## ERP tidal variations - TODO
 ### initialize special tide parameters for tidal ERP terms from 'tidalERPvar_list.txt'
@@ -203,7 +203,7 @@ if not len(snxfiles) == 0:
         glob_b[sess_name], glob_N[sess_name], glob_x0[sess_name], multiIndex = extractSOL(SNX, sta_discont, sess[sess_name][0])  # dictionaries with normal equation vectors/ matrices
 
         ## form design matrix H and weight matrix Ph of pseudo-observations/ constraints per session - TODO sorting/indices??
-        glob_H[sess_name], glob_Ph[sess_name] = formHPh(SNX, sess_param, multiIndex)  # TODO: constraints?
+        glob_H[sess_name], glob_Ph[sess_name] = formHPh(ParamGS, sess_param, multiIndex)  # TODO: constraints?
         del sess_param, multiIndex
 
 else:  # error message if there are no SINEX files selected
@@ -379,7 +379,7 @@ for idx_sess, sess in enumerate(glob_N):
         print('- done!')
 
     del idx_sess, sess, N, b, Nb_param, idx_est_Nb, idx_red_Nb, row, N11, N12, N22, b1, b2, N11_array, \
-        N22_array, N12_array, b1_array, b2_array, N22_array_inv, N_red
+        N22_array, N12_array, b1_array, b2_array, N22_array_inv, N_red, b_red
 
 ################################## expansion of normal equation system ################################################ - TODO
 print('\tE ... Expansion of normal equation system', end=' ')
