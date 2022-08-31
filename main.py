@@ -72,13 +72,13 @@ if ParamGS['RS_RA'] == 1:
 ## ERP tidal variations - TODO
 ### initialize special tide parameters for tidal ERP terms from 'tidalERPvar_list.txt'
 if ParamGS['TIDPM'] == 1:  # not implemented since extra data is necessary for this (Line 188)
-    NotImplementedError('NOT IMPLEMENTED YET! Missing: DATA/GLOB/tide!')
+    print(error[0] + 'NOT IMPLEMENTED YET! Missing: DATA/GLOB/tide!' + error[1])
     # tmp = spec_tiderp(ParamGS)
 
 ## Love and Shida numbers (solid Earth tides) - TODO
 hl = []
 if (ParamGS['LOVE'] == 1) or (ParamGS['SHIDA'] == 1):
-    NotImplementedError('NOT IMPLEMENTED YET!')  # not implemented --> extra GUI (Line 196)
+    print(error[0] + 'NOT IMPLEMENTED YET!' + error[1])  # not implemented --> extra GUI (Line 196)
     # hl = ...
 
 ########################## save data for backward solution of session-wise reduced parameters #########################
@@ -207,7 +207,7 @@ if not len(snxfiles) == 0:
         del sess_param, multiIndex
 
 else:  # error message if there are no SINEX files selected
-    print(error[0] + 'Error: There are no files in the ' + PathGS['in'] + ' directory!' + error[1])
+    print(error[0] + 'There are no files in the ' + PathGS['in'] + ' directory!' + error[1])
     exit()
 print('\nFinished reading SINEX files!')
 
@@ -266,27 +266,32 @@ for line in glob_N:
     N_type = list(set([idx[0] for idx in n]))  # unique list of estimated parameters in N
 
     # check if to-be estimated/ reduced parameters are in N
+    est_param_missing_in_N, red_param_missing_in_N = [], []
     for param in ParamGS:
         if ParamGS[param] == 1 and param not in N_type:  # TODO: check abbrevations of parameters = find format info for SINEX
-            print(error[0] + 'Error: Parameter ' + param + ' is not included in the N-matrix of session ' + line + '!' + error[1])
-            exit()
+            est_param_missing_in_N.append(param)
         elif ParamGS[param] == 2 and param not in N_type:  # TODO: what if reduced param in none of the N-matrices
-            print(warning[0] + 'Warning: The reduced parameter ' + param + ' is not included in the N-matrix of session ' + line + '!' + warning[1])
-del n, N_type, param
+            red_param_missing_in_N.append(param)
+
+    if len(est_param_missing_in_N) > 0:
+        print(error[0] + 'The following to-be estimated parameters are not included in the N-matrix of session ' + line + ': ' + error[1], end=' ')
+        print(*est_param_missing_in_N, sep=', ')
+        exit()
+    if len(red_param_missing_in_N) > 0:
+        print(warning[0] + 'Warning: The following reduced parameters are not included in the N-matrix of session ' + line + ': ' + warning[1], end=' ')
+        print(*red_param_missing_in_N, sep=', ')
+del n, N_type, param, est_param_missing_in_N, red_param_missing_in_N
 
 ## analyse parameters to be estimated/ reduced
 nest, nred = dict(), dict()  # dictionaries with number of estimates/ reduced parameter per parameter
 index_est, index_red = [], []  # indices of all estimated/ reduced parameters
 nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_reduced, sta_stseason, Acs_spec, sta_aplrg, sta_ao, sou_gs, sou_reduced, param_mjd, nest, nred, index_est, index_red)  # TODO: in function
 
-for idx_sess, sess in enumerate(glob_N):
-    N, b = glob_N[sess], glob_b[sess]  # extract original/ old N-matrix/ b-vector
+############################################# adapting a priori values ################################################
+glob_b = adaptAPR(glob_x0, glob_N, glob_b)  # TODO: define master session + what happens to different EOP, time dependent a priori values
 
-    ########################################## adapting a priori values ############################################### -TODO
-    if idx_sess == 0:
-        print('\nB ... Adapting a priori values', end=' ')
-    print('- not implemented yet!')
-    # print('- done!')
+for idx_sess, sess in enumerate(glob_N):
+    N, b, x0 = glob_N[sess], glob_b[sess], glob_x0[sess]
 
     ############################ applying parameter constraints (absolute + relative) ################################# -TODO
     if idx_sess == 0:
@@ -325,31 +330,15 @@ for idx_sess, sess in enumerate(glob_N):
         print('\nD ... Reduction and stacking of normal equation systems', end=' ')
 
     ## splitting matrices for reduction
-    ### locate estimates and reduced parameters in old N-matrix/ b-vector
-    Nb_param = [r for (r, c) in N.iteritems()]  # get parameters included in old N-matrix/ b-vector
-    idx_est_Nb, idx_add_zero_line_est, idx_red_Nb = [], [], []  # get index/ position of estimated/ reduced parameter in current N-matrix/ b-vector
-    for idx, row in enumerate(index_est):  # get positions of estimates
-        if row in Nb_param:
-            idx_est_Nb.append(Nb_param.index(row))
-        else:  # parameter not in current N-matrix/ b-vector = add zero line
-            idx_add_zero_line_est.append(idx)
-    idx_redsta_Nb, idx_redsou_Nb = [], []  # extra: get index/ position of reduced station and source coordinates
-    for row in index_red:  # get positions of reduced parameters
-        if row in Nb_param:
-            idx_red_Nb.append(Nb_param.index(row))
-            if row[0] in ['STAX', 'STAY', 'STAZ']:  # if reduced parameter is station coordinate, save index/ position of parameter in idx_red_Nb(!) separatly for application of constraints
-                idx_redsta_Nb.append(len(idx_red_Nb) - 1)
-            if row[0] in ['RS_RA', 'RS_DE']:  # if reduced parameter is source coordinate, save index/ position of parameter in idx_red_Nb(!) separatly for application of constraints
-                idx_redsou_Nb.append(len(idx_red_Nb) - 1)
-        else:  # parameter not in current N-matrix/ b-vector = add zero line
-            x = 0  # TODO: necessary?
+    N22, b2 = N, b
+    for line in N22.index:
+        if line in index_est:
+            N22, b2 = N22.drop(index=line, columns=line), b2.drop(index=line)
+    N11 = N.iloc[~N.index.isin(N22.index), ~N.index.isin(N22.index)]
+    N12 = N.iloc[~N.index.isin(N22.index), ~N.index.isin(N11.index)]
+    b1 = b.iloc[~b.index.isin(b2.index)]
 
-    ### extracting information from old N-matrix/ b-vector - forming N11, N12/N21, N22 and b1, b2
-    N11 = N.iloc[idx_est_Nb, idx_est_Nb]
-    N12 = N.iloc[idx_est_Nb, idx_red_Nb]
-    N22 = N.iloc[idx_red_Nb, idx_red_Nb]
-    b1 = b.iloc[idx_est_Nb]
-    b2 = b.iloc[idx_red_Nb]
+    # TODO: here add zero lines
 
     N11_array, N22_array, N12_array = N11.values, N22.values, N12.values
     b1_array, b2_array = b1.values, b2.values
@@ -363,7 +352,7 @@ for idx_sess, sess in enumerate(glob_N):
 
     ## reduction of N-matrix/ b-vector
     if np.linalg.det(N22_array) == 0.0:
-        print(error[0] + 'Error: N22 is singular and can not be inverted.')
+        print(error[0] + 'N22 is singular and can not be inverted.' + error[1])
         exit()
     N22_array_inv = np.linalg.inv(N22_array)
     N_red = N11_array - np.matmul(np.matmul(N12_array, N22_array_inv), np.transpose(N12_array))
@@ -383,12 +372,12 @@ for idx_sess, sess in enumerate(glob_N):
 
 ################################## expansion of normal equation system ################################################ - TODO
 print('\tE ... Expansion of normal equation system', end=' ')
-NotImplementedError('- not implemented yet!')
+print(error[0] + '- not implemented yet!' + error[1])
 # print('- done!')
 
 ####################################### appying datum conditions ###################################################### - TODO
 print('\tF ... Appying NNT/ NNR conditions', end=' ')
-NotImplementedError('- not implemented yet!')
+print(error[0] + '- not implemented yet!' + error[1])
 # print('- done!')
 
 #######################################################################################################################
