@@ -1,5 +1,6 @@
 # initialization file for package FUNCTIONS
 from adaptAPR import adaptAPR
+from applyCONS import applyCONS
 from checkInput import checkInput
 from datetime2mjd import datetime2mjd
 from ell2xyz import ell2xyz
@@ -21,6 +22,7 @@ from readSourceFiles import readSourceFiles
 from readStationFiles import readStationFiles
 from readTRF import readTRF
 from readVLBIDiscont import readVLBIDiscont
+from reduceNEQs import reduceNEQs
 from spec_tiderp import spec_tiderp
 from xyz2ell import xyz2ell
 from yydoysssss2datetime import yydoysssss2datetime

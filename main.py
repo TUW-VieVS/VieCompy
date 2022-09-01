@@ -287,43 +287,18 @@ nest, nred = dict(), dict()  # dictionaries with number of estimates/ reduced pa
 index_est, index_red = [], []  # indices of all estimated/ reduced parameters
 nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_reduced, sta_stseason, Acs_spec, sta_aplrg, sta_ao, sou_gs, sou_reduced, param_mjd, nest, nred, index_est, index_red)  # TODO: in function
 
-############################################# adapting a priori values ################################################
+########################################### adapting a priori values ##################################################
 glob_b = adaptAPR(glob_x0, glob_N, glob_b)  # TODO: define master session + what happens to different EOP, time dependent a priori values
+
+################################ applying parameter constraints (absolute + relative) #################################
+# glob_N = applyCONS(glob_N)  # TODO: implement
+
+################################# reduction and stacking of normal equation systems ###################################
+reduceNEQs(glob_N, glob_b, index_est, index_red, PathGS)
+
 
 for idx_sess, sess in enumerate(glob_N):
     N, b, x0 = glob_N[sess], glob_b[sess], glob_x0[sess]
-
-    ############################ applying parameter constraints (absolute + relative) ################################# -TODO
-    if idx_sess == 0:
-        print('\nC ... Applying parameter constraints', end=' ')
-    print('- not implemented yet!')
-    # print('- done!')
-
-    ### station coordinates
-    # if len(idx_redsta_Nb) != 0:
-    #     H = np.zeros([len(idx_redsta_Nb), len(idx_red_Nb)])  # TODO: shouldn't H look different (ref Teke)
-    #     H[np.arange(len(H)), np.array(idx_redsta_Nb)] = 1  # design matrix of pseudo-observations
-    #     sta_std_constraint = 2  # 2cm
-    #     Pc = np.diag(np.ones(len(idx_redsta_Nb)) * 1 / pow(sta_std_constraint, 2))  # form weight matrix of pseudo-observations using standard deviation/ variance of constraint
-    #     Nc = np.matmul(np.matmul(H.transpose(), Pc), H)
-    #     h = np.ones([len(idx_redsta_Nb), 1]) * 0  # reduced pseudo-observation vector (0 mas - ideal value)
-
-    #     N22_array = N22_array + Nc
-    #     b2_array[idx_redsta_Nb] = b2_array[idx_redsta_Nb] + np.matmul(Pc, h)
-    #     del H, Pc, Nc, h
-
-    ### source coordinates
-    # if len(idx_redsou_Nb) != 0:
-    #     H = np.zeros([len(idx_redsou_Nb), len(idx_red_Nb)])
-    #     H[np.arange(len(H)), np.array(idx_redsou_Nb)] = 1  # design matrix of pseudo-observations
-    #     sou_std_constraint = 2  # TODO: why?
-    #     Pc = np.diag(np.ones(len(idx_redsou_Nb)) * 1 / pow(sta_std_constraint, 2))  # form weight matrix of pseudo-observations using standard deviation/ variance of constraint
-    #     Nc = np.matmul(np.matmul(H.transpose(), Pc), H)
-    #     h = np.ones([len(idx_redsou_Nb), 1]) * 0  # reduced pseudo-observation vector (0 mas - ideal value)
-
-    #     N22_array = N22_array + Nc
-    #     b2_array[idx_redsou_Nb] = b2_array[idx_redsou_Nb] + np.matmul(Pc, h)
-    #     del H, Pc, Nc, h
 
     ############################# reduction and stacking of normal equation systems ###################################
     if idx_sess == 0:
@@ -338,7 +313,8 @@ for idx_sess, sess in enumerate(glob_N):
     N12 = N.iloc[~N.index.isin(N22.index), ~N.index.isin(N11.index)]
     b1 = b.iloc[~b.index.isin(b2.index)]
 
-    # TODO: here add zero lines
+    ## adding lines with zeros for missing parameters
+
 
     N11_array, N22_array, N12_array = N11.values, N22.values, N12.values
     b1_array, b2_array = b1.values, b2.values
