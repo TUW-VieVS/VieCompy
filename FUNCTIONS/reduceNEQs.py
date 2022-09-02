@@ -2,11 +2,12 @@ import numpy as np
 import pandas as pd
 
 
-def reduceNEQs(glob_N, glob_b, index_est, index_red, PathGS):
+def reduceNEQs(glob_N, glob_b, glob_sess, index_est, index_red, PathGS):
     """ This function is used to split the NEQs in two parts: (1) the global parameters and (2) the session-wise
     reduced parameter and to form the reduced normal equation system for stacking. If necessary, N11, N12 and N22
     are saved in the output folder for calculation of the backward solution.
     Input: - glob_N, glob_b dictionaries with N- and b-matrices of all sessions from the global adjustment
+           - glob_sess dictionary with session information (vTPV, lTPl, ...)
            - index_est, index_red list of tuples with indices which of to-be estimated and reduced parameter
            - PathGS with path to output folder (to save matrices for backward solution)
     Output: - red_N, red_b dicitonaries with reduced N- and b-matrices used in the stacking process
@@ -29,6 +30,8 @@ def reduceNEQs(glob_N, glob_b, index_est, index_red, PathGS):
         b1_template = pd.Series(np.zeros(len(index_est)), index=multiIndex_est)
         b2_template = pd.Series(np.zeros(len(index_red)), index=multiIndex_red)
 
+        red_N, red_b, red_lTPl = dict(), dict(), dict()
+
         for idx_sess, sess in enumerate(glob_N):
             N, b = glob_N[sess], glob_b[sess]
             if idx_sess == 0:
@@ -45,18 +48,17 @@ def reduceNEQs(glob_N, glob_b, index_est, index_red, PathGS):
 
             # reduction of N-matrix/ b-vector
             if np.linalg.det(N22) == 0.0:
-                print(error[0] + 'N22 is singular and can not be inverted.' + error[1])
+                print(error[0] + 'reducedNEQs.py: N22 is singular for session ' + sess + ' and can not be inverted!' + error[1])
                 exit()
             N22_inv = np.linalg.inv(N22)
             N21 = N12.transpose()
 
             red_N[sess] = N11.subtract(N12.dot(N22_inv).dot(N21))
-            N_red = N11 - np.matmul(np.matmul(N12, N22_inv), np.transpose(N12))
-            b_red = b1 - np.matmul(np.matmul(N12, N22_inv), b2)
-
+            red_b[sess] = b1.subtract(N12.dot(N22_inv).dot(b2))
+            red_lTPl[sess] = glob_sess[sess]['lTPlred'] - b2.dot(N22_inv).dot(b2)
 
         print('- done!')
-        return xxx
+        return red_N, red_b, red_lTPl
     except NotImplementedError:
         print(error[0] + 'reduceNEQs.py: an error occured!' + error[1])
         exit()

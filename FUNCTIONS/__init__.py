@@ -6,7 +6,6 @@ from datetime2mjd import datetime2mjd
 from ell2xyz import ell2xyz
 from extractSOL import extractSOL
 from formHPh import formHPh
-from getEstint import getEstint
 from getgpt3_5 import getgpt3_5
 from getGSparam import getGSparam
 from getGSpath import getGSpath
