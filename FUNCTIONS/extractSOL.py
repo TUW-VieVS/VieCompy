@@ -90,7 +90,7 @@ def extractSOL(SNX, sta_discont, first_scan_mjd):
         # calculate session-wise estimated dx (nx1 vector)
         dx = x.subtract(x0)
 
-        return b, N, x0, x, dx, multiIndex
+        return b, N, x0, x, dx
     except Exception:
         print(error[0] + 'extractSOL.py: an error occured!' + error[1])
         exit()

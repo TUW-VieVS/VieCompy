@@ -1,5 +1,9 @@
-def applyCONS():
-    """ This function is used to ... .
+import pandas as pd
+import numpy as np
+
+
+def applyCONS(glob_N, glob_b, glob_dx, ParamGS):
+    """ This function is used to apply constraints.
     Input: -
     Output: -
     External calls:
@@ -10,41 +14,117 @@ def applyCONS():
     warning = ['\33[93m', '\33[0m']
     error = ['\33[91m', '\33[0m']
 
-    try:
-        for idx_sess, sess in enumerate():
-            if idx_sess == 0:
-                print('\nC ... Applying parameter constraints', end=' ')
+    # try:
+    print('\nC ... Applying parameter constraints')
 
-            ### station coordinates
-            # if len(idx_redsta_Nb) != 0:
-            #     H = np.zeros([len(idx_redsta_Nb), len(idx_red_Nb)])  # TODO: shouldn't H look different (ref Teke)
-            #     H[np.arange(len(H)), np.array(idx_redsta_Nb)] = 1  # design matrix of pseudo-observations
-            #     sta_std_constraint = 2  # 2cm
-            #     Pc = np.diag(np.ones(len(idx_redsta_Nb)) * 1 / pow(sta_std_constraint, 2))  # form weight matrix of pseudo-observations using standard deviation/ variance of constraint
-            #     Nc = np.matmul(np.matmul(H.transpose(), Pc), H)
-            #     h = np.ones([len(idx_redsta_Nb), 1]) * 0  # reduced pseudo-observation vector (0 mas - ideal value)
+    for idx_sess, sess in enumerate(glob_N):
+        N, b, dx = glob_N[sess], glob_b[sess], glob_dx[sess]
 
-            #     N22_array = N22_array + Nc
-            #     b2_array[idx_redsta_Nb] = b2_array[idx_redsta_Nb] + np.matmul(Pc, h)
-            #     del H, Pc, Nc, h
+        # check which parameters are included in N/b matrices (e.g., usually clock parameters are excluded/ reduced in SINEX file)
+        parameter_in_SNX = list(set([line[0] for line in N.index]))
 
-            ### source coordinates
-            # if len(idx_redsou_Nb) != 0:
-            #     H = np.zeros([len(idx_redsou_Nb), len(idx_red_Nb)])
-            #     H[np.arange(len(H)), np.array(idx_redsou_Nb)] = 1  # design matrix of pseudo-observations
-            #     sou_std_constraint = 2  # TODO: why?
-            #     Pc = np.diag(np.ones(len(idx_redsou_Nb)) * 1 / pow(sta_std_constraint, 2))  # form weight matrix of pseudo-observations using standard deviation/ variance of constraint
-            #     Nc = np.matmul(np.matmul(H.transpose(), Pc), H)
-            #     h = np.ones([len(idx_redsou_Nb), 1]) * 0  # reduced pseudo-observation vector (0 mas - ideal value)
+        # define empty (zero matrix) for H and Ph matrix
+        H = pd.DataFrame(np.zeros([len(N.index), len(N.index)]), index=N.index, columns=N.index)
+        Ph = pd.DataFrame(np.zeros([len(N.index), len(N.index)]), index=N.index, columns=N.index)
+        h = pd.Series(np.zeros(len(N.index)), index=N.index)  # TODO: adjust for colocated stations see, e.g., hpoc_comzwd.m
 
-            #     N22_array = N22_array + Nc
-            #     b2_array[idx_redsou_Nb] = b2_array[idx_redsou_Nb] + np.matmul(Pc, h)
-            #     del H, Pc, Nc, h
+        # fill H and Ph matrix
+        ## CLOCK: (1) PWCK, (2) RQCK - are usually already reduced in VieVS
+        if 'PWCK' in parameter_in_SNX or 'RQCK' in parameter_in_SNX:
+            print(error[0] + 'formHPh.py: Clock parameters are usually excluded/ reduced from SINEX file. The option to include them in the adjustment has not been implemented yet!' + error[1])
+            exit()
+
+        ## TROPOSHERIC: (3) TROTOT, (4) TGNTOT, (5) TGETOT - TODO - see formHPh
+        for line in ['TROTOT', 'TGNTOT', 'TGETOT']:
+            if line in parameter_in_SNX:
+                num_param = [tmp[0].startswith(line) for tmp in N.index].count(True)
+                find_cons_rel = 'cons_' + line + '_rel_cm'  # relative constraint [cm]
+                if find_cons_rel in ParamGS.keys():
+                    if idx_sess == 0:
+                        print(line + ' - applying rel. constraints of ' + str(ParamGS[find_cons_rel]) + ' cm')
+                    cons = ParamGS[find_cons_rel] / 100  # cm -> m
+                    idx_param = N.index[[tmp[0].startswith(line) for tmp in N.index]]
+                    for i, epoch in enumerate(idx_param):
+                        H.at[idx_param[i], idx_param[i]] = 1
+                        H.at[idx_param[i], idx_param[i+1]] = -1
+                        Ph.at[idx_param[i], idx_param[i]] = 1 / pow(cons, 2)
+                        if i == len(idx_param)-2:  # TODO: what about last one?
+                            break
+
+                find_cons_abs = 'cons_' + line + '_abs_cm'  # absolute constraint [cm] - TODO how both?
+                if find_cons_abs in ParamGS.keys():
+                    if idx_sess == 0:
+                        print(line + ' - applying abs. constraints of ' + str(ParamGS[find_cons_rel]) + ' cm')
+                    cons = ParamGS[find_cons_abs] / 100  # cm -> m
+                    print('Not implemented yet!')
+                    exit()
+
+        ## EOP: (6) XPO, (7) YPO, (8) UT, (9) NUT_X, (10) NUT_Y
+        for line in ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:
+            if line in parameter_in_SNX:
+                find_cons_rel = 'cons_' + line + '_rel_mas'  # relative constraint [mas]
+                if find_cons_rel in ParamGS.keys():
+                    if idx_sess == 0:
+                        print(line + ' - applying rel. constraints of ' + str(ParamGS[find_cons_rel]) + ' mas')
+                    if line == 'UT':
+                        cons = ParamGS[find_cons_rel] / 15  # mas -> ms
+                    else:
+                        cons = ParamGS[find_cons_rel]  # mas -> mas
+                    idx_param = N.index[[tmp[0].startswith(line) for tmp in N.index]]
+                    for i, epoch in enumerate(idx_param):
+                        H.at[idx_param[i], idx_param[i]] = 1
+                        H.at[idx_param[i], idx_param[i + 1]] = -1
+                        Ph.at[idx_param[i], idx_param[i]] = 1 / pow(cons, 2)
+                        if i == len(idx_param) - 2:
+                            break
+                            
+        ## SOURCE: (11) RS_RA, (12) RS_DE - TODO
+        ## STATION: (13) STAX, (14) STAY, (15) STAZ - TODO
+        ## SATELLITE: (16) SAT_pos1, (17) SAT_pos2, (18) SAT_pos3 - TODO
+        ## OTHERS: (19) SCALE, (20) Baseline dependent clock offsets - TODO
+        if 'BDCO' in parameter_in_SNX:
+            print(error[0] + 'formHPh.py: Baseline dependent clock offsets are usually excluded/ reduced from SINEX file. The option to include them in the adjustment has not been implemented yet!' + error[1])
+            exit()
+
+        # calculate complete normal equation system for constrained solution
+        Ht = H.transpose()
+        Nc = Ht.dot(Ph).dot(H)
+        bc = Ht.dot(Ph).dot(h)
+        Ntotal = N.add(Nc)
+        btotal = b.add(bc)
+
+        glob_N[sess], glob_b[sess] = Ntotal, btotal
+
+        ### station coordinates
+        # if len(idx_redsta_Nb) != 0:
+        #     H = np.zeros([len(idx_redsta_Nb), len(idx_red_Nb)])
+        #     H[np.arange(len(H)), np.array(idx_redsta_Nb)] = 1  # design matrix of pseudo-observations
+        #     sta_std_constraint = 2  # 2cm
+        #     Pc = np.diag(np.ones(len(idx_redsta_Nb)) * 1 / pow(sta_std_constraint, 2))  # form weight matrix of pseudo-observations using standard deviation/ variance of constraint
+        #     Nc = np.matmul(np.matmul(H.transpose(), Pc), H)
+        #     h = np.ones([len(idx_redsta_Nb), 1]) * 0  # reduced pseudo-observation vector (0 mas - ideal value)
+
+        #     N22_array = N22_array + Nc
+        #     b2_array[idx_redsta_Nb] = b2_array[idx_redsta_Nb] + np.matmul(Pc, h)
+        #     del H, Pc, Nc, h
+
+        ### source coordinates
+        # if len(idx_redsou_Nb) != 0:
+        #     H = np.zeros([len(idx_redsou_Nb), len(idx_red_Nb)])
+        #     H[np.arange(len(H)), np.array(idx_redsou_Nb)] = 1  # design matrix of pseudo-observations
+        #     sou_std_constraint = 2  # TODO: why?
+        #     Pc = np.diag(np.ones(len(idx_redsou_Nb)) * 1 / pow(sta_std_constraint, 2))  # form weight matrix of pseudo-observations using standard deviation/ variance of constraint
+        #     Nc = np.matmul(np.matmul(H.transpose(), Pc), H)
+        #     h = np.ones([len(idx_redsou_Nb), 1]) * 0  # reduced pseudo-observation vector (0 mas - ideal value)
+
+        #     N22_array = N22_array + Nc
+        #     b2_array[idx_redsou_Nb] = b2_array[idx_redsou_Nb] + np.matmul(Pc, h)
+        #     del H, Pc, Nc, h
 
 
 
-        print('- done!')
-        return xxx
-    except Exception:
-        print(error[0] + 'applyCONS.py: an error occured!' + error[1])
-        exit()
+    print('- done!')
+    return glob_N, glob_b
+    #except Exception:
+    #    print(error[0] + 'applyCONS.py: an error occured!' + error[1])
+    #    exit()

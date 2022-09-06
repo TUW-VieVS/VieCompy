@@ -122,8 +122,7 @@ if not len(snxfiles) == 0:
 
         ## get solution statistics and skip sessions with big a posteriori sigma
         var_fac = float(SNX.solSTAT[3])
-        # mo = math.sqrt(vTPv / (num_obs - num_unk))  # skip sessions with mo > maxRMS TODO: calculated mo with size of Hblk
-        mo = np.sqrt(var_fac)  # skip sessions with mo > maxRMS TODO: varfac = mo^2 in VieVS
+        mo = np.sqrt(var_fac)  # skip sessions with mo > maxRMS
         if mo > float(PathGS['maxRMS']):
             sess_removed.append(snx)  # save removed sessions
             continue  # skip session with high RMS
@@ -147,8 +146,8 @@ if not len(snxfiles) == 0:
             sess_sta_lastObsMJD.append(datetime2mjd(yydoysssss2datetime(SNX.solEP[1][i])))
         glob_sess[sess_name]['first_scan'], glob_sess[sess_name]['last_scan'] = min(sess_sta_firstObsMJD), max(sess_sta_lastObsMJD)  # first/ last scan per session
 
-        #### get station coordinates and velocities from selected reference frame
-        sess_sta = readTRF(SNX.fileComment['TRF'], sess_sta_name, sess_sta_cdp, sess_sta_firstObsMJD)  # TODO: requirement = consistent datum realization! (VGL Angermann et al)
+        #### get station coordinates and velocities from selected reference frame  # TODO: requirement = consistent datum realization! (VGL Angermann et al)
+        sess_sta = readTRF(SNX.fileComment['TRF'], sess_sta_name, sess_sta_cdp, sess_sta_firstObsMJD)
 
         #### get APL reference pressure and regression coefficient for stations included in session
         use_APL_vievs1 = 0  # TODO - which file should be used when?
@@ -201,11 +200,9 @@ if not len(snxfiles) == 0:
         glob_param[sess_name] = sess_param  # dictionary with parameter information of all sessions [mjd ...]
 
         ## extract normal equation vector b, normal equation matrix N and a priori values x0 of all sessions in the global solution
-        glob_b[sess_name], glob_N[sess_name], glob_x0[sess_name], glob_x[sess_name], glob_dx[sess_name], multiIndex = extractSOL(SNX, sta_discont, glob_sess[sess_name]['first_scan'])
+        glob_b[sess_name], glob_N[sess_name], glob_x0[sess_name], glob_x[sess_name], glob_dx[sess_name] = extractSOL(SNX, sta_discont, glob_sess[sess_name]['first_scan'])
 
-        ## form design matrix H and weight matrix Ph of pseudo-observations/ constraints per session - TODO sorting/indices??
-        glob_H[sess_name], glob_Ph[sess_name] = formHPh(ParamGS, sess_param, multiIndex)  # TODO: constraints?
-        del sess_param, multiIndex
+        del sess_param
 
 else:  # error message if there are no SINEX files selected
     print(error[0] + 'There are no files in the ' + PathGS['in'] + ' directory!' + error[1])
@@ -287,10 +284,10 @@ index_est, index_red = [], []  # indices of all estimated/ reduced parameters
 nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_reduced, sta_stseason, Acs_spec, sta_aplrg, sta_ao, sou_gs, sou_reduced, param_mjd, nest, nred, index_est, index_red)  # TODO: in function
 
 ########################################### adapting a priori values ##################################################
-# glob_b = adaptAPR(glob_x0, glob_N, glob_b)  # TODO: define master session + what happens to different EOP, time dependent a priori values
+glob_b = adaptAPR(index_est, glob_x0, glob_N, glob_b)
 
 ################################ applying parameter constraints (absolute + relative) #################################
-# glob_N = applyCONS(glob_N)  # TODO: implement
+glob_N, glob_b = applyCONS(glob_N, glob_b, glob_dx, ParamGS)  # TODO: implement
 
 ################################# reduction and stacking of normal equation systems ###################################
 red_N, red_b, red_lTPl = reduceNEQs(glob_N, glob_b, glob_sess, index_est, index_red, PathGS)

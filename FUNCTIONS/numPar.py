@@ -127,8 +127,10 @@ def numPar(ParamGS, sta_all, sta_reduced_gs, sta_stseason_gs, Acs_spec, sta_aplr
                     x = 0
                 elif ParamGS[line] == 1:
                     nest['EOP'] = nest['EOP'] + len(param_mjd[line])  # number of estimated EOP
+                    for mjd in param_mjd[line]:
+                        index_est = [*index_est, (line, '0000', mjd)]
                 elif ParamGS[line] == 2:
-                    nred['EOP'] = nred['EOP'] + len(param_mjd[line])  # number of reduced EOP - TODO: mjds?
+                    nred['EOP'] = nred['EOP'] + len(param_mjd[line])  # number of reduced EOP
                     for mjd in param_mjd[line]:
                         index_red = [*index_red, (line, '0000', mjd)]
             elif line in {'TGETOT', 'TGNTOT'}:

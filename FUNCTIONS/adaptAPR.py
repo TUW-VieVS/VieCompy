@@ -2,10 +2,11 @@ import numpy as np
 import pandas as pd
 
 
-def adaptAPR(glob_x0, glob_N, glob_b):
+def adaptAPR(index_est, glob_x0, glob_N, glob_b):
     """ This function is used to check if the a priori systems of used NEQs are consistent, else the a priori values
     (=slaves) are adapted to the a priori system of the first session (=master).
-    Input: - glob_x0 dicitonary with a priori values per session (multiindex datdaframe)
+    Input: - index_est indices of to-be estimated parameter
+           - glob_x0 dicitonary with a priori values per session (multiindex datdaframe)
            - glob_N, glob_b dicitonary with right-hand side vector b/ normal equation matrix N per session (multiindex datdaframe)
     Output: - glob_b_adaptedAPR dicitonary with - if necessary - adapted right-hand side vector per session
     External calls:
@@ -17,41 +18,56 @@ def adaptAPR(glob_x0, glob_N, glob_b):
     error = ['\33[91m', '\33[0m']
 
     try:
-        glob_b_adaptedAPR = glob_b
-        adapted_apriori_values = []
-        for idx_sess, sess in enumerate(glob_x0):
-            N_old, b_old = glob_N[sess], glob_b[sess]
+        print('\nB ... Adapting a priori values')
 
-            # check if a priori values differ between sessions/ SINEX files
-            if idx_sess == 0:
-                print('\nB ... Adapting a priori values')
-                master_sess = sess
-                master = glob_x0[sess]  # define session #1 as master session - others are slaves and are compared to master
+        # check if parameters need to be adapted
+        param = list(set([tmp[0] for tmp in index_est]))  # get to-be estimated parameter
+        adapt_param = []  # list of a priori parameter to-be adapted
+        for p in param:
+            if p.startswith('STA') or p.startswith('RS_'):
                 continue
+            else:
+                adapt_param.append(p)
 
-            slave = glob_x0[sess]
-            c_all = slave.subtract(master, fill_value=0)  # includes all parameter of master + slave session
-            # TODO NAN - set zero? what happens to EOP???
-            c_parameter_only_in_master = c_all
-            for line in c_parameter_only_in_master.index:
-                if line in slave.index:
-                    c_parameter_only_in_master = c_parameter_only_in_master.drop(index=line)  # get parameter which are only included in master session - drop parameter of slave session
-            c = c_all[~c_all.index.isin(c_parameter_only_in_master.index)]  # invert the process and only keep differences of parameter in slave session
+        if len(adapt_param) != 0:
+            adapted_apriori_values = []
+            for idx_sess, sess in enumerate(glob_x0):
+                N_old, b_old = glob_N[sess], glob_b[sess]
 
-            # linear parameter transformation (C is an identity matrix, N remains unchanged)
-            if np.count_nonzero(c) > 0:
-                C = pd.DataFrame(np.eye(len(slave)), index=slave.index, columns=slave.index)  # identity matrix  # align (b_old-N_old*c) and C
-                Ct = C.transpose()
-                b_adapted = Ct.dot(b_old.subtract(N_old.dot(c)))
-                glob_b_adaptedAPR[sess] = b_adapted
-                adapted_apriori_values.append(sess)
+                # check if a priori values differ between sessions/ SINEX files
+                if idx_sess == 0:
+                    master_sess = sess
+                    master = glob_x0[sess]  # define session #1 as master session - others are slaves and are compared to master
+                    continue
 
-        if len(adapted_apriori_values) > 0:
-            print('The a priori values of the following sessions have been adapted to the a priori system of session ' + master_sess + ': ', end=' ')
-            print(*adapted_apriori_values, sep=', ')
+                slave = glob_x0[sess]
+                c_all = slave.subtract(master, fill_value=0)  # includes all parameter of master + slave session
 
-        print('- done!')
-        return glob_b_adaptedAPR
+                # TODO: EOP of sessions do not "overlap" meaning there are no parameter values at the same time!
+                print('Error - not implemented')
+                exit()
+
+                c_parameter_only_in_master = c_all
+                for line in c_parameter_only_in_master.index:
+                    if line in slave.index:
+                        c_parameter_only_in_master = c_parameter_only_in_master.drop(index=line)  # get parameter which are only included in master session - drop parameter of slave session
+                c = c_all[~c_all.index.isin(c_parameter_only_in_master.index)]  # invert the process and only keep differences of parameter in slave session
+
+                # linear parameter transformation (C is an identity matrix, N remains unchanged)
+                if np.count_nonzero(c) > 0:
+                    C = pd.DataFrame(np.eye(len(slave)), index=slave.index, columns=slave.index)  # identity matrix  # align (b_old-N_old*c) and C
+                    Ct = C.transpose()
+                    b_adapted = Ct.dot(b_old.subtract(N_old.dot(c)))
+                    glob_b[sess] = b_adapted
+                    adapted_apriori_values.append(sess)
+
+            if len(adapted_apriori_values) > 0:
+                print('The a priori values of the following sessions have been adapted to the a priori system of session ' + master_sess + ': ', end=' ')
+                print(*adapted_apriori_values, sep=', ')
+            print('- done!')
+        else:
+            print('A priori values do not need to be adapted!')
+        return glob_b
     except Exception:
         print(error[0] + 'adaptAPR.py: an error occured!' + error[1])
         exit()
