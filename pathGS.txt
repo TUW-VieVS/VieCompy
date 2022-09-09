@@ -1,4 +1,4 @@
-in=DATA/SNX/2017
+in=DATA/SNX/2017_wtropo
 out=glob_stacoord
 sta_ao=test_ao.txt
 sta_stseason=test_stseason.txt

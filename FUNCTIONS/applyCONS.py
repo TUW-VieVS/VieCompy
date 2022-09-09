@@ -1,5 +1,6 @@
 import pandas as pd
 import numpy as np
+from scipy.linalg import block_diag
 
 
 def applyCONS(glob_N, glob_b, glob_dx, ParamGS):
@@ -22,35 +23,39 @@ def applyCONS(glob_N, glob_b, glob_dx, ParamGS):
 
         # check which parameters are included in N/b matrices (e.g., usually clock parameters are excluded/ reduced in SINEX file)
         parameter_in_SNX = list(set([line[0] for line in N.index]))
+        sorting_order_pseudo = []  # save sorting order of matrices of pseudo observations to generate a multiIndex dataframe at the end
 
-        # define empty (zero matrix) for H and Ph matrix
-        H = pd.DataFrame(np.zeros([len(N.index), len(N.index)]), index=N.index, columns=N.index)
-        Ph = pd.DataFrame(np.zeros([len(N.index), len(N.index)]), index=N.index, columns=N.index)
-        h = pd.Series(np.zeros(len(N.index)), index=N.index)  # TODO: adjust for colocated stations see, e.g., hpoc_comzwd.m
-
-        # fill H and Ph matrix
+        # generate H and Ph matrix
         ## CLOCK: (1) PWCK, (2) RQCK - are usually already reduced in VieVS
         if 'PWCK' in parameter_in_SNX or 'RQCK' in parameter_in_SNX:
-            print(error[0] + 'formHPh.py: Clock parameters are usually excluded/ reduced from SINEX file. The option to include them in the adjustment has not been implemented yet!' + error[1])
+            print(error[0] + 'applyCONS.py: Clock parameters are usually excluded/ reduced from SINEX file. The option to include them in the adjustment has not been implemented yet!' + error[1])
             exit()
 
-        ## TROPOSHERIC: (3) TROTOT, (4) TGNTOT, (5) TGETOT - TODO - see formHPh
+        ## TROPOSHERIC: (3) TROTOT, (4) TGNTOT, (5) TGETOT
         for line in ['TROTOT', 'TGNTOT', 'TGETOT']:
             if line in parameter_in_SNX:
-                num_param = [tmp[0].startswith(line) for tmp in N.index].count(True)
                 find_cons_rel = 'cons_' + line + '_rel_cm'  # relative constraint [cm]
-                if find_cons_rel in ParamGS.keys():
+                if find_cons_rel in ParamGS.keys():  # check if there is a relative constraint defined/ if parameter should be constrained
                     if idx_sess == 0:
                         print(line + ' - applying rel. constraints of ' + str(ParamGS[find_cons_rel]) + ' cm')
                     cons = ParamGS[find_cons_rel] / 100  # cm -> m
-                    idx_param = N.index[[tmp[0].startswith(line) for tmp in N.index]]
-                    for i, epoch in enumerate(idx_param):
-                        H.at[idx_param[i], idx_param[i]] = 1
-                        H.at[idx_param[i], idx_param[i+1]] = -1
-                        Ph.at[idx_param[i], idx_param[i]] = 1 / pow(cons, 2)
-                        if i == len(idx_param)-2:  # TODO: what about last one?
-                            break
+                    flag_param = [tmp[0].startswith(line) for tmp in N.index]  # find parameter in N-matrix
+                    idx_param = N.index[flag_param]  # index of parameter
+                    sorting_order_pseudo.append(idx_param)
+                    stat = list(set([tmp[1] for tmp in idx_param]))  # get list of stations
 
+                    for i_stat in stat:  # define station-wise H-matrizes
+                        flag_stat = [tmp[1].startswith(i_stat) for tmp in idx_param]
+                        num_param_per_stat = flag_stat.count(True)  # number of parameter per station
+                        mat = np.diag(np.diag(np.ones([num_param_per_stat + 1, num_param_per_stat + 1]))) - np.diag(np.diag(np.ones([num_param_per_stat, num_param_per_stat])), 1)
+                        H_tropo = block_diag(H_tropo, mat[0:num_param_per_stat, :]) if 'H_tropo' in locals() else mat[0:num_param_per_stat, :]
+                        Ph_tropo = block_diag(Ph_tropo, np.diag(np.ones(num_param_per_stat - 1) * (1 / pow(cons, 2)))) if 'Ph_tropo' in locals() else np.diag(np.ones(num_param_per_stat - 1) * (1 / pow(cons, 2)))
+                        del flag_stat, num_param_per_stat, mat
+                else:  # TODO: wrong dimensions
+                    H_tropo = np.zeros([flag_param.count(True), flag_param.count(True) + 1])
+                    Ph_tropo = np.zeros([flag_param.count(True), flag_param.count(True)])
+                del cons, flag_param, idx_param, stat, H_tropo, Ph_tropo
+                ########################################################################################################
                 find_cons_abs = 'cons_' + line + '_abs_cm'  # absolute constraint [cm] - TODO how both?
                 if find_cons_abs in ParamGS.keys():
                     if idx_sess == 0:
@@ -58,6 +63,7 @@ def applyCONS(glob_N, glob_b, glob_dx, ParamGS):
                     cons = ParamGS[find_cons_abs] / 100  # cm -> m
                     print('Not implemented yet!')
                     exit()
+                ########################################################################################################
 
         ## EOP: (6) XPO, (7) YPO, (8) UT, (9) NUT_X, (10) NUT_Y
         for line in ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:
@@ -83,7 +89,7 @@ def applyCONS(glob_N, glob_b, glob_dx, ParamGS):
         ## SATELLITE: (16) SAT_pos1, (17) SAT_pos2, (18) SAT_pos3 - TODO
         ## OTHERS: (19) SCALE, (20) Baseline dependent clock offsets - TODO
         if 'BDCO' in parameter_in_SNX:
-            print(error[0] + 'formHPh.py: Baseline dependent clock offsets are usually excluded/ reduced from SINEX file. The option to include them in the adjustment has not been implemented yet!' + error[1])
+            print(error[0] + 'applyCONS.py: Baseline dependent clock offsets are usually excluded/ reduced from SINEX file. The option to include them in the adjustment has not been implemented yet!' + error[1])
             exit()
 
         # calculate complete normal equation system for constrained solution
@@ -121,10 +127,14 @@ def applyCONS(glob_N, glob_b, glob_dx, ParamGS):
         #     b2_array[idx_redsou_Nb] = b2_array[idx_redsou_Nb] + np.matmul(Pc, h)
         #     del H, Pc, Nc, h
 
+        # combine all individual H-/Ph-/h- matrices to one per session
 
+        # calculate constrained N-/ and b-matrix
+        glob_Nc = glob_N
+        glob_bc = glob_b
 
     print('- done!')
-    return glob_N, glob_b
+    return glob_Nc, glob_bc
     #except Exception:
     #    print(error[0] + 'applyCONS.py: an error occured!' + error[1])
     #    exit()

@@ -313,12 +313,12 @@ print(error[0] + '- not implemented yet!' + error[1])
 # print('- done!')
 
 ####################################### appying datum conditions ###################################################### - TODO
-print('\tF ... Appying NNT/ NNR conditions', end=' ')
+print('\tF ... Applying NNT/ NNR conditions', end=' ')
 print(error[0] + '- not implemented yet!' + error[1])
 # print('- done!')
 
 #######################################################################################################################
-#                                Reduction and Stacking - global N-matrix/ b-vector                                   #
+#                                               4. GLOBAL SOLUTION                                                    #
 #######################################################################################################################
 # global solution (final inversion) - estimates for global parameter
 # backward solution - estimates for session-wise reduced paramater
