@@ -3,8 +3,9 @@ import pandas as pd
 
 
 def adaptAPR(index_est, glob_x0, glob_N, glob_b):
-    """ This function is used to check if the a priori systems of used NEQs are consistent, else the a priori values
-    of the remaining sessions (=slaves) are adapted to the a priori system of the first/selected session (=master).
+    """ This function is used to check if the a priori systems of used NEQs are consistent (in values and
+    parameterization), else the a priori values of the slave-sessions are adapted to the a priori system of the
+    master session.
     Input: - index_est indices of to-be estimated parameter
            - glob_x0 dicitonary with a priori values per session (multiindex datdaframe)
            - glob_N, glob_b dicitonary with right-hand side vector b/ normal equation matrix N per session (multiindex datdaframe)
@@ -69,6 +70,8 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b):
         else:
             print('A priori values do not need to be adapted!')
             return glob_b
+
+        # TODO: check parameterization - adjust
     except Exception:
         print(error[0] + 'adaptAPR.py: an error occured!' + error[1])
         exit()

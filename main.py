@@ -283,14 +283,14 @@ nest, nred = dict(), dict()  # dictionaries with number of estimates/ reduced pa
 index_est, index_red = [], []  # indices of all estimated/ reduced parameters
 nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_reduced, sta_stseason, Acs_spec, sta_aplrg, sta_ao, sou_gs, sou_reduced, param_mjd, nest, nred, index_est, index_red)  # TODO: in function
 
-########################################### adapting a priori values ##################################################
-glob_b = adaptAPR(index_est, glob_x0, glob_N, glob_b)
+################################## adapting a priori values/ parametertization #########################################
+glob_b = adaptAPR(index_est, glob_x0, glob_N, glob_b)  # TODO: implement adaption of values and parameterization
 
 ################################ applying parameter constraints (absolute + relative) #################################
-glob_N, glob_b = applyCONS(glob_N, glob_b, glob_dx, ParamGS)  # TODO: implement
+glob_Nc, glob_bc = applyCONS(glob_N, glob_b, glob_dx, ParamGS)  # TODO: implement, what about h?
 
 ################################# reduction and stacking of normal equation systems ###################################
-red_N, red_b, red_lTPl = reduceNEQs(glob_N, glob_b, glob_sess, index_est, index_red, PathGS)
+red_N, red_b, red_lTPl = reduceNEQs(glob_Nc, glob_bc, glob_sess, index_est, index_red, PathGS)
 
 for idx_sess, sess in enumerate(red_N):
 
@@ -299,7 +299,7 @@ for idx_sess, sess in enumerate(red_N):
         N_stack, b_stack = red_N[sess], red_b[sess]
         lTPl_stack = red_lTPl[sess]
     else:
-        N_stack, b_stack = N_stack + red_N[sess], b_stack + red_b[sess]
+        N_stack, b_stack = N_stack.add(red_N[sess]), b_stack.add(red_b[sess])
         lTPl_stack = lTPl_stack + red_lTPl[sess]
 
     if idx_sess == len(red_N)-1:
@@ -331,7 +331,7 @@ print('----------------------------------------------')
 ####################### global solution (final inversion) - estimates for global parameter ############################ - TODO
 print('\nA ... Global solution - final inversion')
 N_G, b_G = N_stack, b_stack
-invN_G = np.linalg.inv(N_stack)
+invN_G = pd.DataFrame(np.linalg.inv(N_G.values), N_G.columns, N_G.index)
 dx_G = invN_G.dot(b_G)
 print(dx_G)
 

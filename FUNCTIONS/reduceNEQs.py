@@ -21,14 +21,14 @@ def reduceNEQs(glob_N, glob_b, glob_sess, index_est, index_red, PathGS):
     error = ['\33[91m', '\33[0m']
 
     try:
-        # generate templates for N11, N12, N22, b1, b2 matrices (used to add zero lines for missing parameters)
+        # generate templates - used to add zero lines for missing parameters
         multiIndex_est = pd.MultiIndex.from_tuples(index_est, names=["type", "code", "refepoch"])
         multiIndex_red = pd.MultiIndex.from_tuples(index_red, names=["type", "code", "refepoch"])
         N11_template = pd.DataFrame(np.zeros([len(index_est), len(index_est)]), index=multiIndex_est, columns=multiIndex_est)
-        N12_template = pd.DataFrame(np.zeros([len(index_est), len(index_red)]), index=multiIndex_est, columns=multiIndex_red)
-        N22_template = pd.DataFrame(np.zeros([len(index_red), len(index_red)]), index=multiIndex_red, columns=multiIndex_red)
+        # N12_template = pd.DataFrame(np.zeros([len(index_est), len(index_red)]), index=multiIndex_est, columns=multiIndex_red)
+        # N22_template = pd.DataFrame(np.zeros([len(index_red), len(index_red)]), index=multiIndex_red, columns=multiIndex_red)
         b1_template = pd.Series(np.zeros(len(index_est)), index=multiIndex_est)
-        b2_template = pd.Series(np.zeros(len(index_red)), index=multiIndex_red)
+        # b2_template = pd.Series(np.zeros(len(index_red)), index=multiIndex_red)
 
         red_N, red_b, red_lTPl = dict(), dict(), dict()
 
@@ -38,31 +38,34 @@ def reduceNEQs(glob_N, glob_b, glob_sess, index_est, index_red, PathGS):
                 print('\nD ... Reduction and stacking of normal equation systems', end=' ')
 
             # splitting matrices for reduction
+            N = N.add(N11_template, fill_value=0)  # adding lines with zeros for missing global parameters to N-/b-matrix
+            b = b.add(b1_template, fill_value=0)
+
             N11, N12, N22 = N.filter(index_est, axis=0), N.filter(index_est, axis=0), N.filter(index_red, axis=0)
             N11, N12, N22 = N11.filter(index_est, axis=1), N12.filter(index_red, axis=1), N22.filter(index_red, axis=1)
             b1, b2 = b.filter(index_est, axis=0), b.filter(index_red, axis=0)
 
             # adding lines with zeros for missing parameters = adding templates to extracted matrices
-            N11, N12, N22 = N11.add(N11_template, fill_value=0), N12.add(N12_template, fill_value=0), N22.add(N22_template, fill_value=0)
-            b1, b2 = b1.add(b1_template, fill_value=0), b2.add(b2_template, fill_value=0)
+            # N11, N12, N22 = N11.add(N11_template, fill_value=0), N12.add(N12_template, fill_value=0), N22.add(N22_template, fill_value=0)
+            # b1, b2 = b1.add(b1_template, fill_value=0), b2.add(b2_template, fill_value=0)
 
             ### station coordinates
-            idx_redsta = []
-            for i, line in enumerate(N22):
-                if line[0].startswith('STA'):
-                    idx_redsta.append(i)
+            # idx_redsta = []
+            # for i, line in enumerate(N22):
+            #     if line[0].startswith('STA'):
+            #         idx_redsta.append(i)
 
-            if len(idx_redsta) != 0:
-                H = np.zeros([len(idx_redsta), len(N22)])
-                H[np.arange(len(H)), np.array(idx_redsta)] = 1  # design matrix of pseudo-observations
-                sta_std_constraint = 2  # 2cm
-                Pc = np.diag(np.ones(len(idx_redsta)) * 1 / pow(sta_std_constraint, 2))  # form weight matrix of pseudo-observations using standard deviation/ variance of constraint
-                Nc = np.matmul(np.matmul(H.transpose(), Pc), H)
-                h = np.ones([len(idx_redsta), 1]) * 0  # reduced pseudo-observation vector (0 mas - ideal value)
+            #if len(idx_redsta) != 0:
+            #    H = np.zeros([len(idx_redsta), len(N22)])
+            #    H[np.arange(len(H)), np.array(idx_redsta)] = 1  # design matrix of pseudo-observations
+            #    sta_std_constraint = 2  # 2cm
+            #    Pc = np.diag(np.ones(len(idx_redsta)) * 1 / pow(sta_std_constraint, 2))  # form weight matrix of pseudo-observations using standard deviation/ variance of constraint
+            #    Nc = np.matmul(np.matmul(H.transpose(), Pc), H)
+            #    h = np.ones([len(idx_redsta), 1]) * 0  # reduced pseudo-observation vector (0 mas - ideal value)
 
-                N22 = N22.add(Nc)
-                b2[idx_redsta] = b2[idx_redsta]  #.add(np.matmul(Pc, h))
-                del H, Pc, Nc, h
+            #    N22 = N22.add(Nc)
+            #    b2[idx_redsta] = b2[idx_redsta]  #.add(np.matmul(Pc, h))
+            #    del H, Pc, Nc, h
 
             ### source coordinates
             #if len(idx_redsou_Nb) != 0:
@@ -78,20 +81,17 @@ def reduceNEQs(glob_N, glob_b, glob_sess, index_est, index_red, PathGS):
             #    b2_array[idx_redsou_Nb] = b2_array[idx_redsou_Nb] + np.matmul(Pc, h)
             #    del H, Pc, Nc, h
 
-
-
-
             # reduction of N-matrix/ b-vector
             if np.linalg.det(N22) == 0.0:
                 print(error[0] + 'reducedNEQs.py: N22 is singular for session ' + sess + ' and can not be inverted!' + error[1])
                 exit()
-            N22_inv = np.linalg.inv(N22)
+            N22_inv = pd.DataFrame(np.linalg.pinv(N22.values), N22.columns, N22.index)
             N21 = N12.transpose()
-
+# TODO pinv/ inv???
             red_N[sess] = N11.subtract(N12.dot(N22_inv).dot(N21))
             red_b[sess] = b1.subtract(N12.dot(N22_inv).dot(b2))
             red_lTPl[sess] = glob_sess[sess]['lTPlred'] - b2.dot(N22_inv).dot(b2)
-
+            del N11, N12, N21, N22, N22_inv
         print('- done!')
         return red_N, red_b, red_lTPl
     except NotImplementedError:
