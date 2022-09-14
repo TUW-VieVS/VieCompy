@@ -1,22 +1,14 @@
-def numPar(ParamGS, sta_all, sta_reduced_gs, sta_stseason_gs, Acs_spec, sta_aplrg_gs, sta_ao_gs, sou_gs,
-           sou_reduced_gs, param_mjd, nest, nred, index_est, index_red):
+def numPar(ParamGS, sta_all, sta_info, Acs_spec, sou_gs, sou_info, param_mjd):
     """ This function determines the number of estimated and reduced parameters, writes them to console and checks
     which parameters need to be in new N-matrix (global parameters, e.g. love, shida numbers, ...)(=N11) and which need
     to be reduced (=N22).
     Input: - ParamGS ... dictionary with parameter of global solution
-           - sta_all ... list of all stations and breaks
-           - sta_reduced_gs ... list of reduced stations
-           - sta_stseason_gs ... list of stations where seasonal position variation should be estimated
+           - sta_all ... list of all stations
+           - sta_info ... dictionary with lists of station information
            - Acs_spec ... dictionary of amplitudes (REN, sine and cosine)
-           - sta_aplrg_gs ... list of stations where APLRG should be estimated
-           - sta_ao_gs ... list of stations where axis offset should be estimated
            - sou_gs ... list of all sources in global adjustment
-           - sou_reduced_gs ... list of all reduced sources
+           - sou_info ... dictionary with lists of source information
            - param_mjd ... dicitonary with time steps per parameter (EOP, gradient, ZWD, ..)
-           - nest (EMPTY) ... dictionaries with number of estimates per parameter
-           - nred (EMPTY) ... dictionaries with number of reduded parameters
-           - index_est (EMPTY) ... indices of parameters which are also estimated (seasonal variations, APLRG, ...) and need to be added to N (N11)
-           - index_red (EMPTY) ... indices of parameters which are reduced and need to be moved to redcued N-matrix (N22)
     Output: - nest ... dictionaries with number of estimates per parameter
             - nred ... dictionaries with number of reduded parameters
             - index_est ... indices of parameters which are estimated (N11)
@@ -30,6 +22,9 @@ def numPar(ParamGS, sta_all, sta_reduced_gs, sta_stseason_gs, Acs_spec, sta_aplr
     error = ['\33[91m', '\33[0m']
 
     try:
+        nest, nred = dict(), dict()  # dictionaries with number of estimates/ reduced parameter per parameter
+        index_est, index_red = [], []  # indices of all estimated/ reduced parameters
+
         ## Station
         ### coordinates
         nest['STA'], nred['STA'] = 0, 0
@@ -39,11 +34,11 @@ def numPar(ParamGS, sta_all, sta_reduced_gs, sta_stseason_gs, Acs_spec, sta_aplr
                 for i, intv in enumerate(line[-1]):
                     if intv != 0:
                         refepoch = str(line[8][i]) + '_' + str(line[8][i + 1])
-                        if line[0] not in sta_reduced_gs:
+                        if line[0] not in sta_info['reduced']:
                             nest['STA'] = nest['STA'] + 3
                             index_est = [*index_est, ('STAX', line[1], refepoch), ('STAY', line[1], refepoch),
                                          ('STAZ', line[1], refepoch)]
-                        elif line[0] in sta_reduced_gs:  # station is reduced
+                        elif line[0] in sta_info['reduced']:  # station is reduced
                             nred['STA'] = nred['STA'] + 3  # TODO: what if station reduced + intervals?
                             index_red = [*index_red, ('STAX', line[1], refepoch), ('STAY', line[1], refepoch),
                                          ('STAZ', line[1], refepoch)]
@@ -55,13 +50,12 @@ def numPar(ParamGS, sta_all, sta_reduced_gs, sta_stseason_gs, Acs_spec, sta_aplr
                     for i, intv in enumerate(line[-1]):
                         if intv != 0:
                             refepoch = str(line[8][i]) + '_' + str(line[8][i + 1])
-                            if line[0] not in sta_reduced_gs:
+                            if line[0] not in sta_info['reduced']:
                                 nest['STA_V'] = nest['STA_V'] + 3
                                 index_est = [*index_est, ('VX', line[1], refepoch), ('VY', line[1], refepoch),
                                              ('VZ', line[1], refepoch)]
-                            elif line[0] in sta_reduced_gs:  # station is reduced = velocity is fixed to a priori value
-                                nred['STA_V'] = nred[
-                                                    'STA_V'] + 3  # TODO: what if station reduced + intervals? = velocity is fixed to a priori value
+                            elif line[0] in sta_info['reduced']:  # station is reduced = velocity is fixed to a priori value
+                                nred['STA_V'] = nred['STA_V'] + 3  # TODO: what if station reduced + intervals? = velocity is fixed to a priori value
                                 index_red = [*index_red, ('VX', line[1], refepoch), ('VY', line[1], refepoch),
                                              ('VZ', line[1], refepoch)]
                         else:
@@ -69,34 +63,30 @@ def numPar(ParamGS, sta_all, sta_reduced_gs, sta_stseason_gs, Acs_spec, sta_aplr
 
         ### seasonal variations of station positions
         nest['Ar'], nest['Ae'], nest['An'] = 0, 0, 0
-        for line in sta_stseason_gs:
+        for line in sta_info['stseason']:
             if ParamGS['ACR'] == 1:
-                nest['Ar'] = Acs_spec['Ar'].count(
-                    1) * 2  # amplitudes (semi-annual, annual) - TODO: where N/b info? MATLAB = x_
-                index_est = [*index_est, ('ACR_ssa', line), ('ASR_ssa', line), ('ACR_a', line),
-                             ('ACR_a', line)]  # TODO: what about refep?
+                nest['Ar'] = Acs_spec['Ar'].count(1) * 2  # amplitudes (semi-annual, annual) - TODO: where N/b info? MATLAB = x_
+                index_est = [*index_est, ('ACR_ssa', line), ('ASR_ssa', line), ('ACR_a', line), ('ACR_a', line)]  # TODO: what about refep?
             if ParamGS['ACE'] == 1:
                 nest['Ae'] = Acs_spec['Ae'].count(1) * 2
-                index_est = [*index_est, ('ACR_ssa', line), ('ASR_ssa', line), ('ACR_a', line),
-                             ('ACR_a', line)]  # TODO: what about refep?
+                index_est = [*index_est, ('ACR_ssa', line), ('ASR_ssa', line), ('ACR_a', line), ('ACR_a', line)]  # TODO: what about refep?
             if ParamGS['ACN'] == 1:
                 nest['An'] = Acs_spec['An'].count(1) * 2
-                index_est = [*index_est, ('ACR_ssa', line), ('ASR_ssa', line), ('ACR_a', line),
-                             ('ACR_a', line)]  # TODO: what about refep?
-        nest['seasA'] = (nest['Ar'] + nest['Ae'] + nest['An']) * len(sta_stseason_gs)
+                index_est = [*index_est, ('ACR_ssa', line), ('ASR_ssa', line), ('ACR_a', line), ('ACR_a', line)]  # TODO: what about refep?
+        nest['seasA'] = (nest['Ar'] + nest['Ae'] + nest['An']) * len(sta_info['stseason'])
 
         ### atmosphere pressure loading regression coefficient
         nest['APLRG'] = 0
         if ParamGS['APLRG'] == 1:
-            nest['APLRG'] = len(sta_aplrg_gs)
-            for line in sta_aplrg_gs:
+            nest['APLRG'] = len(sta_info['aplrg'])
+            for line in sta_info['aplrg']:
                 index_est = [*index_est, ('APLRG', line)]  # TODO: what about refep?
 
         ### axis offsets
         nest['AO'] = 0
         if ParamGS['AO'] == 1:
-            nest['AO'] = len(sta_ao_gs)
-            for line in sta_ao_gs:
+            nest['AO'] = len(sta_info['ao'])
+            for line in sta_info['ao']:
                 index_est = [*index_est, ('AO', line)]  # TODO: what about refep?
 
         ## Source
@@ -104,19 +94,19 @@ def numPar(ParamGS, sta_all, sta_reduced_gs, sta_stseason_gs, Acs_spec, sta_aplr
         nest['RS'], nest['RS_V'], nred['RS'], nred['RS_V'] = 0, 0, 0, 0
         if ParamGS['RS_RA'] == 1:
             for line in sou_gs:
-                if line not in sou_reduced_gs:
+                if line not in sou_info['reduced']:
                     nest['RS'] = nest['RS'] + 2
                     index_est = [*index_est, ('RS_RA', line), ('RS_DE', line)]
-                elif line in sou_reduced_gs:  # station is reduced
+                elif line in sou_info['reduced']:  # station is reduced
                     nred['RS'] = nred['RS'] + 2
                     index_red = [*index_red, ('RS_RA', line), ('RS_DE', line)]
             ## velocities
             if ParamGS['RS_VRA'] == 1:  # TODO: same as for reduced stations velocities?
                 nest['RS_V'], nred['RS_V'] = nest['RS'], nred['RS']
                 for line in sou_gs:
-                    if line not in sta_reduced_gs:
+                    if line not in sou_info['reduced']:
                         index_est = [*index_est, ('RS_VRA', line), ('RS_VDE', line)]
-                    elif line in sta_reduced_gs:  # source is reduced = velocity is fixed to a priori value
+                    elif line in sou_info['reduced']:  # source is reduced = velocity is fixed to a priori value
                         index_red = [*index_red, ('RS_VRA', line), ('RS_VDE', line)]
 
         ## EOP, ZWD, tropo gradients - time steps

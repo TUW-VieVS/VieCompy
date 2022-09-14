@@ -1,6 +1,7 @@
 # initialization file for package FUNCTIONS
 from adaptAPR import adaptAPR
 from applyCONS import applyCONS
+from applyNNR_NNT import applyNNR_NNT
 from checkInput import checkInput
 from datetime2mjd import datetime2mjd
 from ell2xyz import ell2xyz

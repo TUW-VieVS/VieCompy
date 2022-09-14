@@ -38,8 +38,8 @@ def plotnetwork(sta_gs, out_path, out_name):
         gl = ax.gridlines(color='black', draw_labels=True, linewidth=0.1)
         gl.ylocator = mticker.FixedLocator([60, 30, 0, -30, -60])
         ax.set_global()
-
-        plt.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), out_name))
+        fig.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), out_name))
+        plt.close()
     except Exception:
         print(error[0] + 'plotnetwork.py: an error occured!' + error[1])
         exit()

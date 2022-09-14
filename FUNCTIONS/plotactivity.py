@@ -4,8 +4,7 @@ import os
 
 def plotactivity(active, sess, name, out_path, out_name):
     """ This function plots the activity of the antennas or sources in the global solution.
-    Input: - active ... list with a list per station/source (0 = not participating in session,
-                        1 = participating [[0, 1], [1, 1], ...])
+    Input: - active ... list with a list per station/source (0 = not participating in session, 1 = participating [[0, 1], [1, 1], ...])
            - sess ... name of sessions (string)
            - name ... name of all stations/ sources (list of strings)
            - out_path ... path to output folder (string)
@@ -21,7 +20,7 @@ def plotactivity(active, sess, name, out_path, out_name):
 
     try:
         fs = 10
-        fig = plt.subplots(figsize=(14, 6))
+        plt.subplots(figsize=(14, 6))
         plt.title('Global solution - source/ station activity')
         plt.grid()
         for x, x_line in enumerate(active):
@@ -29,15 +28,15 @@ def plotactivity(active, sess, name, out_path, out_name):
                 if y_line == 1:
                     plt.scatter(x + 1, y + 1, s=40, marker='o', edgecolor='k', facecolor='k', zorder=3)
 
-        # plt.ylabel('sessions')
         plt.yticks(list(range(1, len(sess) + 1, 1)), sess, fontsize=fs)
         plt.ylim([0, len(sess) + 1])
-        # plt.xlabel('stations')
         plt.xticks(list(range(1, len(name) + 1, 1)), name, rotation=90, fontsize=fs)
         plt.xlim([0, len(name) + 1])
         plt.subplots_adjust(bottom=0.15, top=0.95, right=0.95, left=0.13)
-
-        plt.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), out_name))
+        fig = plt.gcf()
+        fig.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), out_name))
+        plt.close()
     except Exception:
         print(error[0] + 'plotactivity.py: an error occured!' + error[1])
         exit()
+

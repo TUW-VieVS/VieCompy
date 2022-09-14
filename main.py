@@ -54,7 +54,7 @@ file.close()
 ############################################### read input files ######################################################
 print('\nB ... Read input files')
 ## Stations
-sta_discont, sta_datum, sta_reduced, sta_velconst, sta_velties, sta_ao, sta_stseason, sta_aplrg, vie_aplrc, gpt3 = readStationFiles(ParamGS, PathGS)
+sta_info, vie_aplrc, gpt3 = readStationFiles(ParamGS, PathGS)
 
 ### seasonal variations in station position
 freq_cpsd = np.array([0.005461, 0.002730375267416])  # semi-annual (ssa), annual (365.25 solar days)
@@ -64,10 +64,10 @@ P_stseaspos = Psd / sol2sid  # periods solar day
 Acs_spec = {'Ar': [1, 1], 'Ae': [1, 1], 'An': [1, 1]}  # cosine and sine amplitudes are always estimated together for all stations!
 
 ## Sources
-### get datum, fixed and reduced sources
-sou_datum, sou_fixed, sou_reduced = [], [], []
+sou_info = dict()
+sou_info['datum'], sou_info['reduced'], sou_info['fixed'],  = [], [], []
 if ParamGS['RS_RA'] == 1:
-    sou_datum, sou_fixed, sou_reduced = readSourceFiles(PathGS)
+    sou_info = readSourceFiles(PathGS)
 
 ## ERP tidal variations - TODO
 ### initialize special tide parameters for tidal ERP terms from 'tidalERPvar_list.txt'
@@ -115,9 +115,6 @@ if not len(snxfiles) == 0:
 
         SNX = readSNX(PathGS['in'], snx)  # read SINEX file
         sess_name = snx.split("_")[0]
-
-        if idx_sess == 0:
-            print('Selected reference frames: ' + SNX.fileComment['TRF'] + ' / ' + SNX.fileComment['CRF'] + '\n')
         print(' - ' + snx + ' ... ' + str(idx_sess + 1) + ' out of ' + str(len(snxfiles)))
 
         ## get solution statistics and skip sessions with big a posteriori sigma
@@ -128,6 +125,7 @@ if not len(snxfiles) == 0:
             continue  # skip session with high RMS
 
         glob_sess[sess_name] = dict()
+        glob_sess[sess_name]['trf'], glob_sess[sess_name]['crf'] = SNX.fileComment['TRF'], SNX.fileComment['CRF']
         glob_sess[sess_name]['num_obs'], glob_sess[sess_name]['num_unk'] = float(SNX.solSTAT[0]), float(SNX.solSTAT[1])
         glob_sess[sess_name]['vTPv'], glob_sess[sess_name]['lTPlred'] = float(SNX.solSTAT[2]), float(SNX.solSTAT[4])
         glob_sess[sess_name]['variance_factor'] = var_fac
@@ -140,7 +138,7 @@ if not len(snxfiles) == 0:
         sess_sta_name, sess_sta_firstObs, sess_sta_firstObsMJD, sess_sta_lastObsMJD = [], [], [], []
         sess_sta_cdp = SNX.siteID[0]  # CDP codes of stations of current session
         for i, line in enumerate(sess_sta_cdp):
-            sess_sta_name.append(sta_discont[line][0])  # list with station names
+            sess_sta_name.append(sta_info['discont'][line][0])  # list with station names
             sess_sta_firstObs.append(SNX.solEP[0][i])  # list with first observations 'yy:doy:sssss'
             sess_sta_firstObsMJD.append(datetime2mjd(yydoysssss2datetime(SNX.solEP[0][i])))
             sess_sta_lastObsMJD.append(datetime2mjd(yydoysssss2datetime(SNX.solEP[1][i])))
@@ -200,7 +198,7 @@ if not len(snxfiles) == 0:
         glob_param[sess_name] = sess_param  # dictionary with parameter information of all sessions [mjd ...]
 
         ## extract normal equation vector b, normal equation matrix N and a priori values x0 of all sessions in the global solution
-        glob_b[sess_name], glob_N[sess_name], glob_x0[sess_name], glob_x[sess_name], glob_dx[sess_name] = extractSOL(SNX, sta_discont, glob_sess[sess_name]['first_scan'])
+        glob_b[sess_name], glob_N[sess_name], glob_x0[sess_name], glob_x[sess_name], glob_dx[sess_name] = extractSOL(SNX, sta_info, glob_sess[sess_name]['first_scan'])
 
         del sess_param
 
@@ -223,25 +221,24 @@ del file, snx, SNX, var_fac, mo, sess_sta_name, sess_sta_firstObs, sess_sta_firs
 print('\nB ... Checking stations and sources')
 
 ## Sources: get list of sources participating in global adjustment
-sou_fixed, sou_reduced, sou_datum, sou_gs, sou_active_gs = makeSourceList(glob_sou, sou_fixed, sou_reduced, sou_datum)
+sou_info, sou_gs, sou_active_gs = makeSourceList(glob_sou, sou_info)
 
 ### PLOT: activity of sources
-plotactivity(sou_active_gs, list(glob_sou.keys()), sou_gs, PathGS['out'], 'source_activity.pdf')
+# plotactivity(sou_active_gs, list(glob_sou.keys()), sou_gs, PathGS['out'], 'source_activity.pdf')
 del sou_active_gs
 
-## Stations: get list of stations participating in global adjustment and check for seasonal - TODO: what if ao considered for reduced station?
-## variations, axis offsets, APL regression coefficient, ...
-sta_reduced, sta_datum, sta_stseason, sta_ao, sta_aplrg, sta_all, sta_gs, sta_active_gs = makeStationList(glob_sta, glob_sess, sta_discont, sta_reduced, sta_datum, sta_stseason, sta_ao, sta_aplrg)
+## Stations: get list of stations participating in global adjustment and check for estimation of seasonal variations, axis offsets, APL regression coefficient, ...
+sta_info, sta_all, sta_gs, sta_active_gs = makeStationList(glob_sta, glob_sess, sta_info)
 
 ### PLOT: activity of stations
 print('\nPlotting source and station activity and network of global solution ...')
 plotactivity(sta_active_gs, list(glob_sess.keys()), [item[0] for item in sta_gs], PathGS['out'], 'station_activity.pdf')
 plotnetwork(sta_gs, PathGS['out'], 'station_network.pdf')
 print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
-del sta_active_gs, sta_discont
+del sta_active_gs
 
 #######################################################################################################################
-#                                         3. PREPARING GLOBAL N-MATRIX                                                #
+#                                         3. PREPARING GLOBAL NEQ                                                #
 #######################################################################################################################
 # analysing session-wise NEQs
 # adapting a priori values
@@ -251,7 +248,7 @@ del sta_active_gs, sta_discont
 # appying datum conditions
 
 print('\n----------------------------------------------')
-print('|        3. PREPARING GLOBAL N-MATRIX        |')
+print('|          3. PREPARING GLOBAL NEQ           |')
 print('----------------------------------------------')
 
 ########################################### analyse session-wise NEQs #################################################
@@ -279,43 +276,39 @@ for line in glob_N:
 del n, N_type, param, est_param_missing_in_N, red_param_missing_in_N
 
 ## analyse parameters to be estimated/ reduced
-nest, nred = dict(), dict()  # dictionaries with number of estimates/ reduced parameter per parameter
-index_est, index_red = [], []  # indices of all estimated/ reduced parameters
-nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_reduced, sta_stseason, Acs_spec, sta_aplrg, sta_ao, sou_gs, sou_reduced, param_mjd, nest, nred, index_est, index_red)  # TODO: in function
+nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_info, Acs_spec, sou_gs, sou_info, param_mjd)  # TODO: in function
+# TODO: do we need output? especially index_red since it combines all reduced parameter of all sessions?
 
 ################################## adapting a priori values/ parametertization #########################################
 glob_b = adaptAPR(index_est, glob_x0, glob_N, glob_b)  # TODO: implement adaption of values and parameterization
 
 ################################ applying parameter constraints (absolute + relative) #################################
-glob_Nc, glob_bc = applyCONS(glob_N, glob_b, glob_dx, ParamGS)  # TODO: implement, what about h?
+glob_Nc, glob_bc = applyCONS(glob_N, glob_b, glob_dx, ParamGS)  # TODO: absolute cons, h
 
 ################################# reduction and stacking of normal equation systems ###################################
+## session-wise reduction
 red_N, red_b, red_lTPl = reduceNEQs(glob_Nc, glob_bc, glob_sess, index_est, index_red, PathGS)
 
-for idx_sess, sess in enumerate(red_N):
-
+for sess in red_N:
     ## stacking of N-matrix/ b-vector
-    if idx_sess == 0:
-        N_stack, b_stack = red_N[sess], red_b[sess]
-        lTPl_stack = red_lTPl[sess]
-    else:
-        N_stack, b_stack = N_stack.add(red_N[sess]), b_stack.add(red_b[sess])
-        lTPl_stack = lTPl_stack + red_lTPl[sess]
-
-    if idx_sess == len(red_N)-1:
-        print('- done!')
-
-del idx_sess, sess
+    N_stack = N_stack.add(red_N[sess]) if 'N_stack' in locals() else red_N[sess]
+    b_stack = b_stack.add(red_b[sess]) if 'b_stack' in locals() else red_b[sess]
+    lTPl_stack = lTPl_stack + red_lTPl[sess] if 'lTPl_stack' in locals() else red_lTPl[sess]
+del sess
 
 ################################## expansion of normal equation system ################################################ - TODO
-print('\tE ... Expansion of normal equation system', end=' ')
+print('\tE ... Expansion of normal equation system')
 print(error[0] + '- not implemented yet!' + error[1])
-# print('- done!')
 
 ####################################### appying datum conditions ###################################################### - TODO
-print('\tF ... Applying NNT/ NNR conditions', end=' ')
-print(error[0] + '- not implemented yet!' + error[1])
-# print('- done!')
+print('\tF ... Applying NNT/ NNR conditions')
+
+if ParamGS['STAX'] == 1:
+    a, b = applyNNR_NNT(glob_sess, sta_info, sta_all)
+
+
+
+
 
 #######################################################################################################################
 #                                               4. GLOBAL SOLUTION                                                    #
@@ -337,7 +330,7 @@ print(dx_G)
 
 ######################## backward solution - estimates for session-wise reduced paramater ############################# - TODO
 print('\nB ... Backward solution')
-if PathGS['b'] == 1:
+if PathGS['bckwrdsol'] == 1:
     x = 0
 
 
