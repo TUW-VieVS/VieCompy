@@ -5,7 +5,7 @@ from formHPh import formHPh
 
 
 def applyCONS(glob_N, glob_b, glob_dx, ParamGS):
-    """ This function is used to apply constraints.
+    """ This function is used to apply relative and absolute constraints (soft constraints).
     Input: - glob_N, glob_b ... dicitonary with right-hand side vector b/ normal equation matrix N per session
            - glob_dx ... dicitionary with estimates per session
            - ParamGS ... dictionary with parameter of global solution

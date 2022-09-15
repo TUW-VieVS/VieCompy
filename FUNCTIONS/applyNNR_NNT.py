@@ -2,7 +2,7 @@ import numpy as np
 
 
 def applyNNR_NNT(glob_sess, sta_info, sta_all):
-    """ This function
+    """ This function is used to apply no-net-translation (NNT) and no-net-rotation (NNR) conditions.
     Input: - glob_sess ... dictionary with session information
            - sta_info ... dictionary with lists of station information
            - sta_all ... list of all stations
@@ -16,10 +16,11 @@ def applyNNR_NNT(glob_sess, sta_info, sta_all):
     error = ['\33[91m', '\33[0m']
 
     #try:
+    # select reference frame
+    # get coordinates of all stations (and intervals?) in reference frame (weil für trafo brach ich natürlich unterschiede der koordinaten)
+    # Lagerung auf allen oder nur datum stationen 
 
-    # matlab: trf = trf of first session
-    # load superstation file
-    
+
     apr_trf = 0
 
 
