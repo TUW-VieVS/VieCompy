@@ -234,8 +234,8 @@ for line in glob_N:
         print(*red_param_missing_in_N, sep=', ')
 del n, N_type, param, est_param_missing_in_N, red_param_missing_in_N
 
-## analyse parameters to be estimated/ reduced - TODO: do we need output? especially index_red since it combines all reduced parameter of all sessions?
-nest, nred, index_est, index_red = numPar(ParamGS, sta_all, sta_info, Acs_spec, sou_gs, sou_info, glob_param)  # TODO: in function
+## analyse parameters to be estimated/ reduced
+index_est, index_red = numPar(ParamGS, sta_all, sta_info, Acs_spec, sou_gs, sou_info, glob_param)  # TODO: in function
 
 ################################## adapting a priori values/ parametertization #########################################
 glob_b = adaptAPR(index_est, glob_x0, glob_N, glob_b)  # TODO: implement adaption of values and parameterization
@@ -245,14 +245,14 @@ glob_Nc, glob_bc = applyCONS(glob_N, glob_b, glob_dx, ParamGS)  # TODO: absolute
 
 ################################# reduction and stacking of normal equation systems ###################################
 ## session-wise reduction
-red_N, red_b, red_lTPl = reduceNEQs(glob_Nc, glob_bc, glob_sess, index_est, index_red, PathGS)
+N_red, b_red, lTPl_red = reduceNEQs(glob_Nc, glob_bc, glob_sess, index_est, index_red, PathGS)
 
-for sess in red_N:
+for sess in N_red:
     ## stacking of N-matrix/ b-vector
-    N_stack = N_stack.add(red_N[sess]) if 'N_stack' in locals() else red_N[sess]
-    b_stack = b_stack.add(red_b[sess]) if 'b_stack' in locals() else red_b[sess]
-    lTPl_stack = lTPl_stack + red_lTPl[sess] if 'lTPl_stack' in locals() else red_lTPl[sess]
-del sess
+    N_stack = N_stack.add(N_red[sess]) if 'N_stack' in locals() else N_red[sess]
+    b_stack = b_stack.add(b_red[sess]) if 'b_stack' in locals() else b_red[sess]
+    lTPl_stack = lTPl_stack + lTPl_red[sess] if 'lTPl_stack' in locals() else lTPl_red[sess]
+del glob_N, glob_b, glob_Nc, glob_bc, N_red, b_red, index_est, index_red, sess
 
 ################################## expansion of normal equation system ################################################ - TODO
 print('\tE ... Expansion of normal equation system')
@@ -262,7 +262,8 @@ print(error[0] + '- not implemented yet!' + error[1])
 print('\tF ... Applying NNT/ NNR conditions')
 
 if ParamGS['STAX'] == 1:
-    a, b = applyNNR_NNT(glob_sess, sta_info, sta_all)
+    trf_apr = 'itrf2020'
+    a, b = applyNNR_NNT(glob_sess, sta_info, sta_all, N_stack, trf_apr)
 
 
 

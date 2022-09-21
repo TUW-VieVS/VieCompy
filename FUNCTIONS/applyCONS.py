@@ -36,7 +36,7 @@ def applyCONS(glob_N, glob_b, glob_dx, ParamGS):
 
             ## TROPOSHERIC: (3) TROTOT, (4) TGNTOT, (5) TGETOT
             ## EOP: (6) XPO, (7) YPO, (8) UT, (9) NUT_X, (10) NUT_Y
-            for line in ['TROTOT', 'TGNTOT', 'TGETOT']:  #, 'XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:
+            for line in ['TROTOT', 'TGNTOT', 'TGETOT']: #, 'XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:
                 if line in parameter_in_SNX:
                     Hi, Phi, hi, sorting_order = formHPh(ParamGS, N, line, sorting_order, idx_sess)
                     H = block_diag(H, Hi) if 'H' in locals() else Hi
