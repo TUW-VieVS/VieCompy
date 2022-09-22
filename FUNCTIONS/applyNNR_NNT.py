@@ -2,11 +2,11 @@ import numpy as np
 from readTRF import readTRF
 
 
-def applyNNR_NNT(glob_sess, sta_info, sta_all, N_stack, trf_apr):
+def applyNNR_NNT(glob_sta, sta_info, sta_breaks, N_stack, trf_apr):
     """ This function is used to apply no-net-translation (NNT) and no-net-rotation (NNR) conditions.
-    Input: - glob_sess ... dictionary with session information
+    Input: - glob_sta ... dictionary with station information per session
            - sta_info ... dictionary with lists of station information
-           - sta_all ... list of all stations
+           - sta_breaks ... list of all stations + information on breaks
            - N_stack ... stacked global N-matrix
            - trf_apr ... selected a priori trf catalogue
     Output: -
@@ -24,9 +24,9 @@ def applyNNR_NNT(glob_sess, sta_info, sta_all, N_stack, trf_apr):
     # Lagerung auf allen oder nur datum stationen
 
     # find coordinates of stations in global adjustment in selected a priori TRF
-    sta_global = [sta for sta in sta_all if sta[0] not in sta_info['reduced']]
+    sta_global = [sta for sta in sta_breaks if sta[0] not in sta_info['reduced']]
 
-    sess_sta = readTRF(trf_apr, [i[0] for i in sta_global], [i[1] for i in sta_global], sta_firstObsMJD)
+    aprTRF_sta = readTRF(trf_apr, [i[0] for i in sta_global], [i[1] for i in sta_global])
 
 
 

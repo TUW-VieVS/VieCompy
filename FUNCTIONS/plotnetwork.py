@@ -6,9 +6,10 @@ import cartopy.crs as ccrs
 from xyz2ell import xyz2ell
 
 
-def plotnetwork(sta_gs, out_path, out_name):
+def plotnetwork(glob_sta, sta_gs, out_path, out_name):
     """ This function plots the network of the antennas in the global solution.
-    Input: - sta_gs ... information on stations (list per station in global solution)
+    Input: - glob_sta ... dictionary with stations per session
+           - sta_gs ... information on stations (list per station in global solution)
            - out_path ... path to output folder (string)
            - out_name ... name of output figure file (string)
     Output: - figure (.png, .pdf, ...)
@@ -29,11 +30,19 @@ def plotnetwork(sta_gs, out_path, out_name):
         plt.title('Global solution - station network')
         transform = ccrs.PlateCarree()._as_mpl_transform(ax)
 
+
         for line in sta_gs:
-            ell = xyz2ell(line[2:5])
-            lat, lon = np.degrees(ell[0]), np.degrees(ell[1])
-            ax.scatter(lon, lat, transform=ccrs.PlateCarree(), s=80, marker='.', edgecolor='k', facecolor='r', linewidths=.2, zorder=3)
-            ax.annotate(line[0], (lon, lat), xycoords=transform, fontsize=fs, weight='bold')
+            sta = line[0]
+            for sess in glob_sta:
+                if sta in list(glob_sta[sess].keys()):
+                    x, y, z = glob_sta[sess][sta]['x'], glob_sta[sess][sta]['y'], glob_sta[sess][sta]['z']
+                    ell = xyz2ell([x, y, z])
+                    lat, lon = np.degrees(ell[0]), np.degrees(ell[1])
+                    ax.scatter(lon, lat, transform=ccrs.PlateCarree(), s=80, marker='.', edgecolor='k', facecolor='r', linewidths=.2, zorder=3)
+                    ax.annotate(line[0], (lon, lat), xycoords=transform, fontsize=fs, weight='bold')
+                    break
+                else:
+                    continue
 
         gl = ax.gridlines(color='black', draw_labels=True, linewidth=0.1)
         gl.ylocator = mticker.FixedLocator([60, 30, 0, -30, -60])

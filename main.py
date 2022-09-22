@@ -142,7 +142,7 @@ if not len(snxfiles) == 0:
         ### source information - glob_sou [name]
         glob_sou[sess_name] = [SNX.sourceID[sou][0] for sou in SNX.sourceID]  # dictionary with source information (IERS source name)
 
-        ### station information - glob_sta [name, CDP, x, y, z, vx, vy, vz, epoch, start, end, firstObsmjd, [aplrg]]
+        ### station information
         #### get station coordinates and velocities from selected reference frame  # TODO: requirement = consistent datum realization! (VGL Angermann et al)
         sess_sta = readTRF(SNX.fileComment['TRF'], sta_name, sta_cdp, sta_firstObsMJD)
 
@@ -152,12 +152,12 @@ if not len(snxfiles) == 0:
         for i, line in enumerate(sta_name):  # loop over antennas
             if use_APL_vievs1 == 1:
                 if line in vie_aplrc:
-                    sess_sta[i].append(vie_aplrc[line])
+                    sess_sta[line]['ref_pressure'], sess_sta[line]['reg_coeff'] = vie_aplrc[line][0], vie_aplrc[line][1]
                 else:
                     print(error[0] + 'No atmosphere pressure loading for station ' + line + ' found in file: ' + os.path.basename(os.path.join('DATA/GLOB/TRF/APLRG', PathGS['sta_aplrg'])) + error[1])
             elif use_GPT3 == 1:
-                ell = xyz2ell(sess_sta[i][2:5])  # get ellipsoidal coordinates of station [rad]
-                sess_sta[i].append([getgpt3_5(sta_firstObs[i], ell[0], ell[1], ell[2], 0, gpt3), 0])
+                ell = xyz2ell([sess_sta[line]['x'], sess_sta[line]['y'], sess_sta[line]['z']])  # get ellipsoidal coordinates of station [rad]
+                sess_sta[line]['ref_pressure'], sess_sta[line]['reg_coeff'] = getgpt3_5(sta_firstObs[i], ell[0], ell[1], ell[2], 0, gpt3), 0
         glob_sta[sess_name] = sess_sta
         del sess_sta
 
@@ -189,10 +189,10 @@ sou_info, sou_gs, sou_active_gs = makeSourceList(glob_sou, sou_info)
 plotactivity(sou_active_gs, list(glob_sou.keys()), sou_gs, PathGS['out'], 'source_activity.pdf')
 
 ## Stations: get station participation in global adjustment and check for estimation of seasonal variations, axis offsets, APL regression coefficient, ... + generate plot
-sta_info, sta_all, sta_gs, sta_active_gs = makeStationList(glob_sta, glob_sess, sta_info)
+sta_info, sta_breaks, sta_breaks_gs, sta_active_gs = makeStationList(glob_sta, glob_sess, sta_info)
 print('\nPlotting source and station activity and network of global solution ...')
-plotactivity(sta_active_gs, list(glob_sess.keys()), [item[0] for item in sta_gs], PathGS['out'], 'station_activity.pdf')
-plotnetwork(sta_gs, PathGS['out'], 'station_network.pdf')
+plotactivity(sta_active_gs, list(glob_sess.keys()), [item[0] for item in sta_breaks_gs], PathGS['out'], 'station_activity.pdf')
+plotnetwork(glob_sta, sta_breaks_gs, PathGS['out'], 'station_network.pdf')
 print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
 del sou_active_gs, sta_active_gs
 
@@ -235,7 +235,7 @@ for line in glob_N:
 del n, N_type, param, est_param_missing_in_N, red_param_missing_in_N
 
 ## analyse parameters to be estimated/ reduced
-index_est, index_red = numPar(ParamGS, sta_all, sta_info, Acs_spec, sou_gs, sou_info, glob_param)  # TODO: in function
+index_est, index_red = numPar(ParamGS, sta_breaks, sta_info, Acs_spec, sou_gs, sou_info, glob_param)  # TODO: in function
 
 ################################## adapting a priori values/ parametertization #########################################
 glob_b = adaptAPR(index_est, glob_x0, glob_N, glob_b)  # TODO: implement adaption of values and parameterization
@@ -263,7 +263,7 @@ print('\tF ... Applying NNT/ NNR conditions')
 
 if ParamGS['STAX'] == 1:
     trf_apr = 'itrf2020'
-    a, b = applyNNR_NNT(glob_sess, sta_info, sta_all, N_stack, trf_apr)
+    a, b = applyNNR_NNT(glob_sta, sta_info, sta_breaks, N_stack, trf_apr)
 
 
 

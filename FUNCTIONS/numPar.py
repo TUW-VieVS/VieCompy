@@ -1,9 +1,9 @@
-def numPar(ParamGS, sta_all, sta_info, Acs_spec, sou_gs, sou_info, param_mjd):
+def numPar(ParamGS, sta_breaks, sta_info, Acs_spec, sou_gs, sou_info, param_mjd):
     """ This function determines the number of estimated and reduced parameters, writes them to console and checks
     which parameters need to be in new N-matrix (global parameters, e.g. love, shida numbers, ...)(=N11) and which need
     to be reduced (=N22).
     Input: - ParamGS ... dictionary with parameter of global solution
-           - sta_all ... list of all stations
+           - sta_breaks ... list of all stations
            - sta_info ... dictionary with lists of station information
            - Acs_spec ... dictionary of amplitudes (REN, sine and cosine)
            - sou_gs ... list of all sources in global adjustment
@@ -28,10 +28,10 @@ def numPar(ParamGS, sta_all, sta_info, Acs_spec, sou_gs, sou_info, param_mjd):
         nest['STA'], nred['STA'] = 0, 0
         nest['STA_V'], nred['STA_V'] = 0, 0
         if ParamGS['STAX'] == 1:
-            for line in sta_all:
+            for line in sta_breaks:
                 for i, intv in enumerate(line[-1]):
                     if intv != 0:
-                        refepoch = str(line[8][i]) + '_' + str(line[8][i + 1])
+                        refepoch = str(line[2][i]) + '_' + str(line[2][i + 1])
                         if line[0] not in sta_info['reduced']:
                             nest['STA'] = nest['STA'] + 3
                             index_est = [*index_est, ('STAX', line[1], refepoch), ('STAY', line[1], refepoch), ('STAZ', line[1], refepoch)]
@@ -42,10 +42,10 @@ def numPar(ParamGS, sta_all, sta_info, Acs_spec, sou_gs, sou_info, param_mjd):
                         continue
             ### velocities
             if ParamGS['VX'] == 1:
-                for line in sta_all:
+                for line in sta_breaks:
                     for i, intv in enumerate(line[-1]):
                         if intv != 0:
-                            refepoch = str(line[8][i]) + '_' + str(line[8][i + 1])
+                            refepoch = str(line[2][i]) + '_' + str(line[2][i + 1])
                             if line[0] not in sta_info['reduced']:
                                 nest['STA_V'] = nest['STA_V'] + 3
                                 index_est = [*index_est, ('VX', line[1], refepoch), ('VY', line[1], refepoch),
