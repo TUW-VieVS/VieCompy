@@ -230,7 +230,7 @@ for line in glob_N:
         print(*est_param_missing_in_N, sep=', ')
         exit()
     if len(red_param_missing_in_N) > 0:
-        print(warning[0] + 'Warning: The following reduced parameters are not included in the N-matrix of session ' + line + ': ' + warning[1], end=' ')
+        print(warning[0] + 'Warning: The following to-be sessionwise reduced parameters are not included in the N-matrix of session ' + line + ': ' + warning[1], end=' ')
         print(*red_param_missing_in_N, sep=', ')
 del n, N_type, param, est_param_missing_in_N, red_param_missing_in_N
 

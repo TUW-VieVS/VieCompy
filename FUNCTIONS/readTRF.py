@@ -55,30 +55,40 @@ def readTRF(trffile_snx, sta_name, sta_cdp, sta_ObsMJD):
                 sol_epochs = data[idx_start_epochs:idx_end_epochs]  # block with epochs
                 sol_estimate = data[idx_start_estimate:idx_end_estimate]  # block with estimates
 
-                trf_cdp_ep = [item.split()[0] for item in sol_epochs]
+                trf_cdp_ep = [item.split()[0] for item in sol_epochs]  # CDPs in a priori TRF
                 for i_sta, cdp in enumerate(sta_cdp):
                     ### check which epoch of coordinates needed
                     current_mjd = sta_ObsMJD[i_sta]
-                    num_epochs = trf_cdp_ep.count(cdp)
+                    num_epochs = trf_cdp_ep.count(cdp)  # number of available epochs
 
                     if num_epochs != 0:
-                        ind_cdp_ep = [i for i, x in enumerate(trf_cdp_ep) if x == cdp]
-                        for ep in ind_cdp_ep:
-                            current_line = sol_epochs[ep].split()
-                            start_mjd = datetime2mjd(yydoysssss2datetime(current_line[4]))
-                            end_mjd = datetime2mjd(yydoysssss2datetime(current_line[5]))
+                        ind_cdp_ep = [i for i, x in enumerate(trf_cdp_ep) if x == cdp]  # find indices of epochs
+                        epn = [int(sol_epochs[i].split()[2]) for i in ind_cdp_ep]
+                        for i_ep, ep in enumerate(epn):
+                            current_line = sol_epochs[ind_cdp_ep[i_ep]].split()
+                            #### extract epochs and adjust if necessary
+                            if ep == min(epn):  # if there is only one epoch, set start_mjd to 0
+                                start_mjd = 0
+                                end_mjd = datetime2mjd(yydoysssss2datetime(current_line[5]))
+                                if num_epochs == 1:  # if there is only one epoch, set end_mjd to 99999
+                                    end_mjd = 99999
+                            else:
+                                start_mjd = datetime2mjd(yydoysssss2datetime(current_line[4]))
+                                end_mjd = datetime2mjd(yydoysssss2datetime(current_line[5]))
+                                if ep == max(epn):  # if last epoch is reached, set end_mjd to 99999
+                                    end_mjd = 99999
+
+                            #### check if observation MJD is within current epoch
                             if (start_mjd <= current_mjd) & (current_mjd < end_mjd):
-                                current_epn = current_line[2]
+                                selected_epn = str(ep)
                                 break
-                            if ep == ind_cdp_ep[-1]:
-                                current_epn = current_line[2]
 
                         ### extract coordinates and velocities at right epoch
                         trf_cdp_est = [item.split()[2] for item in sol_estimate]
                         trf_epn_est = [item.split()[4] for item in sol_estimate]
 
                         ind_cdp_est = [i for i, x in enumerate(trf_cdp_est) if x == cdp]
-                        ind_epn_est = [i for i, x in enumerate(trf_epn_est) if x == current_epn]
+                        ind_epn_est = [i for i, x in enumerate(trf_epn_est) if x == selected_epn]
                         ind_est = list(set(ind_cdp_est) & set(ind_epn_est))
                         ind_est.sort()
 
@@ -90,7 +100,7 @@ def readTRF(trffile_snx, sta_name, sta_cdp, sta_ObsMJD):
                         sta[sta_name[i_sta]]['start_epoch'], sta[sta_name[i_sta]]['end_epoch'], sta[sta_name[i_sta]]['ref_epoch'] = start_mjd, end_mjd, datetime2mjd(yydoysssss2datetime(coord_vel_at_ep[0].split()[5]))
                         sta[sta_name[i_sta]]['x'], sta[sta_name[i_sta]]['y'], sta[sta_name[i_sta]]['z'] = float(coord_vel_at_ep[0].split()[8]), float(coord_vel_at_ep[1].split()[8]), float(coord_vel_at_ep[2].split()[8])
                         sta[sta_name[i_sta]]['vx'], sta[sta_name[i_sta]]['vy'], sta[sta_name[i_sta]]['vz'] = float(coord_vel_at_ep[3].split()[8]), float(coord_vel_at_ep[4].split()[8]), float(coord_vel_at_ep[5].split()[8])
-                        del current_epn
+                        del selected_epn
 
                     else:  # if coordinates are missing, print warning and use vievsTrf coordinates
                         print(warning[0] + 'Warning: No ITRF coordinates found for station ' + sta_name[i_sta] + '!' + ' vievsTrf coordinates are used!' + warning[1])
@@ -101,8 +111,8 @@ def readTRF(trffile_snx, sta_name, sta_cdp, sta_ObsMJD):
                             file.close()
                             vievstrf_name = [item[0:15].replace(" ", "") for item in data_vievsTrf]  # extract names
 
+                            ### check which epoch of coordinates needed
                             num_epochs = vievstrf_name.count(sta_name[i_sta])
-
                             if num_epochs != 0:
                                 ind_name = [i for i, x in enumerate(vievstrf_name) if x == sta_name[i_sta]]
                                 for ep in ind_name:
@@ -115,6 +125,12 @@ def readTRF(trffile_snx, sta_name, sta_cdp, sta_ObsMJD):
                                     if ep == ind_name[-1]:
                                         coord_vel_at_ep = current_line[2]
 
+                                ### check if there are indeed coordinates, velocities available in the vievsTRF
+                                if float(coord_vel_at_ep[1]) == 0:
+                                    print(warning[0] + 'readTRF.py: The vievsTrf coordinates found for station ' + sta_name[i_sta] + ' are (0, 0, 0)!' + warning[1])
+                                    exit()
+
+                                ### extract coordinates and velocities at right epoch
                                 sta[sta_name[i_sta]] = dict()
                                 sta[sta_name[i_sta]]['ref_frame'] = 'vievsTrf'
                                 sta[sta_name[i_sta]]['CDP'], sta[sta_name[i_sta]]['obs_epoch'] = sta_cdp[i_sta], current_mjd
@@ -151,6 +167,12 @@ def readTRF(trffile_snx, sta_name, sta_cdp, sta_ObsMJD):
                             if ep == ind_name[-1]:
                                 coord_vel_at_ep = current_line[2]
 
+                        ### check if there are indeed coordinates, velocities available in the vievsTRF
+                        if float(coord_vel_at_ep[1]) == 0:
+                            print(warning[0] + 'readTRF.py: The vievsTrf coordinates found for station ' + sta_name[i_sta] + ' are (0, 0, 0)!' + warning[1])
+                            exit()
+
+                        ### extract coordinates and velocities at right epoch
                         sta[sta_name[i_sta]] = dict()
                         sta[sta_name[i_sta]]['ref_frame'] = trffile_snx.lower()
                         sta[sta_name[i_sta]]['CDP'], sta[sta_name[i_sta]]['obs_epoch'] = sta_cdp[i_sta], current_mjd
