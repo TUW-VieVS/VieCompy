@@ -144,20 +144,25 @@ if not len(snxfiles) == 0:
 
         ### station information
         #### get station coordinates and velocities from selected reference frame  # TODO: requirement = consistent datum realization! (VGL Angermann et al)
-        sess_sta = readTRF(SNX.fileComment['TRF'], sta_name, sta_cdp, sta_firstObsMJD)
+        if SNX.fileComment['TRF'] == glob_sess[list(glob_sess.keys())[0]]['trf']:
+            sess_sta = readTRF(SNX.fileComment['TRF'], sta_name, sta_cdp, sta_firstObsMJD)
+        else:
+            print(error[0] + 'No consistent datum realization!' + error[1])
+            exit()
 
         #### get APL reference pressure and regression coefficient for stations included in session
-        use_APL_vievs1 = 0  # TODO - which file should be used when?
-        use_GPT3 = 1
+        use_APL_vievs1 = 1  # TODO - which file should be used when?
+        use_GPT3 = 0
         for i, line in enumerate(sta_name):  # loop over antennas
             if use_APL_vievs1 == 1:
                 if line in vie_aplrc:
                     sess_sta[line]['ref_pressure'], sess_sta[line]['reg_coeff'] = vie_aplrc[line][0], vie_aplrc[line][1]
                 else:
                     print(error[0] + 'No atmosphere pressure loading for station ' + line + ' found in file: ' + os.path.basename(os.path.join('DATA/GLOB/TRF/APLRG', PathGS['sta_aplrg'])) + error[1])
-            elif use_GPT3 == 1:
-                ell = xyz2ell([sess_sta[line]['x'], sess_sta[line]['y'], sess_sta[line]['z']])  # get ellipsoidal coordinates of station [rad]
+            elif use_GPT3 == 1:  # TODO: coordinates used here are at reference epoch of given reference frame not at observation epoch
+                ell = xyz2ell([sess_sta[line]['STAX'], sess_sta[line]['STAY'], sess_sta[line]['STAZ']])  # get ellipsoidal coordinates of station [rad]
                 sess_sta[line]['ref_pressure'], sess_sta[line]['reg_coeff'] = getgpt3_5(sta_firstObs[i], ell[0], ell[1], ell[2], 0, gpt3), 0
+                del ell
         glob_sta[sess_name] = sess_sta
         del sess_sta
 
@@ -178,7 +183,7 @@ if len(sess_removed) != 0:
     for item in sess_removed:
         print(warning[0] + ' - ' + item + warning[1])
 
-del file, snx, SNX, var_fac, mo, sta_name, sta_firstObs, sta_firstObsMJD, sta_lastObsMJD, sta_cdp, ell, idx_sess, \
+del file, snx, SNX, var_fac, mo, sta_name, sta_firstObs, sta_firstObsMJD, sta_lastObsMJD, sta_cdp, idx_sess, \
     Psd, freq_cpsd, vie_aplrc, sess_name, gpt3, sol2sid, use_GPT3, use_APL_vievs1, i, line
 
 ####################################### check station and source information ##########################################
@@ -192,7 +197,7 @@ plotactivity(sou_active_gs, list(glob_sou.keys()), sou_gs, PathGS['out'], 'sourc
 sta_info, sta_breaks, sta_breaks_gs, sta_active_gs = makeStationList(glob_sta, glob_sess, sta_info)
 print('\nPlotting source and station activity and network of global solution ...')
 plotactivity(sta_active_gs, list(glob_sess.keys()), [item[0] for item in sta_breaks_gs], PathGS['out'], 'station_activity.pdf')
-plotnetwork(glob_sta, sta_breaks_gs, PathGS['out'], 'station_network.pdf')
+plotnetwork(glob_sta, [item[0] for item in sta_breaks_gs], sta_info['datum'], sta_info['reduced'], PathGS['out'], 'station_network.pdf')
 print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
 del sou_active_gs, sta_active_gs
 

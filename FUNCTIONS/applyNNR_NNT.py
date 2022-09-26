@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 from readTRF import readTRF
 
 
@@ -19,14 +20,33 @@ def applyNNR_NNT(glob_sta, sta_info, sta_breaks, N_stack, trf_apr):
     error = ['\33[91m', '\33[0m']
 
     #try:
-    # select reference frame
-    # get coordinates of all stations (and intervals?) in reference frame (weil für trafo brach ich natürlich unterschiede der koordinaten)
-    # Lagerung auf allen oder nur datum stationen
+    sta_breaks = dict(zip([item[0] for item in sta_breaks], [item[1:] for item in sta_breaks]))
 
     # find coordinates of stations in global adjustment in selected a priori TRF
-    sta_global = [sta for sta in sta_breaks if sta[0] not in sta_info['reduced']]
+    ## extract a priori coordinates for each station and interval in global adjustment
+    index = []
+    for sess in glob_sta:
+        session = glob_sta[sess]
+        for sta in session:
+            if sta not in sta_info['reduced']:
+                breaks = sta_breaks[sta][1]
 
-    aprTRF_sta = readTRF(trf_apr, [i[0] for i in sta_global], [i[1] for i in sta_global])
+                here gehts weiter - bzw refantbr_ext in vievs
+                for t in ['STAX', 'STAY', 'STAZ']:
+
+                    refep = str(session[sta]['start_epoch']) + '_' + str(session[sta]['end_epoch'])
+                    new_i = (t, session[sta]['CDP'], refep)
+                    if new_i not in index:
+                        index.append(new_i)
+                        data = np.array(session[sta][t]) if 'data' not in locals() else np.append(data, session[sta][t])
+                    else:
+                        break
+
+    multiIndex = pd.MultiIndex.from_tuples(index, names=["type", "code", "refepoch"])
+    XYZ = pd.Series(data, index=multiIndex)
+
+    ## extract a priori coordinates for each station and interval in global adjustment
+    x = 0
 
 
 

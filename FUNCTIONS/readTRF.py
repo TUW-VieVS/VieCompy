@@ -97,9 +97,10 @@ def readTRF(trffile_snx, sta_name, sta_cdp, sta_ObsMJD):
                         sta[sta_name[i_sta]] = dict()
                         sta[sta_name[i_sta]]['ref_frame'] = trffile_snx.lower()
                         sta[sta_name[i_sta]]['CDP'], sta[sta_name[i_sta]]['obs_epoch'] = sta_cdp[i_sta], current_mjd
-                        sta[sta_name[i_sta]]['start_epoch'], sta[sta_name[i_sta]]['end_epoch'], sta[sta_name[i_sta]]['ref_epoch'] = start_mjd, end_mjd, datetime2mjd(yydoysssss2datetime(coord_vel_at_ep[0].split()[5]))
-                        sta[sta_name[i_sta]]['x'], sta[sta_name[i_sta]]['y'], sta[sta_name[i_sta]]['z'] = float(coord_vel_at_ep[0].split()[8]), float(coord_vel_at_ep[1].split()[8]), float(coord_vel_at_ep[2].split()[8])
-                        sta[sta_name[i_sta]]['vx'], sta[sta_name[i_sta]]['vy'], sta[sta_name[i_sta]]['vz'] = float(coord_vel_at_ep[3].split()[8]), float(coord_vel_at_ep[4].split()[8]), float(coord_vel_at_ep[5].split()[8])
+                        sta[sta_name[i_sta]]['start_epoch'], sta[sta_name[i_sta]]['end_epoch'] = start_mjd, end_mjd
+                        sta[sta_name[i_sta]]['ref_epoch'] = datetime2mjd(yydoysssss2datetime(coord_vel_at_ep[0].split()[5]))
+                        sta[sta_name[i_sta]]['STAX'], sta[sta_name[i_sta]]['STAY'], sta[sta_name[i_sta]]['STAZ'] = float(coord_vel_at_ep[0].split()[8]), float(coord_vel_at_ep[1].split()[8]), float(coord_vel_at_ep[2].split()[8])
+                        sta[sta_name[i_sta]]['VX'], sta[sta_name[i_sta]]['VY'], sta[sta_name[i_sta]]['VZ'] = float(coord_vel_at_ep[3].split()[8]), float(coord_vel_at_ep[4].split()[8]), float(coord_vel_at_ep[5].split()[8])
                         del selected_epn
 
                     else:  # if coordinates are missing, print warning and use vievsTrf coordinates
@@ -123,7 +124,7 @@ def readTRF(trffile_snx, sta_name, sta_cdp, sta_ObsMJD):
                                         coord_vel_at_ep = current_line
                                         break
                                     if ep == ind_name[-1]:
-                                        coord_vel_at_ep = current_line[2]
+                                        coord_vel_at_ep = current_line
 
                                 ### check if there are indeed coordinates, velocities available in the vievsTRF
                                 if float(coord_vel_at_ep[1]) == 0:
@@ -134,15 +135,20 @@ def readTRF(trffile_snx, sta_name, sta_cdp, sta_ObsMJD):
                                 sta[sta_name[i_sta]] = dict()
                                 sta[sta_name[i_sta]]['ref_frame'] = 'vievsTrf'
                                 sta[sta_name[i_sta]]['CDP'], sta[sta_name[i_sta]]['obs_epoch'] = sta_cdp[i_sta], current_mjd
-                                sta[sta_name[i_sta]]['start_epoch'], sta[sta_name[i_sta]]['end_epoch'], sta[sta_name[i_sta]]['ref_epoch'] = start_mjd, end_mjd, float(coord_vel_at_ep[7])
-                                sta[sta_name[i_sta]]['x'], sta[sta_name[i_sta]]['y'], sta[sta_name[i_sta]]['z'] = float(coord_vel_at_ep[1]), float(coord_vel_at_ep[2]), float(coord_vel_at_ep[3])
-                                sta[sta_name[i_sta]]['vx'], sta[sta_name[i_sta]]['vy'], sta[sta_name[i_sta]]['vz'] = float(coord_vel_at_ep[4]), float(coord_vel_at_ep[5]), float(coord_vel_at_ep[6])
+                                sta[sta_name[i_sta]]['start_epoch'], sta[sta_name[i_sta]]['end_epoch'] = start_mjd, end_mjd
+                                sta[sta_name[i_sta]]['ref_epoch'] = float(coord_vel_at_ep[7])
+                                sta[sta_name[i_sta]]['STAX'], sta[sta_name[i_sta]]['STAY'], sta[sta_name[i_sta]]['STAZ'] = float(coord_vel_at_ep[1]), float(coord_vel_at_ep[2]), float(coord_vel_at_ep[3])
+                                sta[sta_name[i_sta]]['VX'], sta[sta_name[i_sta]]['VY'], sta[sta_name[i_sta]]['VZ'] = float(coord_vel_at_ep[4]), float(coord_vel_at_ep[5]), float(coord_vel_at_ep[6])
                             else:  # if coordinates are missing
-                                print(error[0] + 'readTRF.py: No vievsTrf coordinates found for station ' + sta_name[i_sta] + '!' + error[1])
-                                exit()
-                        else:
-                            print(error[0] + 'readTRF.py: File vievsTrf.txt could not be found in the DATA/GLOB/TRF/ directory!' + error[1])
-                            exit()
+                                print(error[0] + 'readTRF.py: No ' + trffile_snx + ' or vievsTrf coordinates found for station ' + sta_name[i_sta] + '! Coordinates and velocities are set to zero!' + error[1])
+
+                                sta[sta_name[i_sta]] = dict()
+                                sta[sta_name[i_sta]]['ref_frame'] = '-'
+                                sta[sta_name[i_sta]]['CDP'], sta[sta_name[i_sta]]['obs_epoch'] = sta_cdp[i_sta], current_mjd
+                                sta[sta_name[i_sta]]['start_epoch'], sta[sta_name[i_sta]]['end_epoch'] = 0, 99999
+                                sta[sta_name[i_sta]]['ref_epoch'] = 0
+                                sta[sta_name[i_sta]]['STAX'], sta[sta_name[i_sta]]['STAY'], sta[sta_name[i_sta]]['STAZ'] = 0, 0, 0
+                                sta[sta_name[i_sta]]['VX'], sta[sta_name[i_sta]]['VY'], sta[sta_name[i_sta]]['VZ'] = 0, 0, 0
 
             ## VIEVSTRF
             elif trffile == 'vievsTrf.txt':
@@ -165,7 +171,7 @@ def readTRF(trffile_snx, sta_name, sta_cdp, sta_ObsMJD):
                                 coord_vel_at_ep = current_line
                                 break
                             if ep == ind_name[-1]:
-                                coord_vel_at_ep = current_line[2]
+                                coord_vel_at_ep = current_line
 
                         ### check if there are indeed coordinates, velocities available in the vievsTRF
                         if float(coord_vel_at_ep[1]) == 0:
@@ -177,12 +183,19 @@ def readTRF(trffile_snx, sta_name, sta_cdp, sta_ObsMJD):
                         sta[sta_name[i_sta]]['ref_frame'] = trffile_snx.lower()
                         sta[sta_name[i_sta]]['CDP'], sta[sta_name[i_sta]]['obs_epoch'] = sta_cdp[i_sta], current_mjd
                         sta[sta_name[i_sta]]['start_epoch'], sta[sta_name[i_sta]]['end_epoch'], sta[sta_name[i_sta]]['ref_epoch'] = start_mjd, end_mjd, float(coord_vel_at_ep[7])
-                        sta[sta_name[i_sta]]['x'], sta[sta_name[i_sta]]['y'], sta[sta_name[i_sta]]['z'] = float(coord_vel_at_ep[1]), float(coord_vel_at_ep[2]), float(coord_vel_at_ep[3])
-                        sta[sta_name[i_sta]]['vx'], sta[sta_name[i_sta]]['vy'], sta[sta_name[i_sta]]['vz'] = float(coord_vel_at_ep[4]), float(coord_vel_at_ep[5]), float(coord_vel_at_ep[6])
+                        sta[sta_name[i_sta]]['STAX'], sta[sta_name[i_sta]]['STAY'], sta[sta_name[i_sta]]['STAZ'] = float(coord_vel_at_ep[1]), float(coord_vel_at_ep[2]), float(coord_vel_at_ep[3])
+                        sta[sta_name[i_sta]]['VX'], sta[sta_name[i_sta]]['VY'], sta[sta_name[i_sta]]['VZ'] = float(coord_vel_at_ep[4]), float(coord_vel_at_ep[5]), float(coord_vel_at_ep[6])
 
                     else:  # if coordinates are missing
-                        print(error[0] + 'readTRF.py: No vievsTrf coordinates found for station ' + sta_name[i_sta] + '!' + error[1])
-                        exit()
+                        print(error[0] + 'readTRF.py: No vievsTrf coordinates found for station ' + sta_name[i_sta] + '! Coordinates and velocities are set to zero!' + error[1])
+
+                        sta[sta_name[i_sta]] = dict()
+                        sta[sta_name[i_sta]]['ref_frame'] = '-'
+                        sta[sta_name[i_sta]]['CDP'], sta[sta_name[i_sta]]['obs_epoch'] = sta_cdp[i_sta], current_mjd
+                        sta[sta_name[i_sta]]['start_epoch'], sta[sta_name[i_sta]]['end_epoch'] = 0, 99999
+                        sta[sta_name[i_sta]]['ref_epoch'] = 0
+                        sta[sta_name[i_sta]]['STAX'], sta[sta_name[i_sta]]['STAY'], sta[sta_name[i_sta]]['STAZ'] = 0, 0, 0
+                        sta[sta_name[i_sta]]['VX'], sta[sta_name[i_sta]]['VY'], sta[sta_name[i_sta]]['VZ'] = 0, 0, 0
         return sta
     except FileNotFoundError:
         print(error[0] + 'readTRF.py: File ' + trffile + ' could not be found in the DATA/GLOB/TRF/ directory!' + error[1])

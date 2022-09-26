@@ -10,7 +10,7 @@ def makeStationList(glob_sta, glob_sess, sta_info):
     Input: - glob_sta ... dictionary with stations per session
            - glob_sess ... dictionary with MJDs of sessions
            - sta_info ... dicitonary with lists of station information
-    Output: - sta_breaks_gs ... list of all stations + information on breaks
+    Output: - sta_breaks ... dictionary with information on breaks
             - sta_active ... mask of activity of all stations in global adjustment in individual sessions - for plot
             - sta_info ... dicitonary with lists of station information - updated
     External calls:

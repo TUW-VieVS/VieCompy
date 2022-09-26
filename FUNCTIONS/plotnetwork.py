@@ -1,15 +1,18 @@
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
+import matplotlib.patches as mpatches
 import os
 import numpy as np
 import cartopy.crs as ccrs
+import cartopy.feature as cfeature
 from xyz2ell import xyz2ell
 
 
-def plotnetwork(glob_sta, sta_gs, out_path, out_name):
+def plotnetwork(glob_sta, name, datum_sta, reduced_sta, out_path, out_name):
     """ This function plots the network of the antennas in the global solution.
     Input: - glob_sta ... dictionary with stations per session
-           - sta_gs ... information on stations (list per station in global solution)
+           - name ... name of all stations (list of strings)
+           - datum_sta, reduced_sta ... list of datum and reduced stations
            - out_path ... path to output folder (string)
            - out_name ... name of output figure file (string)
     Output: - figure (.png, .pdf, ...)
@@ -21,34 +24,42 @@ def plotnetwork(glob_sta, sta_gs, out_path, out_name):
     warning = ['\33[93m', '\33[0m']
     error = ['\33[91m', '\33[0m']
 
-    try:
-        fs = 10
-        fig = plt.figure(figsize=(14, 8))
-        ax = fig.add_subplot(1, 1, 1, projection=ccrs.PlateCarree())
-        ax.set_extent([-180, 180, -90, 90])
-        ax.coastlines(linewidth=0.5)
-        plt.title('Global solution - station network')
-        transform = ccrs.PlateCarree()._as_mpl_transform(ax)
+    #try:
+    fs = 10
+    fig = plt.figure(figsize=(14, 8))
+    ax = fig.add_subplot(1, 1, 1, projection=ccrs.PlateCarree())
+    ax.set_extent([-180, 180, -90, 90])
+    ax.coastlines(linewidth=0.5)
+    ax.add_feature(cfeature.LAND, facecolor='#AAAAAA')
+    plt.title('Global solution - station network')
+    transform = ccrs.PlateCarree()._as_mpl_transform(ax)
 
-
-        for line in sta_gs:
-            sta = line[0]
-            for sess in glob_sta:
-                if sta in list(glob_sta[sess].keys()):
-                    x, y, z = glob_sta[sess][sta]['x'], glob_sta[sess][sta]['y'], glob_sta[sess][sta]['z']
-                    ell = xyz2ell([x, y, z])
-                    lat, lon = np.degrees(ell[0]), np.degrees(ell[1])
-                    ax.scatter(lon, lat, transform=ccrs.PlateCarree(), s=80, marker='.', edgecolor='k', facecolor='r', linewidths=.2, zorder=3)
-                    ax.annotate(line[0], (lon, lat), xycoords=transform, fontsize=fs, weight='bold')
-                    break
+    for sta in name:
+        for sess in glob_sta:
+            if sta in list(glob_sta[sess].keys()):
+                x, y, z = glob_sta[sess][sta]['STAX'], glob_sta[sess][sta]['STAY'], glob_sta[sess][sta]['STAZ']
+                ell = xyz2ell([x, y, z])
+                lat, lon = np.degrees(ell[0]), np.degrees(ell[1])
+                if sta in datum_sta:
+                    c = 'red'
+                elif sta in reduced_sta:
+                    c = 'blue'
                 else:
-                    continue
+                    c = 'black'
+                ax.scatter(lon, lat, transform=ccrs.PlateCarree(), s=120, marker='.', edgecolor=c, facecolor=c, linewidths=.2, zorder=3)
+                ax.annotate(sta, (lon, lat), xycoords=transform, fontsize=fs, weight='bold')
+                red_circle = mpatches.Patch(color='red', label='datum station')
+                blue_circle = mpatches.Patch(color='blue', label='session-wise reduced station')
+                ax.legend(handles=[red_circle, blue_circle])
+                break
+            else:
+                continue
 
-        gl = ax.gridlines(color='black', draw_labels=True, linewidth=0.1)
-        gl.ylocator = mticker.FixedLocator([60, 30, 0, -30, -60])
-        ax.set_global()
-        fig.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), out_name))
-        plt.close()
-    except Exception:
-        print(error[0] + 'plotnetwork.py: an error occured!' + error[1])
-        exit()
+    gl = ax.gridlines(color='black', draw_labels=True, linewidth=0.1)
+    gl.ylocator = mticker.FixedLocator([60, 30, 0, -30, -60])
+    ax.set_global()
+    fig.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), out_name))
+    plt.close()
+    #except Exception:
+    #    print(error[0] + 'plotnetwork.py: an error occured!' + error[1])
+    #    exit()
