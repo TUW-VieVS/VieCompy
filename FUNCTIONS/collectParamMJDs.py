@@ -20,7 +20,11 @@ def collectParamMJDs(SNX, paramMJD):
         sess_param = dict()  # save session-wise parameter
         for line in SNX.solEST:
             item = line.split()
-            if item[1] in ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:  # for each EOP get unique/sorted list of mjds
+
+            if item[1] in ['STAX', 'STAY', 'STAZ', 'RS_RA', 'RS_DE']:  # skip station/ source coordinates
+                continue
+
+            elif item[1] in ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:  # for each EOP get unique/sorted list of mjds
                 mjd = datetime2mjd(yydoysssss2datetime(item[5]))
                 if item[1] not in list(sess_param.keys()):  # save session-wise parameters MJDs
                     sess_param[item[1]] = []
@@ -50,6 +54,9 @@ def collectParamMJDs(SNX, paramMJD):
                 paramMJD[item[1]][item[2]] = list(set(paramMJD[item[1]][item[2]]))
                 paramMJD[item[1]][item[2]].sort()
 
+            else:
+                print(error[0] + 'collectParamMJDs.py: The following parameter in the normal equation system of session ' + SNX.filename[0:9] + ' can not yet be considered in the global adjustment: ' + item[1] + error[1])
+                exit()
         return sess_param, paramMJD
     except Exception:
         print(error[0] + 'collectParamMJDs.py: an error occured!' + error[1])
