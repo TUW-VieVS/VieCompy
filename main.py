@@ -201,7 +201,7 @@ print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
 del sou_active_gs, sta_active_gs
 
 #######################################################################################################################
-#                                         3. PREPARING GLOBAL NEQ                                                #
+#                                         3. PREPARING GLOBAL NEQ                                                     #
 #######################################################################################################################
 # analysing session-wise NEQs
 # adapting a priori values
