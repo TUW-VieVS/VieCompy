@@ -24,9 +24,7 @@ def applyNNR_NNT(glob_sta, sta_info, sta_breaks, N_stack, trf_apr, calc_scale):
     #try:
 
     # form constraint matrices for datum conditions
-    # TODO: glob_sta has epochs from TRF - extracted coordinates at given observation time
-    # TODO: N_stack has epochs from VLBI-DISCONT - extractSOL checks at which time obs is made and finds epoch (sometimes do not fit - YEBES40M [start epoch doesnt quite match] and ZELENCHK [epochs missing])
-    ## station coordinates
+    ## station coordinates and velocities
     B_index = []
     N_indices = N_stack.columns.to_list()
     for line in N_indices:

@@ -239,7 +239,7 @@ for line in glob_N:
 del n, N_type, param, est_param_missing_in_N, red_param_missing_in_N
 
 ## analyse parameters to be estimated/ reduced
-index_est, index_red = numPar(ParamGS, sta_breaks, sta_info, Acs_spec, sou_gs, sou_info, glob_param)  # TODO: in function
+index_est, index_red = numPar(ParamGS, glob_sta, sta_info, Acs_spec, sou_gs, sou_info, glob_param)  # TODO: in function
 
 ################################## adapting a priori values/ parametertization #########################################
 # TODO: implement adaption of values and parameterization

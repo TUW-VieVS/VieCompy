@@ -24,37 +24,30 @@ def numPar(ParamGS, sta_breaks, sta_info, Acs_spec, sou_gs, sou_info, param_mjd)
         index_est, index_red = [], []  # indices of all estimated/ reduced parameters
 
         ## Station
-        ### coordinates
+        ### coordinates and velocities
         nest['STA'], nred['STA'] = 0, 0
         nest['STA_V'], nred['STA_V'] = 0, 0
         if ParamGS['STAX'] == 1:
-            for line in sta_breaks:
-                for i, intv in enumerate(line[-1]):
-                    if intv != 0:
-                        refepoch = str(line[2][i]) + '_' + str(line[2][i + 1])
-                        if line[0] not in sta_info['reduced']:
-                            nest['STA'] = nest['STA'] + 3
-                            index_est = [*index_est, ('STAX', line[1], refepoch), ('STAY', line[1], refepoch), ('STAZ', line[1], refepoch)]
-                        elif line[0] in sta_info['reduced']:  # station is reduced
-                            nred['STA'] = nred['STA'] + 3
-                            index_red = [*index_red, ('STAX', line[1], refepoch), ('STAY', line[1], refepoch), ('STAZ', line[1], refepoch)]
+            for sess in sta_breaks:
+                for sta in sta_breaks[sess]:
+                    sess_sta = sta_breaks[sess][sta]
+                    refepoch = str(sess_sta['start_epoch']) + '_' + str(sess_sta['end_epoch'])
+                    if ParamGS['VX'] == 1:  # check if velocities are estimated
+                        new_index = [('STAX', sess_sta['CDP'], refepoch), ('STAY', sess_sta['CDP'], refepoch), ('STAZ', sess_sta['CDP'], refepoch),
+                                     ('VX', sess_sta['CDP'], refepoch), ('VY', sess_sta['CDP'], refepoch), ('VZ', sess_sta['CDP'], refepoch)]
                     else:
-                        continue
-            ### velocities
-            if ParamGS['VX'] == 1:
-                for line in sta_breaks:
-                    for i, intv in enumerate(line[-1]):
-                        if intv != 0:
-                            refepoch = str(line[2][i]) + '_' + str(line[2][i + 1])
-                            if line[0] not in sta_info['reduced']:
-                                nest['STA_V'] = nest['STA_V'] + 3
-                                index_est = [*index_est, ('VX', line[1], refepoch), ('VY', line[1], refepoch),
-                                             ('VZ', line[1], refepoch)]
-                            elif line[0] in sta_info['reduced']:  # station is reduced = velocity is fixed to a priori value
-                                nred['STA_V'] = nred['STA_V'] + 3
-                                index_red = [*index_red, ('VX', line[1], refepoch), ('VY', line[1], refepoch), ('VZ', line[1], refepoch)]
-                        else:
-                            continue
+                        new_index = [('STAX', sess_sta['CDP'], refepoch), ('STAY', sess_sta['CDP'], refepoch),('STAZ', sess_sta['CDP'], refepoch)]
+                    if sta not in sta_info['reduced']:  # TODO: what if fixed?
+                        if new_index[0] not in index_est:
+                            nest['STA'] = nest['STA'] + 3
+                            nest['STA_V'] = nest['STA_V'] + 3
+                            index_est = [*index_est, *new_index]
+                    elif sta in sta_info['reduced']:  # station is reduced
+                        if new_index[0] not in index_red:
+                            nred['STA'] = nred['STA'] + 3
+                            nred['STA_V'] = nred['STA_V'] + 3
+                            index_red = [*index_red, *new_index]
+                    del new_index
 
         ### seasonal variations of station positions
         nest['Ar'], nest['Ae'], nest['An'] = 0, 0, 0
