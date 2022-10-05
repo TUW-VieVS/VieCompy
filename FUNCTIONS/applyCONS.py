@@ -4,10 +4,9 @@ from scipy.linalg import block_diag
 from formHPh import formHPh
 
 
-def applyCONS(glob_N, glob_b, glob_dx, ParamGS):
+def applyCONS(glob_N, glob_b, ParamGS):
     """ This function is used to apply relative and absolute constraints (soft constraints).
     Input: - glob_N, glob_b ... dicitonary with right-hand side vector b/ normal equation matrix N per session
-           - glob_dx ... dicitionary with estimates per session
            - ParamGS ... dictionary with parameter of global solution
     Output: - glob_Nc, glob_bc ... dicitonary with constrained right-hand side vector b/ normal equation matrix N per session
     External calls: formHPh.py
@@ -22,7 +21,7 @@ def applyCONS(glob_N, glob_b, glob_dx, ParamGS):
         print('\nC ... Applying parameter constraints')
 
         for idx_sess, sess in enumerate(glob_N):
-            N, b, dx = glob_N[sess], glob_b[sess], glob_dx[sess]
+            N, b = glob_N[sess], glob_b[sess]
 
             # check which parameters are included in N/b matrices (e.g., usually clock parameters are excluded/ reduced in SINEX file)
             parameter_in_SNX = list(set([line[0] for line in N.index]))

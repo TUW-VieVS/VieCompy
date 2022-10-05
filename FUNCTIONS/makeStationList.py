@@ -1,16 +1,16 @@
 import numpy as np
 import copy
+import pandas as pd
 
 
-def makeStationList(glob_sta, glob_sess, sta_info):
+def makeStationList(glob_sta, sta_info):
     """ This function makes a list with all stations participating in the global adjustment and checks their activity
     within the individual sessions. Reduced stations are removed from this list.
     Furthermore, it is checked if there are stations in the global adjustment for which seasonal variations,
     axis offsets, APL regression coefficient, ... need to be considered.
     Input: - glob_sta ... dictionary with stations per session
-           - glob_sess ... dictionary with MJDs of sessions
            - sta_info ... dicitonary with lists of station information
-    Output: - sta_breaks ... dictionary with information on breaks
+    Output: - sta_breaks ... dictionary with information on breaks and corresponding coordinates and velocities
             - sta_active ... mask of activity of all stations in global adjustment in individual sessions - for plot
             - sta_info ... dicitonary with lists of station information - updated
     External calls:
@@ -22,26 +22,27 @@ def makeStationList(glob_sta, glob_sess, sta_info):
     error = ['\33[91m', '\33[0m']
 
     try:
-        # make a list of all stations + mask of activity of each station in every session
-        sta_breaks = []  # [name, cdp, epochs, indicator/counter]
-        interv = []
+        # make a list of all stations and epochs and mask the activity of each station in every session
+        sta_breaks = dict()
         sta_active = np.zeros([len(glob_sta[list(glob_sta.keys())[0]]), len(glob_sta)])  # mask with stations participating per session
         for i_sess, sess in enumerate(glob_sta):  # get all names and breaks of all stations
-            mjd = glob_sess[sess]['first_scan']  # first scan MJD
             for sta in glob_sta[sess]:
-                # check and flag intervals of station positions
-                in_list = [item[0] for item in sta_breaks]  # get stations which are already in sta_breaks
-                if not sta in in_list:  # if current station not in sta_breaks - add it to list
-                    cdp = glob_sta[sess][sta]['CDP']
-                    if cdp in sta_info['discont'].keys():  # if station in VLBI-DISCONT.txt file - get values from txt file
-                        interval = sta_info['discont'][cdp][-1]
-                        interval_flag = [0] * int(len(sta_info['discont'][cdp]) - 1)
-                    else:  # else use [0, 99999]
-                        interval = [0, 99999]
-                        interval_flag = [0]
-
+                refepoch = str(glob_sta[sess][sta]['start_epoch']) + '_' + str(glob_sta[sess][sta]['end_epoch'])
+                in_list = list(sta_breaks.keys())
+                if sta not in list(sta_breaks.keys()) or refepoch not in list(sta_breaks[sta].keys()):  # if current station not in sta_breaks - add it to list
                     idx_ant = len(sta_breaks)
-                    sta_breaks.append([sta, cdp, interval, interval_flag])
+                    if sta not in list(sta_breaks.keys()):
+                        sta_breaks[sta] = dict()
+                    if refepoch not in list(sta_breaks[sta].keys()):
+                        sta_breaks[sta][refepoch] = dict()
+                    sta_breaks[sta][refepoch]['ref_epoch'] = glob_sta[sess][sta]['ref_epoch']
+                    sta_breaks[sta][refepoch]['STAX'] = glob_sta[sess][sta]['STAX']
+                    sta_breaks[sta][refepoch]['STAY'] = glob_sta[sess][sta]['STAY']
+                    sta_breaks[sta][refepoch]['STAZ'] = glob_sta[sess][sta]['STAZ']
+                    sta_breaks[sta][refepoch]['VX'] = glob_sta[sess][sta]['VX']
+                    sta_breaks[sta][refepoch]['VY'] = glob_sta[sess][sta]['VY']
+                    sta_breaks[sta][refepoch]['VZ'] = glob_sta[sess][sta]['VZ']
+
                     if idx_ant >= len(sta_active):
                         new_ant = np.zeros(len(glob_sta))
                         new_ant[i_sess] = 1
@@ -51,18 +52,13 @@ def makeStationList(glob_sta, glob_sess, sta_info):
                         sta_active[idx_ant][i_sess] = 1
                 else:  # if current station is already in sta_breaks
                     idx_ant = in_list.index(sta)  # get position of station in list
-                    interval = sta_breaks[idx_ant][2]  # extract epochs
                     sta_active[idx_ant][i_sess] = 1
-                for i_break in range(len(interval) - 1):
-                    flag_mjd = int(interval[i_break] < mjd < interval[i_break + 1])  # see if MJD is between the breaks
-                    interv.append(flag_mjd)
-                sta_breaks[idx_ant][-1] = list(np.array(sta_breaks[idx_ant][-1]) + np.array(interv))
-                interv = []  # clear variable for next iteration/ station
-        del mjd, interval_flag, interval, idx_ant, i_break, flag_mjd, interv, in_list
+
+        del idx_ant, in_list
 
         # remove stations that won't be in the global adjustment (= are reduced)
         sta_breaks_gs = copy.deepcopy(sta_breaks)  # list of stations in global solution
-        sta_name_all = [item[0] for item in sta_breaks]  # list of names of all stations
+        sta_name_all = list(sta_breaks.keys())  # list of names of all stations
 
         sta_reduced_gs = []
         check4sta = list(set(sta_info['reduced']) & set(sta_name_all))  # check if those stations are participating in sessions
@@ -70,15 +66,14 @@ def makeStationList(glob_sta, glob_sess, sta_info):
             print('\nThe following stations are session-wise reduced (coordinates will be estimated session-wise and velocities will be fixed to a priori values):')
             for line in check4sta:
                 sta_reduced_gs.append(line)
-                order = [item[0] for item in sta_breaks_gs]
+                order = list(sta_breaks_gs.keys())
                 idx = order.index(line)
                 sta_active = np.delete(sta_active, idx, 0)
-                del sta_breaks_gs[idx]  # remove station from lists
+                del sta_breaks_gs[line]  # remove station from lists
                 print(' - ' + line)
         sta_info['reduced'] = sta_reduced_gs
 
-        sta_name_gs = [item[0] for item in sta_breaks_gs]  # list of names of stations in global adjustment
-        sta_cdp_gs = [item[1] for item in sta_breaks_gs]
+        sta_name_gs = list(sta_breaks_gs.keys())  # list of names of stations in global adjustment
 
         # get datum stations
         sta_datum_gs = []  # datum stations
@@ -97,7 +92,7 @@ def makeStationList(glob_sta, glob_sess, sta_info):
         if len(check4sta) > 0:
             print('\nHarmonic seasonal station variations are estimated for the following stations:')
             for line in check4sta:
-                sta_stseason_gs.append(sta_cdp_gs[sta_name_all.index(line)])
+                sta_stseason_gs.append(line)
                 print(' - ' + line)
         sta_info['stseason'] = sta_stseason_gs
 
@@ -107,7 +102,7 @@ def makeStationList(glob_sta, glob_sess, sta_info):
         if len(check4sta) > 0:
             print('\nAxis offsets are estimated for the following stations:')
             for line in check4sta:
-                sta_ao_gs.append(sta_cdp_gs[sta_name_gs.index(line)])
+                sta_ao_gs.append(line)
                 print(' - ' + line)
         sta_info['ao'] = sta_ao_gs
 
@@ -117,7 +112,7 @@ def makeStationList(glob_sta, glob_sess, sta_info):
         if len(check4sta) > 0:
             print('\nAtmosphere pressure loading regression coefficients are estimated for the following stations:')
             for line in check4sta:
-                sta_aplrg_gs.append(sta_cdp_gs[sta_name_gs.index(line)])
+                sta_aplrg_gs.append(line)
                 print(' - ' + line)
         sta_info['aplrg'] = sta_aplrg_gs
 

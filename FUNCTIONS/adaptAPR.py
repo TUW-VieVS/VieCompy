@@ -3,9 +3,7 @@ import pandas as pd
 
 
 def adaptAPR(index_est, glob_x0, glob_N, glob_b):
-    """ This function is used to check if the a priori systems of used NEQs are consistent (in values and
-    parameterization), else the a priori values of the slave-sessions are adapted to the a priori system of the
-    master session.
+    """ This function is used to adapt the a priori system of all slave sessions with respect to the master session.
     Input: - index_est ... indices of to-be estimated parameter
            - glob_x0 ... dicitonary with a priori values per session
            - glob_N, glob_b ... dicitonary with right-hand side vector b/ normal equation matrix N per session
@@ -20,6 +18,22 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b):
 
     try:
         print('\nB ... Adapting a priori values')
+        ## TODO: if there is an inconsistency in the a priori models - here the data is collected from the a priori
+        ## models (slave and master) and the a priori transfomation is calculated and used to transform b
+
+        #### get APL reference pressure and regression coefficient for stations included in session
+        # use_APL_vievs1 = 1
+        # use_GPT3 = 0
+        # for i, line in enumerate(sta_name):  # loop over antennas
+        #     if use_APL_vievs1 == 1:
+        #         if line in vie_aplrc:
+        #             sess_sta[line]['ref_pressure'], sess_sta[line]['reg_coeff'] = vie_aplrc[line][0], vie_aplrc[line][1]
+        #         else:
+        #             print(error[0] + 'No atmosphere pressure loading for station ' + line + ' found in file: ' + os.path.basename(os.path.join('DATA/GLOB/TRF/APLRG', PathGS['sta_aplrg'])) + error[1])
+        #     elif use_GPT3 == 1:  # TODO: coordinates used here are at reference epoch of given reference frame not at observation epoch
+        #         ell = xyz2ell([sess_sta[line]['STAX'], sess_sta[line]['STAY'], sess_sta[line]['STAZ']])  # get ellipsoidal coordinates of station [rad]
+        #         sess_sta[line]['ref_pressure'], sess_sta[line]['reg_coeff'] = getgpt3_5(sta_firstObs[i], ell[0], ell[1], ell[2], 0, gpt3), 0
+        #         del ell
 
         # check if parameters need to be adapted
         param = list(set([tmp[0] for tmp in index_est]))  # get to-be estimated parameter

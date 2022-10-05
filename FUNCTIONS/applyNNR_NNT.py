@@ -29,19 +29,18 @@ def applyNNR_NNT(glob_sta, sta_info, sta_breaks, N_stack, trf_apr, calc_scale):
     N_indices = N_stack.columns.to_list()
     for line in N_indices:
         param_type, cdp, refep = line[0], line[1], line[2]
-        startep, endep = float(N_indices[0][2].split('_')[0]), float(N_indices[0][2].split('_')[1])
-        sta = [item[0] for item in sta_breaks if item[1] == cdp]
+        sta = sta_info['discont'][cdp][0]
         if sta not in sta_info['reduced']:
             B_index.append(line)  # add index to index list of B-matrix
 
             # check if current station is a datum station (partial-trace-minimum / full-trace-minimum)
             if sta in sta_info['datum']:
                 if param_type == 'STAX':
-                    new_line = np.array([1, 0, 0, session[sta]['STAX'], 0, -session[sta]['STAZ'], session[sta]['STAY']])
+                    new_line = np.array([1, 0, 0, sta_breaks[sta][refep]['STAX'], 0, -sta_breaks[sta][refep]['STAZ'], sta_breaks[sta][refep]['STAY']])
                 elif param_type == 'STAY':
-                    new_line = np.array([0, 1, 0, session[sta]['STAY'], session[sta]['STAZ'], 0, -session[sta]['STAX']])
+                    new_line = np.array([0, 1, 0, sta_breaks[sta][refep]['STAY'], sta_breaks[sta][refep]['STAZ'], 0, -sta_breaks[sta][refep]['STAX']])
                 elif param_type == 'STAZ':
-                    new_line = np.array([0, 0, 1, session[sta]['STAZ'], -session[sta]['STAY'], session[sta]['STAX'], 0])
+                    new_line = np.array([0, 0, 1, sta_breaks[sta][refep]['STAZ'], -sta_breaks[sta][refep]['STAY'], sta_breaks[sta][refep]['STAX'], 0])
             else:
                 new_line = np.zeros(7)
 
@@ -50,41 +49,6 @@ def applyNNR_NNT(glob_sta, sta_info, sta_breaks, N_stack, trf_apr, calc_scale):
                 new_line = np.delete(new_line, 3)
             B_data = np.vstack((B_data, new_line)) if 'B_data' in locals() else new_line
 
-
-
-
-
-
-    for sess in glob_sta:
-        session = glob_sta[sess]
-        for sta in session:  # session- and epoch-wise B-matrices
-            if sta not in sta_info['reduced']:  # check if station is in global adjustemnt
-                for t in ['STAX', 'STAY', 'STAZ']:
-                    # form index name containing type, CDP and epoch of coordinate for dataframe
-                    refep = str(session[sta]['start_epoch']) + '_' + str(session[sta]['end_epoch'])
-                    new_index = (t, session[sta]['CDP'], refep)
-
-                    # check if index/ station coordinate (at current epoch) is already in B-matrix
-                    if new_index not in B_index:
-                        B_index.append(new_index)  # add index to index list
-
-                        # check if current station is a datum station (partial-trace-minimum / full-trace-minimum)
-                        if sta in sta_info['datum']:
-                            if t == 'STAX':
-                                new_line = np.array([1, 0, 0, session[sta]['STAX'], 0, -session[sta]['STAZ'], session[sta]['STAY']])
-                            elif t == 'STAY':
-                                new_line = np.array([0, 1, 0, session[sta]['STAY'], session[sta]['STAZ'], 0, -session[sta]['STAX']])
-                            elif t == 'STAZ':
-                                new_line = np.array([0, 0, 1, session[sta]['STAZ'], -session[sta]['STAY'], session[sta]['STAX'], 0])
-                        else:
-                            new_line = np.zeros(7)
-
-                        # check if scale should be estimated
-                        if not calc_scale:
-                            new_line = np.delete(new_line, 3)
-                        B_data = np.vstack((B_data, new_line)) if 'B_data' in locals() else new_line
-                    else:
-                        break
 
     B_column = ['T_x', 'T_y', 'T_z', 'm', 'R_x', 'R_y', 'R_z']
     if not calc_scale:

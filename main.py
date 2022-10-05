@@ -104,7 +104,7 @@ snxfiles = glob.glob(os.path.join(PathGS['in'], '*.snx'))  # list with available
 snxfiles = [os.path.basename(file).split()[-1] for file in snxfiles]
 
 glob_sess, glob_sta, glob_sou, glob_param = dict(), dict(), dict(), dict()
-glob_b, glob_N, glob_x0, glob_x, glob_dx = dict(), dict(), dict(), dict(), dict()
+glob_b, glob_N, glob_x0 = dict(), dict(), dict()
 paramMJD = dict()  # dictionary with all MJDs of parameters of all sessions in global adjustment - combined
 sess_removed = []
 
@@ -121,6 +121,19 @@ if not len(snxfiles) == 0:
         if mo > float(PathGS['maxRMS']):
             sess_removed.append(snx)  # save removed sessions
             continue  # skip session with high RMS
+
+        if len(glob_sess) == 0:
+            masterSNX = SNX
+
+        ## check a priori models and parameterization - TODO: transfomation of a priori values or parameterization - compare with masterSNX
+        for parameterization in list(
+                masterSNX.fileComment.keys()):  # TODO: parameters missing ... save parameterization of ZWD, clock, ... PWLO or Off+Rate ...
+            if masterSNX.fileComment[parameterization] == SNX.fileComment[parameterization]:
+                continue
+            else:
+                print(error[0] + 'No consistent parameterization for ' + parameterization + '! Transformation of different a priori values and parameterization has not been implemented yet!' +
+                      error[1])
+                exit()
 
         ## extract session, station, source and parameter information from SNX object and generate dictionaries
         ### session information - glob_sess
@@ -142,34 +155,16 @@ if not len(snxfiles) == 0:
         glob_sou[sess_name] = [SNX.sourceID[sou][0] for sou in SNX.sourceID]  # dictionary with source information (IERS source name)
 
         ### station information
-        #### get station coordinates and velocities from selected reference frame
-        if SNX.fileComment['TRF'] == glob_sess[list(glob_sess.keys())[0]]['trf']:
-            sess_sta = readTRF(SNX.fileComment['TRF'], sta_name, sta_cdp, sta_firstObsMJD)
-        else:  # TODO: else transform? (Angerman et al)
-            print(error[0] + 'No consistent datum realization!' + error[1])
-            exit()
-
-        #### get APL reference pressure and regression coefficient for stations included in session
-        # use_APL_vievs1 = 1
-        # use_GPT3 = 0
-        # for i, line in enumerate(sta_name):  # loop over antennas
-        #     if use_APL_vievs1 == 1:
-        #         if line in vie_aplrc:
-        #             sess_sta[line]['ref_pressure'], sess_sta[line]['reg_coeff'] = vie_aplrc[line][0], vie_aplrc[line][1]
-        #         else:
-        #             print(error[0] + 'No atmosphere pressure loading for station ' + line + ' found in file: ' + os.path.basename(os.path.join('DATA/GLOB/TRF/APLRG', PathGS['sta_aplrg'])) + error[1])
-        #     elif use_GPT3 == 1:  # TODO: coordinates used here are at reference epoch of given reference frame not at observation epoch
-        #         ell = xyz2ell([sess_sta[line]['STAX'], sess_sta[line]['STAY'], sess_sta[line]['STAZ']])  # get ellipsoidal coordinates of station [rad]
-        #         sess_sta[line]['ref_pressure'], sess_sta[line]['reg_coeff'] = getgpt3_5(sta_firstObs[i], ell[0], ell[1], ell[2], 0, gpt3), 0
-        #         del ell
+        #### get apriori station coordinates and velocities from selected reference frame
+        sess_sta = readTRF(SNX.fileComment['TRF'], sta_name, sta_cdp, sta_firstObsMJD)
         glob_sta[sess_name] = sess_sta
-        del sess_sta
 
         ### time-dependent parameter information (= estimation epochs/ MJDs) - glob_param
         glob_param[sess_name], paramMJD = collectParamMJDs(SNX, paramMJD)
 
         ## extract right hand side vector b, normal equation matrix N, a priori values x0 from SNX object and generate dictionaries
-        glob_b[sess_name], glob_N[sess_name], glob_x0[sess_name], glob_x[sess_name], glob_dx[sess_name] = extractSOL(SNX, sta_info, glob_sess[sess_name]['first_scan'])
+        glob_b[sess_name], glob_N[sess_name], glob_x0[sess_name] = extractSOL(SNX, sess_sta)
+        del sess_sta
 
 else:  # error message if there are no SINEX files selected
     print(error[0] + 'There are no files in the ' + PathGS['in'] + ' directory!' + error[1])
@@ -193,10 +188,10 @@ sou_info, sou_gs, sou_active_gs = makeSourceList(glob_sou, sou_info)
 plotactivity(sou_active_gs, list(glob_sou.keys()), sou_gs, PathGS['out'], 'source_activity.pdf')
 
 ## Stations: get station participation in global adjustment and check for estimation of seasonal variations, axis offsets, APL regression coefficient, ... + generate plot
-sta_info, sta_breaks, sta_breaks_gs, sta_active_gs = makeStationList(glob_sta, glob_sess, sta_info)
+sta_info, sta_breaks, sta_breaks_gs, sta_active_gs = makeStationList(glob_sta, sta_info)
 print('\nPlotting source and station activity and network of global solution ...')
-plotactivity(sta_active_gs, list(glob_sess.keys()), [item[0] for item in sta_breaks_gs], PathGS['out'], 'station_activity.pdf')
-plotnetwork(glob_sta, [item[0] for item in sta_breaks_gs], sta_info['datum'], sta_info['reduced'], PathGS['out'], 'station_network.pdf')
+plotactivity(sta_active_gs, list(glob_sess.keys()), list(sta_breaks_gs.keys()), PathGS['out'], 'station_activity.pdf')
+plotnetwork(glob_sta, list(sta_breaks_gs.keys()), sta_info['datum'], sta_info['reduced'], PathGS['out'], 'station_network.pdf')
 print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
 del sou_active_gs, sta_active_gs
 
@@ -243,22 +238,21 @@ index_est, index_red = numPar(ParamGS, glob_sta, sta_info, Acs_spec, sou_gs, sou
 
 ################################## adapting a priori values/ parametertization #########################################
 # TODO: implement adaption of values and parameterization
-# TODO: epochs of EOPs ...
-glob_b = adaptAPR(index_est, glob_x0, glob_N, glob_b)
+# glob_b = adaptAPR(index_est, glob_x0, glob_N, glob_b)
 
 ################################ applying parameter constraints (absolute + relative) #################################
-glob_Nc, glob_bc = applyCONS(glob_N, glob_b, glob_dx, ParamGS)  # TODO: absolute cons, h
+glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)  # TODO: absolute cons, h
 
 ################################# reduction and stacking of normal equation systems ###################################
 ## session-wise reduction
-N_red, b_red, lTPl_red = reduceNEQs(glob_Nc, glob_bc, glob_sess, index_est, index_red, PathGS)
+N_red, b_red, lTPl_red = reduceNEQs(glob_N, glob_b, glob_sess, index_est, index_red, PathGS)
 
 for sess in N_red:
-    ## stacking of N-matrix/ b-vector - TODO: weighting
+    ## stacking of N-matrix/ b-vector
     N_stack = N_stack.add(N_red[sess]) if 'N_stack' in locals() else N_red[sess]
     b_stack = b_stack.add(b_red[sess]) if 'b_stack' in locals() else b_red[sess]
     lTPl_stack = lTPl_stack + lTPl_red[sess] if 'lTPl_stack' in locals() else lTPl_red[sess]
-del glob_N, glob_b, glob_Nc, glob_bc, N_red, b_red, index_est, index_red, sess
+del glob_N, glob_b, N_red, b_red, index_est, index_red, sess
 
 ################################## expansion of normal equation system ################################################ - TODO
 print('\tE ... Expansion of normal equation system')
