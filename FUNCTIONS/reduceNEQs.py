@@ -75,7 +75,7 @@ def reduceNEQs(glob_N, glob_b, glob_sess, index_est, index_red, PathGS):
             #    del H, Pc, Nc, h
 
             # reduction of N-matrix/ b-vector
-            if 1/np.linalg.cond(N22) < 1e-9:  # TODO
+            if np.linalg.cond(N22) > 1e16:  # TODO: threshold from Angermann et al 2004 page 21
                 print(warning[0] + 'Warning: N22 of session ' + sess + ' is close to singular or badly scaled for session!' + warning[1])
 
             N22_inv = pd.DataFrame(np.linalg.inv(N22.values), N22.columns, N22.index)

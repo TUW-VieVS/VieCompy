@@ -36,6 +36,7 @@ def makeStationList(glob_sta, sta_info):
                     if refepoch not in list(sta_breaks[sta].keys()):
                         sta_breaks[sta][refepoch] = dict()
                     sta_breaks[sta][refepoch]['ref_epoch'] = glob_sta[sess][sta]['ref_epoch']
+                    sta_breaks[sta][refepoch]['CDP'] = glob_sta[sess][sta]['CDP']
                     sta_breaks[sta][refepoch]['STAX'] = glob_sta[sess][sta]['STAX']
                     sta_breaks[sta][refepoch]['STAY'] = glob_sta[sess][sta]['STAY']
                     sta_breaks[sta][refepoch]['STAZ'] = glob_sta[sess][sta]['STAZ']

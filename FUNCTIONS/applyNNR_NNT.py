@@ -35,12 +35,19 @@ def applyNNR_NNT(glob_sta, sta_info, sta_breaks, N_stack, trf_apr, calc_scale):
 
             # check if current station is a datum station (partial-trace-minimum / full-trace-minimum)
             if sta in sta_info['datum']:
+                # Tx, Ty, Tz, m, Rx, Ry, Rz + time derivatives
                 if param_type == 'STAX':
-                    new_line = np.array([1, 0, 0, sta_breaks[sta][refep]['STAX'], 0, -sta_breaks[sta][refep]['STAZ'], sta_breaks[sta][refep]['STAY']])
+                    new_line = np.array([1, 0, 0, sta_breaks[sta][refep]['STAX'], 0, sta_breaks[sta][refep]['STAZ'], -sta_breaks[sta][refep]['STAY'], 0, 0, 0, 0, 0, 0])
                 elif param_type == 'STAY':
-                    new_line = np.array([0, 1, 0, sta_breaks[sta][refep]['STAY'], sta_breaks[sta][refep]['STAZ'], 0, -sta_breaks[sta][refep]['STAX']])
+                    new_line = np.array([0, 1, 0, sta_breaks[sta][refep]['STAY'], -sta_breaks[sta][refep]['STAZ'], 0, sta_breaks[sta][refep]['STAX'], 0, 0, 0, 0, 0, 0])
                 elif param_type == 'STAZ':
-                    new_line = np.array([0, 0, 1, sta_breaks[sta][refep]['STAZ'], -sta_breaks[sta][refep]['STAY'], sta_breaks[sta][refep]['STAX'], 0])
+                    new_line = np.array([0, 0, 1, sta_breaks[sta][refep]['STAZ'], sta_breaks[sta][refep]['STAY'], -sta_breaks[sta][refep]['STAX'], 0, 0, 0, 0, 0, 0, 0])
+                elif param_type == 'VX':
+                    new_line = np.array([0, 0, 0, sta_breaks[sta][refep]['VX'], 0, sta_breaks[sta][refep]['VZ'], -sta_breaks[sta][refep]['VY'], 1, 0, 0, sta_breaks[sta][refep]['STAX'], 0, sta_breaks[sta][refep]['STAZ'], -sta_breaks[sta][refep]['STAY']])
+                elif param_type == 'VY':
+                    new_line = np.array([0, 0, 0, sta_breaks[sta][refep]['VY'], -sta_breaks[sta][refep]['VZ'], 0, sta_breaks[sta][refep]['VX'], 0, 1, 0, sta_breaks[sta][refep]['STAY'], -sta_breaks[sta][refep]['STAZ'], 0, sta_breaks[sta][refep]['STAX']])
+                elif param_type == 'VZ':
+                    new_line = np.array([0, 0, 0, sta_breaks[sta][refep]['VZ'], sta_breaks[sta][refep]['VY'], -sta_breaks[sta][refep]['VX'], 0, 0, 0, 1, sta_breaks[sta][refep]['STAZ'], sta_breaks[sta][refep]['STAY'], -sta_breaks[sta][refep]['STAX'], 0])
             else:
                 new_line = np.zeros(7)
 

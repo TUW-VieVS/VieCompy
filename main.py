@@ -195,6 +195,16 @@ plotnetwork(glob_sta, list(sta_breaks_gs.keys()), sta_info['datum'], sta_info['r
 print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
 del sou_active_gs, sta_active_gs
 
+### generate a transformation dictionary CDP - name
+cdp, name = [], []
+for idx, sta in enumerate(sta_breaks):
+    cdp.append(sta_breaks[sta][list(sta_breaks[sta].keys())[0]]['CDP'])
+    name.append(sta)
+
+sta_name2cdp = dict(zip(name, cdp))
+sta_cdp2name = dict(zip(cdp, name))
+del cdp, name, idx, sta
+
 #######################################################################################################################
 #                                         3. PREPARING GLOBAL NEQ                                                     #
 #######################################################################################################################
@@ -233,6 +243,7 @@ for line in glob_N:
         print(*red_param_missing_in_N, sep=', ')
 del n, N_type, param, est_param_missing_in_N, red_param_missing_in_N
 
+
 ## analyse parameters to be estimated/ reduced
 index_est, index_red = numPar(ParamGS, glob_sta, sta_info, Acs_spec, sou_gs, sou_info, glob_param)  # TODO: in function
 
@@ -246,6 +257,38 @@ glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)  # TODO: absolute cons, h
 ################################# reduction and stacking of normal equation systems ###################################
 ## session-wise reduction
 N_red, b_red, lTPl_red = reduceNEQs(glob_N, glob_b, glob_sess, index_est, index_red, PathGS)
+
+## introducing station velocities
+
+for sess in N_red:
+    N, b = N_red[sess], b_red[sess]
+    S = np.zeros([len(N), len(N)])
+    S_indices = []
+    sta_in_sess = glob_sta[sess]
+
+    N_indices = N.columns.to_list()
+    for idx, line in enumerate(N_indices):
+        if line[0] in ['STAX', 'STAY', 'STAZ']:
+            if line[0] == 'STAX':
+                t_type = 'VX'
+            elif line[0] == 'STAY':
+                t_type = 'VY'
+            elif line[0] == 'STAZ':
+                t_type = 'VZ'
+            ind_vel = (t_type, line[1], line[2])
+            S_indices.append(ind_vel)
+        sta_name = sta_cdp2name[line[1]]
+        t0, ti = sta_in_sess[sta_name]['ref_epoch'], sta_in_sess[sta_name]['obs_epoch']
+        Si = (ti - t0)/365
+        S[idx, idx] = Si
+
+    NS = pd.DataFrame(N.values*S, index=N_indices, columns=S_indices)
+    StN = pd.DataFrame(np.transpose(S)*N.values, index=S_indices, columns=N_indices)
+    StNS = pd.DataFrame(np.transpose(S)*N.values*S, index=S_indices, columns=S_indices)
+
+    N1 = pd.concat([N, NS], axis=1)
+    N2 = pd.concat([StN, StNS], axis=1)
+    N3 = pd.concat([N1, N2], axis=0)
 
 for sess in N_red:
     ## stacking of N-matrix/ b-vector
