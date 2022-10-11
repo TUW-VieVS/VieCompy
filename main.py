@@ -226,7 +226,7 @@ for line in glob_N:
     n = list(glob_N[line].index)
     N_type = list(set([idx[0] for idx in n]))  # unique list of estimated parameters in N
 
-    # check if to-be estimated/ reduced parameters are in N
+    # check if to be estimated/ reduced parameters are in N
     est_param_missing_in_N, red_param_missing_in_N = [], []
     for param in ParamGS:
         if ParamGS[param] == 1 and param not in N_type:
@@ -235,11 +235,11 @@ for line in glob_N:
             red_param_missing_in_N.append(param)
 
     if len(est_param_missing_in_N) > 0:
-        print(error[0] + 'The following to-be estimated parameters are not included in the N-matrix of session ' + line + ': ' + error[1], end=' ')
+        print(error[0] + 'The following to be estimated parameters are not included in the N-matrix of session ' + line + ': ' + error[1], end=' ')
         print(*est_param_missing_in_N, sep=', ')
         exit()
     if len(red_param_missing_in_N) > 0:
-        print(warning[0] + 'Warning: The following to-be sessionwise reduced parameters are not included in the N-matrix of session ' + line + ': ' + warning[1], end=' ')
+        print(warning[0] + 'Warning: The following to be sessionwise reduced parameters are not included in the N-matrix of session ' + line + ': ' + warning[1], end=' ')
         print(*red_param_missing_in_N, sep=', ')
 del n, N_type, param, est_param_missing_in_N, red_param_missing_in_N
 
@@ -259,16 +259,19 @@ glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)  # TODO: absolute cons, h
 N_red, b_red, lTPl_red = reduceNEQs(glob_N, glob_b, glob_sess, index_est, index_red, PathGS)
 
 ## introducing station velocities
-
 for sess in N_red:
     N, b = N_red[sess], b_red[sess]
     S = np.zeros([len(N), len(N)])
-    S_indices = []
+    S_indices, q0 = [], []
     sta_in_sess = glob_sta[sess]
+    print(sess)
 
+    ### form S-matrix to adapt N and b matrix
     N_indices = N.columns.to_list()
     for idx, line in enumerate(N_indices):
         if line[0] in ['STAX', 'STAY', 'STAZ']:
+            sta_name = sta_cdp2name[line[1]]
+
             if line[0] == 'STAX':
                 t_type = 'VX'
             elif line[0] == 'STAY':
@@ -277,18 +280,42 @@ for sess in N_red:
                 t_type = 'VZ'
             ind_vel = (t_type, line[1], line[2])
             S_indices.append(ind_vel)
-        sta_name = sta_cdp2name[line[1]]
-        t0, ti = sta_in_sess[sta_name]['ref_epoch'], sta_in_sess[sta_name]['obs_epoch']
-        Si = (ti - t0)/365
-        S[idx, idx] = Si
+
+            if sta_name in sta_in_sess:
+                q0.append(sta_in_sess[sta_name][t_type])
+                t0, ti = sta_in_sess[sta_name]['ref_epoch'], sta_in_sess[sta_name]['obs_epoch']
+                Si = (ti - t0)/365  # time in [years]
+            else:  # TODO: what if global station not in current session, set q0 and Si zero?
+                q0.append(0)
+                Si = 0
+            S[idx, idx] = Si
+
+        else:
+            print(error[0] + 'There are other parameters estimated besides station coordinates. How to introdue velocities in this case?' + error[2])
+            exit()
 
     NS = pd.DataFrame(N.values*S, index=N_indices, columns=S_indices)
     StN = pd.DataFrame(np.transpose(S)*N.values, index=S_indices, columns=N_indices)
     StNS = pd.DataFrame(np.transpose(S)*N.values*S, index=S_indices, columns=S_indices)
+    Stb = pd.Series(np.transpose(S).dot(b.to_numpy()), index=S_indices)
+    # q0 = pd.Series(q0, index=S_indices)
 
-    N1 = pd.concat([N, NS], axis=1)
-    N2 = pd.concat([StN, StNS], axis=1)
-    N3 = pd.concat([N1, N2], axis=0)
+    ### form new N and b matrix - add new parameter
+    N_NS = pd.concat([N, NS], axis=1)
+    StN_StNS = pd.concat([StN, StNS], axis=1)
+    N_tilde = pd.concat([N_NS, StN_StNS], axis=0)  # N = [N NS; StN, StNS]
+    b_tilde = pd.concat([b, Stb], axis=0)  # b = [b Stb]
+
+    N_red[sess], b_red[sess] = N_tilde, b_tilde  # replace matrices
+
+    ### adapt a priori values
+    x0 = glob_x0[sess]
+    x0_red = x0.filter(N_indices)
+    Stq0 = np.transpose(S).dot(q0)
+    x0_red_tilde = x0_red.subtract(Stq0)
+    x0_tilde = pd.concat([x0_red_tilde, x0.drop(N_indices)], axis=0)
+
+    glob_x0[sess] = x0_tilde
 
 for sess in N_red:
     ## stacking of N-matrix/ b-vector
