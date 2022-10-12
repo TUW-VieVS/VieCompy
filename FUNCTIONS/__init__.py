@@ -1,5 +1,6 @@
 # initialization file for package FUNCTIONS
 from adaptAPR import adaptAPR
+from addVEL import addVEL
 from applyCONS import applyCONS
 from applyNNR_NNT import applyNNR_NNT
 from checkInput import checkInput

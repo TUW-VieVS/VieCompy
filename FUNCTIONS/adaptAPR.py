@@ -17,7 +17,6 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b):
     error = ['\33[91m', '\33[0m']
 
     try:
-        print('\nB ... Adapting a priori values')
         ## TODO: if there is an inconsistency in the a priori models - here the data is collected from the a priori
         ## models (slave and master) and the a priori transfomation is calculated and used to transform b
 

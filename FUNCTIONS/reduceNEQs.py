@@ -27,10 +27,8 @@ def reduceNEQs(glob_N, glob_b, glob_sess, index_est, index_red, PathGS):
 
         N_red, b_red, lTPl_red = dict(), dict(), dict()
 
-        for idx_sess, sess in enumerate(glob_N):
+        for sess in glob_N:
             N, b = glob_N[sess], glob_b[sess]
-            if idx_sess == 0:
-                print('\nD ... Reduction and stacking of normal equation systems')
 
             # splitting matrices for reduction
             N = N.add(N11_template, fill_value=0)  # adding lines with zeros for missing global parameters to N-/b-matrix
@@ -84,13 +82,12 @@ def reduceNEQs(glob_N, glob_b, glob_sess, index_est, index_red, PathGS):
             b_red[sess] = b1.subtract(N12.dot(N22_inv).dot(b2))
             lTPl_red[sess] = glob_sess[sess]['lTPlred'] - b2.dot(N22_inv).dot(b2)
             del N11, N12, N21, N22, N22_inv
-        print('- done!')
         return N_red, b_red, lTPl_red
 
     except np.linalg.LinAlgError as err:
         if 'Singular matrix' in str(err):
             print(error[0] + 'reducedNEQs.py: N22 is singular for session ' + sess + ' and can not be inverted!' + error[1])
             exit()
-    except NotImplementedError:
+    except Exception:
         print(error[0] + 'reduceNEQs.py: an error occured!' + error[1])
         exit()

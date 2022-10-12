@@ -1,11 +1,10 @@
 import numpy as np
 import pandas as pd
-from readTRF import readTRF
 
 
 def applyNNR_NNT(glob_sta, sta_info, sta_breaks, N_stack, trf_apr, calc_scale):
-    """ This function is used to create the constraint matrix for the application of the no-net-translation (NNT) and
-    no-net-rotation (NNR) conditions on station coordinates and velocities.
+    """ This function is used to create and apply the constraint matrix for the application of the no-net-translation
+    (NNT) and no-net-rotation (NNR) conditions on station coordinates and velocities.
     Input: - glob_sta ... dictionary with station information per session
            - sta_info ... dictionary with lists of station information
            - sta_breaks ... list of all stations + information on breaks
@@ -35,13 +34,13 @@ def applyNNR_NNT(glob_sta, sta_info, sta_breaks, N_stack, trf_apr, calc_scale):
 
             # check if current station is a datum station (partial-trace-minimum / full-trace-minimum)
             if sta in sta_info['datum']:
-                # Tx, Ty, Tz, m, Rx, Ry, Rz + time derivatives
+                # Tx, Ty, Tz, m, Rx, Ry, Rz + time derivatives/ rates
                 if param_type == 'STAX':
-                    new_line = np.array([1, 0, 0, sta_breaks[sta][refep]['STAX'], 0, sta_breaks[sta][refep]['STAZ'], -sta_breaks[sta][refep]['STAY'], 0, 0, 0, 0, 0, 0])
+                    new_line = np.array([1, 0, 0, sta_breaks[sta][refep]['STAX'], 0, sta_breaks[sta][refep]['STAZ'], -sta_breaks[sta][refep]['STAY'], 0, 0, 0, 0, 0, 0, 0])
                 elif param_type == 'STAY':
-                    new_line = np.array([0, 1, 0, sta_breaks[sta][refep]['STAY'], -sta_breaks[sta][refep]['STAZ'], 0, sta_breaks[sta][refep]['STAX'], 0, 0, 0, 0, 0, 0])
+                    new_line = np.array([0, 1, 0, sta_breaks[sta][refep]['STAY'], -sta_breaks[sta][refep]['STAZ'], 0, sta_breaks[sta][refep]['STAX'], 0, 0, 0, 0, 0, 0, 0])
                 elif param_type == 'STAZ':
-                    new_line = np.array([0, 0, 1, sta_breaks[sta][refep]['STAZ'], sta_breaks[sta][refep]['STAY'], -sta_breaks[sta][refep]['STAX'], 0, 0, 0, 0, 0, 0, 0])
+                    new_line = np.array([0, 0, 1, sta_breaks[sta][refep]['STAZ'], sta_breaks[sta][refep]['STAY'], -sta_breaks[sta][refep]['STAX'], 0, 0, 0, 0, 0, 0, 0, 0])
                 elif param_type == 'VX':
                     new_line = np.array([0, 0, 0, sta_breaks[sta][refep]['VX'], 0, sta_breaks[sta][refep]['VZ'], -sta_breaks[sta][refep]['VY'], 1, 0, 0, sta_breaks[sta][refep]['STAX'], 0, sta_breaks[sta][refep]['STAZ'], -sta_breaks[sta][refep]['STAY']])
                 elif param_type == 'VY':
@@ -51,20 +50,19 @@ def applyNNR_NNT(glob_sta, sta_info, sta_breaks, N_stack, trf_apr, calc_scale):
             else:
                 new_line = np.zeros(7)
 
-            # check if scale should be estimated
+            # check if scale should be constrained/estimated
             if not calc_scale:
-                new_line = np.delete(new_line, 3)
+                new_line = np.delete(new_line, [3, 10])
             B_data = np.vstack((B_data, new_line)) if 'B_data' in locals() else new_line
 
-
-    B_column = ['T_x', 'T_y', 'T_z', 'm', 'R_x', 'R_y', 'R_z']
+    B_column = ['T_x', 'T_y', 'T_z', 'm', 'R_x', 'R_y', 'R_z', 'T_x_rate', 'T_y_rate', 'T_z_rate', 'm_rate', 'R_x_rate', 'R_y_rate', 'R_z_rate']
     if not calc_scale:
-        del B_column[3]
+        del B_column[3], B_column[10]
     else:
-        print(warning[0] + 'Attention: Scale is constrained!' + warning[1])
-    B_multiIndex = pd.MultiIndex.from_tuples(B_index, names=["type", "code", "refepoch"])
+        print(warning[0] + 'Attention: NNS is applied!' + warning[1])
 
     # calcuate constraint matrix H and add to datum-free/ stacked N-matrix
+    B_multiIndex = pd.MultiIndex.from_tuples(B_index, names=["type", "code", "refepoch"])
     B = pd.DataFrame(B_data, index=B_multiIndex, columns=B_column)
     Bt = B.transpose()
 

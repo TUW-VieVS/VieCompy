@@ -18,8 +18,6 @@ def applyCONS(glob_N, glob_b, ParamGS):
     error = ['\33[91m', '\33[0m']
 
     try:
-        print('\nC ... Applying parameter constraints')
-
         for idx_sess, sess in enumerate(glob_N):
             N, b = glob_N[sess], glob_b[sess]
 

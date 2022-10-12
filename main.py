@@ -208,11 +208,12 @@ del cdp, name, idx, sta
 #######################################################################################################################
 #                                         3. PREPARING GLOBAL NEQ                                                     #
 #######################################################################################################################
-# analysing session-wise NEQs
-# adapting a priori values
-# applying parameter constraints (absolute + relative)
-# reduction and stacking of normal equation systems
+# analysing session-wise NEQ
+# adapting a priori values and parameterization
+# applying soft constraints (absolute + relative)
+# session-wise reduction of NEQ
 # expansion of normal equation system
+# stacking of NEQ
 # appying datum conditions
 
 print('\n----------------------------------------------')
@@ -220,7 +221,7 @@ print('|          3. PREPARING GLOBAL NEQ           |')
 print('----------------------------------------------')
 
 ########################################### analyse session-wise NEQs #################################################
-print('A ... Analysing session-wise NEQs')
+print('A ... Analysing session-wise NEQ')
 ## check if parameters are in N-matrices
 for line in glob_N:
     n = list(glob_N[line].index)
@@ -247,95 +248,41 @@ del n, N_type, param, est_param_missing_in_N, red_param_missing_in_N
 ## analyse parameters to be estimated/ reduced
 index_est, index_red = numPar(ParamGS, glob_sta, sta_info, Acs_spec, sou_gs, sou_info, glob_param)  # TODO: in function
 
-################################## adapting a priori values/ parametertization #########################################
-# TODO: implement adaption of values and parameterization
+################################## adapting a priori values/ parametertization ######################################## TODO: implement adaption of values and parameterization
+print('\nB ... Adapting a priori values and parameterization')
 # glob_b = adaptAPR(index_est, glob_x0, glob_N, glob_b)
 
-################################ applying parameter constraints (absolute + relative) #################################
-glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)  # TODO: absolute cons, h
+################################ applying parameter constraints (absolute + relative) ################################# TODO: absolute cons, h
+print('\nC ... Applying soft constraints')
+glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)
 
-################################# reduction and stacking of normal equation systems ###################################
-## session-wise reduction
+##################################### reduction of normal equation systems ############################################
+print('\nD ... Session-wise reduction of NEQ')
 N_red, b_red, lTPl_red = reduceNEQs(glob_N, glob_b, glob_sess, index_est, index_red, PathGS)
 
-## introducing station velocities
+##################################### expansion of normal equation system ############################################# TODO
+print('\nE ... Expansion of normal equation system')
+print('adding station velocity information')
+N_red, b_red, glob_x0 = addVEL(N_red, b_red, glob_x0, glob_sta, sta_cdp2name)
+
+#################################### stacking of normal equation systems ##############################################
+print('\nF ... Stacking of NEQ')
 for sess in N_red:
-    N, b = N_red[sess], b_red[sess]
-    S = np.zeros([len(N), len(N)])
-    S_indices, q0 = [], []
-    sta_in_sess = glob_sta[sess]
-    print(sess)
-
-    ### form S-matrix to adapt N and b matrix
-    N_indices = N.columns.to_list()
-    for idx, line in enumerate(N_indices):
-        if line[0] in ['STAX', 'STAY', 'STAZ']:
-            sta_name = sta_cdp2name[line[1]]
-
-            if line[0] == 'STAX':
-                t_type = 'VX'
-            elif line[0] == 'STAY':
-                t_type = 'VY'
-            elif line[0] == 'STAZ':
-                t_type = 'VZ'
-            ind_vel = (t_type, line[1], line[2])
-            S_indices.append(ind_vel)
-
-            if sta_name in sta_in_sess:
-                q0.append(sta_in_sess[sta_name][t_type])
-                t0, ti = sta_in_sess[sta_name]['ref_epoch'], sta_in_sess[sta_name]['obs_epoch']
-                Si = (ti - t0)/365  # time in [years]
-            else:  # TODO: what if global station not in current session, set q0 and Si zero?
-                q0.append(0)
-                Si = 0
-            S[idx, idx] = Si
-
-        else:
-            print(error[0] + 'There are other parameters estimated besides station coordinates. How to introdue velocities in this case?' + error[2])
-            exit()
-
-    NS = pd.DataFrame(N.values*S, index=N_indices, columns=S_indices)
-    StN = pd.DataFrame(np.transpose(S)*N.values, index=S_indices, columns=N_indices)
-    StNS = pd.DataFrame(np.transpose(S)*N.values*S, index=S_indices, columns=S_indices)
-    Stb = pd.Series(np.transpose(S).dot(b.to_numpy()), index=S_indices)
-    # q0 = pd.Series(q0, index=S_indices)
-
-    ### form new N and b matrix - add new parameter
-    N_NS = pd.concat([N, NS], axis=1)
-    StN_StNS = pd.concat([StN, StNS], axis=1)
-    N_tilde = pd.concat([N_NS, StN_StNS], axis=0)  # N = [N NS; StN, StNS]
-    b_tilde = pd.concat([b, Stb], axis=0)  # b = [b Stb]
-
-    N_red[sess], b_red[sess] = N_tilde, b_tilde  # replace matrices
-
-    ### adapt a priori values
-    x0 = glob_x0[sess]
-    x0_red = x0.filter(N_indices)
-    Stq0 = np.transpose(S).dot(q0)
-    x0_red_tilde = x0_red.subtract(Stq0)
-    x0_tilde = pd.concat([x0_red_tilde, x0.drop(N_indices)], axis=0)
-
-    glob_x0[sess] = x0_tilde
-
-for sess in N_red:
-    ## stacking of N-matrix/ b-vector
     N_stack = N_stack.add(N_red[sess]) if 'N_stack' in locals() else N_red[sess]
     b_stack = b_stack.add(b_red[sess]) if 'b_stack' in locals() else b_red[sess]
     lTPl_stack = lTPl_stack + lTPl_red[sess] if 'lTPl_stack' in locals() else lTPl_red[sess]
 del glob_N, glob_b, N_red, b_red, index_est, index_red, sess
 
-################################## expansion of normal equation system ################################################ - TODO
-print('\tE ... Expansion of normal equation system')
-print(error[0] + '- not implemented yet!' + error[1])
-
 ####################################### appying datum conditions ###################################################### - TODO
-print('\tF ... Applying NNT/ NNR conditions')
-
+print('\nG ... Applying datum constraints')
 if ParamGS['STAX'] == 1:
+    print(' - NNT/ NNR for station coordinates and velocities')
     trf_apr = glob_sess[list(glob_sess.keys())[0]]['trf']
     a, b = applyNNR_NNT(glob_sta, sta_info, sta_breaks, N_stack, trf_apr, int(PathGS['sta_datum_scale']))
 
-
+if ParamGS['RS_RA'] == 1:
+    print(' - NNR for source coordinates')
+    print(error[0] + 'NNR condition for sources has not been implemented yet' + error[1])
 
 
 
