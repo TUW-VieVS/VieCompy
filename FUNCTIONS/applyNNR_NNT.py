@@ -30,10 +30,9 @@ def applyNNR_NNT(glob_sta, sta_info, sta_breaks, N_stack, trf_apr, calc_scale):
         param_type, cdp, refep = line[0], line[1], line[2]
         sta = sta_info['discont'][cdp][0]
         if sta not in sta_info['reduced']:
-            B_index.append(line)  # add index to index list of B-matrix
-
             # check if current station is a datum station (partial-trace-minimum / full-trace-minimum)
             if sta in sta_info['datum']:
+                B_index.append(line)  # add index to index list of B-matrix
                 # Tx, Ty, Tz, m, Rx, Ry, Rz + time derivatives/ rates
                 if param_type == 'STAX':
                     new_line = np.array([1, 0, 0, sta_breaks[sta][refep]['STAX'], 0, sta_breaks[sta][refep]['STAZ'], -sta_breaks[sta][refep]['STAY'], 0, 0, 0, 0, 0, 0, 0])
@@ -48,12 +47,13 @@ def applyNNR_NNT(glob_sta, sta_info, sta_breaks, N_stack, trf_apr, calc_scale):
                 elif param_type == 'VZ':
                     new_line = np.array([0, 0, 0, sta_breaks[sta][refep]['VZ'], sta_breaks[sta][refep]['VY'], -sta_breaks[sta][refep]['VX'], 0, 0, 0, 1, sta_breaks[sta][refep]['STAZ'], sta_breaks[sta][refep]['STAY'], -sta_breaks[sta][refep]['STAX'], 0])
             else:
-                new_line = np.zeros(7)
+                new_line = np.zeros(14)
 
             # check if scale should be constrained/estimated
             if not calc_scale:
                 new_line = np.delete(new_line, [3, 10])
-            B_data = np.vstack((B_data, new_line)) if 'B_data' in locals() else new_line
+            B_data = new_line if 'B_data' not in locals() else np.vstack((B_data, new_line))
+            del new_line
 
     B_column = ['T_x', 'T_y', 'T_z', 'm', 'R_x', 'R_y', 'R_z', 'T_x_rate', 'T_y_rate', 'T_z_rate', 'm_rate', 'R_x_rate', 'R_y_rate', 'R_z_rate']
     if not calc_scale:
@@ -61,12 +61,13 @@ def applyNNR_NNT(glob_sta, sta_info, sta_breaks, N_stack, trf_apr, calc_scale):
     else:
         print(warning[0] + 'Attention: NNS is applied!' + warning[1])
 
-    # calcuate constraint matrix H and add to datum-free/ stacked N-matrix
+    # add B-matrix to NEQ
     B_multiIndex = pd.MultiIndex.from_tuples(B_index, names=["type", "code", "refepoch"])
     B = pd.DataFrame(B_data, index=B_multiIndex, columns=B_column)
     Bt = B.transpose()
 
-    N_datum = pd.concat([N_stack, B], axis=1)
+    # TODO here 
+    N_datum_1 = pd.concat([pd.concat([N_stack, B], axis=1), pd.concat([N_stack, B], axis=1)], axis=0)
 
     #BtB = Bt.dot(B)
     #BtB_inv = pd.DataFrame(np.linalg.inv(BtB.values), BtB.columns, BtB.index)
