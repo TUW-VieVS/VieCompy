@@ -126,13 +126,11 @@ if not len(snxfiles) == 0:
             masterSNX = SNX
 
         ## check a priori models and parameterization - TODO: transfomation of a priori values or parameterization - compare with masterSNX
-        for parameterization in list(
-                masterSNX.fileComment.keys()):  # TODO: parameters missing ... save parameterization of ZWD, clock, ... PWLO or Off+Rate ...
+        for parameterization in list(masterSNX.fileComment.keys()):  # TODO: parameters missing ... save parameterization of ZWD, clock, ... PWLO or Off+Rate ...
             if masterSNX.fileComment[parameterization] == SNX.fileComment[parameterization]:
                 continue
             else:
-                print(error[0] + 'No consistent parameterization for ' + parameterization + '! Transformation of different a priori values and parameterization has not been implemented yet!' +
-                      error[1])
+                print(error[0] + 'No consistent parameterization for ' + parameterization + '! Transformation of different a priori values and parameterization has not been implemented yet!' + error[1])
                 exit()
 
         ## extract session, station, source and parameter information from SNX object and generate dictionaries
@@ -146,8 +144,8 @@ if not len(snxfiles) == 0:
         sta_name, sta_firstObs, sta_firstObsMJD, sta_lastObsMJD, sta_cdp = [], [], [], [], SNX.siteID[0]
         for i, line in enumerate(sta_cdp):
             sta_name.append(sta_info['discont'][line][0])  # list with station names
-            sta_firstObs.append(SNX.solEP[0][i])  # list with first observations 'yy:doy:sssss'
-            sta_firstObsMJD.append(datetime2mjd(yydoysssss2datetime(SNX.solEP[0][i])))
+            sta_firstObs.append(SNX.solEP[0][i])  # list with first observations [yy:doy:sssss]
+            sta_firstObsMJD.append(datetime2mjd(yydoysssss2datetime(SNX.solEP[0][i])))  # list of first and last observations [MJD]
             sta_lastObsMJD.append(datetime2mjd(yydoysssss2datetime(SNX.solEP[1][i])))
         glob_sess[sess_name]['first_scan'], glob_sess[sess_name]['last_scan'] = min(sta_firstObsMJD), max(sta_lastObsMJD)  # save first/ last scan per session
 
@@ -200,7 +198,6 @@ cdp, name = [], []
 for idx, sta in enumerate(sta_breaks):
     cdp.append(sta_breaks[sta][list(sta_breaks[sta].keys())[0]]['CDP'])
     name.append(sta)
-
 sta_name2cdp = dict(zip(name, cdp))
 sta_cdp2name = dict(zip(cdp, name))
 del cdp, name, idx, sta
@@ -244,7 +241,6 @@ for line in glob_N:
         print(*red_param_missing_in_N, sep=', ')
 del n, N_type, param, est_param_missing_in_N, red_param_missing_in_N
 
-
 ## analyse parameters to be estimated/ reduced
 index_est, index_red = numPar(ParamGS, glob_sta, sta_info, Acs_spec, sou_gs, sou_info, glob_param)  # TODO: in function
 
@@ -256,14 +252,14 @@ print('\nB ... Adapting a priori values and parameterization')
 print('\nC ... Applying soft constraints')
 glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)
 
-##################################### reduction of normal equation systems ############################################
-print('\nD ... Session-wise reduction of NEQ')
-N_red, b_red, lTPl_red = reduceNEQs(glob_N, glob_b, glob_sess, index_est, index_red, PathGS)
+##################################### expansion of normal equation system #############################################
+print('\nD ... Expansion of normal equation system')
+print('adding station velocity information')  # TODO: only b changes, N not (if changes only on coord - how changes on others?)
+glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, glob_sta, sta_cdp2name)
 
-##################################### expansion of normal equation system ############################################# TODO
-print('\nE ... Expansion of normal equation system')
-print('adding station velocity information')
-N_red, b_red, glob_x0 = addVEL(N_red, b_red, glob_x0, glob_sta, sta_cdp2name)
+##################################### reduction of normal equation systems ############################################
+print('\nE ... Session-wise reduction of NEQ')
+N_red, b_red, lTPl_red = reduceNEQs(glob_N, glob_b, glob_sess, index_est, index_red, PathGS)
 
 #################################### stacking of normal equation systems ##############################################
 print('\nF ... Stacking of NEQ')
@@ -274,6 +270,10 @@ for sess in N_red:
 del glob_N, glob_b, N_red, b_red, index_est, index_red, sess
 
 ####################################### appying datum conditions ###################################################### - TODO
+## check ranf defect
+rankN = np.linalg.matrix_rank(N_stack.values)
+rank_defect = len(N_stack) - rankN
+
 print('\nG ... Applying datum constraints')
 if ParamGS['STAX'] == 1:
     print(' - NNT/ NNR for station coordinates and velocities')

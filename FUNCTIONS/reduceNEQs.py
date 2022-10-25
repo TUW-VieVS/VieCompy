@@ -35,8 +35,7 @@ def reduceNEQs(glob_N, glob_b, glob_sess, index_est, index_red, PathGS):
             b = b.add(b1_template, fill_value=0)
             N, b = N.fillna(0), b.fillna(0)
 
-            N11, N12, N22 = N.filter(index_est, axis=0), N.filter(index_est, axis=0), N.filter(index_red, axis=0)
-            N11, N12, N22 = N11.filter(index_est, axis=1), N12.filter(index_red, axis=1), N22.filter(index_red, axis=1)
+            N11, N12, N22 = N.filter(index_est, axis=0).filter(index_est, axis=1), N.filter(index_est, axis=0).filter(index_red, axis=1), N.filter(index_red, axis=0).filter(index_red, axis=1)
             b1, b2 = b.filter(index_est, axis=0), b.filter(index_red, axis=0)
 
             # TODO in vievs - reduced stations/ sources are constrained?

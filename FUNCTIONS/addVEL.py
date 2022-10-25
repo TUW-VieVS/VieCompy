@@ -20,8 +20,9 @@ def addVEL(N_red, b_red, glob_x0, glob_sta, sta_cdp2name):
     try:
         for sess in N_red:
             N, b, x0 = N_red[sess], b_red[sess], glob_x0[sess]
-            S = np.zeros([len(N), len(N)])
-            S_indices, q0 = [], []
+            num_sta = len(N.loc[('STAX', slice(None), slice(None))])*3
+            S = np.zeros([len(N), num_sta])
+            vel_indices, coor_indices, q0 = [], [], np.zeros([len(N), 1])
             sta_in_sess = glob_sta[sess]
 
             # form S-matrix to adapt N-, b- and x0-matrix
@@ -38,30 +39,26 @@ def addVEL(N_red, b_red, glob_x0, glob_sta, sta_cdp2name):
                     elif line[0] == 'STAZ':
                         t_type = 'VZ'
                     ind_vel = (t_type, line[1], line[2])
-                    S_indices.append(ind_vel)
+                    vel_indices.append(ind_vel)
+                    coor_indices.append(line)
+                    idx_vel = idx_vel + 1 if 'idx_vel' in locals() else 0
 
                     ## calculate S-matrix
                     if sta_name in sta_in_sess:
-                        q0.append(sta_in_sess[sta_name][t_type])
+                        q0[idx] = sta_in_sess[sta_name][t_type]
                         t0, ti = sta_in_sess[sta_name]['ref_epoch'], sta_in_sess[sta_name]['obs_epoch']
-                        Si = (ti - t0) / 365  # time in [years]
-                    else:
-                        q0.append(0)
-                        Si = 0
-                    S[idx, idx] = Si
-                else:
-                    print(error[0] + 'There are other parameters estimated besides station coordinates. How to introdue velocities in this case?' + error[2])
-                    exit()
+                        S[idx, idx_vel] = (ti - t0) / 365  # time in [years]
 
-            S_indices = pd.MultiIndex.from_tuples(S_indices, names=["type", "code", "refepoch"])
+            S_indices = pd.MultiIndex.from_tuples(vel_indices, names=["type", "code", "refepoch"])
+            coor_indices = pd.MultiIndex.from_tuples(coor_indices, names=["type", "code", "refepoch"])
             N_indices = pd.MultiIndex.from_tuples(N_indices, names=["type", "code", "refepoch"])
 
-            # calculate sub-matrices for N = [N NS; StN StNS], b = [b Stb], x0 = x0-Stq0 to add velocities
-            NS = pd.DataFrame(N.values * S, index=N_indices, columns=S_indices)
-            StN = pd.DataFrame(np.transpose(S) * N.values, index=S_indices, columns=N_indices)
-            StNS = pd.DataFrame(np.transpose(S) * N.values * S, index=S_indices, columns=S_indices)
-            Stb = pd.Series(np.transpose(S).dot(b.to_numpy()), index=S_indices)
-            Stq0 = pd.Series(np.transpose(S).dot(q0), index=N_indices)
+            # calculate sub-matrices
+            NS = pd.DataFrame(np.matmul(N.values, S), index=N_indices, columns=S_indices)
+            StN = pd.DataFrame(np.matmul(np.transpose(S), N.values), index=S_indices, columns=N_indices)
+            StNS = pd.DataFrame(np.matmul(np.matmul(np.transpose(S), N.values), S), index=S_indices, columns=S_indices)
+            Stb = pd.Series(np.matmul(np.transpose(S), b), index=S_indices)
+            Stq0 = pd.Series(np.matmul(np.transpose(S), q0[:, 0]), index=coor_indices)
 
             # form new N- and b-matrix (tilde)
             N_NS = pd.concat([N, NS], axis=1)
@@ -70,19 +67,19 @@ def addVEL(N_red, b_red, glob_x0, glob_sta, sta_cdp2name):
             b_tilde = pd.concat([b, Stb], axis=0)
 
             # adapt a priori values
-            x0_red = x0.filter(N_indices)  # filter indices
+            x0_red = x0.filter(coor_indices)  # filter indices
             x0_red_tilde = x0_red.subtract(Stq0, fill_value=0)  # subtract values
-            x0_tilde = pd.concat([x0_red_tilde, x0.drop(N_indices, errors='ignore')], axis=0)  # replace in x0
+            x0_tilde = pd.concat([x0_red_tilde, x0.drop(coor_indices, errors='ignore')], axis=0)  # replace in x0
 
             # replace new matrices in corresponding dictionaries and return them
             N_red[sess], b_red[sess] = N_tilde, b_tilde
             glob_x0[sess] = x0_tilde
 
-            del sess, N, b, S, S_indices, sta_in_sess, N_indices, idx, line, sta_name, t_type, ind_vel, q0, Si, NS, \
-                StN, StNS, Stb, N_NS, StN_StNS, N_tilde, b_tilde, x0, x0_red, Stq0, x0_red_tilde, x0_tilde
+            del sess, N, b, S, S_indices, sta_in_sess, N_indices, idx, line, sta_name, t_type, ind_vel, q0, NS, \
+                StN, StNS, Stb, N_NS, StN_StNS, N_tilde, b_tilde, x0, x0_red, Stq0, x0_red_tilde, x0_tilde, idx_vel
 
         return N_red, b_red, glob_x0
 
     except Exception:
-        print(error[0] + 'applyCONS.py: an error occured!' + error[1])
+        print(error[0] + 'addVEL.py: an error occured!' + error[1])
         exit()
