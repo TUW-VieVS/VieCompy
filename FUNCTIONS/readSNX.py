@@ -33,9 +33,9 @@ class SINEX:
         # FILE/COMMENT BLOCK
         self.fileComment = combl
         # NUTATION/DATA
-        self.nutationDATA = nutation_block
+        self.nutationData = nutation_block
         # PRECESSION/DATA
-        self.precessionDATA = precession_block
+        self.precessionData = precession_block
         # SOURCES/ID
         self.sourceID = sourceID_block
         # SITE/ID
@@ -56,7 +56,6 @@ class SINEX:
         self.NormalEquationMatrix = solNbl
 
 
-# function to read SINEX files
 def readSNX(filepath, filename):
     """ This function is used to read SINEX files. Works for SINEX file version 2.10.
     Input: - filepath, filename of SINEX files (string)

@@ -25,6 +25,7 @@ from readStationFiles import readStationFiles
 from readTRF import readTRF
 from readVLBIDiscont import readVLBIDiscont
 from reduceNEQs import reduceNEQs
+from SNX2dict import SNX2dict
 from spec_tiderp import spec_tiderp
 from xyz2ell import xyz2ell
 from yydoysssss2datetime import yydoysssss2datetime

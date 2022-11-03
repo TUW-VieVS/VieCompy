@@ -2,14 +2,14 @@ import numpy as np
 import pandas as pd
 
 
-def applyNNR_NNT(glob_sta, sta_info, sta_breaks, N_stack, trf_apr, calc_scale):
+def applyNNR_NNT(glob_stations, station_info, station_breaks, N_stack, trf_apriori, calc_scale):
     """ This function is used to create and apply the constraint matrix for the application of the no-net-translation
     (NNT) and no-net-rotation (NNR) conditions on station coordinates and velocities.
-    Input: - glob_sta ... dictionary with station information per session
-           - sta_info ... dictionary with lists of station information
-           - sta_breaks ... list of all stations + information on breaks
+    Input: - glob_stations ... dictionary with station information per session
+           - station_info ... dictionary with lists of station information
+           - station_breaks ... list of all stations + information on breaks
            - N_stack ... stacked datum-free N-matrix
-           - trf_apr ... selected a priori trf catalogue
+           - trf_apriori ... selected a priori trf catalogue
            - calc_scale ... flag scale calculation [0,1] (=6- or 7-parameter Helmert transformation)
     Output: - N_datum ... stacked N-matrix with datum conditions applied
     External calls:
@@ -30,33 +30,33 @@ def applyNNR_NNT(glob_sta, sta_info, sta_breaks, N_stack, trf_apr, calc_scale):
 
     for line in N_indices:
         param_type, cdp, refep = line[0], line[1], line[2]
-        sta = sta_info['discont'][cdp][0]
-        if sta not in sta_info['reduced']:
+        sta = station_info['discont'][cdp][0]
+        if sta not in station_info['reduced']:
             # check if current station is a datum station (partial-trace-minimum)
             B_index.append(line)  # add index to index list of B-matrix
-            if sta in sta_info['datum']:
+            if sta in station_info['datum']:
                 if not est_vel:
                     # only coordinates -> 6/7 parameter transformation (Tx, Ty, Tz, m, Rx, Ry, Rz)
                     if param_type == 'STAX':
-                        new_line = np.array([1, 0, 0, sta_breaks[sta][refep]['STAX'], 0, sta_breaks[sta][refep]['STAZ'], -sta_breaks[sta][refep]['STAY']])
+                        new_line = np.array([1, 0, 0, station_breaks[sta][refep]['STAX'], 0, station_breaks[sta][refep]['STAZ'], -station_breaks[sta][refep]['STAY']])
                     elif param_type == 'STAY':
-                        new_line = np.array([0, 1, 0, sta_breaks[sta][refep]['STAY'], -sta_breaks[sta][refep]['STAZ'], 0, sta_breaks[sta][refep]['STAX']])
+                        new_line = np.array([0, 1, 0, station_breaks[sta][refep]['STAY'], -station_breaks[sta][refep]['STAZ'], 0, station_breaks[sta][refep]['STAX']])
                     elif param_type == 'STAZ':
-                        new_line = np.array([0, 0, 1, sta_breaks[sta][refep]['STAZ'], sta_breaks[sta][refep]['STAY'], -sta_breaks[sta][refep]['STAX'], 0])
+                        new_line = np.array([0, 0, 1, station_breaks[sta][refep]['STAZ'], station_breaks[sta][refep]['STAY'], -station_breaks[sta][refep]['STAX'], 0])
                 else:
                     # coordinates + velocities -> 12/14 parameter transformation (Tx, Ty, Tz, m, Rx, Ry, Rz + time derivatives/ rates)
                     if param_type == 'STAX':
-                        new_line = np.array([1, 0, 0, sta_breaks[sta][refep]['STAX'], 0, sta_breaks[sta][refep]['STAZ'], -sta_breaks[sta][refep]['STAY'], 0, 0, 0, 0, 0, 0, 0])
+                        new_line = np.array([1, 0, 0, station_breaks[sta][refep]['STAX'], 0, station_breaks[sta][refep]['STAZ'], -station_breaks[sta][refep]['STAY'], 0, 0, 0, 0, 0, 0, 0])
                     elif param_type == 'STAY':
-                        new_line = np.array([0, 1, 0, sta_breaks[sta][refep]['STAY'], -sta_breaks[sta][refep]['STAZ'], 0, sta_breaks[sta][refep]['STAX'], 0, 0, 0, 0, 0, 0, 0])
+                        new_line = np.array([0, 1, 0, station_breaks[sta][refep]['STAY'], -station_breaks[sta][refep]['STAZ'], 0, station_breaks[sta][refep]['STAX'], 0, 0, 0, 0, 0, 0, 0])
                     elif param_type == 'STAZ':
-                        new_line = np.array([0, 0, 1, sta_breaks[sta][refep]['STAZ'], sta_breaks[sta][refep]['STAY'], -sta_breaks[sta][refep]['STAX'], 0, 0, 0, 0, 0, 0, 0, 0])
+                        new_line = np.array([0, 0, 1, station_breaks[sta][refep]['STAZ'], station_breaks[sta][refep]['STAY'], -station_breaks[sta][refep]['STAX'], 0, 0, 0, 0, 0, 0, 0, 0])
                     elif param_type == 'VX':
-                        new_line = np.array([0, 0, 0, sta_breaks[sta][refep]['VX'], 0, sta_breaks[sta][refep]['VZ'], -sta_breaks[sta][refep]['VY'], 1, 0, 0, sta_breaks[sta][refep]['STAX'], 0, sta_breaks[sta][refep]['STAZ'], -sta_breaks[sta][refep]['STAY']])
+                        new_line = np.array([0, 0, 0, station_breaks[sta][refep]['VX'], 0, station_breaks[sta][refep]['VZ'], -station_breaks[sta][refep]['VY'], 1, 0, 0, station_breaks[sta][refep]['STAX'], 0, station_breaks[sta][refep]['STAZ'], -station_breaks[sta][refep]['STAY']])
                     elif param_type == 'VY':
-                        new_line = np.array([0, 0, 0, sta_breaks[sta][refep]['VY'], -sta_breaks[sta][refep]['VZ'], 0, sta_breaks[sta][refep]['VX'], 0, 1, 0, sta_breaks[sta][refep]['STAY'], -sta_breaks[sta][refep]['STAZ'], 0, sta_breaks[sta][refep]['STAX']])
+                        new_line = np.array([0, 0, 0, station_breaks[sta][refep]['VY'], -station_breaks[sta][refep]['VZ'], 0, station_breaks[sta][refep]['VX'], 0, 1, 0, station_breaks[sta][refep]['STAY'], -station_breaks[sta][refep]['STAZ'], 0, station_breaks[sta][refep]['STAX']])
                     elif param_type == 'VZ':
-                        new_line = np.array([0, 0, 0, sta_breaks[sta][refep]['VZ'], sta_breaks[sta][refep]['VY'], -sta_breaks[sta][refep]['VX'], 0, 0, 0, 1, sta_breaks[sta][refep]['STAZ'], sta_breaks[sta][refep]['STAY'], -sta_breaks[sta][refep]['STAX'], 0])
+                        new_line = np.array([0, 0, 0, station_breaks[sta][refep]['VZ'], station_breaks[sta][refep]['VY'], -station_breaks[sta][refep]['VX'], 0, 0, 0, 1, station_breaks[sta][refep]['STAZ'], station_breaks[sta][refep]['STAY'], -station_breaks[sta][refep]['STAX'], 0])
             else:
                 if not est_vel:
                     new_line = np.zeros(7)

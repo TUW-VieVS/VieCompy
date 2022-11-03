@@ -163,6 +163,20 @@ def readStationFiles(ParamGS, PathGS):
             exit()
         del path2gpt3, item, val, file
 
+        #### get APL reference pressure and regression coefficient for stations included in session
+        # use_APL_vievs1 = 1
+        # use_GPT3 = 0
+        # for i, line in enumerate(sta_name):  # loop over antennas
+        #     if use_APL_vievs1 == 1:
+        #         if line in vie_aplrc:
+        #             sess_sta[line]['ref_pressure'], sess_sta[line]['reg_coeff'] = vie_aplrc[line][0], vie_aplrc[line][1]
+        #         else:
+        #             print(error[0] + 'No atmosphere pressure loading for station ' + line + ' found in file: ' + os.path.basename(os.path.join('DATA/GLOB/TRF/APLRG', PathGS['sta_aplrg'])) + error[1])
+        #     elif use_GPT3 == 1:  # TODO: coordinates used here are at reference epoch of given reference frame not at observation epoch
+        #         ell = xyz2ell([sess_sta[line]['STAX'], sess_sta[line]['STAY'], sess_sta[line]['STAZ']])  # get ellipsoidal coordinates of station [rad]
+        #         sess_sta[line]['ref_pressure'], sess_sta[line]['reg_coeff'] = getgpt3_5(sta_firstObs[i], ell[0], ell[1], ell[2], 0, gpt3), 0
+        #         del ell
+
         return sta, vie_aplrc, gpt3
     except Exception:
         print(error[0] + 'readStationFiles.py: an error occured!' + error[1])

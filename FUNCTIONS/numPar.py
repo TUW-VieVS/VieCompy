@@ -1,14 +1,14 @@
-def numPar(ParamGS, sta_breaks, sta_info, Acs_spec, sou_gs, sou_info, param_mjd):
+def numPar(ParamGS, glob_stations, station_info, Acs_spec, source_gs, source_info, glob_parameter):
     """ This function determines the number of estimated and reduced parameters, writes them to console and checks
     which parameters need to be in new N-matrix (global parameters, e.g. love, shida numbers, ...)(=N11) and which need
     to be reduced (=N22).
     Input: - ParamGS ... dictionary with parameter of global solution
-           - sta_breaks ... list of all stations
-           - sta_info ... dictionary with lists of station information
+           - glob_stations ... dictionary with station information
+           - station_info ... dictionary with lists of station information
            - Acs_spec ... dictionary of amplitudes (REN, sine and cosine)
-           - sou_gs ... list of all sources in global adjustment
-           - sou_info ... dictionary with lists of source information
-           - param_mjd ... dicitonary with time steps per parameter (EOP, gradient, ZWD, ..)
+           - source_gs ... list of all sources in global adjustment
+           - source_info ... dictionary with lists of source information
+           - glob_parameter ... dicitonary with time steps per parameter (EOP, gradient, ZWD, ..)
     Output: - index_est ... indices of parameters which are estimated (N11)
             - index_red ... indices of parameters which are reduced (N22)
     External calls:
@@ -28,21 +28,21 @@ def numPar(ParamGS, sta_breaks, sta_info, Acs_spec, sou_gs, sou_info, param_mjd)
         nest['STA'], nred['STA'] = 0, 0
         nest['STA_V'], nred['STA_V'] = 0, 0
         if ParamGS['STAX'] == 1:
-            for sess in sta_breaks:
-                for sta in sta_breaks[sess]:
-                    sess_sta = sta_breaks[sess][sta]
+            for sess in glob_stations:
+                for sta in glob_stations[sess]:
+                    sess_sta = glob_stations[sess][sta]
                     refepoch = str(sess_sta['start_epoch']) + '_' + str(sess_sta['end_epoch'])
                     if ParamGS['VX'] == 1:  # check if velocities are estimated
                         new_index = [('STAX', sess_sta['CDP'], refepoch), ('STAY', sess_sta['CDP'], refepoch), ('STAZ', sess_sta['CDP'], refepoch),
                                      ('VX', sess_sta['CDP'], refepoch), ('VY', sess_sta['CDP'], refepoch), ('VZ', sess_sta['CDP'], refepoch)]
                     else:
                         new_index = [('STAX', sess_sta['CDP'], refepoch), ('STAY', sess_sta['CDP'], refepoch),('STAZ', sess_sta['CDP'], refepoch)]
-                    if sta not in sta_info['reduced']:  # TODO: what if fixed?
+                    if sta not in station_info['reduced']:  # TODO: what if fixed?
                         if new_index[0] not in index_est:
                             nest['STA'] = nest['STA'] + 3
                             nest['STA_V'] = nest['STA_V'] + 3
                             index_est = [*index_est, *new_index]
-                    elif sta in sta_info['reduced']:  # station is reduced
+                    elif sta in station_info['reduced']:  # station is reduced
                         if new_index[0] not in index_red:
                             nred['STA'] = nred['STA'] + 3
                             nred['STA_V'] = nred['STA_V'] + 3
@@ -51,7 +51,7 @@ def numPar(ParamGS, sta_breaks, sta_info, Acs_spec, sou_gs, sou_info, param_mjd)
 
         ### seasonal variations of station positions
         nest['Ar'], nest['Ae'], nest['An'] = 0, 0, 0
-        for line in sta_info['stseason']:
+        for line in station_info['stseason']:
             if ParamGS['ACR'] == 1:
                 nest['Ar'] = Acs_spec['Ar'].count(1) * 2  # amplitudes (semi-annual, annual) - TODO: where N/b info? MATLAB = x_
                 index_est = [*index_est, ('ACR_ssa', line), ('ASR_ssa', line), ('ACR_a', line), ('ACR_a', line)]
@@ -61,64 +61,64 @@ def numPar(ParamGS, sta_breaks, sta_info, Acs_spec, sou_gs, sou_info, param_mjd)
             if ParamGS['ACN'] == 1:
                 nest['An'] = Acs_spec['An'].count(1) * 2
                 index_est = [*index_est, ('ACR_ssa', line), ('ASR_ssa', line), ('ACR_a', line), ('ACR_a', line)]
-        nest['seasA'] = (nest['Ar'] + nest['Ae'] + nest['An']) * len(sta_info['stseason'])
+        nest['seasA'] = (nest['Ar'] + nest['Ae'] + nest['An']) * len(station_info['stseason'])
 
         ### atmosphere pressure loading regression coefficient
         nest['APLRG'] = 0
         if ParamGS['APLRG'] == 1:
-            nest['APLRG'] = len(sta_info['aplrg'])
-            for line in sta_info['aplrg']:
+            nest['APLRG'] = len(station_info['aplrg'])
+            for line in station_info['aplrg']:
                 index_est = [*index_est, ('APLRG', line)]
 
         ### axis offsets
         nest['AO'] = 0
         if ParamGS['AO'] == 1:
-            nest['AO'] = len(sta_info['ao'])
-            for line in sta_info['ao']:
+            nest['AO'] = len(station_info['ao'])
+            for line in station_info['ao']:
                 index_est = [*index_est, ('AO', line)]
 
         ## Source
         ### coordinates
         nest['RS'], nest['RS_V'], nred['RS'], nred['RS_V'] = 0, 0, 0, 0
         if ParamGS['RS_RA'] == 1:
-            for line in sou_gs:
-                if line not in sou_info['reduced']:
+            for line in source_gs:
+                if line not in source_info['reduced']:
                     nest['RS'] = nest['RS'] + 2
                     index_est = [*index_est, ('RS_RA', line), ('RS_DE', line)]
-                elif line in sou_info['reduced']:  # station is reduced
+                elif line in source_info['reduced']:  # station is reduced
                     nred['RS'] = nred['RS'] + 2
                     index_red = [*index_red, ('RS_RA', line), ('RS_DE', line)]
             ## velocities
             if ParamGS['RS_VRA'] == 1:
                 nest['RS_V'], nred['RS_V'] = nest['RS'], nred['RS']
-                for line in sou_gs:
-                    if line not in sou_info['reduced']:
+                for line in source_gs:
+                    if line not in source_info['reduced']:
                         index_est = [*index_est, ('RS_VRA', line), ('RS_VDE', line)]
-                    elif line in sou_info['reduced']:  # source is reduced = velocity is fixed to a priori value
+                    elif line in source_info['reduced']:  # source is reduced = velocity is fixed to a priori value
                         index_red = [*index_red, ('RS_VRA', line), ('RS_VDE', line)]
 
         ## EOP, ZWD, tropo gradients - time steps
         nest['EOP'], nred['EOP'], nred['TGENTOT'], nred['TROTOT'] = 0, 0, 0, 0
-        for sess in param_mjd.keys():
-            for param in param_mjd[sess].keys():
+        for sess in glob_parameter.keys():
+            for param in glob_parameter[sess].keys():
                 if param in {'XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y'}:  # EOP
                     if ParamGS[param] == 1:
-                        nest['EOP'] = nest['EOP'] + len(param_mjd[sess][param])  # number of estimated EOP
-                        for mjd in param_mjd[sess][param]:
+                        nest['EOP'] = nest['EOP'] + len(glob_parameter[sess][param])  # number of estimated EOP
+                        for mjd in glob_parameter[sess][param]:
                             index_est = [*index_est, (param, '0000', mjd)]
                     elif ParamGS[param] == 2:
-                        nred['EOP'] = nred['EOP'] + len(param_mjd[sess][param])  # number of reduced EOP
-                        for mjd in param_mjd[sess][param]:
+                        nred['EOP'] = nred['EOP'] + len(glob_parameter[sess][param])  # number of reduced EOP
+                        for mjd in glob_parameter[sess][param]:
                             index_red = [*index_red, (param, '0000', mjd)]
                 elif param in {'TGETOT', 'TGNTOT'}:
-                    for cdp in param_mjd[sess][param]:
-                        nred['TGENTOT'] = nred['TGENTOT'] + len(param_mjd[sess][param][cdp])
-                        for mjd in param_mjd[sess][param][cdp]:
+                    for cdp in glob_parameter[sess][param]:
+                        nred['TGENTOT'] = nred['TGENTOT'] + len(glob_parameter[sess][param][cdp])
+                        for mjd in glob_parameter[sess][param][cdp]:
                             index_red = [*index_red, (param, cdp, mjd)]
                 elif param == 'TROTOT':
-                    for cdp in param_mjd[sess][param]:
-                        nred['TROTOT'] = nred['TROTOT'] + len(param_mjd[sess][param][cdp])
-                        for mjd in param_mjd[sess][param][cdp]:
+                    for cdp in glob_parameter[sess][param]:
+                        nred['TROTOT'] = nred['TROTOT'] + len(glob_parameter[sess][param][cdp])
+                        for mjd in glob_parameter[sess][param][cdp]:
                             index_red = [*index_red, (param, cdp, mjd)]
 
         ## tidal ERP variations TODO: implement numpar_next.m line 113
