@@ -53,7 +53,7 @@ def numPar(ParamGS, glob_stations, station_info, Acs_spec, source_gs, source_inf
         nest['Ar'], nest['Ae'], nest['An'] = 0, 0, 0
         for line in station_info['stseason']:
             if ParamGS['ACR'] == 1:
-                nest['Ar'] = Acs_spec['Ar'].count(1) * 2  # amplitudes (semi-annual, annual) - TODO: where N/b info? MATLAB = x_
+                nest['Ar'] = Acs_spec['Ar'].count(1) * 2  # amplitudes (semi-annual, annual)
                 index_est = [*index_est, ('ACR_ssa', line), ('ASR_ssa', line), ('ACR_a', line), ('ACR_a', line)]
             if ParamGS['ACE'] == 1:
                 nest['Ae'] = Acs_spec['Ae'].count(1) * 2

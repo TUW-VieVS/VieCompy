@@ -90,7 +90,7 @@ def SNX2dict(list_of_sinex_files, PathGS, station_info):
             print(warning[0] + '\nWarning: The following sessions are removed from the global solution due to a high RMS:' + warning[1])
             for item in sess_removed:
                 print(warning[0] + ' - ' + item + warning[1])
-        print('\nFinished reading SINEX files!')
+        print('Finished reading SINEX files!')
 
         return glob_sessionInfo, glob_stations, glob_sources, glob_parameter, combined_parameter, glob_x0, glob_N, glob_b
 

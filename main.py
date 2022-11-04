@@ -55,7 +55,7 @@ file.close()
 if int(PathGS['bckwrdsol']) == 1:
     if not os.path.exists(os.path.join('DATA/OUT/' + PathGS['out'] + '/BACKWARD_DATA/')):
         os.makedirs(os.path.join('DATA/OUT/' + PathGS['out'] + '/BACKWARD_DATA/'))  # make new directory
-    print('\nData for backward solution will be saved to DATA/OUT/' + PathGS['out'] + '/BACKWARD_DATA/!')
+    print('Data for backward solution will be saved to DATA/OUT/' + PathGS['out'] + '/BACKWARD_DATA/!')
 
 ############################################### read input files ######################################################
 print('\nB ... Read input files')
@@ -114,7 +114,7 @@ plotactivity(source_active_gs, list(glob_sources.keys()), source_gs, PathGS['out
 
 ## Stations: get station participation in global adjustment and check for estimation of seasonal variations, axis offsets, APL regression coefficient, ... + generate plot
 station_info, station_breaks, station_breaks_gs, station_active_gs = makeStationList(glob_stations, station_info)
-print('\nPlotting source and station activity and network of global solution ...')
+print('\n\nPlotting source and station activity and network of global solution ...')
 plotactivity(station_active_gs, list(glob_sessionInfo.keys()), list(station_breaks_gs.keys()), PathGS['out'], 'station_activity.pdf')
 plotnetwork(glob_stations, list(station_breaks_gs.keys()), station_info['datum'], station_info['reduced'], PathGS['out'], 'station_network.pdf')
 print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
@@ -173,7 +173,7 @@ index_est, index_red = numPar(ParamGS, glob_stations, station_info, Acs_spec, so
 
 ################################## adapting a priori values/ parametertization ######################################## TODO: implement adaption of values and parameterization
 print('\nB ... Adapting a priori values and parameterization')
-glob_b = adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_sessionInfo)
+# glob_b = adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_sessionInfo)
 
 ################################ applying parameter constraints (absolute + relative) ################################# TODO: absolute cons, h
 print('\nC ... Applying soft constraints')
@@ -196,7 +196,7 @@ for sess in N_red:
     lTPl_stack = lTPl_stack + lTPl_red[sess] if 'lTPl_stack' in locals() else lTPl_red[sess]
 del glob_N, glob_b, N_red, b_red, index_est, index_red, sess
 
-####################################### appying datum conditions ###################################################### - TODO
+####################################### applying datum conditions ###################################################### - TODO
 ## check ranf defect
 rankN = np.linalg.matrix_rank(N_stack.values)
 rank_defect = len(N_stack) - rankN

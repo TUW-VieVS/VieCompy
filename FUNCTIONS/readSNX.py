@@ -94,8 +94,7 @@ def readSNX(filepath, filename):
 
         ## FILE BLOCKS
         blockNames = ["+FILE/REFERENCE", "+FILE/COMMENT", "+NUTATION/DATA", "+PRECESSION/DATA", "+SOURCE/ID",
-                      "+SITE/ID",
-                      "+SITE/ECCENTRICITY", "+SOLUTION/EPOCHS", "+SOLUTION/STATISTICS", "+SOLUTION/ESTIMATES",
+                      "+SITE/ID", "+SITE/ECCENTRICITY", "+SOLUTION/EPOCHS", "+SOLUTION/STATISTICS", "+SOLUTION/ESTIMATES",
                       "+SOLUTION/APRIORI", "+SOLUTION/NORMAL_EQUATION_VECTOR", "+SOLUTION/NORMAL_EQUATION_MATRIX L"]
 
         ### get location of blocks in file and remove comment lines in file
@@ -133,70 +132,82 @@ def readSNX(filepath, filename):
                         reference_block.append(' '.join(var[1:end]))
                 if blockNames[1] in file[start]:  # +FILE/COMMENT
                     for i, entry in enumerate(block):
-                        # A priori EOP
+
+                        # ------------------------------------------------------------------------------------------- #
+                        # A priori EOP models
                         if "A priori precession/nutation model" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['PreNutModel'] = info
+                            combl['NutationModel'] = entry.split(":")[-1].replace(" ", "").replace("\n", "")
                         if "A priori EOP" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['EOP'] = info
+                            combl['EOP'] = entry.split(":")[-1].replace(" ", "").replace("\n", "")
                         if "ocean tides" in entry:
-                            info = entry.split(":")[1].split(",")[0].replace(" ", "")
-                            combl['OceanTides'] = info
+                            info = entry.split(":")[1].replace("\n", "").split(",")
+                            combl['OceanTides'] = [t.strip() for t in info]
                         if "EOP interpolation" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['EOP_interpolation'] = info
+                            combl['EOP_interpolation'] = entry.split(":")[-1].replace(" ", "").replace("\n", "")
                         if "Tidal UT variations (rg_zont2)" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['UTTidalVar'] = info
+                            combl['TidalUTVariations'] = entry.split(":")[-1].strip().replace("\n", "")
+
+                        # ------------------------------------------------------------------------------------------- #
                         # A priori geophysical models
                         if "Solid Earth tides" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['SolidEarthTides'] = info
+                            combl['SolidEarthTides'] = entry.split(":")[-1].strip().replace("\n", "")
                         if "Tidal ocean loading" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['TidalOceanLoading'] = info
+                            combl['TidalOceanLoading'] = entry.split(":")[-1].strip().replace("\n", "")
                         if "Tidal atmosphere loading" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['TidalAtmosphereLoading'] = info
+                            combl['TidalAtmosphereLoading'] = entry.split(":")[-1].strip().replace("\n", "")
                         if "Non-tidal atmosphere loading" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['NonTidalAtmosphereLoading'] = info
+                            combl['NonTidalAtmosphereLoading'] = entry.split(":")[-1].strip().replace("\n", "")
                         if "Pole tide" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['PoleTide'] = info
+                            combl['PoleTide'] = entry.split(":")[-1].strip().replace("\n", "").split(" ")
                         if "Hydrology loading" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['HydrologyLoading'] = info
+                            combl['HydrologyLoading'] = entry.split(":")[-1].strip().replace("\n", "")
                         if "Antenna thermal deformation" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['AntennaThermalDeformation'] = info
+                            combl['AntennaThermalDeformation'] = entry.split(":")[-1].strip().replace("\n", "")
                         if "Axis offsets" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['AxisOffsets'] = info
-                        # others
+                            combl['AxisOffsets'] = entry.split(":")[-1].strip().replace("\n", "")
+
+                        # ------------------------------------------------------------------------------------------- #
+                        # Others
                         if "A priori TRF" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['TRF'] = info
+                            combl['TRF'] = entry.split(":")[-1].strip().replace("\n", "")
                         if "A priori CRF" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['CRF'] = info
+                            combl['CRF'] = entry.split(":")[-1].strip().replace("\n", "")
                         if "A priori hydrostatic troposphere gradients" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['AprioriHydrostaticTropoGrad'] = info
+                            combl['AprHydroTropoGrad'] = entry.split(":")[-1].strip().replace("\n", "")
                         if "A priori wet troposphere gradients" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['AprioriWetTropoGrad'] = info
+                            combl['AprWetTropoGrad'] = entry.split(":")[-1].strip().replace("\n", "")
                         if "Hydrostatic mapping functions" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['HydrostaticMF'] = info
+                            combl['HMF'] = entry.split(":")[-1].strip().replace("\n", "")
                         if "Wet mapping functions" in entry:
-                            info = entry.split(":")[-1].replace(" ", "").replace("\n", "")
-                            combl['WetMF'] = info
-                        # parameterization - TODO
-                        ## clock
+                            combl['WMF'] = entry.split(":")[-1].strip().replace("\n", "")
+
+                        # ------------------------------------------------------------------------------------------- #
+                        # Parameterization
+                        ## Clock
                         if "9.1 Clocks" in entry:
-                            info = entry.split(" ")
+                            parameterization = block[i + 1].strip().replace("\n", "")
+                            if parameterization.startswith('b) other'):
+                                parameterization_clk = parameterization.split("(")[-1].split("+")
+                                combl['CLK_parameterization'] = [t.strip() for t in parameterization_clk]
+
+                                interval_constraints_clk = block[i + 2].split(' ')
+                                combl['CLK_int_min'] = interval_constraints_clk[interval_constraints_clk.index('interval') - 2]
+                                combl['CLK_cons_cm'] = interval_constraints_clk[interval_constraints_clk.index('constraints') + 1]
+                            else:
+                                print(error[0] + 'Unknown clock parameterization!' + error[1])
+                                exit()
+
+                        if "baseline dependent clock offsets:" in entry:
+                            combl['BDCO'] = entry.split(":")[1].strip()
+
+                        ## Atmosphere
+                        if "9.2 Atmospheres" in entry:
+                            parameterization = block[i + 1].strip().replace("\n", "")
+                            if parameterization.startswith('b) other'):
+                                combl['ATM_parameterization'] = parameterization.split(":")[1].replace(":", "").strip()
+                            else:
+                                print(error[0] + 'Unknown atmosphere parameterization!' + error[1])
+                                exit()
 
                         if "zenith wet delay:" in entry:
                             info = entry.split(" ")
@@ -204,6 +215,8 @@ def readSNX(filepath, filename):
                                 combl['ZWD_int_min'] = float(info[info.index("offsets") - 2])  # estimation interval [min]
                             if "rel." in info:
                                 combl['ZWD_rel_cons_cm'] = float(info[info.index("rel.") + 2])  # relative constraint [cm]
+                            if "abs." in info:
+                                combl['ZWD_rel_cons_cm'] = float(info[info.index("abs.") + 2])  # absolute constraint [cm]
 
                         if "troposphere horizontal gradients:" in entry:
                             info = block[i + 1].split(" ")
@@ -213,6 +226,10 @@ def readSNX(filepath, filename):
                                 combl['GR_rel_cons_cm'] = float(info[info.index("rel.") + 2])  # relative constraint [cm]
                             if "abs." in info:
                                 combl['GR_abs_cons_cm'] = float(info[info.index("abs.") + 2])  # absolute constraint [cm]
+
+                            ## Outlier elimination
+                            if "10. Outlier elimination" in entry:
+                                combl['outlier'] = block[i + 1].split("(:)")[-1].replace("\n", "")
 
                 if blockNames[2] in file[start]:  # +NUTATION/DATA
                     nutation_block = block
@@ -231,9 +248,7 @@ def readSNX(filepath, filename):
                         t.append(entry[19])
                         desc.append(entry[21:43])
                         approxLon.append(float(entry[44:47]) + float(entry[48:50]) / 60 + float(entry[51:55]) / 3600)
-                        approxLat.append(math.copysign(
-                            abs(float(entry[56:59])) + float(entry[60:62]) / 60 + float(entry[63:67]) / 3600,
-                            float(entry[56:59])))
+                        approxLat.append(math.copysign(abs(float(entry[56:59])) + float(entry[60:62]) / 60 + float(entry[63:67]) / 3600, float(entry[56:59])))
                         approxHei.append(float(entry[68:75]))
                     siteID_block = [sta_code, pt, domes, t, desc, approxLon, approxLat, approxHei]
                 if blockNames[6] in file[start]:  # +SITE/ECCENTRICITY

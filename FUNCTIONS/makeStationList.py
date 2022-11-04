@@ -64,14 +64,15 @@ def makeStationList(glob_stations, station_info):
         sta_reduced_gs = []
         check4sta = list(set(station_info['reduced']) & set(sta_name_all))  # check if those stations are participating in sessions
         if len(check4sta) > 0:
-            print('\nThe following stations are session-wise reduced (coordinates will be estimated session-wise and velocities will be fixed to a priori values):')
+            print('The following stations are session-wise reduced (coordinates will be estimated session-wise and velocities will be fixed to a priori values):')
+            print(' - ', end='')
             for line in check4sta:
                 sta_reduced_gs.append(line)
                 order = list(station_breaks_gs.keys())
                 idx = order.index(line)
                 station_active = np.delete(station_active, idx, 0)
                 del station_breaks_gs[line]  # remove station from lists
-                print(' - ' + line)
+                print(line, end=' ')
         station_info['reduced'] = sta_reduced_gs
 
         sta_name_gs = list(station_breaks_gs.keys())  # list of names of stations in global adjustment
@@ -80,10 +81,11 @@ def makeStationList(glob_stations, station_info):
         sta_datum_gs = []  # datum stations
         check4sta = list(set(station_info['datum']) & set(sta_name_gs))
         if len(check4sta) > 0:
-            print('\nThe following stations are used in the NNR/NNT adjustment:')
+            print('\n\nThe following stations are used in the NNR/NNT adjustment:')
+            print(' - ', end='')
             for line in check4sta:
                 sta_datum_gs.append(line)
-                print(' - ' + line)
+                print(line, end=' ')
         station_info['datum'] = sta_datum_gs
 
         # check for seasonal variations, axis offsets, APL regression coefficient, ...
@@ -91,30 +93,33 @@ def makeStationList(glob_stations, station_info):
         sta_stseason_gs = []
         check4sta = list(set(station_info['stseason']) & set(sta_name_gs))
         if len(check4sta) > 0:
-            print('\nHarmonic seasonal station variations are estimated for the following stations:')
+            print('\n\nHarmonic seasonal station variations are estimated for the following stations:')
+            print(' - ', end='')
             for line in check4sta:
                 sta_stseason_gs.append(line)
-                print(' - ' + line)
+                print(line, end=' ')
         station_info['stseason'] = sta_stseason_gs
 
         ## axis offsets
         sta_ao_gs = []
         check4sta = list(set(station_info['ao']) & set(sta_name_gs))
         if len(check4sta) > 0:
-            print('\nAxis offsets are estimated for the following stations:')
+            print('\n\nAxis offsets are estimated for the following stations:')
+            print(' - ', end='')
             for line in check4sta:
                 sta_ao_gs.append(line)
-                print(' - ' + line)
+                print(line, end=' ')
         station_info['ao'] = sta_ao_gs
 
         ## APL regression coefficient
         sta_aplrg_gs = []
         check4sta = list(set(station_info['aplrg']) & set(sta_name_gs))
         if len(check4sta) > 0:
-            print('\nAtmosphere pressure loading regression coefficients are estimated for the following stations:')
+            print('\n\nAtmosphere pressure loading regression coefficients are estimated for the following stations:')
+            print(' - ', end='')
             for line in check4sta:
                 sta_aplrg_gs.append(line)
-                print(' - ' + line)
+                print(line, end=' ')
         station_info['aplrg'] = sta_aplrg_gs
 
         return station_info, station_breaks, station_breaks_gs, station_active

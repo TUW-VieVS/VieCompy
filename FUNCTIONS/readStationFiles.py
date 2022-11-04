@@ -26,7 +26,7 @@ def readStationFiles(ParamGS, PathGS):
         sta['discont'] = dict()
         path2ns_codes = os.path.join('DATA/GLOB/TRF/ns-codes.txt')  # path to file with station codes and names
         if os.path.exists(path2ns_codes):  # check if file exists
-            print('Reading ns-codes.txt ...')
+            print('Reading ns-codes.txt', end='')
             file = open(path2ns_codes, 'r')
             for line in file:
                 if not line.startswith('*'):
@@ -35,17 +35,17 @@ def readStationFiles(ParamGS, PathGS):
                         sta['discont'][cdp] = name.replace(" ", "")  # dictionary with CDP as key and station name as value
             file.close()
         else:
-            print(error[0] + 'readStationFiles.py: File ns-codes.txt could not be found in the DATA/GLOB/TRF/ directory!' + error[1])
+            print(error[0] + '\nreadStationFiles.py: File ns-codes.txt could not be found in the DATA/GLOB/TRF/ directory!' + error[1])
             exit()
         del path2ns_codes, cdp, name
 
         # position discontinuities/ breaks ('VLBI-DISCONT.txt', file provided by IVS analysis coordinator A. Nothnagel, Bonn)
         path2discont = os.path.join('DATA/GLOB/TRF/DISCONT', PathGS['sta_discont'])
         if os.path.exists(path2discont):
-            print('Reading VLBI-DISCONT.txt ...')
+            print(', VLBI-DISCONT.txt', end='')
             sta_discont = readVLBIDiscont(path2discont, sta['discont'])
         else:
-            print(error[0] + 'readStationFiles.py: File ' + PathGS['sta_discont'] + ' could not be found in the ' + os.path.basename(path2discont) + ' directory!' + error[1])
+            print(error[0] + '\nreadStationFiles.py: File ' + PathGS['sta_discont'] + ' could not be found in the ' + os.path.basename(path2discont) + ' directory!' + error[1])
             exit()
         del path2discont
 
@@ -55,16 +55,16 @@ def readStationFiles(ParamGS, PathGS):
             # path to file with station names for NNT/NNR condition
             path2datumsta = os.path.join('DATA/GLOB/TRF/DATUM', PathGS['sta_datum'])
             if os.path.exists(path2datumsta):
-                print('Reading ' + PathGS['sta_datum'] + ' ...')
+                print(', ' + PathGS['sta_datum'], end='')
                 sta['datum'] = readFiles(path2datumsta)
             else:
-                print(error[0] + 'readStationFiles.py: File ' + PathGS['sta_datum'] + ' could not be found in the ' + os.path.basename(path2datumsta) + ' directory!' + error[1])
+                print(error[0] + '\nreadStationFiles.py: File ' + PathGS['sta_datum'] + ' could not be found in the ' + os.path.basename(path2datumsta) + ' directory!' + error[1])
                 exit()
 
             # session-wise reduced stations
             path2redsta = os.path.join('DATA/GLOB/TRF/REDUCE', PathGS['sta_reduced'])
             if os.path.exists(path2redsta):
-                print('Reading ' + PathGS['sta_reduced'] + ' ...')
+                print(', ' + PathGS['sta_reduced'], end='')
                 sta['reduced'] = readFiles(path2redsta)
             del path2datumsta, path2redsta
 
@@ -74,7 +74,7 @@ def readStationFiles(ParamGS, PathGS):
             # ... check for which stations constant velocities should be estimated
             path2velconst = os.path.join('DATA/GLOB/TRF/VELOC', PathGS['sta_velconst'])
             if os.path.exists(path2velconst):  # check if file exists
-                print('Reading ' + PathGS['sta_velconst'] + ' ...')
+                print(', ' + PathGS['sta_velconst'], end='')
                 file = open(path2velconst, 'r')
                 for line in file:
                     item = line.split()
@@ -84,15 +84,15 @@ def readStationFiles(ParamGS, PathGS):
                         sta['velconst'][item[0]] = []
                 file.close()
             else:
-                print(error[0] + 'readStationFiles.py: File ' + PathGS['sta_velconst'] + ' could not be found in the ' + os.path.basename(path2velconst) + ' directory!' + error[1])
+                print(error[0] + '\nreadStationFiles.py: File ' + PathGS['sta_velconst'] + ' could not be found in the ' + os.path.basename(path2velconst) + ' directory!' + error[1])
                 exit()
             # ... check for which stations velocity ties exist (velocity should be equal)
             path2velties = os.path.join('DATA/GLOB/TRF/VELOC/TIES', PathGS['sta_velties'])
             if os.path.exists(path2velties):
-                print('Reading ' + PathGS['sta_velties'] + ' ...')
+                print(', ' + PathGS['sta_velties'], end='')
                 sta['velties'] = readFiles(path2velties)
             else:
-                print(error[0] + 'readStationFiles.py: File ' + PathGS['sta_velties'] + ' could not be found in the ' + os.path.basename(path2velties) + ' directory!' + error[1])
+                print(error[0] + '\nreadStationFiles.py: File ' + PathGS['sta_velties'] + ' could not be found in the ' + os.path.basename(path2velties) + ' directory!' + error[1])
                 exit()
             del path2velconst, path2velties
 
@@ -101,10 +101,10 @@ def readStationFiles(ParamGS, PathGS):
         if ParamGS['AO'] == 1:
             path2ao = os.path.join('DATA/GLOB/TRF/AO', PathGS['sta_ao'])
             if os.path.exists(path2ao):
-                print('Reading ' + PathGS['sta_ao'] + ' ...')
+                print(', ' + PathGS['sta_ao'], end='')
                 sta['ao'] = readFiles(path2ao)
             else:
-                print(error[0] + 'readStationFiles.py: File ' + PathGS['sta_ao'] + ' could not be found in the ' + os.path.basename(path2ao) + ' directory!' + error[1])
+                print(error[0] + '\nreadStationFiles.py: File ' + PathGS['sta_ao'] + ' could not be found in the ' + os.path.basename(path2ao) + ' directory!' + error[1])
                 exit()
             del path2ao
 
@@ -113,10 +113,10 @@ def readStationFiles(ParamGS, PathGS):
         if ParamGS['ACR'] == 1 or ParamGS['ACE'] == 1 or ParamGS['ACN'] == 1:
             path2stseason = os.path.join('DATA/GLOB/TRF/STSEASON', PathGS['sta_stseason'])
             if os.path.exists(path2stseason):
-                print('Reading ' + PathGS['sta_stseason'] + ' ...')
+                print(', ' + PathGS['sta_stseason'], end='')
                 sta['stseason'] = readFiles(path2stseason)
             else:
-                print(error[0] + 'readStationFiles.py: File ' + PathGS['sta_stseason'] + ' could not be found in the ' + os.path.basename(path2stseason) + ' directory!' + error[1])
+                print(error[0] + '\nreadStationFiles.py: File ' + PathGS['sta_stseason'] + ' could not be found in the ' + os.path.basename(path2stseason) + ' directory!' + error[1])
                 exit()
             del path2stseason
 
@@ -125,10 +125,10 @@ def readStationFiles(ParamGS, PathGS):
         if ParamGS['APLRG'] == 1:
             path2aplrg = os.path.join('DATA/GLOB/TRF/APLRG', PathGS['sta_aplrg'])
             if os.path.exists(path2aplrg):
-                print('Reading ' + PathGS['sta_aplrg'] + ' ...')
+                print(', ' + PathGS['sta_aplrg'], end='')
                 sta['aplrg'] = readFiles(path2aplrg)
             else:
-                print(error[0] + 'readStationFiles.py: File ' + PathGS['sta_aplrg'] + ' could not be found in the ' + os.path.basename(path2aplrg) + ' directory!' + error[1])
+                print(error[0] + '\nreadStationFiles.py: File ' + PathGS['sta_aplrg'] + ' could not be found in the ' + os.path.basename(path2aplrg) + ' directory!' + error[1])
                 exit()
             del path2aplrg
 
@@ -143,7 +143,7 @@ def readStationFiles(ParamGS, PathGS):
                     vie_aplrc[line.split()[0]] = [float(line.split()[1]), float(line.split()[2])]
             file.close()
         else:
-            print(error[0] + 'readStationFiles.py: File ' + os.path.basename(path2apl) + ' could not be found in the DATA/GLOB/TRF/ directory!' + error[1])
+            print(error[0] + '\nreadStationFiles.py: File ' + os.path.basename(path2apl) + ' could not be found in the DATA/GLOB/TRF/ directory!' + error[1])
             exit()
         del path2apl
 
@@ -159,7 +159,7 @@ def readStationFiles(ParamGS, PathGS):
                     gpt3.append(val)
             gpt3 = np.array(gpt3)
         else:
-            print(error[0] + 'readStationFiles.py: File ' + os.path.basename(path2gpt3) + ' could not be found in the DATA/GLOB/TRF/ directory!' + error[1])
+            print(error[0] + '\nreadStationFiles.py: File ' + os.path.basename(path2gpt3) + ' could not be found in the DATA/GLOB/TRF/ directory!' + error[1])
             exit()
         del path2gpt3, item, val, file
 
@@ -179,5 +179,5 @@ def readStationFiles(ParamGS, PathGS):
 
         return sta, vie_aplrc, gpt3
     except Exception:
-        print(error[0] + 'readStationFiles.py: an error occured!' + error[1])
+        print(error[0] + '\nreadStationFiles.py: an error occured!' + error[1])
         exit()

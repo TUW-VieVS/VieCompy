@@ -18,26 +18,95 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_sessionInfo):
     error = ['\33[91m', '\33[0m']
 
     try:
-        ## TODO: if there is an inconsistency in the a priori models - here the data is collected from the a priori
-        ## models (slave and master) and the a priori transfomation is calculated and used to transform b
+        for sess in glob_sessionInfo:
+            current_session = glob_sessionInfo[sess]
 
+            # ------------------------------------------------------------------------------------------------------- #
+            # check parameterization - TODO
+            default_parameterization = dict()
+            default_parameterization['EOP'] = 'piece-wise linear offsets'
+            default_parameterization['ATM'] = 'piece-wise linear function'
+            default_parameterization['CLK'] = 'piece-wise linear offsets'  # usually reduced
 
+            ## EOP
 
-        # check parameterization
-        default_parameterization = 'PWLO'
+            ## ATM
+            if current_session['apriori_parameterization']['ATM_parameterization'] == default_parameterization['ATM']:
+                continue
+            else:
+                print('Adjusting parameterization of atmospheric parameters of session ' + sess + ' !')
+                exit()
 
+            # ------------------------------------------------------------------------------------------------------- #
+            # check a priori system
+            default_aprModels = dict()
+            default_aprModels['EOP'] = 'finals_all_IAU2000.txt'
+            default_aprModels['EOP_interpolation'] = 'linear'
+            default_aprModels['NutationModel'] = 'IAU_2006/2000A'
+            default_aprModels['OceanTides'] = 'IERA_Desai_Sibois.dat'
+            default_aprModels['SolidEarthTides'] = 'IERS2010'
+            default_aprModels['TidalOceanLoading'] = 'TPXO72'
+            default_aprModels['TidalAtmosphereLoading'] = 'vienna'
+            default_aprModels['NonTidalAtmosphereLoading'] = 'APL_Vienna'
+            default_aprModels['PoleTide'] = ['linear', 'IERS2003']
+            default_aprModels['HydrologyLoading'] = 'none'
 
-        # check a priori parameter
-        ## ERP
-        default_apriori_ERP = 'finals'
+            default_aprModels['TRF'] = 'itrf2014'
+            default_aprModels['CRF'] = 'icrf3sx'
+            default_aprModels['AprHydroTropoGrad'] = 'dao'
+            default_aprModels['AprWetTropoGrad'] = 'no'
+            default_aprModels['HMF'] = 'vmf3'
+            default_aprModels['WMF'] = 'vmf1'
 
-        ## TRF
-        default_apriori_TRF = 'ITRF2020'
-
-        ## Mapping functions
-        ## ...
-
-
+            for apriori_model in default_aprModels:
+                if current_session['apriori_parameterization'][apriori_model] is default_aprModels[apriori_model]:
+                    continue
+                else:
+                    if apriori_model is 'EOP':
+                        print('Adjusting a priori EOP values of session ' + sess + ' !')
+                        # TODO
+                    elif apriori_model is 'EOP_interpolation':
+                        print('Adjusting a priori EOP interpolation of session ' + sess + ' !')
+                        # TODO
+                    elif apriori_model is 'NutationModel':
+                        print('Adjusting a priori nutation model of session ' + sess + ' !')
+                        # TODO
+                    elif apriori_model is 'OceanTides':
+                        print('Adjusting a priori ocean tide model of session ' + sess + ' !')
+                        # TODO
+                    elif apriori_model is 'SolidEarthTides':
+                        print('Adjusting a priori solid Earth tide model of session ' + sess + ' !')
+                        # TODO
+                    elif apriori_model is 'TidalOceanLoading':
+                        print('Adjusting a priori tidal ocean loading model of session ' + sess + ' !')
+                        # TODO
+                    elif apriori_model is 'TidalAtmosphereLoading':
+                        print('Adjusting a priori tidal atmosphere loading model of session ' + sess + ' !')
+                        # TODO
+                    elif apriori_model is 'PoleTide':
+                        print('Adjusting a priori pole tide model of session ' + sess + ' !')
+                        # TODO
+                    elif apriori_model is 'HydrologyLoading':
+                        print('Adjusting a priori hydrology loading model of session ' + sess + ' !')
+                        # TODO
+                    elif apriori_model is 'TRF':
+                        print('Adjusting a priori TRF of session ' + sess + ' !')
+                        # TODO
+                    elif apriori_model is 'CRF':
+                        print('Adjusting a priori CRF of session ' + sess + ' !')
+                        # TODO
+                    elif apriori_model is 'AprHydroTropoGrad':
+                        print('Adjusting a priori hydrostatisc troposperhic gradients of session ' + sess + ' !')
+                        # TODO
+                    elif apriori_model is 'AprWetTropoGrad':
+                        print('Adjusting a priori wet troposperhic gradients of session ' + sess + ' !')
+                        # TODO
+                    elif apriori_model is 'HMF':
+                        print('Adjusting a priori hdyrostatic mapping function of session ' + sess + ' !')
+                        # TODO
+                    elif apriori_model is 'WMF':
+                        print('Adjusting a priori wet mapping function of session ' + sess + ' !')
+                        # TODO
 
 
         # check if parameters need to be adapted
