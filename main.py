@@ -196,16 +196,15 @@ for sess in N_red:
     lTPl_stack = lTPl_stack + lTPl_red[sess] if 'lTPl_stack' in locals() else lTPl_red[sess]
 del glob_N, glob_b, N_red, b_red, index_est, index_red, sess
 
-####################################### applying datum conditions ###################################################### - TODO
-## check ranf defect
+####################################### applying datum conditions ##################################################### - TODO
+## check rank defect
 rankN = np.linalg.matrix_rank(N_stack.values)
 rank_defect = len(N_stack) - rankN
 
 print('\nG ... Applying datum constraints')
 if ParamGS['STAX'] == 1:
-    print(' - NNT/ NNR for station coordinates and velocities')
     trf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['trf']
-    a, b = applyNNR_NNT(glob_stations, station_info, station_breaks, N_stack, trf_apriori, int(PathGS['sta_datum_scale']))
+    N_datumB, N_datumH = applyNNR_NNT(glob_stations, station_info, station_breaks, N_stack, trf_apriori, int(PathGS['sta_datum_scale']))
 
 if ParamGS['RS_RA'] == 1:
     print(' - NNR for source coordinates')

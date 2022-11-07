@@ -59,52 +59,52 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_sessionInfo):
             default_aprModels['WMF'] = 'vmf1'
 
             for apriori_model in default_aprModels:
-                if current_session['apriori_parameterization'][apriori_model] is default_aprModels[apriori_model]:
+                if current_session['apriori_parameterization'][apriori_model] == default_aprModels[apriori_model]:
                     continue
                 else:
-                    if apriori_model is 'EOP':
+                    if apriori_model == 'EOP':
                         print('Adjusting a priori EOP values of session ' + sess + ' !')
                         # TODO
-                    elif apriori_model is 'EOP_interpolation':
+                    elif apriori_model == 'EOP_interpolation':
                         print('Adjusting a priori EOP interpolation of session ' + sess + ' !')
                         # TODO
-                    elif apriori_model is 'NutationModel':
+                    elif apriori_model == 'NutationModel':
                         print('Adjusting a priori nutation model of session ' + sess + ' !')
                         # TODO
-                    elif apriori_model is 'OceanTides':
+                    elif apriori_model == 'OceanTides':
                         print('Adjusting a priori ocean tide model of session ' + sess + ' !')
                         # TODO
-                    elif apriori_model is 'SolidEarthTides':
+                    elif apriori_model == 'SolidEarthTides':
                         print('Adjusting a priori solid Earth tide model of session ' + sess + ' !')
                         # TODO
-                    elif apriori_model is 'TidalOceanLoading':
+                    elif apriori_model == 'TidalOceanLoading':
                         print('Adjusting a priori tidal ocean loading model of session ' + sess + ' !')
                         # TODO
-                    elif apriori_model is 'TidalAtmosphereLoading':
+                    elif apriori_model == 'TidalAtmosphereLoading':
                         print('Adjusting a priori tidal atmosphere loading model of session ' + sess + ' !')
                         # TODO
-                    elif apriori_model is 'PoleTide':
+                    elif apriori_model == 'PoleTide':
                         print('Adjusting a priori pole tide model of session ' + sess + ' !')
                         # TODO
-                    elif apriori_model is 'HydrologyLoading':
+                    elif apriori_model == 'HydrologyLoading':
                         print('Adjusting a priori hydrology loading model of session ' + sess + ' !')
                         # TODO
-                    elif apriori_model is 'TRF':
+                    elif apriori_model == 'TRF':
                         print('Adjusting a priori TRF of session ' + sess + ' !')
                         # TODO
-                    elif apriori_model is 'CRF':
+                    elif apriori_model == 'CRF':
                         print('Adjusting a priori CRF of session ' + sess + ' !')
                         # TODO
-                    elif apriori_model is 'AprHydroTropoGrad':
+                    elif apriori_model == 'AprHydroTropoGrad':
                         print('Adjusting a priori hydrostatisc troposperhic gradients of session ' + sess + ' !')
                         # TODO
-                    elif apriori_model is 'AprWetTropoGrad':
+                    elif apriori_model == 'AprWetTropoGrad':
                         print('Adjusting a priori wet troposperhic gradients of session ' + sess + ' !')
                         # TODO
-                    elif apriori_model is 'HMF':
+                    elif apriori_model == 'HMF':
                         print('Adjusting a priori hdyrostatic mapping function of session ' + sess + ' !')
                         # TODO
-                    elif apriori_model is 'WMF':
+                    elif apriori_model == 'WMF':
                         print('Adjusting a priori wet mapping function of session ' + sess + ' !')
                         # TODO
 
