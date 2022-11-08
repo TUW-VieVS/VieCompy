@@ -1,6 +1,6 @@
 import math
-import yydoysssss2datetime
-import datetime2mjd
+from yydoysssss2datetime import yydoysssss2datetime
+from datetime2mjd import datetime2mjd
 import os.path
 
 
@@ -78,13 +78,13 @@ def readSNX(filepath, filename):
         header = data[0].split()  # first line = header
         version = header[1]
         fileAgencyCode = header[2]
-        creationTime_datetime = yydoysssss2datetime.yydoysssss2datetime(header[3])
-        creationTime_MJD = datetime2mjd.datetime2mjd(creationTime_datetime)
+        creationTime_datetime = yydoysssss2datetime(header[3])
+        creationTime_MJD = datetime2mjd(creationTime_datetime)
         agencyCode = header[4]
-        startTime_datetime = yydoysssss2datetime.yydoysssss2datetime(header[5])
-        startTime_MJD = datetime2mjd.datetime2mjd(startTime_datetime)
-        endTime_datetime = yydoysssss2datetime.yydoysssss2datetime(header[6])
-        endTime_MJD = datetime2mjd.datetime2mjd(endTime_datetime)
+        startTime_datetime = yydoysssss2datetime(header[5])
+        startTime_MJD = datetime2mjd(startTime_datetime)
+        endTime_datetime = yydoysssss2datetime(header[6])
+        endTime_MJD = datetime2mjd(endTime_datetime)
         observationCode = header[7]
         nEstimates = header[8].replace(',', '')  # delete ',' in string
         constraintCode = header[9].replace(',', '')  # delete ',' in string
@@ -116,8 +116,7 @@ def readSNX(filepath, filename):
             solEPOCHS_block, solSTAT_block, solEST_block, solAPR_block, solB_block, solN_block = \
             [], [], [], [], [], [], [], [], [], [], [], []
         combl = dict()
-        sta_code, pt, domes, t, desc, approxLon, approxLat, approxHei = [], [], [], [], [], [], [], []  # site ID
-        firstObs, lastObs, meanEp = [], [], []  # solution epochs
+        cdp, pt, domes, t, desc, approxLon, approxLat, approxHei = [], [], [], [], [], [], [], []  # site ID
 
         idx = 0
         for line in block_idx:
@@ -232,17 +231,25 @@ def readSNX(filepath, filename):
                                 combl['outlier'] = block[i + 1].split("(:)")[-1].replace("\n", "")
 
                 if blockNames[2] in file[start]:  # +NUTATION/DATA
-                    nutation_block = block
+                    nutation_block = block[0].strip()
                 if blockNames[3] in file[start]:  # +PRECESSION/DATA
-                    precession_block = block
+                    precession_block = block[0].strip()
                 if blockNames[4] in file[start]:  # +SOURCE/ID
                     sourceID_block = dict()
                     for entry in block:
                         entry = entry.split()
                         sourceID_block[entry[0]] = [entry[1], entry[2], int(entry[3])]
                 if blockNames[5] in file[start]:  # +SITE/ID"
+                    siteID_block_new = dict()
                     for entry in block:
-                        sta_code.append(entry[1:5])
+                        siteID_block_new[entry[1:5]] = dict()
+                        siteID_block_new[entry[1:5]]['DOMES'] = entry[9:18]
+                        siteID_block_new[entry[1:5]]['Station_Description'] = entry[21:43].strip()
+                        siteID_block_new[entry[1:5]]['APPROX_LON'] = float(entry[44:47]) + float(entry[48:50]) / 60 + float(entry[51:55]) / 3600
+                        siteID_block_new[entry[1:5]]['APPROX_LAT'] = math.copysign(abs(float(entry[56:59])) + float(entry[60:62]) / 60 + float(entry[63:67]) / 3600, float(entry[56:59]))
+                        siteID_block_new[entry[1:5]]['APPROX_H'] = float(entry[68:75])
+                        
+                        cdp.append(entry[1:5])
                         pt.append(entry[7])
                         domes.append(entry[9:18])
                         t.append(entry[19])
@@ -250,22 +257,42 @@ def readSNX(filepath, filename):
                         approxLon.append(float(entry[44:47]) + float(entry[48:50]) / 60 + float(entry[51:55]) / 3600)
                         approxLat.append(math.copysign(abs(float(entry[56:59])) + float(entry[60:62]) / 60 + float(entry[63:67]) / 3600, float(entry[56:59])))
                         approxHei.append(float(entry[68:75]))
-                    siteID_block = [sta_code, pt, domes, t, desc, approxLon, approxLat, approxHei]
+                    siteID_block = [cdp, pt, domes, t, desc, approxLon, approxLat, approxHei]
                 if blockNames[6] in file[start]:  # +SITE/ECCENTRICITY
-                    siteECC_block = block
-                if blockNames[7] in file[start]:  # +SOLUTION/EPOCHS
+                    siteECC_block = dict()
                     for entry in block:
                         entry = entry.split()
-                        firstObs.append(entry[4])
-                        lastObs.append(entry[5])
-                        meanEp.append(entry[6])
-                    solEPOCHS_block = [firstObs, lastObs, meanEp]
-                if blockNames[8] in file[start]:  # +SOLUTION/STATISTICS
+                        siteECC_block[entry[0]] = dict()
+                        siteECC_block[entry[0]]['Data_start'] = datetime2mjd(yydoysssss2datetime(entry[4]))
+                        siteECC_block[entry[0]]['Data_end'] = datetime2mjd(yydoysssss2datetime(entry[5]))
+                        siteECC_block[entry[0]]['typ'] = entry[6]
+                        siteECC_block[entry[0]]['Up/X'] = entry[7]
+                        siteECC_block[entry[0]]['North/Y'] = entry[8]
+                        siteECC_block[entry[0]]['East/Z'] = entry[9]
+                if blockNames[7] in file[start]:  # +SOLUTION/EPOCHS
+                    solEPOCHS_block = dict()
                     for entry in block:
-                        var = entry.split()
-                        solSTAT_block.append(var[-1])
+                        entry = entry.split()
+                        solEPOCHS_block[entry[0]] = dict()
+                        solEPOCHS_block[entry[0]]['Data_start'] = datetime2mjd(yydoysssss2datetime(entry[4]))
+                        solEPOCHS_block[entry[0]]['Data_end'] = datetime2mjd(yydoysssss2datetime(entry[5]))
+                        solEPOCHS_block[entry[0]]['Mean_epoch'] = datetime2mjd(yydoysssss2datetime(entry[6]))
+                if blockNames[8] in file[start]:  # +SOLUTION/STATISTICS
+                    solSTAT_block = dict()
+                    for entry in block:
+                        entry = entry.split()
+                        solSTAT_block['_'.join(entry[0:-1])] = entry[-1]
                 if blockNames[9] in file[start]:  # +SOLUTION/ESTIMATES
-                    solEST_block = block
+                    solEST_block = dict()
+                    for entry in block:
+                        entry = entry.split()
+                        if entry[2] not in solEST_block.keys():
+                            solEST_block[entry[2]] = dict()
+                            solEST_block[entry[2]]['Ref_Epoch'] = datetime2mjd(yydoysssss2datetime(entry[5]))
+                            solEST_block[entry[2]]['Unit'] = entry[6]
+
+                        solEST_block[entry[2]][entry[1]] = entry[4]
+                        solEST_block[entry[2]][entry[1] + '_Std_Dev'] = entry[-1]
                 if blockNames[10] in file[start]:  # +SOLUTION/APRIORI
                     solAPR_block = block
                 if blockNames[11] in file[start]:  # +SOLUTION/NORMAL_EQUATION_VECTOR

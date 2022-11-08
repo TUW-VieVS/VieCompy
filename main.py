@@ -185,7 +185,7 @@ print('adding station velocity information')  # TODO: only b changes, N not (if 
 glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, glob_stations, station_cdp2name)
 
 ##################################### reduction of normal equation systems ############################################
-print('\nE ... Session-wise reduction of NEQ')
+print('\nE ... Session-wise reduction of NEQ')  # TODO: save N22 and N12 for backward solution
 N_red, b_red, lTPl_red = reduceNEQs(glob_N, glob_b, glob_sessionInfo, index_est, index_red, PathGS)
 
 #################################### stacking of normal equation systems ##############################################
@@ -201,16 +201,14 @@ del glob_N, glob_b, N_red, b_red, index_est, index_red, sess
 rankN = np.linalg.matrix_rank(N_stack.values)
 rank_defect = len(N_stack) - rankN
 
-print('\nG ... Applying datum constraints')
+print('\nG ... Applying datum constraints')  # TODO: check for velties
 if ParamGS['STAX'] == 1:
     trf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['trf']
-    N_datumB, N_datumH = applyNNR_NNT(glob_stations, station_info, station_breaks, N_stack, trf_apriori, int(PathGS['sta_datum_scale']))
+    N_datumB, b_datumB, N_datumH = applyDATUM_stations(glob_stations, station_info, station_breaks, N_stack, b_stack, trf_apriori, int(PathGS['sta_datum_scale']))
 
-if ParamGS['RS_RA'] == 1:
-    print(' - NNR for source coordinates')
-    print(error[0] + 'NNR condition for sources has not been implemented yet' + error[1])
-
-
+# if ParamGS['RS_RA'] == 1:
+crf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['crf']
+N_datum = applyDATUM_sources(glob_sources, source_info, N_stack, b_stack, crf_apriori, PathGS['sou_datum_dz'])
 
 #######################################################################################################################
 #                                               4. GLOBAL SOLUTION                                                    #
@@ -225,7 +223,7 @@ print('----------------------------------------------')
 
 ####################### global solution (final inversion) - estimates for global parameter ############################ - TODO
 print('\nA ... Global solution - final inversion')
-N_G, b_G = N_stack, b_stack
+N_G, b_G = N_datumB, b_datumB
 invN_G = pd.DataFrame(np.linalg.inv(N_G.values), N_G.columns, N_G.index)
 dx_G = invN_G.dot(b_G)
 print(dx_G)

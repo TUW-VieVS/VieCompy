@@ -4,7 +4,7 @@ from datetime2mjd import datetime2mjd
 from readSNX import readSNX
 from collectParamMJDs import collectParamMJDs
 from readTRF import readTRF
-from extractSOL import extractSOL
+from extractNEQ import extractNEQ
 
 
 def SNX2dict(list_of_sinex_files, PathGS, station_info):
@@ -72,13 +72,17 @@ def SNX2dict(list_of_sinex_files, PathGS, station_info):
 
                 ### station information - glob_stations
                 #### get a priori station coordinates and velocities from selected reference frame
-                glob_stations[current_sess_name] = readTRF(SNX.fileComment['TRF'], station_names, station_CDP, station_firstObsMJD)
+                # glob_stations[current_sess_name] = readTRF(SNX.fileComment['TRF'], station_names, station_CDP, station_firstObsMJD)
+                glob_stations[current_sess_name] = dict()
+                #apriori_coord_cdp = [t for t[]]
+                #for cdp in station_CDP:
+
 
                 ### time dependent parameter information - glob_parameter (= estimation epochs/ MJDs)
                 glob_parameter[current_sess_name], combined_parameter = collectParamMJDs(SNX, combined_parameter)
 
                 ### NEQ and a priori system information - glob_b, glob_N, glob_x0
-                glob_b[current_sess_name], glob_N[current_sess_name], glob_x0[current_sess_name] = extractSOL(SNX, glob_stations[current_sess_name])
+                glob_b[current_sess_name], glob_N[current_sess_name], glob_x0[current_sess_name] = extractNEQ(SNX, glob_stations[current_sess_name])
 
                 del SNX, current_sess_name, var_fac, mo, station_names, station_firstObsMJD, station_lastObsMJD
         else:  # error message if there are no SINEX files selected

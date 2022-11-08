@@ -4,10 +4,10 @@ from yydoysssss2datetime import yydoysssss2datetime
 from datetime2mjd import datetime2mjd
 
 
-def extractSOL(SNX, stations_of_session):
-    """ This function extracts information on the solutions from the session-wise SINEX files including the normal
-    equation vector b, the normal equation matrix N and the a priori values x0 and stores them in separate multiindex
-    dataframes.
+def extractNEQ(SNX, stations_of_session):
+    """ This function extracts information on the NEQs and a priori infroamtion from the session-wise SINEX files
+    including the normal equation vector b, the normal equation matrix N and the a priori values x0 and stores them in
+    separate multiindex dataframes.
     Input: - SNX ... object of class SINEX
            - stations_of_session ... information on stations of current session (a priori coordinates, epochs, ...)
     Output: - b, N, x0

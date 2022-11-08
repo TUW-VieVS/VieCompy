@@ -6,7 +6,7 @@ from datetime2mjd import datetime2mjd
 def readTRF(trffile_snx, station_names, station_CDP, station_firstObsMJD):
     """ This function reads TRF files (implemented for ITRF2014, ITRF2020 and vievsTRF) and returns a list
     with relevant information on selected antennas.
-    Input: - trffile_snx ... name of TRF file written in SINEX file (string)
+    Input: - trffile_snx ... name of TRF file
            - station_names ... list of stations participating in session (string)
            - station_CDP ... list of station cdps participating in session
            - station_firstObsMJD ... list of MJDs of observations
