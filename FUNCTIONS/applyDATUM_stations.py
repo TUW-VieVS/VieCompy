@@ -119,5 +119,5 @@ def applyDATUM_stations(glob_stations, station_info, station_breaks, N_stack, b_
         return N_datumB, b_datumB, N_datumH,
 
     except Exception:
-        print(error[0] + 'applyNNR_NNT.py: an error occured!' + error[1])
+        print(error[0] + 'applyDATUM_stations.py: an error occured!' + error[1])
         exit()

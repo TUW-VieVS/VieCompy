@@ -4,7 +4,7 @@ from datetime2mjd import datetime2mjd
 from readSNX import readSNX
 from collectParamMJDs import collectParamMJDs
 from readTRF import readTRF
-from extractNEQ import extractNEQ
+from NEQ2DF import NEQ2DF
 
 
 def SNX2dict(list_of_sinex_files, PathGS, station_info):
@@ -40,7 +40,7 @@ def SNX2dict(list_of_sinex_files, PathGS, station_info):
                 print(' - ' + current_snx + ' ... ' + str(idx_sess + 1) + ' out of ' + str(len(list_of_sinex_files)))
 
                 ## skip sessions with big a posteriori sigma
-                var_fac = float(SNX.solSTAT[3])
+                var_fac = float(SNX.solutionStatistics['VARIANCE_FACTOR'])
                 mo = np.sqrt(var_fac)  # skip sessions with mo > maxRMS
                 if mo > float(PathGS['maxRMS']):
                     sess_removed.append(current_snx)  # save removed sessions
@@ -51,38 +51,34 @@ def SNX2dict(list_of_sinex_files, PathGS, station_info):
                 glob_sessionInfo[current_sess_name] = dict()
                 glob_sessionInfo[current_sess_name]['trf'] = SNX.fileComment['TRF']
                 glob_sessionInfo[current_sess_name]['crf'] = SNX.fileComment['CRF']
-                glob_sessionInfo[current_sess_name]['num_obs'] = float(SNX.solSTAT[0])
-                glob_sessionInfo[current_sess_name]['num_unk'] = float(SNX.solSTAT[1])
-                glob_sessionInfo[current_sess_name]['vTPv'] = float(SNX.solSTAT[2])
-                glob_sessionInfo[current_sess_name]['lTPlred'] = float(SNX.solSTAT[4])
+                glob_sessionInfo[current_sess_name]['num_obs'] = float(SNX.solutionStatistics['NUMBER_OF_OBSERVATIONS'])
+                glob_sessionInfo[current_sess_name]['num_unk'] = float(SNX.solutionStatistics['NUMBER_OF_UNKNOWNS'])
+                glob_sessionInfo[current_sess_name]['vTPv'] = float(SNX.solutionStatistics['SQUARE_SUM_OF_RESIDUALS_(VTPV)'])
+                glob_sessionInfo[current_sess_name]['lTPlred'] = float(SNX.solutionStatistics['WEIGHTED_SQUARE_SUM_OF_O-C'])
                 glob_sessionInfo[current_sess_name]['variance_factor'] = var_fac
                 glob_sessionInfo[current_sess_name]['apriori_parameterization'] = SNX.fileComment  # save a priori models and parameterization
 
                 #### extract first and last observation MJD
-                station_names, station_firstObsMJD, station_lastObsMJD, station_CDP = [], [], [], SNX.siteID[0]
+                station_names, station_firstObsMJD, station_lastObsMJD, station_CDP = [], [], [], list(SNX.siteID.keys())
                 for idx_sta, cdp in enumerate(station_CDP):
                     station_names.append(station_info['discont'][cdp][0])  # list with station names of session
-                    station_firstObsMJD.append(datetime2mjd(yydoysssss2datetime(SNX.solEP[0][idx_sta])))  # list of first and last observations per station [MJD]
-                    station_lastObsMJD.append(datetime2mjd(yydoysssss2datetime(SNX.solEP[1][idx_sta])))
-                glob_sessionInfo[current_sess_name]['first_scan'] = min(station_firstObsMJD)
-                glob_sessionInfo[current_sess_name]['last_scan'] = max(station_lastObsMJD)  # save first/ last observation per session
+                    station_firstObsMJD.append(SNX.solutionEpochs[cdp]['Data_start'])  # list of first and last observations per station [MJD]
+                    station_lastObsMJD.append(SNX.solutionEpochs[cdp]['Data_end'])
+                glob_sessionInfo[current_sess_name]['first_scan_of_session'] = min(station_firstObsMJD)
+                glob_sessionInfo[current_sess_name]['last_scan_of_session'] = max(station_lastObsMJD)  # save first/ last observation per session
 
                 ### source information - glob_sources
                 glob_sources[current_sess_name] = [SNX.sourceID[sou][0] for sou in SNX.sourceID]  # list of IERS source names
 
                 ### station information - glob_stations
                 #### get a priori station coordinates and velocities from selected reference frame
-                # glob_stations[current_sess_name] = readTRF(SNX.fileComment['TRF'], station_names, station_CDP, station_firstObsMJD)
-                glob_stations[current_sess_name] = dict()
-                #apriori_coord_cdp = [t for t[]]
-                #for cdp in station_CDP:
-
+                glob_stations[current_sess_name] = readTRF(SNX.fileComment['TRF'], station_names, station_CDP, station_firstObsMJD)
 
                 ### time dependent parameter information - glob_parameter (= estimation epochs/ MJDs)
                 glob_parameter[current_sess_name], combined_parameter = collectParamMJDs(SNX, combined_parameter)
 
                 ### NEQ and a priori system information - glob_b, glob_N, glob_x0
-                glob_b[current_sess_name], glob_N[current_sess_name], glob_x0[current_sess_name] = extractNEQ(SNX, glob_stations[current_sess_name])
+                glob_b[current_sess_name], glob_N[current_sess_name], glob_x0[current_sess_name] = NEQ2DF(SNX, glob_stations[current_sess_name])
 
                 del SNX, current_sess_name, var_fac, mo, station_names, station_firstObsMJD, station_lastObsMJD
         else:  # error message if there are no SINEX files selected

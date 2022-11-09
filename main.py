@@ -181,12 +181,12 @@ glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)
 
 ##################################### expansion of normal equation system #############################################
 print('\nD ... Expansion of normal equation system')
-print('adding station velocity information')  # TODO: only b changes, N not (if changes only on coord - how changes on others?)
+print('adding station velocity information ...')  # TODO: only b changes, N not (if changes only on coord - how changes on others?)
 glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, glob_stations, station_cdp2name)
 
 ##################################### reduction of normal equation systems ############################################
-print('\nE ... Session-wise reduction of NEQ')  # TODO: save N22 and N12 for backward solution
-N_red, b_red, lTPl_red = reduceNEQs(glob_N, glob_b, glob_sessionInfo, index_est, index_red, PathGS)
+print('\nE ... Session-wise reduction of NEQ')
+N_red, b_red, lTPl_red, data4BWS = reduceNEQs(glob_N, glob_b, glob_sessionInfo, index_est, index_red, PathGS)
 
 #################################### stacking of normal equation systems ##############################################
 print('\nF ... Stacking of NEQ')
@@ -204,11 +204,11 @@ rank_defect = len(N_stack) - rankN
 print('\nG ... Applying datum constraints')  # TODO: check for velties
 if ParamGS['STAX'] == 1:
     trf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['trf']
-    N_datumB, b_datumB, N_datumH = applyDATUM_stations(glob_stations, station_info, station_breaks, N_stack, b_stack, trf_apriori, int(PathGS['sta_datum_scale']))
+    N_datumB, b_datumB, N_datumH = applyDATUM_stations(glob_stations, station_info, station_breaks, N_stack, b_stack, trf_apriori, int(PathGS['sta_datum_scale']))  # TODO: return B/H?
 
-# if ParamGS['RS_RA'] == 1:
-crf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['crf']
-N_datum = applyDATUM_sources(glob_sources, source_info, N_stack, b_stack, crf_apriori, PathGS['sou_datum_dz'])
+if ParamGS['RS_RA'] == 1:
+    crf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['crf']
+    N_datum = applyDATUM_sources(glob_sources, source_info, N_stack, b_stack, crf_apriori, PathGS['sou_datum_dz'])  # TODO
 
 #######################################################################################################################
 #                                               4. GLOBAL SOLUTION                                                    #
@@ -221,24 +221,18 @@ print('\n----------------------------------------------')
 print('|            3. GLOBAL SOLUTION              |')
 print('----------------------------------------------')
 
-####################### global solution (final inversion) - estimates for global parameter ############################ - TODO
+########################## global solution (final inversion) - estimate global parameter ############################## - TODO
 print('\nA ... Global solution - final inversion')
-N_G, b_G = N_datumB, b_datumB
-invN_G = pd.DataFrame(np.linalg.inv(N_G.values), N_G.columns, N_G.index)
-dx_G = invN_G.dot(b_G)
-print(dx_G)
+N_global, b_global, lTPl_global = N_datumH, b_stack, lTPl_stack  # TODO
+invN_global = pd.DataFrame(np.linalg.inv(N_global.values), N_global.columns, N_global.index)
+dx_global = invN_global.dot(b_global)
+print(dx_global)
 
-######################## backward solution - estimates for session-wise reduced paramater ############################# - TODO
+########################## backward solution - estimate session-wise reduced paramater ################################ - TODO
 print('\nB ... Backward solution')
-if PathGS['bckwrdsol'] == 1:
-    x = 0
-
+if PathGS['bckwrdsol'] == '1':
+    dx_sessionwise_reduced, data4BWS = solveBWS(data4BWS, dx_global, N_global)
 
 #################### derivation of covariance information for global and session-wise parameter ####################### - TODO
 print('\nC ... Derivation of covariance information for global and session-wise parameter')
-## global parameter
-vTPv_G = lTPl_stack - dx_G.dot(b_stack)
-sigma_0_2_G = vTPv_G/(n-u)  # a posteriori variance of unit weight
-
-Cov_G = sigma_0_2_G*invN_G  # covariance matrix
-var_G = pd.Series(np.diag(Cov_G), index=Cov_G.index)
+x = solveCOVAR(N_global, b_global, dx_global, lTPl_global, data4BWS, glob_sessionInfo)

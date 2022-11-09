@@ -23,7 +23,7 @@ def yydoysssss2datetime(yydoysssss):
         dt = datetime.datetime(yyyy, 1, 1) + datetime.timedelta(days=doy - 1, seconds=sssss)
 
         return dt
-    except ValueError:
+    except AttributeError:
         print(error[0] + 'yydoysssss2datetime.py: requires input with the following format: [yy:doy:sssss]!' + error[1])
         exit()
     except Exception:

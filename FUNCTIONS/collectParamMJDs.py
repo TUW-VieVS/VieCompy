@@ -18,12 +18,10 @@ def collectParamMJDs(SNX, paramMJD):
 
     try:
         sess_param = dict()  # save session-wise parameter
-        for line in SNX.solEST:
+        for line in SNX.solutionEstimates:
             item = line.split()
-
             if item[1] in ['STAX', 'STAY', 'STAZ', 'RS_RA', 'RS_DE']:  # skip station/ source coordinates
                 continue
-
             elif item[1] in ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:  # for each EOP get unique/sorted list of mjds
                 mjd = datetime2mjd(yydoysssss2datetime(item[5]))
                 if item[1] not in list(sess_param.keys()):  # save session-wise parameters MJDs

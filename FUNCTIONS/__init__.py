@@ -8,7 +8,7 @@ from checkInput import checkInput
 from collectParamMJDs import collectParamMJDs
 from datetime2mjd import datetime2mjd
 from ell2xyz import ell2xyz
-from extractNEQ import extractNEQ
+from NEQ2DF import NEQ2DF
 from formHPh import formHPh
 from getgpt3_5 import getgpt3_5
 from getGSparam import getGSparam
@@ -27,6 +27,8 @@ from readTRF import readTRF
 from readVLBIDiscont import readVLBIDiscont
 from reduceNEQs import reduceNEQs
 from SNX2dict import SNX2dict
+from solveBWS import solveBWS
+from solveCOVAR import solveCOVAR
 from spec_tiderp import spec_tiderp
 from xyz2ell import xyz2ell
 from yydoysssss2datetime import yydoysssss2datetime

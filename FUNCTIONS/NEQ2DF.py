@@ -4,7 +4,7 @@ from yydoysssss2datetime import yydoysssss2datetime
 from datetime2mjd import datetime2mjd
 
 
-def extractNEQ(SNX, stations_of_session):
+def NEQ2DF(SNX, stations_of_session):
     """ This function extracts information on the NEQs and a priori infroamtion from the session-wise SINEX files
     including the normal equation vector b, the normal equation matrix N and the a priori values x0 and stores them in
     separate multiindex dataframes.
@@ -22,37 +22,39 @@ def extractNEQ(SNX, stations_of_session):
     try:
         # right-hand side vector b (nx1 vector)
         data = np.zeros(len(SNX.NormalEquationVector))
-        index = []  # generate list of tuples with indices: type, code, refepoch/refinterval
+        index_x0 = []
+        index_bN = []  # generate list of tuples with indices: type, code, refepoch/refinterval
         for i, line in enumerate(SNX.NormalEquationVector):
             entry = line.split()
             # indices with reference epoch
             t_type = entry[1]
             t_code = entry[2]
             t_refep = datetime2mjd(yydoysssss2datetime(entry[5]))
-            if entry[2] == '----':
+            if entry[2] == '----':  # EOPs: set code to 0000
                 t_code = '0000'
-            elif t_type in ['RS_RA', 'RS_DE']:
+            elif t_type in ['RS_RA', 'RS_DE']:  # sources: set code to IERS name + set refepoch to 99999
                 t_code = SNX.sourceID[t_code][0]
                 t_refep = 99999
             t = (t_type, t_code, t_refep)
+            index_x0.append(t)  # for x0 save refep for station coordinates
 
-            if t_type.startswith('STA'):
+            if t_type in ['STAX', 'STAY', 'STAZ']:  # stations: refinterval instead of refepoch [format: MJD1_MJD2]
                 cdp_list = [stations_of_session[sta]['CDP'] for sta in list(stations_of_session.keys())]
                 find_key = cdp_list.index(t_code)
                 key = list(stations_of_session.keys())[find_key]
                 t_refep = str(stations_of_session[key]['start_epoch']) + '_' + str(stations_of_session[key]['end_epoch'])
-                t = (t_type, t_code, t_refep)
-            index.append(t)
-
-            del t_type, t_code, t_refep
+            t = (t_type, t_code, t_refep)
+            index_bN.append(t)  # for b and N save refinterval for station coordinates
 
             # get b vector
             data[i] = entry[-1]
 
-        multiIndex = pd.MultiIndex.from_tuples(index, names=["type", "code", "refepoch"])
+            del t_type, t_code, t_refep
 
-        b = pd.Series(data, index=multiIndex)
-        del i, line, entry, t, data, index
+        ## form pandas multiindex series/ dataframe
+        multiIndex_bN = pd.MultiIndex.from_tuples(index_bN, names=["type", "code", "refepoch"])
+        b = pd.Series(data, index=multiIndex_bN)
+        del i, line, entry, t, data, index_bN
 
         # normal matrix N (nxn matrix)
         data = np.zeros([len(b), len(b)])
@@ -67,17 +69,22 @@ def extractNEQ(SNX, stations_of_session):
             else:
                 data[r, c:c + 3] = [float(entry[2]), float(entry[3]), float(entry[4])]
                 data[c:c + 3, r] = [float(entry[2]), float(entry[3]), float(entry[4])]
-        N = pd.DataFrame(data, index=multiIndex, columns=multiIndex)
+
+        ## form pandas multiindex series/ dataframe
+        N = pd.DataFrame(data, index=multiIndex_bN, columns=multiIndex_bN)
         del data, entry, row, r, c
 
         # a priori values of parameter x0 (nx1 vector)
-        data = np.zeros(len(b))
-        for i, row in enumerate(SNX.solAPR):
+        data = np.zeros(len(SNX.solutionApriori))
+        for i, row in enumerate(SNX.solutionApriori):
             entry = row.split()
             data[i] = entry[8]
-        x0 = pd.Series(data, index=multiIndex)
+
+        ## form pandas multiindex series/ dataframe
+        multiIndex_x0 = pd.MultiIndex.from_tuples(index_x0, names=["type", "code", "refepoch"])
+        x0 = pd.Series(data, index=multiIndex_x0)
 
         return b, N, x0
     except Exception:
-        print(error[0] + 'extractSOL.py: an error occured!' + error[1])
+        print(error[0] + 'NEQ2DF.py: an error occured!' + error[1])
         exit()

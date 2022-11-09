@@ -110,5 +110,5 @@ def applyDATUM_sources(glob_sources, source_info, N_stack, b_stack, crf_apriori,
         return N_datumB, b_datumB, N_datumH,
 
     except Exception:
-        print(error[0] + 'applyNNR_NNT.py: an error occured!' + error[1])
+        print(error[0] + 'applyDATUM_sources.py: an error occured!' + error[1])
         exit()
