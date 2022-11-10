@@ -40,9 +40,9 @@ def SNX2dict(list_of_sinex_files, PathGS, station_info):
                 print(' - ' + current_snx + ' ... ' + str(idx_sess + 1) + ' out of ' + str(len(list_of_sinex_files)))
 
                 ## skip sessions with big a posteriori sigma
-                var_fac = float(SNX.solutionStatistics['VARIANCE_FACTOR'])
-                mo = np.sqrt(var_fac)  # skip sessions with mo > maxRMS
-                if mo > float(PathGS['maxRMS']):
+                sigma0_2 = float(SNX.solutionStatistics['VARIANCE_FACTOR'])  # variance factor/ variance of unit weight a posteriori
+                sigma0 = np.sqrt(sigma0_2)  # skip sessions with mo > maxRMS
+                if sigma0 > float(PathGS['maxRMS']):
                     sess_removed.append(current_snx)  # save removed sessions
                     continue  # skip session with high RMS
 
@@ -55,7 +55,7 @@ def SNX2dict(list_of_sinex_files, PathGS, station_info):
                 glob_sessionInfo[current_sess_name]['num_unk'] = float(SNX.solutionStatistics['NUMBER_OF_UNKNOWNS'])
                 glob_sessionInfo[current_sess_name]['vTPv'] = float(SNX.solutionStatistics['SQUARE_SUM_OF_RESIDUALS_(VTPV)'])
                 glob_sessionInfo[current_sess_name]['lTPlred'] = float(SNX.solutionStatistics['WEIGHTED_SQUARE_SUM_OF_O-C'])
-                glob_sessionInfo[current_sess_name]['variance_factor'] = var_fac
+                glob_sessionInfo[current_sess_name]['variance_factor'] = sigma0_2
                 glob_sessionInfo[current_sess_name]['apriori_parameterization'] = SNX.fileComment  # save a priori models and parameterization
 
                 #### extract first and last observation MJD
@@ -80,7 +80,7 @@ def SNX2dict(list_of_sinex_files, PathGS, station_info):
                 ### NEQ and a priori system information - glob_b, glob_N, glob_x0
                 glob_b[current_sess_name], glob_N[current_sess_name], glob_x0[current_sess_name] = NEQ2DF(SNX, glob_stations[current_sess_name])
 
-                del SNX, current_sess_name, var_fac, mo, station_names, station_firstObsMJD, station_lastObsMJD
+                del SNX, current_sess_name, sigma0_2, sigma0, station_names, station_firstObsMJD, station_lastObsMJD
         else:  # error message if there are no SINEX files selected
             print(error[0] + 'SNX2dict.py: There are no files in the given ' + PathGS['in'] + ' directory!' + error[1])
             exit()

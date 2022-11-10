@@ -45,7 +45,7 @@ def formHPh(ParamGS, N, param, sorting_order, idx_sess):
         if any((match := item).startswith(name_cons_rel) for item in ParamGS.keys()):
             cons_unit = match.split('_')[-1]
             if idx_sess == 0:
-                print(param + ' - applying rel. constraints of ' + str(ParamGS[match]) + ' ' + cons_unit)
+                print(' - applying rel. constraints of ' + str(ParamGS[match]) + ' ' + cons_unit + ' on ' + param)
             # adjust unit of constraint
             if param == 'TROTOT' or param == 'TGETOT' or param == 'TGNTOT' or param == 'STA':  # cm -> m
                 cons = ParamGS[match] / 100

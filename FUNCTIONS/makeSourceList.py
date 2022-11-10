@@ -43,32 +43,35 @@ def makeSourceList(glob_sources, source_info):
         check4sou = list(set(source_info['fixed']) & set(sou_gs))
         if len(check4sou) > 0:
             print('\nThe following sources are fixed:')
+            print(' - ', end='')
             for line in check4sou:  # remove fixed sources
                 sou_fixed_gs.append(line)
                 sou_active_gs = np.delete(sou_active_gs, sou_gs.index(line), axis=0)
                 del sou_gs[sou_gs.index(line)]
-                print(' - ' + line)
+                print(line, end=' ')
         source_info['fixed'] = sou_fixed_gs
 
         sou_reduced_gs = []  # reduced sources
         check4sou = list(set(source_info['reduced']) & set(sou_gs))
         if len(check4sou) > 0:
-            print('\nThe following sources are reduced:')
+            print('\nThe following sources are session-wise reduced:')
+            print(' - ', end='')
             for line in check4sou:  # remove reduced sources
                 sou_reduced_gs.append(line)
                 sou_active_gs = np.delete(sou_active_gs, sou_gs.index(line), axis=0)
                 del sou_gs[sou_gs.index(line)]
-                print(' - ' + line)
+                print(line, end=' ')
         source_info['reduced'] = sou_reduced_gs
 
         # get datum sources
         sou_datum_gs = []  # datum sources
         check4sou = list(set(source_info['datum']) & set(sou_gs))
         if len(check4sou) > 0:
-            print('\nThe following sources are used for NNR conditions:')
+            print('\nThe following sources are used in the NNR adjustment:')
+            print(' - ', end='')
             for line in check4sou:
                 sou_datum_gs.append(line)
-                print(' - ' + line)
+                print(line, end=' ')
         source_info['datum'] = sou_datum_gs
 
         return source_info, sou_gs, sou_active_gs

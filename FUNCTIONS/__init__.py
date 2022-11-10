@@ -29,6 +29,7 @@ from reduceNEQs import reduceNEQs
 from SNX2dict import SNX2dict
 from solveBWS import solveBWS
 from solveCOVAR import solveCOVAR
+from solveGLOBS import solveGLOBS
 from spec_tiderp import spec_tiderp
 from xyz2ell import xyz2ell
 from yydoysssss2datetime import yydoysssss2datetime

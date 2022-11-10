@@ -26,12 +26,12 @@ error = ['\33[91m', '\33[0m']
 # parameterization for global solution
 # read input files
 
-print('----------------------------------------------')
-print('|             1. INITIALIZATION              |')
-print('----------------------------------------------')
+print('----------------------------------------------------------------')
+print('|                      1. INITIALIZATION                       |')
+print('----------------------------------------------------------------')
 
 ######################################## parameterization for global solution #########################################
-print('A ... Read and check parameterization for global solution')
+print('A ... Checking parameterization for global solution')
 ## get parameterization from GUI
 filepath_parameter = 'parameterGS.txt'
 filepath_path = 'pathGS.txt'
@@ -58,7 +58,7 @@ if int(PathGS['bckwrdsol']) == 1:
     print('Data for backward solution will be saved to DATA/OUT/' + PathGS['out'] + '/BACKWARD_DATA/!')
 
 ############################################### read input files ######################################################
-print('\nB ... Read input files')
+print('\nB ... Reading input files')
 ## Stations
 station_info, vie_aplrc, gpt3 = readStationFiles(ParamGS, PathGS)  # TODO: reference pressure? if APL_VIENNA in SNX use vie_aplrg? dont return both?
 
@@ -94,12 +94,12 @@ print('\nInitialization successfully completed!')
 # reading SINEX files and extracting information for global solution
 # check station and source information
 
-print('\n----------------------------------------------')
-print('|        2. PROCESSING OF SINEX FILES        |')
-print('----------------------------------------------')
+print('\n----------------------------------------------------------------')
+print('|                 2. PROCESSING OF SINEX FILES                 |')
+print('----------------------------------------------------------------')
 
 ####################### reading SINEX files and extracting information for global solution ############################
-print('A ... Reading SINEX files')
+print('A ... Reading session-wise SINEX files')
 list_of_sinex_files = glob.glob(os.path.join(PathGS['in'], '*.snx'))  # list of SINEX files in input folder
 list_of_sinex_files = [os.path.basename(file).split()[-1] for file in list_of_sinex_files]
 
@@ -140,16 +140,16 @@ del cdp, name, idx, sta
 # stacking of NEQ
 # appying datum conditions
 
-print('\n----------------------------------------------')
-print('|          3. PREPARING GLOBAL NEQ           |')
-print('----------------------------------------------')
+print('\n----------------------------------------------------------------')
+print('|                   3. PREPARING GLOBAL NEQs                   |')
+print('----------------------------------------------------------------')
 
 ########################################### analyse session-wise NEQs #################################################
-print('A ... Analysing session-wise NEQ')
+print('A ... Analysing session-wise NEQs')
 ## check if parameters are in N-matrices
-for line in glob_N:
-    n = list(glob_N[line].index)
-    N_type = list(set([idx[0] for idx in n]))  # unique list of estimated parameters in N
+est_param_missing, red_param_missing = dict(), dict()
+for sess in glob_N:
+    N_type = list(set([idx[0] for idx in list(glob_N[sess].index)]))  # unique list of estimated parameters in N
 
     # check if to be estimated/ reduced parameters are in N
     est_param_missing_in_N, red_param_missing_in_N = [], []
@@ -160,13 +160,13 @@ for line in glob_N:
             red_param_missing_in_N.append(param)
 
     if len(est_param_missing_in_N) > 0:
-        print(error[0] + 'The following to be estimated parameters are not included in the N-matrix of session ' + line + ': ' + error[1], end=' ')
+        print(error[0] + 'The following to be estimated parameters are not included in the N-matrix of session ' + sess + ': ' + error[1], end=' ')
         print(*est_param_missing_in_N, sep=', ')
         exit()
     if len(red_param_missing_in_N) > 0:
-        print(warning[0] + 'Warning: The following to be sessionwise reduced parameters are not included in the N-matrix of session ' + line + ': ' + warning[1], end=' ')
+        print(warning[0] + 'Warning: The following to be session-wise reduced parameters are not included in the N-matrix of session ' + sess + ': ' + warning[1], end=' ')
         print(*red_param_missing_in_N, sep=', ')
-del n, N_type, param, est_param_missing_in_N, red_param_missing_in_N
+del N_type, param, est_param_missing_in_N, red_param_missing_in_N
 
 ## analyse parameters to be estimated/ reduced
 index_est, index_red = numPar(ParamGS, glob_stations, station_info, Acs_spec, source_gs, source_info, glob_parameter)  # TODO: in function
@@ -180,16 +180,16 @@ print('\nC ... Applying soft constraints')
 glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)
 
 ##################################### expansion of normal equation system #############################################
-print('\nD ... Expansion of normal equation system')
+print('\nD ... Expansion of NEQs')
 print('adding station velocity information ...')  # TODO: only b changes, N not (if changes only on coord - how changes on others?)
 glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, glob_stations, station_cdp2name)
 
 ##################################### reduction of normal equation systems ############################################
-print('\nE ... Session-wise reduction of NEQ')
+print('\nE ... Session-wise reduction of NEQs')
 N_red, b_red, lTPl_red, data4BWS = reduceNEQs(glob_N, glob_b, glob_sessionInfo, index_est, index_red, PathGS)
 
 #################################### stacking of normal equation systems ##############################################
-print('\nF ... Stacking of NEQ')
+print('\nF ... Stacking of NEQs')
 for sess in N_red:
     N_stack = N_stack.add(N_red[sess]) if 'N_stack' in locals() else N_red[sess]
     b_stack = b_stack.add(b_red[sess]) if 'b_stack' in locals() else b_red[sess]
@@ -213,26 +213,54 @@ if ParamGS['RS_RA'] == 1:
 #######################################################################################################################
 #                                               4. GLOBAL SOLUTION                                                    #
 #######################################################################################################################
-# global solution (final inversion) - estimates for global parameter
-# backward solution - estimates for session-wise reduced paramater
+# global solution (final inversion) - estimate global parameter
+# backward solution - estimate session-wise reduced paramater
 # derivation of covariance information for global and session-wise parameter
 
-print('\n----------------------------------------------')
-print('|            3. GLOBAL SOLUTION              |')
-print('----------------------------------------------')
+print('\n----------------------------------------------------------------')
+print('|                      4. GLOBAL SOLUTION                      |')
+print('----------------------------------------------------------------')
 
 ########################## global solution (final inversion) - estimate global parameter ############################## - TODO
-print('\nA ... Global solution - final inversion')
+print('\nA ... Global solution: Estimating global parameters')
 N_global, b_global, lTPl_global = N_datumH, b_stack, lTPl_stack  # TODO
-invN_global = pd.DataFrame(np.linalg.inv(N_global.values), N_global.columns, N_global.index)
-dx_global = invN_global.dot(b_global)
+dx_global, Q_global = solveGLOBS(N_global, b_global)
 print(dx_global)
 
 ########################## backward solution - estimate session-wise reduced paramater ################################ - TODO
-print('\nB ... Backward solution')
+print('\nB ... Backward solution: Estimating session-wise reduced parameters')
 if PathGS['bckwrdsol'] == '1':
-    dx_sessionwise_reduced, data4BWS = solveBWS(data4BWS, dx_global, N_global)
+    dx_backward, data4BWS = solveBWS(data4BWS, dx_global, N_global, lTPl_global)
 
 #################### derivation of covariance information for global and session-wise parameter ####################### - TODO
-print('\nC ... Derivation of covariance information for global and session-wise parameter')
-x = solveCOVAR(N_global, b_global, dx_global, lTPl_global, data4BWS, glob_sessionInfo)
+print('\nC ... Derivation of covariance information')
+x = solveCOVAR(b_global, dx_global, Q_global, lTPl_global, data4BWS, glob_sessionInfo)
+
+#######################################################################################################################
+#                                                5. ANALYSE RESULTS                                                   #
+#######################################################################################################################
+# generate plots
+# generate output (.txt, ...)
+
+print('\n----------------------------------------------------------------')
+print('|                      5. ANALYSE RESULTS                      |')
+print('----------------------------------------------------------------')
+
+############################################ generate plots ########################################################### - TODO
+# 1) time series of session-wise reduced parameters + accuracy info
+# 2) estimates of session-wise parameters from SINEX file vs. global solution + accuracy info
+
+########################################### generate output ########################################################### - TODO
+# look at VieVS: one file per parameter with format
+# EOP: parameter   station    mjd    value    standard deviation [Units are [mas] for xpol, ypol, dX, dY;  [ms] for dut1]; # station = -
+# ZWD: parameter   station    mjd    value    standard deviation [Units are [cm]]
+# TGR: parameter   station    mjd    value    standard deviation [Units are [cm]]
+# STA: parameter   station    mjd    value    standard deviation [Units are [cm]]
+# STA: station  Xapr+dX  Yapr+dY  Zapr+dZ  mX  mY  mZ  epoch  mjd_session  session  Xapr  Yapr  Zapr  vXapr  vYapr  vZapr  epoch_apr  start&end of apriori interval
+# SOU: parameter   source    mjd    value    standard deviation [Units are [mas]]
+# SOU: IVS_name  IERS_name  Right_Ascension  Declination  Uncertainty  Corr.  Mean    First   Last    Nb    Nb     Nb    Database name
+
+# TODO: Attention: adaptAPR + addVEL x0 are changed ... doesnt make sense since I need x0 of individual sessions for
+# TODO: calculating x0+dx after backward solution
+
+# TODO: take a look at output of vie_glob in VieVS = VieVS/VLBI/OUT/GLOB/BACKWARD_DATA/...

@@ -64,7 +64,7 @@ def makeStationList(glob_stations, station_info):
         sta_reduced_gs = []
         check4sta = list(set(station_info['reduced']) & set(sta_name_all))  # check if those stations are participating in sessions
         if len(check4sta) > 0:
-            print('The following stations are session-wise reduced (coordinates will be estimated session-wise and velocities will be fixed to a priori values):')
+            print('The following stations are session-wise reduced:')
             print(' - ', end='')
             for line in check4sta:
                 sta_reduced_gs.append(line)
@@ -81,7 +81,7 @@ def makeStationList(glob_stations, station_info):
         sta_datum_gs = []  # datum stations
         check4sta = list(set(station_info['datum']) & set(sta_name_gs))
         if len(check4sta) > 0:
-            print('\n\nThe following stations are used in the NNR/NNT adjustment:')
+            print('\nThe following stations are used in the NNR/NNT adjustment:')
             print(' - ', end='')
             for line in check4sta:
                 sta_datum_gs.append(line)

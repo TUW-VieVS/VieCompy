@@ -86,8 +86,11 @@ def reduceNEQs(glob_N, glob_b, glob_sessionInfo, index_est, index_red, PathGS):
             if PathGS['bckwrdsol']:  # save session-wise N22, N21 and b2 for backward solution
                 data4BWS[sess] = dict()
                 data4BWS[sess]['N22'] = N22
+                data4BWS[sess]['invN22'] = invN22
                 data4BWS[sess]['N21'] = N21
+                data4BWS[sess]['N12'] = N12
                 data4BWS[sess]['b2'] = b2
+                data4BWS[sess]['lTPl'] = lTPl_red[sess]
 
             del N11, N12, N21, N22, invN22
         return N_red, b_red, lTPl_red, data4BWS
