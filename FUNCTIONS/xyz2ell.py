@@ -28,8 +28,7 @@ def xyz2ell(coord_xyz):
         for i in range(6):
             N = a / math.sqrt(1 - e2 * np.sin(lat) * np.sin(lat))
             h = math.sqrt(coord_xyz[0] ** 2 + coord_xyz[1] ** 2) / np.cos(lat) - N
-            lat = cmath.phase(
-                complex(math.sqrt(coord_xyz[0] ** 2 + coord_xyz[1] ** 2) * ((1 - e2) * N + h), coord_xyz[2] * (N + h)))
+            lat = cmath.phase(complex(math.sqrt(coord_xyz[0] ** 2 + coord_xyz[1] ** 2) * ((1 - e2) * N + h), coord_xyz[2] * (N + h)))
 
         if lon < 0:  # only positive longitude values
             lon = lon + 2 * math.pi

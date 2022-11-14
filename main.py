@@ -204,7 +204,7 @@ rank_defect = len(N_stack) - rankN
 print('\nG ... Applying datum constraints')  # TODO: check for velties
 if ParamGS['STAX'] == 1:
     trf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['trf']
-    N_datumB, b_datumB, N_datumH = applyDATUM_stations(glob_stations, station_info, station_breaks, N_stack, b_stack, trf_apriori, int(PathGS['sta_datum_scale']))  # TODO: return B/H?
+    N_datum, b_datum = applyDATUM_stations(glob_stations, station_info, station_breaks, N_stack, b_stack, trf_apriori, int(PathGS['sta_datum_scale']))  # TODO: method B or H?
 
 if ParamGS['RS_RA'] == 1:
     crf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['crf']
@@ -223,7 +223,9 @@ print('----------------------------------------------------------------')
 
 ########################## global solution (final inversion) - estimate global parameter ############################## - TODO
 print('\nA ... Global solution: Estimating global parameters')
-N_global, b_global, lTPl_global = N_datumH, b_stack, lTPl_stack  # TODO
+N_global = N_datum if 'N_datum' in locals() else N_stack
+b_global = b_datum if 'b_datum' in locals() else b_stack
+lTPl_global = lTPl_stack
 dx_global, Q_global = solveGLOBS(N_global, b_global)
 print(dx_global)
 

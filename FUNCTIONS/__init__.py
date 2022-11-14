@@ -7,6 +7,7 @@ from applyDATUM_stations import applyDATUM_stations
 from checkInput import checkInput
 from collectParamMJDs import collectParamMJDs
 from datetime2mjd import datetime2mjd
+from deg2rad import deg2rad
 from ell2xyz import ell2xyz
 from NEQ2DF import NEQ2DF
 from formHPh import formHPh
@@ -14,11 +15,14 @@ from getgpt3_5 import getgpt3_5
 from getGSparam import getGSparam
 from getGSpath import getGSpath
 from hms2days import hms2days
+from hms2rad import hms2rad
 from makeSourceList import makeSourceList
 from makeStationList import makeStationList
 from numPar import numPar
 from plotactivity import plotactivity
 from plotnetwork import plotnetwork
+from plotsolution import plotsolution
+from readCRF import readCRF
 from readFiles import readFiles
 from readSNX import readSNX
 from readSourceFiles import readSourceFiles

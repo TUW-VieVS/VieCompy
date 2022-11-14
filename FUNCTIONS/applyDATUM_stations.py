@@ -108,15 +108,17 @@ def applyDATUM_stations(glob_stations, station_info, station_breaks, N_stack, b_
         b_datumB = pd.concat([b_stack, b])
 
         # apply datum conditons to NEQ by adding the H-matrix to N
-        # Ph = np.diag()
+        Ph_array = np.diag(np.ones(len(B_column)))  # weight matrix for transformation parameter - default: I
+        Ph = pd.DataFrame(Ph_array, index=B_column, columns=B_column)
+
         BtB = Bt.dot(B)
         BtB_inv = pd.DataFrame(np.linalg.inv(BtB.values), BtB.columns, BtB.index)
         H = BtB_inv.dot(Bt)
         Ht = H.transpose()
-        HtH = Ht.dot(H)
-        N_datumH = N_stack.add(HtH)
+        HtPH = Ht.dot(Ph).dot(H)
+        N_datumH = N_stack.add(HtPH)
 
-        return N_datumB, b_datumB, N_datumH,
+        return N_datumH, b_stack
 
     except Exception:
         print(error[0] + 'applyDATUM_stations.py: an error occured!' + error[1])
