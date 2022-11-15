@@ -42,7 +42,7 @@ def NEQ2DF(SNX, stations_of_session):
                 cdp_list = [stations_of_session[sta]['CDP'] for sta in list(stations_of_session.keys())]
                 find_key = cdp_list.index(t_code)
                 key = list(stations_of_session.keys())[find_key]
-                t_refep = str(stations_of_session[key]['start_epoch']) + '_' + str(stations_of_session[key]['end_epoch'])
+                t_refep = str(stations_of_session[key]['start_epoch_MJD']) + '_' + str(stations_of_session[key]['end_epoch_MJD'])
             t = (t_type, t_code, t_refep)
             index_bN.append(t)  # for b and N save refinterval for station coordinates
 

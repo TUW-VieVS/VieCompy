@@ -46,7 +46,7 @@ def addVEL(N_red, b_red, glob_x0, glob_stations, station_cdp2name):
                     ## calculate S-matrix
                     if sta_name in sta_in_sess:
                         q0[idx] = sta_in_sess[sta_name][t_type]
-                        t0, ti = sta_in_sess[sta_name]['ref_epoch'], sta_in_sess[sta_name]['obs_epoch']
+                        t0, ti = sta_in_sess[sta_name]['ref_epoch_MJD'], sta_in_sess[sta_name]['obs_epoch_MJD']
                         S[idx, idx_vel] = (ti - t0) / 365  # time in [years]
 
             S_indices = pd.MultiIndex.from_tuples(vel_indices, names=["type", "code", "refepoch"])

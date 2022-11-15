@@ -37,7 +37,7 @@ def plotnetwork(glob_sta, name, datum_sta, reduced_sta, out_path, out_name):
     for sta in name:
         for sess in glob_sta:
             if sta in list(glob_sta[sess].keys()):
-                x, y, z = glob_sta[sess][sta]['STAX'], glob_sta[sess][sta]['STAY'], glob_sta[sess][sta]['STAZ']
+                x, y, z = glob_sta[sess][sta]['STAX_m'], glob_sta[sess][sta]['STAY_m'], glob_sta[sess][sta]['STAZ_m']
                 ell = xyz2ell([x, y, z])
                 lat, lon = np.degrees(ell[0]), np.degrees(ell[1])
                 if sta in datum_sta:

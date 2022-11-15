@@ -2,11 +2,10 @@ import numpy as np
 import pandas as pd
 
 
-def applyDATUM_stations(glob_stations, station_info, station_breaks, N_stack, b_stack, trf_apriori, calc_scale):
+def applyDATUM_stations(station_info, station_breaks, N_stack, b_stack, trf_apriori, calc_scale):
     """ This function is used to form the constraint matrix for the application of the no-net-translation
     (NNT) and no-net-rotation (NNR) conditions on station coordinates and velocities.
-    Input: - glob_stations ... dictionary with station information per session
-           - station_info ... dictionary with lists of station information
+    Input: - station_info ... dictionary with lists of station information
            - station_breaks ... list of all stations + information on breaks
            - N_stack, b_stack ... stacked datum-free N-matrix, b-matrix
            - trf_apriori ... selected a priori trf catalogue

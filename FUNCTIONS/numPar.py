@@ -1,12 +1,12 @@
-def numPar(ParamGS, glob_stations, station_info, Acs_spec, source_gs, source_info, glob_parameter):
+def numPar(ParamGS, stations, station_info, Acs_spec, sources, source_info, glob_parameter):
     """ This function determines the number of estimated and reduced parameters, writes them to console and checks
     which parameters need to be in new N-matrix (global parameters, e.g. love, shida numbers, ...)(=N11) and which need
     to be reduced (=N22).
     Input: - ParamGS ... dictionary with parameter of global solution
-           - glob_stations ... dictionary with station information
+           - stations ... dictionary with station information per reference epoch
            - station_info ... dictionary with lists of station information
            - Acs_spec ... dictionary of amplitudes (REN, sine and cosine)
-           - source_gs ... list of all sources in global adjustment
+           - sources ... list of all sources in global adjustment
            - source_info ... dictionary with lists of source information
            - glob_parameter ... dicitonary with time steps per parameter (EOP, gradient, ZWD, ..)
     Output: - index_est ... indices of parameters which are estimated (N11)
@@ -28,15 +28,14 @@ def numPar(ParamGS, glob_stations, station_info, Acs_spec, source_gs, source_inf
         nest['STA'], nred['STA'] = 0, 0
         nest['STA_V'], nred['STA_V'] = 0, 0
         if ParamGS['STAX'] == 1:
-            for sess in glob_stations:
-                for sta in glob_stations[sess]:
-                    sess_sta = glob_stations[sess][sta]
-                    refepoch = str(sess_sta['start_epoch']) + '_' + str(sess_sta['end_epoch'])
+            for sta in stations:
+                for ref_ep in stations[sta]:
+                    sta_ep = stations[sta][ref_ep]
                     if ParamGS['VX'] == 1:  # check if velocities are estimated
-                        new_index = [('STAX', sess_sta['CDP'], refepoch), ('STAY', sess_sta['CDP'], refepoch), ('STAZ', sess_sta['CDP'], refepoch),
-                                     ('VX', sess_sta['CDP'], refepoch), ('VY', sess_sta['CDP'], refepoch), ('VZ', sess_sta['CDP'], refepoch)]
+                        new_index = [('STAX', sta_ep['CDP'], ref_ep), ('STAY', sta_ep['CDP'], ref_ep), ('STAZ', sta_ep['CDP'], ref_ep),
+                                     ('VX', sta_ep['CDP'], ref_ep), ('VY', sta_ep['CDP'], ref_ep), ('VZ', sta_ep['CDP'], ref_ep)]
                     else:
-                        new_index = [('STAX', sess_sta['CDP'], refepoch), ('STAY', sess_sta['CDP'], refepoch),('STAZ', sess_sta['CDP'], refepoch)]
+                        new_index = [('STAX', sta_ep['CDP'], ref_ep), ('STAY', sta_ep['CDP'], ref_ep), ('STAZ', sta_ep['CDP'], ref_ep)]
                     if sta not in station_info['reduced']:  # TODO: what if fixed?
                         if new_index[0] not in index_est:
                             nest['STA'] = nest['STA'] + 3
@@ -81,21 +80,21 @@ def numPar(ParamGS, glob_stations, station_info, Acs_spec, source_gs, source_inf
         ### coordinates
         nest['RS'], nest['RS_V'], nred['RS'], nred['RS_V'] = 0, 0, 0, 0
         if ParamGS['RS_RA'] == 1:
-            for line in source_gs:
-                if line not in source_info['reduced']:
+            for sou in sources:
+                if sou not in source_info['reduced']:
                     nest['RS'] = nest['RS'] + 2
-                    index_est = [*index_est, ('RS_RA', line), ('RS_DE', line)]
-                elif line in source_info['reduced']:  # station is reduced
+                    index_est = [*index_est, ('RS_RA', sou), ('RS_DE', sou)]
+                elif sou in source_info['reduced']:  # station is reduced
                     nred['RS'] = nred['RS'] + 2
-                    index_red = [*index_red, ('RS_RA', line), ('RS_DE', line)]
+                    index_red = [*index_red, ('RS_RA', sou), ('RS_DE', sou)]
             ## velocities
             if ParamGS['RS_VRA'] == 1:
                 nest['RS_V'], nred['RS_V'] = nest['RS'], nred['RS']
-                for line in source_gs:
-                    if line not in source_info['reduced']:
-                        index_est = [*index_est, ('RS_VRA', line), ('RS_VDE', line)]
-                    elif line in source_info['reduced']:  # source is reduced = velocity is fixed to a priori value
-                        index_red = [*index_red, ('RS_VRA', line), ('RS_VDE', line)]
+                for sou in sources:
+                    if sou not in source_info['reduced']:
+                        index_est = [*index_est, ('RS_VRA', sou), ('RS_VDE', sou)]
+                    elif sou in source_info['reduced']:  # source is reduced = velocity is fixed to a priori value
+                        index_red = [*index_red, ('RS_VRA', sou), ('RS_VDE', sou)]
 
         ## EOP, ZWD, tropo gradients - time steps
         nest['EOP'], nred['EOP'], nred['TGENTOT'], nred['TROTOT'] = 0, 0, 0, 0

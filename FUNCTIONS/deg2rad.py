@@ -1,4 +1,5 @@
 import math
+import numpy as np
 
 
 def deg2rad(d, m, s):
@@ -14,8 +15,11 @@ def deg2rad(d, m, s):
     error = ['\33[91m', '\33[0m']
 
     try:
-        d = d + m/60 + s/3600
+        sign = np.sign(d)
+        d = abs(d) + m/60 + s/3600
         rad = d*((2*math.pi)/360)
+        rad = rad % (2*math.pi)
+        rad = rad * sign
         return rad
     except AttributeError:
         print(error[0] + 'hms2rad.py: requires integer or float input values!' + error[1])

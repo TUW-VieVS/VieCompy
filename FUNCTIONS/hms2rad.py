@@ -16,6 +16,7 @@ def hms2rad(h, m, s):
     try:
         h = h + m/60 + s/3600
         rad = h*((2*math.pi)/24)
+        rad = rad % (2 * math.pi)
         return rad
     except AttributeError:
         print(error[0] + 'hms2rad.py: requires integer or float input values!' + error[1])

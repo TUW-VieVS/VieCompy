@@ -109,16 +109,15 @@ glob_sessionInfo, glob_stations, glob_sources, glob_parameter, combined_paramete
 print('\nB ... Checking stations and sources')
 
 ## Sources: get source participation in global adjustment + generate plot
-source_info, source_gs, source_active_gs = makeSourceList(glob_sources, source_info)
-plotactivity(source_active_gs, list(glob_sources.keys()), source_gs, PathGS['out'], 'source_activity.pdf')
+source_info, source_all, source_active = makeSourceList(glob_sources, source_info)
+plotactivity(source_active, list(glob_sources.keys()), list(source_all.keys()), source_info['datum'], source_info['reduced'], PathGS['out'], 'source_activity.pdf')
 
 ## Stations: get station participation in global adjustment and check for estimation of seasonal variations, axis offsets, APL regression coefficient, ... + generate plot
-station_info, station_breaks, station_breaks_gs, station_active_gs = makeStationList(glob_stations, station_info)
+station_info, station_breaks, station_active = makeStationList(glob_stations, station_info)
 print('\n\nPlotting source and station activity and network of global solution ...')
-plotactivity(station_active_gs, list(glob_sessionInfo.keys()), list(station_breaks_gs.keys()), PathGS['out'], 'station_activity.pdf')
-plotnetwork(glob_stations, list(station_breaks_gs.keys()), station_info['datum'], station_info['reduced'], PathGS['out'], 'station_network.pdf')
+plotactivity(station_active, list(glob_stations.keys()), list(station_breaks.keys()), station_info['datum'], station_info['reduced'], PathGS['out'], 'station_activity.pdf')
+plotnetwork(glob_stations, list(station_breaks.keys()), station_info['datum'], station_info['reduced'], PathGS['out'], 'station_network.pdf')
 print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
-del source_active_gs, station_active_gs
 
 ### generate a transformation dictionary CDP - name
 cdp, name = [], []
@@ -169,7 +168,7 @@ for sess in glob_N:
 del N_type, param, est_param_missing_in_N, red_param_missing_in_N
 
 ## analyse parameters to be estimated/ reduced
-index_est, index_red = numPar(ParamGS, glob_stations, station_info, Acs_spec, source_gs, source_info, glob_parameter)  # TODO: in function
+index_est, index_red = numPar(ParamGS, station_breaks, station_info, Acs_spec, source_all, source_info, glob_parameter)  # TODO: in function
 
 ################################## adapting a priori values/ parametertization ######################################## TODO: implement adaption of values and parameterization
 print('\nB ... Adapting a priori values and parameterization')
@@ -204,7 +203,7 @@ rank_defect = len(N_stack) - rankN
 print('\nG ... Applying datum constraints')  # TODO: check for velties
 if ParamGS['STAX'] == 1:
     trf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['trf']
-    N_datum, b_datum = applyDATUM_stations(glob_stations, station_info, station_breaks, N_stack, b_stack, trf_apriori, int(PathGS['sta_datum_scale']))  # TODO: method B or H?
+    N_datum, b_datum = applyDATUM_stations(station_info, station_breaks, N_stack, b_stack, trf_apriori, int(PathGS['sta_datum_scale']))  # TODO: method B or H?
 
 if ParamGS['RS_RA'] == 1:
     crf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['crf']

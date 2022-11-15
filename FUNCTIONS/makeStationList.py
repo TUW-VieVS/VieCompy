@@ -27,22 +27,13 @@ def makeStationList(glob_stations, station_info):
         station_active = np.zeros([len(glob_stations[list(glob_stations.keys())[0]]), len(glob_stations)])  # mask with stations participating per session
         for i_sess, sess in enumerate(glob_stations):  # get all names and breaks of all stations
             for sta in glob_stations[sess]:
-                refepoch = str(glob_stations[sess][sta]['start_epoch']) + '_' + str(glob_stations[sess][sta]['end_epoch'])
+                refepoch = str(glob_stations[sess][sta]['start_epoch_MJD']) + '_' + str(glob_stations[sess][sta]['end_epoch_MJD'])
                 in_list = list(station_breaks.keys())
                 if sta not in list(station_breaks.keys()) or refepoch not in list(station_breaks[sta].keys()):  # if current station not in station_breaks - add it to list
                     idx_ant = len(station_breaks)
                     if sta not in list(station_breaks.keys()):
                         station_breaks[sta] = dict()
-                    if refepoch not in list(station_breaks[sta].keys()):
-                        station_breaks[sta][refepoch] = dict()
-                    station_breaks[sta][refepoch]['ref_epoch'] = glob_stations[sess][sta]['ref_epoch']
-                    station_breaks[sta][refepoch]['CDP'] = glob_stations[sess][sta]['CDP']
-                    station_breaks[sta][refepoch]['STAX'] = glob_stations[sess][sta]['STAX']
-                    station_breaks[sta][refepoch]['STAY'] = glob_stations[sess][sta]['STAY']
-                    station_breaks[sta][refepoch]['STAZ'] = glob_stations[sess][sta]['STAZ']
-                    station_breaks[sta][refepoch]['VX'] = glob_stations[sess][sta]['VX']
-                    station_breaks[sta][refepoch]['VY'] = glob_stations[sess][sta]['VY']
-                    station_breaks[sta][refepoch]['VZ'] = glob_stations[sess][sta]['VZ']
+                    station_breaks[sta][refepoch] = glob_stations[sess][sta]
 
                     if idx_ant >= len(station_active):
                         new_ant = np.zeros(len(glob_stations))
@@ -59,10 +50,10 @@ def makeStationList(glob_stations, station_info):
 
         # remove stations that won't be in the global adjustment (= are reduced)
         station_breaks_gs = copy.deepcopy(station_breaks)  # list of stations in global solution
-        sta_name_all = list(station_breaks.keys())  # list of names of all stations
+        station_active_all = copy.deepcopy(station_active)
 
         sta_reduced_gs = []
-        check4sta = list(set(station_info['reduced']) & set(sta_name_all))  # check if those stations are participating in sessions
+        check4sta = list(set(station_info['reduced']) & set(list(station_breaks.keys())))  # check if those stations are participating in sessions
         if len(check4sta) > 0:
             print('The following stations are session-wise reduced:')
             print(' - ', end='')
@@ -122,7 +113,7 @@ def makeStationList(glob_stations, station_info):
                 print(line, end=' ')
         station_info['aplrg'] = sta_aplrg_gs
 
-        return station_info, station_breaks, station_breaks_gs, station_active
+        return station_info, station_breaks, station_active_all
     except Exception:
         print(error[0] + 'makeStationList.py: an error occured!' + error[1])
         exit()
