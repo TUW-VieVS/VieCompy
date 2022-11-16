@@ -13,7 +13,6 @@ sys.path.insert(0, 'FUNCTIONS/')
 from FUNCTIONS import *
 import numpy as np
 import os.path
-import pandas as pd
 import glob
 
 # defines output color for warnings and errors
@@ -60,7 +59,7 @@ if int(PathGS['bckwrdsol']) == 1:
 ############################################### read input files ######################################################
 print('\nB ... Reading input files')
 ## Stations
-station_info, vie_aplrc, gpt3 = readStationFiles(ParamGS, PathGS)  # TODO: reference pressure? if APL_VIENNA in SNX use vie_aplrg? dont return both?
+station_info, vie_aplrc, gpt3 = readStationFiles(ParamGS, PathGS)  # TODO: reference pressure? if APL_VIENNA in SNX use vie_aplrg? don't return both...
 
 ### seasonal variations in station position
 freq_cpsd = np.array([0.005461, 0.002730375267416])  # semi-annual (ssa), annual (365.25 solar days)
@@ -82,7 +81,6 @@ if ParamGS['TIDPM'] == 1:  # not implemented since extra data is necessary for t
     # tmp = spec_tiderp(ParamGS)
 
 ## Love and Shida numbers (solid Earth tides) - TODO
-hl = []
 if (ParamGS['LOVE'] == 1) or (ParamGS['SHIDA'] == 1):
     print(error[0] + 'NOT IMPLEMENTED YET!' + error[1])  # not implemented --> extra GUI (Line 196)
     # hl = ...
@@ -92,7 +90,8 @@ print('\nInitialization successfully completed!')
 #                                         2. Processing of SINEX files                                                #
 #######################################################################################################################
 # reading SINEX files and extracting information for global solution
-# check station and source information
+# checking stations and sources
+# analyse parameters
 
 print('\n----------------------------------------------------------------')
 print('|                 2. PROCESSING OF SINEX FILES                 |')
@@ -105,46 +104,23 @@ list_of_sinex_files = [os.path.basename(file).split()[-1] for file in list_of_si
 
 glob_sessionInfo, glob_stations, glob_sources, glob_parameter, combined_parameter, glob_x0, glob_N, glob_b = SNX2dict(list_of_sinex_files, PathGS, station_info)
 
-####################################### check station and source information ##########################################
+########################################### checking stations and sources #############################################
 print('\nB ... Checking stations and sources')
-
-## Sources: get source participation in global adjustment + generate plot
+## Sources: get source participation in global adjustment
 source_info, source_all, source_active = makeSourceList(glob_sources, source_info)
-plotactivity(source_active, list(glob_sources.keys()), list(source_all.keys()), source_info['datum'], source_info['reduced'], PathGS['out'], 'source_activity.pdf')
 
-## Stations: get station participation in global adjustment and check for estimation of seasonal variations, axis offsets, APL regression coefficient, ... + generate plot
+## Stations: get station participation in global adjustment and check for estimation of seasonal variations, axis offsets, APL regression coefficient, ...
 station_info, station_breaks, station_active = makeStationList(glob_stations, station_info)
+
+# plotting station + source activity and station network
 print('\n\nPlotting source and station activity and network of global solution ...')
+plotactivity(source_active, list(glob_sources.keys()), list(source_all.keys()), source_info['datum'], source_info['reduced'], PathGS['out'], 'source_activity.pdf')
 plotactivity(station_active, list(glob_stations.keys()), list(station_breaks.keys()), station_info['datum'], station_info['reduced'], PathGS['out'], 'station_activity.pdf')
 plotnetwork(glob_stations, list(station_breaks.keys()), station_info['datum'], station_info['reduced'], PathGS['out'], 'station_network.pdf')
 print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
 
-### generate a transformation dictionary CDP - name
-cdp, name = [], []
-for idx, sta in enumerate(station_breaks):
-    cdp.append(station_breaks[sta][list(station_breaks[sta].keys())[0]]['CDP'])
-    name.append(sta)
-station_name2cdp = dict(zip(name, cdp))
-station_cdp2name = dict(zip(cdp, name))
-del cdp, name, idx, sta
-
-#######################################################################################################################
-#                                         3. PREPARING GLOBAL NEQ                                                     #
-#######################################################################################################################
-# analysing session-wise NEQ
-# adapting a priori values and parameterization
-# applying soft constraints (absolute + relative)
-# session-wise reduction of NEQ
-# expansion of normal equation system
-# stacking of NEQ
-# appying datum conditions
-
-print('\n----------------------------------------------------------------')
-print('|                   3. PREPARING GLOBAL NEQs                   |')
-print('----------------------------------------------------------------')
-
-########################################### analyse session-wise NEQs #################################################
-print('A ... Analysing session-wise NEQs')
+############################################# analyse parameters ######################################################
+print('\nC ... Analyse parameters')
 ## check if parameters are in N-matrices
 est_param_missing, red_param_missing = dict(), dict()
 for sess in glob_N:
@@ -167,30 +143,52 @@ for sess in glob_N:
         print(*red_param_missing_in_N, sep=', ')
 del N_type, param, est_param_missing_in_N, red_param_missing_in_N
 
-## analyse parameters to be estimated/ reduced
-index_est, index_red = numPar(ParamGS, station_breaks, station_info, Acs_spec, source_all, source_info, glob_parameter)  # TODO: in function
+## analyse parameters to be estimated/ reduced/ ...
+index_est, index_red = analyseParam(ParamGS, station_breaks, station_info, Acs_spec, source_all, source_info, glob_parameter)  # TODO: in function
 
+### generate a transformation dictionary CDP - name
+cdp, name = [], []
+for idx, sta in enumerate(station_breaks):
+    cdp.append(station_breaks[sta][list(station_breaks[sta].keys())[0]]['CDP'])
+    name.append(sta)
+station_name2cdp = dict(zip(name, cdp))
+station_cdp2name = dict(zip(cdp, name))
+del file, list_of_sinex_files, cdp, name, idx, sta
+
+#######################################################################################################################
+#                                         3. PREPARING GLOBAL NEQ                                                     #
+#######################################################################################################################
+# adapting a priori values and parameterization
+# applying soft constraints (absolute + relative)
+# session-wise reduction of NEQ
+# expansion of normal equation system
+# stacking of NEQ
+# appying datum conditions
+
+print('\n----------------------------------------------------------------')
+print('|                   3. PREPARING GLOBAL NEQs                   |')
+print('----------------------------------------------------------------')
 ################################## adapting a priori values/ parametertization ######################################## TODO: implement adaption of values and parameterization
-print('\nB ... Adapting a priori values and parameterization')
-# glob_b = adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_sessionInfo)
+print('\nA ... Adapting a priori values and parameterization')
+glob_b = adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_sessionInfo)
 
 ################################ applying parameter constraints (absolute + relative) ################################# TODO: absolute cons, h
-print('\nC ... Applying soft constraints')
+print('\nB ... Applying soft constraints')
 glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)
 
 ##################################### expansion of normal equation system #############################################
-print('\nD ... Expansion of NEQs')
+print('\nC ... Expansion of NEQs')
 print('adding station velocity information ...')  # TODO: only b changes, N not (if changes only on coord - how changes on others?)
 glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, glob_stations, station_cdp2name)
 
 ##################################### reduction of normal equation systems ############################################
-print('\nE ... Session-wise reduction of NEQs')
+print('\nD ... Session-wise reduction of NEQs')
 N_red, b_red, lTPl_red, data4BWS = reduceNEQs(glob_N, glob_b, glob_sessionInfo, index_est, index_red, PathGS)
 
 #################################### stacking of normal equation systems ##############################################
-print('\nF ... Stacking of NEQs')
+print('\nE ... Stacking of NEQs')
 for sess in N_red:
-    N_stack = N_stack.add(N_red[sess]) if 'N_stack' in locals() else N_red[sess]
+    N_stack = N_red[sess] if 'N_stack' not in locals() else N_stack.add(N_red[sess])
     b_stack = b_stack.add(b_red[sess]) if 'b_stack' in locals() else b_red[sess]
     lTPl_stack = lTPl_stack + lTPl_red[sess] if 'lTPl_stack' in locals() else lTPl_red[sess]
 del glob_N, glob_b, N_red, b_red, index_est, index_red, sess
@@ -200,7 +198,7 @@ del glob_N, glob_b, N_red, b_red, index_est, index_red, sess
 rankN = np.linalg.matrix_rank(N_stack.values)
 rank_defect = len(N_stack) - rankN
 
-print('\nG ... Applying datum constraints')  # TODO: check for velties
+print('\nF ... Applying datum constraints')  # TODO: check for velties
 if ParamGS['STAX'] == 1:
     trf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['trf']
     N_datum, b_datum = applyDATUM_stations(station_info, station_breaks, N_stack, b_stack, trf_apriori, int(PathGS['sta_datum_scale']))  # TODO: method B or H?

@@ -21,79 +21,79 @@ def SNX2dict(list_of_sinex_files, PathGS, station_info):
     warning = ['\33[93m', '\33[0m']
     error = ['\33[91m', '\33[0m']
 
-    #try:
-    if not len(list_of_sinex_files) == 0:
-        # dictionaries with session-wise information
-        glob_sessionInfo = dict()  # information on sessions of global adjustment
-        glob_stations, glob_sources = dict(), dict()  # information on stations/ sources
-        glob_parameter = dict()  # information on time dependent parametes (ERP, atmosphere, ...)
-        glob_b, glob_N, glob_x0 = dict(), dict(), dict()  # information on NEQ, a priori values
-        combined_parameter = dict()  # dictionary with all MJDs of parameters of all sessions in global adjustment - combined
-        sess_removed = []  # list of sessions that are removed from global adjustment due to high RMS
+    try:
+        if not len(list_of_sinex_files) == 0:
+            # dictionaries with session-wise information
+            glob_sessionInfo = dict()  # information on sessions of global adjustment
+            glob_stations, glob_sources = dict(), dict()  # information on stations/ sources
+            glob_parameter = dict()  # information on time dependent parametes (ERP, atmosphere, ...)
+            glob_b, glob_N, glob_x0 = dict(), dict(), dict()  # information on NEQ, a priori values
+            combined_parameter = dict()  # dictionary with all MJDs of parameters of all sessions in global adjustment - combined
+            sess_removed = []  # list of sessions that are removed from global adjustment due to high RMS
 
-        # read session-wise SINEX files and save information in dictionaries
-        for idx_sess, current_snx in enumerate(list_of_sinex_files):
-            ## read SINEX files and generate object of class SINEX
-            SNX = readSNX(PathGS['in'], current_snx)
-            current_sess_name = current_snx.split("_")[0]
-            print(' - ' + current_snx + ' ... ' + str(idx_sess + 1) + ' out of ' + str(len(list_of_sinex_files)))
+            # read session-wise SINEX files and save information in dictionaries
+            for idx_sess, current_snx in enumerate(list_of_sinex_files):
+                ## read SINEX files and generate object of class SINEX
+                SNX = readSNX(PathGS['in'], current_snx)
+                current_sess_name = current_snx.split("_")[0]
+                print(' - ' + current_snx + ' ... ' + str(idx_sess + 1) + ' out of ' + str(len(list_of_sinex_files)))
 
-            ## skip sessions with big a posteriori sigma
-            sigma0_2 = float(SNX.solutionStatistics['VARIANCE_FACTOR'])  # variance factor/ variance of unit weight a posteriori
-            sigma0 = np.sqrt(sigma0_2)  # skip sessions with mo > maxRMS
-            if sigma0 > float(PathGS['maxRMS']):
-                sess_removed.append(current_snx)  # save removed sessions
-                continue  # skip session with high RMS
+                ## skip sessions with big a posteriori sigma
+                sigma0_2 = float(SNX.solutionStatistics['VARIANCE_FACTOR'])  # variance factor/ variance of unit weight a posteriori
+                sigma0 = np.sqrt(sigma0_2)  # skip sessions with mo > maxRMS
+                if sigma0 > float(PathGS['maxRMS']):
+                    sess_removed.append(current_snx)  # save removed sessions
+                    continue  # skip session with high RMS
 
-            ## extract information from SNX object and generate dictionaries
-            ### session information - glob_sessionInfo
-            glob_sessionInfo[current_sess_name] = dict()
-            glob_sessionInfo[current_sess_name]['trf'] = SNX.fileComment['TRF']
-            glob_sessionInfo[current_sess_name]['crf'] = SNX.fileComment['CRF']
-            glob_sessionInfo[current_sess_name]['num_obs'] = float(SNX.solutionStatistics['NUMBER_OF_OBSERVATIONS'])
-            glob_sessionInfo[current_sess_name]['num_unk'] = float(SNX.solutionStatistics['NUMBER_OF_UNKNOWNS'])
-            glob_sessionInfo[current_sess_name]['vTPv'] = float(SNX.solutionStatistics['SQUARE_SUM_OF_RESIDUALS_(VTPV)'])
-            glob_sessionInfo[current_sess_name]['lTPlred'] = float(SNX.solutionStatistics['WEIGHTED_SQUARE_SUM_OF_O-C'])
-            glob_sessionInfo[current_sess_name]['variance_factor'] = sigma0_2
-            glob_sessionInfo[current_sess_name]['apriori_parameterization'] = SNX.fileComment  # save a priori models and parameterization
+                ## extract information from SNX object and generate dictionaries
+                ### session information - glob_sessionInfo
+                glob_sessionInfo[current_sess_name] = dict()
+                glob_sessionInfo[current_sess_name]['trf'] = SNX.fileComment['TRF']
+                glob_sessionInfo[current_sess_name]['crf'] = SNX.fileComment['CRF']
+                glob_sessionInfo[current_sess_name]['num_obs'] = float(SNX.solutionStatistics['NUMBER_OF_OBSERVATIONS'])
+                glob_sessionInfo[current_sess_name]['num_unk'] = float(SNX.solutionStatistics['NUMBER_OF_UNKNOWNS'])
+                glob_sessionInfo[current_sess_name]['vTPv'] = float(SNX.solutionStatistics['SQUARE_SUM_OF_RESIDUALS_(VTPV)'])
+                glob_sessionInfo[current_sess_name]['lTPlred'] = float(SNX.solutionStatistics['WEIGHTED_SQUARE_SUM_OF_O-C'])
+                glob_sessionInfo[current_sess_name]['variance_factor'] = sigma0_2
+                glob_sessionInfo[current_sess_name]['apriori_parameterization'] = SNX.fileComment  # save a priori models and parameterization
 
-            #### extract first and last observation MJD
-            station_names, station_firstObsMJD, station_lastObsMJD, station_CDP = [], [], [], list(SNX.siteID.keys())
-            for idx_sta, cdp in enumerate(station_CDP):
-                station_names.append(station_info['discont'][cdp][0])  # list with station names of session
-                station_firstObsMJD.append(SNX.solutionEpochs[cdp]['Data_start'])  # list of first and last observations per station [MJD]
-                station_lastObsMJD.append(SNX.solutionEpochs[cdp]['Data_end'])
-            glob_sessionInfo[current_sess_name]['first_scan_of_session'] = min(station_firstObsMJD)
-            glob_sessionInfo[current_sess_name]['last_scan_of_session'] = max(station_lastObsMJD)  # save first/ last observation per session
+                #### extract first and last observation MJD
+                station_names, station_firstObsMJD, station_lastObsMJD, station_CDP = [], [], [], list(SNX.siteID.keys())
+                for idx_sta, cdp in enumerate(station_CDP):
+                    station_names.append(station_info['discont'][cdp][0])  # list with station names of session
+                    station_firstObsMJD.append(SNX.solutionEpochs[cdp]['Data_start'])  # list of first and last observations per station [MJD]
+                    station_lastObsMJD.append(SNX.solutionEpochs[cdp]['Data_end'])
+                glob_sessionInfo[current_sess_name]['first_scan_of_session'] = min(station_firstObsMJD)
+                glob_sessionInfo[current_sess_name]['last_scan_of_session'] = max(station_lastObsMJD)  # save first/ last observation per session
 
-            ### source information - glob_sources
-            source_IERS_names = [SNX.sourceID[sou][0] for sou in SNX.sourceID]  # list of IERS source names
-            glob_sources[current_sess_name] = readCRF(SNX.fileComment['CRF'], source_IERS_names)
+                ### source information - glob_sources
+                source_IERS_names = [SNX.sourceID[sou][0] for sou in SNX.sourceID]  # list of IERS source names
+                glob_sources[current_sess_name] = readCRF(SNX.fileComment['CRF'], source_IERS_names)
 
-            ### station information - glob_stations
-            #### get a priori station coordinates and velocities from selected reference frame
-            glob_stations[current_sess_name] = readTRF(SNX.fileComment['TRF'], station_names, station_CDP, station_firstObsMJD)  # TODO: coordinates / epochs
+                ### station information - glob_stations
+                #### get a priori station coordinates and velocities from selected reference frame
+                glob_stations[current_sess_name] = readTRF(SNX.fileComment['TRF'], station_names, station_CDP, station_firstObsMJD)  # TODO: coordinates / epochs
 
-            ### time dependent parameter information - glob_parameter (= estimation epochs/ MJDs)
-            glob_parameter[current_sess_name], combined_parameter = collectParamMJDs(SNX, combined_parameter)
+                ### time dependent parameter information - glob_parameter (= estimation epochs/ MJDs)
+                glob_parameter[current_sess_name], combined_parameter = collectParamMJDs(SNX, combined_parameter)
 
-            ### NEQ and a priori system information - glob_b, glob_N, glob_x0
-            glob_b[current_sess_name], glob_N[current_sess_name], glob_x0[current_sess_name] = NEQ2DF(SNX, glob_stations[current_sess_name])
+                ### NEQ and a priori system information - glob_b, glob_N, glob_x0
+                glob_b[current_sess_name], glob_N[current_sess_name], glob_x0[current_sess_name] = NEQ2DF(SNX, glob_stations[current_sess_name])
 
-            del SNX, current_sess_name, sigma0_2, sigma0, station_names, station_firstObsMJD, station_lastObsMJD
-    else:  # error message if there are no SINEX files selected
-        print(error[0] + 'SNX2dict.py: There are no files in the given ' + PathGS['in'] + ' directory!' + error[1])
+                del SNX, current_sess_name, sigma0_2, sigma0, station_names, station_firstObsMJD, station_lastObsMJD
+        else:  # error message if there are no SINEX files selected
+            print(error[0] + 'SNX2dict.py: There are no files in the given ' + PathGS['in'] + ' directory!' + error[1])
+            exit()
+
+        # print skipped/ removed sessions due to high RMS
+        if len(sess_removed) != 0:
+            print(warning[0] + '\nWarning: The following sessions are removed from the global solution due to a high RMS:' + warning[1])
+            for item in sess_removed:
+                print(warning[0] + ' - ' + item + warning[1])
+        print('Finished reading SINEX files!')
+
+        return glob_sessionInfo, glob_stations, glob_sources, glob_parameter, combined_parameter, glob_x0, glob_N, glob_b
+
+    except Exception:
+        print(error[0] + 'SNX2dict.py: an error occured!' + error[1])
         exit()
-
-    # print skipped/ removed sessions due to high RMS
-    if len(sess_removed) != 0:
-        print(warning[0] + '\nWarning: The following sessions are removed from the global solution due to a high RMS:' + warning[1])
-        for item in sess_removed:
-            print(warning[0] + ' - ' + item + warning[1])
-    print('Finished reading SINEX files!')
-
-    return glob_sessionInfo, glob_stations, glob_sources, glob_parameter, combined_parameter, glob_x0, glob_N, glob_b
-
-    #except Exception:
-    #    print(error[0] + 'SNX2dict.py: an error occured!' + error[1])
-    #    exit()

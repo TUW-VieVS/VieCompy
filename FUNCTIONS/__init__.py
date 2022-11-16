@@ -18,7 +18,7 @@ from hms2days import hms2days
 from hms2rad import hms2rad
 from makeSourceList import makeSourceList
 from makeStationList import makeStationList
-from numPar import numPar
+from analyseParam import analyseParam
 from plotactivity import plotactivity
 from plotnetwork import plotnetwork
 from plotsolution import plotsolution

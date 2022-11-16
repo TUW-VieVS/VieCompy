@@ -2,12 +2,13 @@ import pandas as pd
 import numpy as np
 
 
-def solveBWS(data4BWS, dx_global, N_global):
+def solveBWS(data4BWS, dx_global, N_global, lTPl_global):
     """ This function is used to calculate the estimates of the session-wise reduced parameters and the cofactor matrix
     per session.
     Input: - data4BWS ... dictionary with data for backward solution per session [N22, N21, b2]
            - dx_global ... estimates for global parameters
            - N_global ... stacked (global) N-matrix
+           - lTPl_global ... global lTPl value
     Output: - dx_backward ... dictionary with estimates of backward solution per session
             - data4BWS ... dictionary extended by cofactor matrices of session-wise reduced parameters
     External calls:

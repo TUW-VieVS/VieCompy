@@ -1,13 +1,10 @@
 import numpy as np
-import copy
-import pandas as pd
 
 
 def makeStationList(glob_stations, station_info):
-    """ This function makes a list with all stations participating in the global adjustment and checks their activity
-    within the individual sessions. Reduced stations are removed from this list.
-    Furthermore, it is checked if there are stations in the global adjustment for which seasonal variations,
-    axis offsets, APL regression coefficient, ... need to be considered.
+    """ This function makes a list with all stations participating in the selected sessions and checks their activity
+    within the individual sessions. Furthermore, it is checked if there are stations in the global adjustment for which
+    seasonal variations, axis offsets, APL regression coefficient, ... need to be considered.
     Input: - glob_stations ... dictionary with stations per session
            - station_info ... dicitonary with lists of station information
     Output: - station_breaks ... dictionary with information on breaks and corresponding coordinates and velocities
@@ -33,8 +30,7 @@ def makeStationList(glob_stations, station_info):
                     idx_ant = len(station_breaks)
                     if sta not in list(station_breaks.keys()):
                         station_breaks[sta] = dict()
-                    station_breaks[sta][refepoch] = glob_stations[sess][sta]
-
+                    station_breaks[sta][refepoch] = glob_stations[sess][sta]  # dictionary per station and reference epoch
                     if idx_ant >= len(station_active):
                         new_ant = np.zeros(len(glob_stations))
                         new_ant[i_sess] = 1
@@ -48,29 +44,22 @@ def makeStationList(glob_stations, station_info):
 
         del idx_ant, in_list
 
-        # remove stations that won't be in the global adjustment (= are reduced)
-        station_breaks_gs = copy.deepcopy(station_breaks)  # list of stations in global solution
-        station_active_all = copy.deepcopy(station_active)
-
+        # check which stations are datum/ reduced/ ...
+        stations_in_gs = list(station_breaks.keys())
         sta_reduced_gs = []
-        check4sta = list(set(station_info['reduced']) & set(list(station_breaks.keys())))  # check if those stations are participating in sessions
+        check4sta = list(set(station_info['reduced']) & set(list(station_breaks.keys())))
         if len(check4sta) > 0:
             print('The following stations are session-wise reduced:')
             print(' - ', end='')
             for line in check4sta:
                 sta_reduced_gs.append(line)
-                order = list(station_breaks_gs.keys())
-                idx = order.index(line)
-                station_active = np.delete(station_active, idx, 0)
-                del station_breaks_gs[line]  # remove station from lists
+                stations_in_gs.remove(line)
                 print(line, end=' ')
         station_info['reduced'] = sta_reduced_gs
 
-        sta_name_gs = list(station_breaks_gs.keys())  # list of names of stations in global adjustment
-
         # get datum stations
         sta_datum_gs = []  # datum stations
-        check4sta = list(set(station_info['datum']) & set(sta_name_gs))
+        check4sta = list(set(station_info['datum']) & set(stations_in_gs))
         if len(check4sta) > 0:
             print('\nThe following stations are used in the NNR/NNT adjustment:')
             print(' - ', end='')
@@ -82,7 +71,7 @@ def makeStationList(glob_stations, station_info):
         # check for seasonal variations, axis offsets, APL regression coefficient, ...
         ## seasonal variations
         sta_stseason_gs = []
-        check4sta = list(set(station_info['stseason']) & set(sta_name_gs))
+        check4sta = list(set(station_info['stseason']) & set(stations_in_gs))
         if len(check4sta) > 0:
             print('\n\nHarmonic seasonal station variations are estimated for the following stations:')
             print(' - ', end='')
@@ -93,7 +82,7 @@ def makeStationList(glob_stations, station_info):
 
         ## axis offsets
         sta_ao_gs = []
-        check4sta = list(set(station_info['ao']) & set(sta_name_gs))
+        check4sta = list(set(station_info['ao']) & set(stations_in_gs))
         if len(check4sta) > 0:
             print('\n\nAxis offsets are estimated for the following stations:')
             print(' - ', end='')
@@ -104,7 +93,7 @@ def makeStationList(glob_stations, station_info):
 
         ## APL regression coefficient
         sta_aplrg_gs = []
-        check4sta = list(set(station_info['aplrg']) & set(sta_name_gs))
+        check4sta = list(set(station_info['aplrg']) & set(stations_in_gs))
         if len(check4sta) > 0:
             print('\n\nAtmosphere pressure loading regression coefficients are estimated for the following stations:')
             print(' - ', end='')
@@ -113,7 +102,7 @@ def makeStationList(glob_stations, station_info):
                 print(line, end=' ')
         station_info['aplrg'] = sta_aplrg_gs
 
-        return station_info, station_breaks, station_active_all
+        return station_info, station_breaks, station_active
     except Exception:
         print(error[0] + 'makeStationList.py: an error occured!' + error[1])
         exit()

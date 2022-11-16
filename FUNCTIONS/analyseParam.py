@@ -1,4 +1,4 @@
-def numPar(ParamGS, stations, station_info, Acs_spec, sources, source_info, glob_parameter):
+def analyseParam(ParamGS, stations, station_info, Acs_spec, sources, source_info, glob_parameter):
     """ This function determines the number of estimated and reduced parameters, writes them to console and checks
     which parameters need to be in new N-matrix (global parameters, e.g. love, shida numbers, ...)(=N11) and which need
     to be reduced (=N22).
@@ -31,7 +31,7 @@ def numPar(ParamGS, stations, station_info, Acs_spec, sources, source_info, glob
             for sta in stations:
                 for ref_ep in stations[sta]:
                     sta_ep = stations[sta][ref_ep]
-                    if ParamGS['VX'] == 1:  # check if velocities are estimated
+                    if ParamGS['VX'] == 1:  # check if velocities are to be estimated
                         new_index = [('STAX', sta_ep['CDP'], ref_ep), ('STAY', sta_ep['CDP'], ref_ep), ('STAZ', sta_ep['CDP'], ref_ep),
                                      ('VX', sta_ep['CDP'], ref_ep), ('VY', sta_ep['CDP'], ref_ep), ('VZ', sta_ep['CDP'], ref_ep)]
                     else:
@@ -41,7 +41,7 @@ def numPar(ParamGS, stations, station_info, Acs_spec, sources, source_info, glob
                             nest['STA'] = nest['STA'] + 3
                             nest['STA_V'] = nest['STA_V'] + 3
                             index_est = [*index_est, *new_index]
-                    elif sta in station_info['reduced']:  # station is reduced
+                    elif sta in station_info['reduced']:  # station is reduced (= velocity is fixed to a priori value) - TODOred
                         if new_index[0] not in index_red:
                             nred['STA'] = nred['STA'] + 3
                             nred['STA_V'] = nred['STA_V'] + 3
@@ -93,7 +93,7 @@ def numPar(ParamGS, stations, station_info, Acs_spec, sources, source_info, glob
                 for sou in sources:
                     if sou not in source_info['reduced']:
                         index_est = [*index_est, ('RS_VRA', sou), ('RS_VDE', sou)]
-                    elif sou in source_info['reduced']:  # source is reduced = velocity is fixed to a priori value
+                    elif sou in source_info['reduced']:  # source is reduced
                         index_red = [*index_red, ('RS_VRA', sou), ('RS_VDE', sou)]
 
         ## EOP, ZWD, tropo gradients - time steps
@@ -206,5 +206,5 @@ def numPar(ParamGS, stations, station_info, Acs_spec, sources, source_info, glob
 
         return set(index_est), set(index_red)
     except Exception:
-        print(error[0] + 'numPar.py: an error occured!' + error[1])
+        print(error[0] + 'analyseParam.py: an error occured!' + error[1])
         exit()

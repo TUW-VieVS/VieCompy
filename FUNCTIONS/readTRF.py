@@ -38,7 +38,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
         sta = dict()
         missing_stations = []
 
-        ## ITRF2014/ ITRF2020 (SNX data format)
+        ################################ ITRF2014/ ITRF2020 (SNX data format) #########################################
         if trffile == 'ITRF2014-IVS-TRF.snx' or trffile == 'ITRF2020-IVS-TRF.snx':
             data = file.readlines()
             file.close()
@@ -157,7 +157,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                         sta[station]['VX_m_y'], sta[station]['VY_m_y'], sta[station]['VZ_m_y'] = 0, 0, 0
                         print(error[0] + 'Error: No coordinates found for station ' + station + '! Coordinates and velocities are set to zero!' + error[1])
 
-        ## VIEVSTRF
+        ################################################ VIEVSTRF #####################################################
         elif trffile == 'vievsTrf.txt':
             data = file.readlines()[1:]
             file.close()
