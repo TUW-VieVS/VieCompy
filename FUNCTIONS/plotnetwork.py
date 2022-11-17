@@ -24,42 +24,43 @@ def plotnetwork(glob_sta, name, datum_sta, reduced_sta, out_path, out_name):
     warning = ['\33[93m', '\33[0m']
     error = ['\33[91m', '\33[0m']
 
-    #try:
-    fs = 10
-    fig = plt.figure(figsize=(14, 8))
-    ax = fig.add_subplot(1, 1, 1, projection=ccrs.PlateCarree())
-    ax.set_extent([-180, 180, -90, 90])
-    ax.coastlines(linewidth=0.5)
-    ax.add_feature(cfeature.LAND, facecolor='#AAAAAA')
-    plt.title('Global solution - station network')
-    transform = ccrs.PlateCarree()._as_mpl_transform(ax)
+    try:
+        fs = 10
+        fig = plt.figure(figsize=(14, 8))
+        ax = fig.add_subplot(1, 1, 1, projection=ccrs.PlateCarree())
+        ax.set_extent([-180, 180, -90, 90])
+        ax.coastlines(linewidth=0.5)
+        ax.add_feature(cfeature.LAND, facecolor='#AAAAAA')
+        plt.title('Global solution - station network')
+        transform = ccrs.PlateCarree()._as_mpl_transform(ax)
 
-    for sta in name:
-        for sess in glob_sta:
-            if sta in list(glob_sta[sess].keys()):
-                x, y, z = glob_sta[sess][sta]['STAX_m'], glob_sta[sess][sta]['STAY_m'], glob_sta[sess][sta]['STAZ_m']
-                ell = xyz2ell([x, y, z])
-                lat, lon = np.degrees(ell[0]), np.degrees(ell[1])
-                if sta in datum_sta:
-                    c = 'red'
-                elif sta in reduced_sta:
-                    c = 'blue'
+        for sta in name:
+            for sess in glob_sta:
+                if sta in list(glob_sta[sess].keys()):
+                    x, y, z = glob_sta[sess][sta]['STAX_m'], glob_sta[sess][sta]['STAY_m'], glob_sta[sess][sta]['STAZ_m']
+                    ell = xyz2ell([x, y, z])
+                    lat, lon = np.degrees(ell[0]), np.degrees(ell[1])
+                    if sta in datum_sta:
+                        c = 'red'
+                    elif sta in reduced_sta:
+                        c = 'blue'
+                    else:
+                        c = 'black'
+                    ax.scatter(lon, lat, transform=ccrs.PlateCarree(), s=120, marker='.', edgecolor=c, facecolor=c, linewidths=.2, zorder=3)
+                    ax.annotate(sta, (lon, lat), xycoords=transform, fontsize=fs, weight='bold')
+                    red_circle = mpatches.Patch(color='red', label='datum station')
+                    blue_circle = mpatches.Patch(color='blue', label='session-wise reduced station')
+                    ax.legend(handles=[red_circle, blue_circle])
+                    break
                 else:
-                    c = 'black'
-                ax.scatter(lon, lat, transform=ccrs.PlateCarree(), s=120, marker='.', edgecolor=c, facecolor=c, linewidths=.2, zorder=3)
-                ax.annotate(sta, (lon, lat), xycoords=transform, fontsize=fs, weight='bold')
-                red_circle = mpatches.Patch(color='red', label='datum station')
-                blue_circle = mpatches.Patch(color='blue', label='session-wise reduced station')
-                ax.legend(handles=[red_circle, blue_circle])
-                break
-            else:
-                continue
+                    continue
 
-    gl = ax.gridlines(color='black', draw_labels=True, linewidth=0.1)
-    gl.ylocator = mticker.FixedLocator([60, 30, 0, -30, -60])
-    ax.set_global()
-    fig.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), out_name))
-    plt.close()
-    #except Exception:
-    #    print(error[0] + 'plotnetwork.py: an error occured!' + error[1])
-    #    exit()
+        gl = ax.gridlines(color='black', draw_labels=True, linewidth=0.1)
+        gl.ylocator = mticker.FixedLocator([60, 30, 0, -30, -60])
+        ax.set_global()
+        fig.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), out_name))
+        plt.close()
+
+    except Exception:
+        print(error[0] + 'plotnetwork.py: an error occured!' + error[1])
+        exit()

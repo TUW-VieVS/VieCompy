@@ -102,7 +102,7 @@ print('A ... Reading session-wise SINEX files')
 list_of_sinex_files = glob.glob(os.path.join(PathGS['in'], '*.snx'))  # list of SINEX files in input folder
 list_of_sinex_files = [os.path.basename(file).split()[-1] for file in list_of_sinex_files]
 
-glob_sessionInfo, glob_stations, glob_sources, glob_parameter, combined_parameter, glob_x0, glob_N, glob_b = SNX2dict(list_of_sinex_files, PathGS, station_info)
+glob_sessionInfo, glob_stations, glob_sources, glob_parameter, combined_parameter, glob_x0, glob_N, glob_b, glob_lTPl = SNX2dict(list_of_sinex_files, PathGS, station_info)
 
 ########################################### checking stations and sources #############################################
 print('\nB ... Checking stations and sources')
@@ -114,8 +114,8 @@ station_info, station_breaks, station_active = makeStationList(glob_stations, st
 
 # plotting station + source activity and station network
 print('\n\nPlotting source and station activity and network of global solution ...')
-plotactivity(source_active, list(glob_sources.keys()), list(source_all.keys()), source_info['datum'], source_info['reduced'], PathGS['out'], 'source_activity.pdf')
-plotactivity(station_active, list(glob_stations.keys()), list(station_breaks.keys()), station_info['datum'], station_info['reduced'], PathGS['out'], 'station_activity.pdf')
+plotactivity(source_active, list(glob_sources.keys()), list(source_all.keys()), source_info['datum'], source_info['reduced'], source_info['fixed'], PathGS['out'], 'source_activity.pdf')
+plotactivity(station_active, list(glob_stations.keys()), list(station_breaks.keys()), station_info['datum'], station_info['reduced'], 0, PathGS['out'], 'station_activity.pdf')
 plotnetwork(glob_stations, list(station_breaks.keys()), station_info['datum'], station_info['reduced'], PathGS['out'], 'station_network.pdf')
 print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
 
@@ -170,7 +170,7 @@ print('|                   3. PREPARING GLOBAL NEQs                   |')
 print('----------------------------------------------------------------')
 ################################## adapting a priori values/ parametertization ######################################## TODO: implement adaption of values and parameterization
 print('\nA ... Adapting a priori values and parameterization')
-glob_b = adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_sessionInfo)
+glob_b = adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo)
 
 ################################ applying parameter constraints (absolute + relative) ################################# TODO: absolute cons, h
 print('\nB ... Applying soft constraints')

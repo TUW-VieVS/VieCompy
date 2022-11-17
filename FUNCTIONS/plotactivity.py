@@ -1,13 +1,15 @@
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import os
+import re
 
 
-def plotactivity(active, session, name, datum, reduced, out_path, out_name):
+def plotactivity(active, session, name, datum, reduced, fixed, out_path, out_name):
     """ This function plots the activity of the antennas or sources in the global solution.
     Input: - active ... list with a list per station/source (0 = not participating in session, 1 = participating [[0, 1], [1, 1], ...])
            - session ... name of sessions (string)
            - name ... name of all stations/ sources (list of strings)
+           - datum, reduced, fixed ... list of datum, reduced and fixed stations/ sources
            - out_path ... path to output folder (string)
            - out_name ... name of output figure file (string)
     Output: - figure (.png, .pdf, ...)
@@ -20,9 +22,14 @@ def plotactivity(active, session, name, datum, reduced, out_path, out_name):
     error = ['\33[91m', '\33[0m']
 
     try:
+        # check: source or station plot?
+        flag_sta = 0
+        if fixed == 0:
+            flag_sta = 1
+
+        # scatter plot
         fs = 10
         plt.subplots(figsize=(14, 6))
-        plt.title('Global solution - source/ station activity')
         plt.grid()
         for i_s, s in enumerate(name):
             activity = active[i_s]
@@ -33,6 +40,9 @@ def plotactivity(active, session, name, datum, reduced, out_path, out_name):
         plt.yticks(list(range(1, len(session) + 1, 1)), session, fontsize=fs)
         plt.ylim([0, len(session) + 1])
         plt.xticks(list(range(1, len(name) + 1, 1)), name, rotation=90, fontsize=fs)
+        plt.xlim([0, len(name) + 1])
+
+        # color the datum/ reduced station/ sources
         for i, n in enumerate(name):
             if n in datum:
                 plt.gca().get_xticklabels()[i].set_color('red')
@@ -41,14 +51,22 @@ def plotactivity(active, session, name, datum, reduced, out_path, out_name):
             else:
                 plt.gca().get_xticklabels()[i].set_color('black')
 
-        plt.xlim([0, len(name) + 1])
-        plt.subplots_adjust(bottom=0.15, top=0.95, right=0.95, left=0.13)
-        red_circle = mpatches.Patch(color='red', label='datum station')
-        blue_circle = mpatches.Patch(color='blue', label='session-wise reduced station')
+        # check wether sources or stations and print title and legend entries accordingly
+        if flag_sta:
+            plt.title('Global solution - station activity')
+            red_circle = mpatches.Patch(color='red', label='datum station')
+            blue_circle = mpatches.Patch(color='blue', label='session-wise reduced station')
+        else:
+            plt.title('Global solution - source activity')
+            red_circle = mpatches.Patch(color='red', label='datum source')
+            blue_circle = mpatches.Patch(color='blue', label='session-wise reduced source')
         plt.legend(handles=[red_circle, blue_circle])
+
+        plt.subplots_adjust(bottom=0.15, top=0.95, right=0.95, left=0.13)
         fig = plt.gcf()
         fig.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), out_name))
         plt.close()
+
     except Exception:
         print(error[0] + 'plotactivity.py: an error occured!' + error[1])
         exit()

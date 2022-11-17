@@ -26,11 +26,15 @@ def makeStationList(glob_stations, station_info):
             for sta in glob_stations[sess]:
                 refepoch = str(glob_stations[sess][sta]['start_epoch_MJD']) + '_' + str(glob_stations[sess][sta]['end_epoch_MJD'])
                 in_list = list(station_breaks.keys())
-                if sta not in list(station_breaks.keys()) or refepoch not in list(station_breaks[sta].keys()):  # if current station not in station_breaks - add it to list
+                if sta in in_list:  # check if station is in list
+                    idx_ant = in_list.index(sta)  # get position of station in list
+                    station_active[idx_ant][i_sess] = 1
+                    if refepoch not in list(station_breaks[sta].keys()):  # check if reference epoch is already in dict
+                        station_breaks[sta][refepoch] = glob_stations[sess][sta]  # dictionary per station and reference epoch
+                else:
                     idx_ant = len(station_breaks)
-                    if sta not in list(station_breaks.keys()):
-                        station_breaks[sta] = dict()
-                    station_breaks[sta][refepoch] = glob_stations[sess][sta]  # dictionary per station and reference epoch
+                    station_breaks[sta] = dict()  # add station
+                    station_breaks[sta][refepoch] = glob_stations[sess][sta]  # add reference epoch
                     if idx_ant >= len(station_active):
                         new_ant = np.zeros(len(glob_stations))
                         new_ant[i_sess] = 1
@@ -38,9 +42,6 @@ def makeStationList(glob_stations, station_info):
                         del new_ant
                     else:
                         station_active[idx_ant][i_sess] = 1
-                else:  # if current station is already in station_breaks
-                    idx_ant = in_list.index(sta)  # get position of station in list
-                    station_active[idx_ant][i_sess] = 1
 
         del idx_ant, in_list
 

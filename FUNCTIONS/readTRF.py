@@ -128,7 +128,9 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                         for ep in ind_name:
                             current_line = data_vievsTrf[ep].split()
                             start_mjd = float(current_line[8])
+                            start_mjd = int(start_mjd) if start_mjd.is_integer() else start_mjd
                             end_mjd = float(current_line[9])
+                            end_mjd = int(end_mjd) if end_mjd.is_integer() else end_mjd
                             if (start_mjd <= current_mjd) & (current_mjd < end_mjd):
                                 coord_vel_at_ep = current_line
                                 break
@@ -144,7 +146,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                         sta[station]['ref_frame'] = 'vievsTrf'
                         sta[station]['CDP'], sta[station]['obs_epoch_MJD'] = station_CDP[i_sta], current_mjd
                         sta[station]['start_epoch_MJD'], sta[station]['end_epoch_MJD'] = start_mjd, end_mjd
-                        sta[station]['ref_epoch'] = float(coord_vel_at_ep[7])
+                        sta[station]['ref_epoch_MJD'] = float(coord_vel_at_ep[7])
                         sta[station]['STAX_m'], sta[station]['STAY_m'], sta[station]['STAZ_m'] = float(coord_vel_at_ep[1]), float(coord_vel_at_ep[2]), float(coord_vel_at_ep[3])
                         sta[station]['VX_m_y'], sta[station]['VY_m_y'], sta[station]['VZ_m_y'] = float(coord_vel_at_ep[4]), float(coord_vel_at_ep[5]), float(coord_vel_at_ep[6])
                     else:  # if coordinates are missing
@@ -173,7 +175,9 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                     for ep in ind_name:
                         current_line = data[ep].split()
                         start_mjd = float(current_line[8])
+                        start_mjd = int(start_mjd) if start_mjd.is_integer() else start_mjd
                         end_mjd = float(current_line[9])
+                        end_mjd = int(end_mjd) if end_mjd.is_integer() else end_mjd
                         if (start_mjd <= current_mjd) & (current_mjd < end_mjd):
                             coord_vel_at_ep = current_line
                             break
@@ -189,7 +193,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                     sta[station]['ref_frame'] = 'vievsTrf'
                     sta[station]['CDP'], sta[station]['obs_epoch_MJD'] = station_CDP[i_sta], current_mjd
                     sta[station]['start_epoch_MJD'], sta[station]['end_epoch_MJD'] = start_mjd, end_mjd
-                    sta[station]['ref_epoch'] = float(coord_vel_at_ep[7])
+                    sta[station]['ref_epoch_MJD'] = float(coord_vel_at_ep[7])
                     sta[station]['STAX_m'], sta[station]['STAY_m'], sta[station]['STAZ_m'] = float(coord_vel_at_ep[1]), float(coord_vel_at_ep[2]), float(coord_vel_at_ep[3])
                     sta[station]['VX_m_y'], sta[station]['VY_m_y'], sta[station]['VZ_m_y'] = float(coord_vel_at_ep[4]), float(coord_vel_at_ep[5]), float(coord_vel_at_ep[6])
                 else:  # if coordinates are missing
