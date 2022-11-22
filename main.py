@@ -170,7 +170,7 @@ print('|                   3. PREPARING GLOBAL NEQs                   |')
 print('----------------------------------------------------------------')
 ################################## adapting a priori values/ parametertization ######################################## TODO: implement adaption of values and parameterization
 print('\nA ... Adapting a priori values and parameterization')
-glob_b = adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo)
+glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo)
 
 ################################ applying parameter constraints (absolute + relative) ################################# TODO: absolute cons, h
 print('\nB ... Applying soft constraints')

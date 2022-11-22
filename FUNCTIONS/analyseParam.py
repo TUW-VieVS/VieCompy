@@ -204,7 +204,7 @@ def analyseParam(ParamGS, stations, station_info, Acs_spec, sources, source_info
         print('\t| Number of redcued parameters:    %6d |' % number_red)
         print('\t-------------------------------------------')
 
-        return set(index_est), set(index_red)
+        return list(set(index_est)), list(set(index_red))
     except Exception:
         print(error[0] + 'analyseParam.py: an error occured!' + error[1])
         exit()

@@ -108,6 +108,17 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
     warning = ['\33[93m', '\33[0m']
     error = ['\33[91m', '\33[0m']
 
+    # flag parameters of which a priori values need to be adapted - if necessary
+    glob_parameter = {t[0] for t in index_est}
+    est_EOP = dict()
+    est_EOP['UT'] = 1 if 'UT' in glob_parameter else 0
+    est_EOP['XPO'] = 1 if 'XPO' in glob_parameter else 0
+    est_EOP['YPO'] = 1 if 'YPO' in glob_parameter else 0
+    est_EOP['NUT_X'] = 1 if 'NUT_X' in glob_parameter else 0
+    est_EOP['NUT_Y'] = 1 if 'NUT_Y' in glob_parameter else 0
+    est_STA = 1 if 'STAX' in glob_parameter else 0
+    est_RS = 1 if 'RS_RA' in glob_parameter else 0
+
     # define default a priori system (parameterization and values/ models)
     default_aprParameterization = dict()
     default_aprParameterization['EOP'] = 'piece-wise linear offsets'
@@ -132,7 +143,7 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
     default_aprModels['HMF'] = 'vmf3'
     default_aprModels['WMF'] = 'vmf1'
 
-    glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = dict(), dict(), dict()
+    glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = dict(), dict(), dict(), dict()
 
     # try:
     for sess in glob_sessionInfo:
@@ -148,6 +159,7 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
 
         ########################################### check a priori values ############################################# - TODO
         # generate empty x0 dataframe, which will be filled with values of desired a priori system for transformation
+        x0
         x0_ = copy.deepcopy(x0)
         x0_.loc[:, :] = 0
         C = pd.DataFrame(np.eye(len(x0)), index=x0.index, columns=x0.index)
@@ -157,15 +169,15 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
             if sessionInfo['apriori_parameterization'][aprModel] == default_aprModels[aprModel]:
                 continue
             else:
-                if aprModel == 'EOP':
+                if aprModel == 'EOP' and set(est_EOP.values()) != {0}:
                     print('Adjusting a priori EOP values of session ' + sess + '!')
                     x0_ = adaptEOP(x0, default_aprModels['EOP'], x0_)
-                elif aprModel == 'TRF':
+                elif aprModel == 'TRF' and est_STA:
                     print('Adjusting a priori TRF of session ' + sess + '!')  # TODO
                     print('Not implemented yet!')
                     exit()
                     # x0_ = adaptTRF(x0, default_aprModels['TRF'], x0_)
-                elif aprModel == 'CRF':
+                elif aprModel == 'CRF' and est_RS:
                     print('Adjusting a priori CRF of session ' + sess + '!')  # TODO
                     print('Not implemented yet!')
                     exit()
@@ -174,19 +186,28 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
                     print(error[0] + 'The used a priori model for ' + aprModel + ' differs from the desired a priori system!' + error[1])
                     exit()
 
-        # a priori transformation (p1 = C * p2 + c, where C = I)
-        c = x0_ - x0
-        #Ct = C.transpose()
-        #glob_b_adaptedAPR = Ct.dot(b.subtract(N.dot(c)))
+        # a priori transformation (p1 = C * p2 + c)
+        mask_not_adapted = x0_ != 0  # mask a priori values which need to be adapted
+        not_adapted_x0 = x0[~mask_not_adapted]  # extract values from x0 which are not adapted
+        if len(not_adapted_x0) != len(x0):
+            adapted_x0_ = pd.concat([x0_[mask_not_adapted], not_adapted_x0], axis=0)  # combine new a priori values and not adapted a prioris for subtraction
+            c = adapted_x0_.subtract(x0)  # calculate difference
+
+            # align c, C and N
+            df1, df2 = c.al
+
+            Ct = C.transpose()
+            # glob_b_adaptedAPR[sess] = Ct.dot(b.subtract(N.dot(c)))
+            glob_x0_adaptedAPR[sess] = adapted_x0_
+            del adapted_x0_, c, Ct
+
+        del x0_, C
 
 # TODO: here - refep of x0 and N different
 
 
 
-        return glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR
-    else:
-        print('A priori values do not need to be adapted!')
-        return glob_b
+    return glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR
 
     # except Exception:
     #    print(error[0] + 'adaptAPR.py: an error occured!' + error[1])
