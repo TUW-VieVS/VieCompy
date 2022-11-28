@@ -1,4 +1,4 @@
-in=DATA/SNX/CONT17_woclk_wvel_diffaprvalEOP
+in=DATA/SNX/glob_21APRXA
 out=glob_stacoord
 sta_ao=test_ao.txt
 sta_stseason=test_stseason.txt

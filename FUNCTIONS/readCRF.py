@@ -53,8 +53,8 @@ def readCRF(crf_file, source_in_SNX_IERS):
 
             ### find sources and generate a dictionary
             for source in source_in_SNX_IERS:
-                idx_source = sources_in_file_IERS.index(source)
-                if idx_source:
+                if source in sources_in_file_IERS:
+                    idx_source = sources_in_file_IERS.index(source)
                     line = sources_in_file[idx_source].split()
                     sou[source] = dict()
 

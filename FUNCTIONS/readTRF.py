@@ -36,7 +36,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
         path = os.path.join('DATA/GLOB/TRF', trffile)
         file = open(path, 'r')
         sta = dict()
-        missing_stations = []
+        missing_stations, missing_cdp = [], []
 
         ################################ ITRF2014/ ITRF2020 (SNX data format) #########################################
         if trffile == 'ITRF2014-IVS-TRF.snx' or trffile == 'ITRF2020-IVS-TRF.snx':
@@ -109,6 +109,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
 
                 else:  # if coordinates are missing, collect them and afterwards search for them in vievsTRF
                     missing_stations.append(station)
+                    missing_cdp.append(station_CDP[i_sta])
 
             if missing_stations:  # if there are missing stations, check vievsTRF
                 print(warning[0] + 'Warning: No ' + trf_file + ' coordinates found for the following stations (vievsTRF coordinates are used ...): ' + ', '.join([t for t in missing_stations]) + warning[1])
@@ -121,7 +122,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                 vievstrf_name = [item[0:15].replace(" ", "") for item in data_vievsTrf]  # extract names
 
                 ### find station
-                for station in missing_stations:
+                for i_sta, station in enumerate(missing_stations):
                     num_epochs = vievstrf_name.count(station)
                     if num_epochs != 0:
                         ind_name = [i for i, x in enumerate(vievstrf_name) if x == station]
@@ -144,7 +145,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                         ### extract coordinates and velocities at right epoch
                         sta[station] = dict()
                         sta[station]['ref_frame'] = 'vievsTrf'
-                        sta[station]['CDP'], sta[station]['obs_epoch_MJD'] = station_CDP[i_sta], current_mjd
+                        sta[station]['CDP'], sta[station]['obs_epoch_MJD'] = missing_cdp[i_sta], current_mjd
                         sta[station]['start_epoch_MJD'], sta[station]['end_epoch_MJD'] = start_mjd, end_mjd
                         sta[station]['ref_epoch_MJD'] = float(coord_vel_at_ep[7])
                         sta[station]['STAX_m'], sta[station]['STAY_m'], sta[station]['STAZ_m'] = float(coord_vel_at_ep[1]), float(coord_vel_at_ep[2]), float(coord_vel_at_ep[3])

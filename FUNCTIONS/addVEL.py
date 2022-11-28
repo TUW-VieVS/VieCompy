@@ -17,69 +17,69 @@ def addVEL(N_red, b_red, glob_x0, glob_stations, station_cdp2name):
     warning = ['\33[93m', '\33[0m']
     error = ['\33[91m', '\33[0m']
 
-    try:
-        for sess in N_red:
-            N, b, x0 = N_red[sess], b_red[sess], glob_x0[sess]
-            num_sta = len(N.loc[('STAX', slice(None), slice(None))])*3
-            S = np.zeros([len(N), num_sta])
-            vel_indices, coor_indices, q0 = [], [], np.zeros([len(N), 1])
-            sta_in_sess = glob_stations[sess]
+    #try:
+    for sess in N_red:
+        N, b, x0 = N_red[sess], b_red[sess], glob_x0[sess]
+        num_sta = len(N.loc[('STAX', slice(None), slice(None))])*3
+        S = np.zeros([len(N), num_sta])
+        vel_indices, coor_indices, q0 = [], [], np.zeros([len(N), 1])
+        sta_in_sess = glob_stations[sess]
 
-            # form S-matrix to adapt N-, b- and x0-matrix
-            N_indices = N.columns.to_list()
-            for idx, line in enumerate(N_indices):
-                if line[0] in ['STAX', 'STAY', 'STAZ']:
-                    sta_name = station_cdp2name[line[1]]
+        # form S-matrix to adapt N-, b- and x0-matrix
+        N_indices = N.columns.to_list()
+        for idx, line in enumerate(N_indices):
+            if line[0] in ['STAX', 'STAY', 'STAZ']:
+                sta_name = station_cdp2name[line[1]]
 
-                    ## generate new indices
-                    if line[0] == 'STAX':
-                        t_type = 'VX'
-                    elif line[0] == 'STAY':
-                        t_type = 'VY'
-                    elif line[0] == 'STAZ':
-                        t_type = 'VZ'
-                    ind_vel = (t_type, line[1], line[2])
-                    vel_indices.append(ind_vel)
-                    coor_indices.append(line)
-                    idx_vel = idx_vel + 1 if 'idx_vel' in locals() else 0
+                ## generate new indices
+                if line[0] == 'STAX':
+                    t_type = 'VX_m_y'
+                elif line[0] == 'STAY':
+                    t_type = 'VY_m_y'
+                elif line[0] == 'STAZ':
+                    t_type = 'VZ_m_y'
+                ind_vel = (t_type, line[1], line[2])
+                vel_indices.append(ind_vel)
+                coor_indices.append(line)
+                idx_vel = idx_vel + 1 if 'idx_vel' in locals() else 0
 
-                    ## calculate S-matrix
-                    if sta_name in sta_in_sess:
-                        q0[idx] = sta_in_sess[sta_name][t_type]
-                        t0, ti = sta_in_sess[sta_name]['ref_epoch_MJD'], sta_in_sess[sta_name]['obs_epoch_MJD']
-                        S[idx, idx_vel] = (ti - t0) / 365  # time in [years]
+                ## calculate S-matrix
+                if sta_name in list(sta_in_sess.keys()):
+                    q0[idx] = sta_in_sess[sta_name][t_type]
+                    t0, ti = sta_in_sess[sta_name]['ref_epoch_MJD'], sta_in_sess[sta_name]['obs_epoch_MJD']
+                    S[idx, idx_vel] = (ti - t0) / 365  # time in [years]
 
-            S_indices = pd.MultiIndex.from_tuples(vel_indices, names=["type", "code", "refepoch"])
-            coor_indices = pd.MultiIndex.from_tuples(coor_indices, names=["type", "code", "refepoch"])
-            N_indices = pd.MultiIndex.from_tuples(N_indices, names=["type", "code", "refepoch"])
+        S_indices = pd.MultiIndex.from_tuples(vel_indices, names=["type", "code", "refepoch"])
+        coor_indices = pd.MultiIndex.from_tuples(coor_indices, names=["type", "code", "refepoch"])
+        N_indices = pd.MultiIndex.from_tuples(N_indices, names=["type", "code", "refepoch"])
 
-            # calculate sub-matrices
-            NS = pd.DataFrame(np.matmul(N.values, S), index=N_indices, columns=S_indices)
-            StN = pd.DataFrame(np.matmul(np.transpose(S), N.values), index=S_indices, columns=N_indices)
-            StNS = pd.DataFrame(np.matmul(np.matmul(np.transpose(S), N.values), S), index=S_indices, columns=S_indices)
-            Stb = pd.Series(np.matmul(np.transpose(S), b), index=S_indices)
-            Stq0 = pd.Series(np.matmul(np.transpose(S), q0[:, 0]), index=coor_indices)
+        # calculate sub-matrices
+        NS = pd.DataFrame(np.matmul(N.values, S), index=N_indices, columns=S_indices)
+        StN = pd.DataFrame(np.matmul(np.transpose(S), N.values), index=S_indices, columns=N_indices)
+        StNS = pd.DataFrame(np.matmul(np.matmul(np.transpose(S), N.values), S), index=S_indices, columns=S_indices)
+        Stb = pd.Series(np.matmul(np.transpose(S), b), index=S_indices)
+        Stq0 = pd.Series(np.matmul(np.transpose(S), q0[:, 0]), index=coor_indices)
 
-            # form new N- and b-matrix (tilde)
-            N_NS = pd.concat([N, NS], axis=1)
-            StN_StNS = pd.concat([StN, StNS], axis=1)
-            N_tilde = pd.concat([N_NS, StN_StNS], axis=0)
-            b_tilde = pd.concat([b, Stb], axis=0)
+        # form new N- and b-matrix (tilde)
+        N_NS = pd.concat([N, NS], axis=1)
+        StN_StNS = pd.concat([StN, StNS], axis=1)
+        N_tilde = pd.concat([N_NS, StN_StNS], axis=0)
+        b_tilde = pd.concat([b, Stb], axis=0)
 
-            # adapt a priori values
-            x0_red = x0.filter(coor_indices)  # filter indices
-            x0_red_tilde = x0_red.subtract(Stq0, fill_value=0)  # subtract values
-            x0_tilde = pd.concat([x0_red_tilde, x0.drop(coor_indices, errors='ignore')], axis=0)  # replace in x0
+        # adapt a priori values
+        x0_red = x0.filter(coor_indices)  # filter indices
+        x0_red_tilde = x0_red.subtract(Stq0, fill_value=0)  # subtract values
+        x0_tilde = pd.concat([x0_red_tilde, x0.drop(coor_indices, errors='ignore')], axis=0)  # replace in x0
 
-            # replace new matrices in corresponding dictionaries and return them
-            N_red[sess], b_red[sess] = N_tilde, b_tilde
-            glob_x0[sess] = x0_tilde
+        # replace new matrices in corresponding dictionaries and return them
+        N_red[sess], b_red[sess] = N_tilde, b_tilde
+        glob_x0[sess] = x0_tilde
 
-            del sess, N, b, S, S_indices, sta_in_sess, N_indices, idx, line, sta_name, t_type, ind_vel, q0, NS, \
-                StN, StNS, Stb, N_NS, StN_StNS, N_tilde, b_tilde, x0, x0_red, Stq0, x0_red_tilde, x0_tilde, idx_vel
+        del sess, N, b, S, S_indices, sta_in_sess, N_indices, idx, line, sta_name, t_type, ind_vel, q0, NS, \
+            StN, StNS, Stb, N_NS, StN_StNS, N_tilde, b_tilde, x0, x0_red, Stq0, x0_red_tilde, x0_tilde, idx_vel
 
-        return N_red, b_red, glob_x0
+    return N_red, b_red, glob_x0
 
-    except Exception:
-        print(error[0] + 'addVEL.py: an error occured!' + error[1])
-        exit()
+    #except Exception:
+    #    print(error[0] + 'addVEL.py: an error occured!' + error[1])
+    #    exit()

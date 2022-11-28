@@ -33,7 +33,7 @@ def applyCONS(glob_N, glob_b, ParamGS):
 
             ## TROPOSHERIC: (3) TROTOT, (4) TGNTOT, (5) TGETOT
             ## EOP: (6) XPO, (7) YPO, (8) UT, (9) NUT_X, (10) NUT_Y
-            for line in ['TROTOT', 'TGNTOT', 'TGETOT']: #, 'XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:
+            for line in ['TROTOT', 'TGNTOT', 'TGETOT']:  #, 'XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:
                 if line in parameter_in_SNX:
                     Hi, Phi, hi, sorting_order = formHPh(ParamGS, N, line, sorting_order, idx_sess)
                     H = block_diag(H, Hi) if 'H' in locals() else Hi
@@ -58,22 +58,25 @@ def applyCONS(glob_N, glob_b, ParamGS):
                 exit()
 
             # calculate complete normal equation system for constrained solution
-            Ht = H.transpose()
-            Nc = Ht.dot(Ph).dot(H)
-            bc = Ht.dot(Ph).dot(h)
+            if 'H' in locals():
+                Ht = H.transpose()
+                Nc = Ht.dot(Ph).dot(H)
+                bc = Ht.dot(Ph).dot(h)
 
-            sorting_order = pd.MultiIndex.from_tuples(sorting_order, names=["type", "code", "refepoch"])
-            Nc = pd.DataFrame(Nc, index=sorting_order, columns=sorting_order)
-            bc = pd.Series(bc, index=sorting_order)
+                sorting_order = pd.MultiIndex.from_tuples(sorting_order, names=["type", "code", "refepoch"])
+                Nc = pd.DataFrame(Nc, index=sorting_order, columns=sorting_order)
+                bc = pd.Series(bc, index=sorting_order)
 
-            Ntotal = N.add(Nc, fill_value=0)
-            btotal = b.add(bc, fill_value=0)
+                Ntotal = N.add(Nc, fill_value=0)
+                btotal = b.add(bc, fill_value=0)
 
-            if 'glob_Nc' not in locals():
-                glob_Nc, glob_bc = dict(), dict()
-            glob_Nc[sess], glob_bc[sess] = Ntotal, btotal
-            del parameter_in_SNX, sorting_order, H, Ph, h, Ht, Nc, bc, Ntotal, btotal
-        return glob_Nc, glob_bc
+                if 'glob_Nc' not in locals():
+                    glob_Nc, glob_bc = dict(), dict()
+                glob_Nc[sess], glob_bc[sess] = Ntotal, btotal
+                del parameter_in_SNX, sorting_order, H, Ph, h, Ht, Nc, bc, Ntotal, btotal
+                return glob_Nc, glob_bc
+            else:
+                return glob_N, glob_b
 
         ### station coordinates
         # if len(idx_redsta_Nb) != 0:
