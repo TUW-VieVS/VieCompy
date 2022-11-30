@@ -114,10 +114,10 @@ station_info, station_breaks, station_active = makeStationList(glob_stations, st
 
 # plotting station + source activity and station network
 print('\n\nPlotting source and station activity and network of global solution ...')
-plotactivity(source_active, list(glob_sources.keys()), list(source_all.keys()), source_info['datum'], source_info['reduced'], source_info['fixed'], PathGS['out'], 'source_activity.pdf')
-plotactivity(station_active, list(glob_stations.keys()), list(station_breaks.keys()), station_info['datum'], station_info['reduced'], 0, PathGS['out'], 'station_activity.pdf')
-plotnetwork(glob_stations, list(station_breaks.keys()), station_info['datum'], station_info['reduced'], PathGS['out'], 'station_network.pdf')
-print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
+#plotactivity(source_active, list(glob_sources.keys()), list(source_all.keys()), source_info['datum'], source_info['reduced'], source_info['fixed'], PathGS['out'], 'source_activity.pdf')
+#plotactivity(station_active, list(glob_stations.keys()), list(station_breaks.keys()), station_info['datum'], station_info['reduced'], 0, PathGS['out'], 'station_activity.pdf')
+#plotnetwork(glob_stations, list(station_breaks.keys()), station_info['datum'], station_info['reduced'], PathGS['out'], 'station_network.pdf')
+#print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
 
 ############################################# analyse parameters ######################################################
 print('\nC ... Analyse parameters')
@@ -170,16 +170,16 @@ print('|                   3. PREPARING GLOBAL NEQs                   |')
 print('----------------------------------------------------------------')
 ################################## adapting a priori values/ parametertization ######################################## TODO: implement adaption of values and parameterization
 print('\nA ... Adapting a priori values and parameterization')
-glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo)
-
-################################ applying parameter constraints (absolute + relative) ################################# TODO: absolute cons, h
-print('\nB ... Applying soft constraints')
-glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)
+# glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo)
 
 ##################################### expansion of normal equation system #############################################
-print('\nC ... Expansion of NEQs')
+print('\nB ... Expansion of NEQs')
 print('adding station velocity information ...')  # TODO: only b changes, N not (if changes only on coord - how changes on others?)
 glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, glob_stations, station_cdp2name)
+
+################################ applying parameter constraints (absolute + relative) ################################# TODO: absolute cons, h
+print('\nC ... Applying soft constraints')
+glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)
 
 ##################################### reduction of normal equation systems ############################################
 print('\nD ... Session-wise reduction of NEQs')
