@@ -4,7 +4,7 @@ from addVEL import addVEL
 from applyCONS import applyCONS
 from applyDATUM_sources import applyDATUM_sources
 from applyDATUM_stations import applyDATUM_stations
-from applyTRAFO import *
+import applyTRAFO
 from checkInput import checkInput
 from collectParamMJDs import collectParamMJDs
 from datetime2mjd import datetime2mjd

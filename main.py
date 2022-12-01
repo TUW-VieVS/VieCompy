@@ -172,9 +172,12 @@ print('----------------------------------------------------------------')
 print('\nA ... Adapting a priori values and parameterization')
 # glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo)
 
+# epoch transformation
+# glob_N, glob_b, glob_lTPl, glob_x0 = applyTRAFO.transformEPOCH(glob_N, glob_b, glob_lTPl, glob_x0, glob_stations, station_cdp2name)
+
 ##################################### expansion of normal equation system #############################################
 print('\nB ... Expansion of NEQs')
-print('adding station velocity information ...')  # TODO: only b changes, N not (if changes only on coord - how changes on others?)
+print('adding station velocity information ...')
 glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, glob_stations, station_cdp2name)
 
 ################################ applying parameter constraints (absolute + relative) ################################# TODO: absolute cons, h

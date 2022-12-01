@@ -30,18 +30,19 @@ def analyseParam(ParamGS, stations, station_info, Acs_spec, sources, source_info
         if ParamGS['STAX'] == 1:
             for sta in stations:
                 for ref_ep in stations[sta]:
-                    sta_ep = stations[sta][ref_ep]
+                    sta_ep_cdp = stations[sta][ref_ep]['CDP']
+                    sta_ep_mjd = str(stations[sta][ref_ep]['ref_epoch_MJD'])
                     if ParamGS['VX'] == 1:  # check if velocities are to be estimated
-                        new_index = [('STAX', sta_ep['CDP'], ref_ep), ('STAY', sta_ep['CDP'], ref_ep), ('STAZ', sta_ep['CDP'], ref_ep),
-                                     ('VX', sta_ep['CDP'], ref_ep), ('VY', sta_ep['CDP'], ref_ep), ('VZ', sta_ep['CDP'], ref_ep)]
+                        new_index = [('STAX', sta_ep_cdp, sta_ep_mjd), ('STAY', sta_ep_cdp, sta_ep_mjd), ('STAZ', sta_ep_cdp, sta_ep_mjd),
+                                     ('VX', sta_ep_cdp, sta_ep_mjd), ('VY', sta_ep_cdp, sta_ep_mjd), ('VZ', sta_ep_cdp, sta_ep_mjd)]
                     else:
-                        new_index = [('STAX', sta_ep['CDP'], ref_ep), ('STAY', sta_ep['CDP'], ref_ep), ('STAZ', sta_ep['CDP'], ref_ep)]
+                        new_index = [('STAX', sta_ep_cdp, sta_ep_mjd), ('STAY', sta_ep_cdp, sta_ep_mjd), ('STAZ', sta_ep_cdp, sta_ep_mjd)]
                     if sta not in station_info['reduced']:  # TODO: what if fixed?
                         if new_index[0] not in index_est:
                             nest['STA'] = nest['STA'] + 3
                             nest['STA_V'] = nest['STA_V'] + 3
                             index_est = [*index_est, *new_index]
-                    elif sta in station_info['reduced']:  # station is reduced (= velocity is fixed to a priori value) - TODOred
+                    elif sta in station_info['reduced']:  # station is reduced (= velocity is fixed to a priori value) - TODO
                         if new_index[0] not in index_red:
                             nred['STA'] = nred['STA'] + 3
                             nred['STA_V'] = nred['STA_V'] + 3
@@ -104,21 +105,21 @@ def analyseParam(ParamGS, stations, station_info, Acs_spec, sources, source_info
                     if ParamGS[param] == 1:
                         nest['EOP'] = nest['EOP'] + len(glob_parameter[sess][param])  # number of estimated EOP
                         for mjd in glob_parameter[sess][param]:
-                            index_est = [*index_est, (param, '0000', mjd)]
+                            index_est = [*index_est, (param, '0000', str(mjd))]
                     elif ParamGS[param] == 2:
                         nred['EOP'] = nred['EOP'] + len(glob_parameter[sess][param])  # number of reduced EOP
                         for mjd in glob_parameter[sess][param]:
-                            index_red = [*index_red, (param, '0000', mjd)]
+                            index_red = [*index_red, (param, '0000', str(mjd))]
                 elif param in {'TGETOT', 'TGNTOT'}:
                     for cdp in glob_parameter[sess][param]:
                         nred['TGENTOT'] = nred['TGENTOT'] + len(glob_parameter[sess][param][cdp])
                         for mjd in glob_parameter[sess][param][cdp]:
-                            index_red = [*index_red, (param, cdp, mjd)]
+                            index_red = [*index_red, (param, cdp, str(mjd))]
                 elif param == 'TROTOT':
                     for cdp in glob_parameter[sess][param]:
                         nred['TROTOT'] = nred['TROTOT'] + len(glob_parameter[sess][param][cdp])
                         for mjd in glob_parameter[sess][param][cdp]:
-                            index_red = [*index_red, (param, cdp, mjd)]
+                            index_red = [*index_red, (param, cdp, str(mjd))]
 
         ## tidal ERP variations TODO: implement numpar_next.m line 113
         nest['TIDPM'], nest['TIDUT'] = 0, 0
