@@ -16,29 +16,17 @@ def solveGLOBS(N_global, b_global):
     error = ['\33[91m', '\33[0m']
 
     try:
-        # print types of global parameters
-        N_global_param_type = list(set([idx[0] for idx in list(N_global.index)]))  # unique list of global parameters
-        print('global parameters:', end=' ')
-        if ['STAX', 'STAZ', 'STAY'] in N_global_param_type:
-            print('station coordinates', end='')
-            N_global_param_type = [t for t in N_global_param_type if t not in ['STAX', 'STAZ', 'STAY']]
-        if ['VX', 'VZ', 'VY'] in N_global_param_type:
-            print(' and coordinates', end='')
-            N_global_param_type = [t for t in N_global_param_type if t not in ['VX', 'VZ', 'VY']]
-        if ['RS_RA', 'RS_DE'] in N_global_param_type:
-            print(' ,source coordinates', end='')
-            N_global_param_type = [t for t in N_global_param_type if t not in ['RS_RA', 'RS_DE']]
-        if len(N_global_param_type) != 0:
-            for param_type in N_global_param_type:
-                print(' ,' + param_type, end='')
-
-        # calculate global estimates by inverting the normal equation system
+        # calculate global estimates by inverting the stacked normal equation system
         invN_global = pd.DataFrame(np.linalg.inv(N_global.values), N_global.columns, N_global.index)
         dx_global = invN_global.dot(b_global)
 
         Q_global = invN_global  # cofactor matrix
 
         return dx_global, Q_global
+    except np.linalg.LinAlgError as e:
+        if 'Singular matrix' in str(e):
+            print(error[0] + 'solveGLOBS.py: N-matrix is singular!' + error[1])
+            exit()
     except Exception:
         print(error[0] + 'solveGLOBS.py: an error occured!' + error[1])
         exit()

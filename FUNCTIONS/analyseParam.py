@@ -31,12 +31,11 @@ def analyseParam(ParamGS, stations, station_info, Acs_spec, sources, source_info
             for sta in stations:
                 for ref_ep in stations[sta]:
                     sta_ep_cdp = stations[sta][ref_ep]['CDP']
-                    sta_ep_mjd = str(stations[sta][ref_ep]['ref_epoch_MJD'])
                     if ParamGS['VX'] == 1:  # check if velocities are to be estimated
-                        new_index = [('STAX', sta_ep_cdp, sta_ep_mjd), ('STAY', sta_ep_cdp, sta_ep_mjd), ('STAZ', sta_ep_cdp, sta_ep_mjd),
-                                     ('VX', sta_ep_cdp, sta_ep_mjd), ('VY', sta_ep_cdp, sta_ep_mjd), ('VZ', sta_ep_cdp, sta_ep_mjd)]
+                        new_index = [('STAX', sta_ep_cdp, ref_ep), ('STAY', sta_ep_cdp, ref_ep), ('STAZ', sta_ep_cdp, ref_ep),
+                                     ('VX', sta_ep_cdp, ref_ep), ('VY', sta_ep_cdp, ref_ep), ('VZ', sta_ep_cdp, ref_ep)]
                     else:
-                        new_index = [('STAX', sta_ep_cdp, sta_ep_mjd), ('STAY', sta_ep_cdp, sta_ep_mjd), ('STAZ', sta_ep_cdp, sta_ep_mjd)]
+                        new_index = [('STAX', sta_ep_cdp, ref_ep), ('STAY', sta_ep_cdp, ref_ep), ('STAZ', sta_ep_cdp, ref_ep)]
                     if sta not in station_info['reduced']:  # TODO: what if fixed?
                         if new_index[0] not in index_est:
                             nest['STA'] = nest['STA'] + 3

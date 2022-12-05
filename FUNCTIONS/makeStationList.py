@@ -24,7 +24,7 @@ def makeStationList(glob_stations, station_info):
         station_active = np.zeros([len(glob_stations[list(glob_stations.keys())[0]]), len(glob_stations)])  # mask with stations participating per session
         for i_sess, sess in enumerate(glob_stations):  # get all names and breaks of all stations
             for sta in glob_stations[sess]:
-                refepoch = str(glob_stations[sess][sta]['start_epoch_MJD']) + '_' + str(glob_stations[sess][sta]['end_epoch_MJD'])
+                refepoch = str(glob_stations[sess][sta]['ref_epoch_MJD'])
                 in_list = list(station_breaks.keys())
                 if sta in in_list:  # check if station is in list
                     idx_ant = in_list.index(sta)  # get position of station in list

@@ -3,7 +3,7 @@ import pandas as pd
 
 
 def addVEL(glob_N, glob_b, glob_x0, glob_stations, station_cdp2name):
-    """ This function is used to introduce/add the station velocity info to the N-, b-matrices and x0.
+    """ This function is used to introduce/add the station velocity information to the N-, b-matrices and x0.
     Input: - glob_N, glob_b, glob_x0 ... dictionaries with N, b and x0 of all sessions from the global adjustment
            - glob_stations ... dicitonary with station information
            - station_cdp2name ... dicitonary with CDP and names of stations
@@ -16,87 +16,80 @@ def addVEL(glob_N, glob_b, glob_x0, glob_stations, station_cdp2name):
     warning = ['\33[93m', '\33[0m']
     error = ['\33[91m', '\33[0m']
 
-    try:
-        glob_N_tilde, glob_b_tilde, glob_x0_tilde = dict(), dict(), dict()
-        for sess in glob_N:
-            N, b, x0 = glob_N[sess], glob_b[sess], glob_x0[sess]
-            stations_in_sess = glob_stations[sess]
-            num_old = len(N)  # number of old/ existing parameters
-            num_add = len(N.loc[('STAX', slice(None), slice(None))])*3  # number of added parameters
+    #try:
+    glob_N_tilde, glob_b_tilde, glob_x0_tilde = dict(), dict(), dict()
+    for sess in glob_N:
+        N, b, x0 = glob_N[sess], glob_b[sess], glob_x0[sess]
+        stations_in_sess = glob_stations[sess]
+        num_old = len(N)  # number of old/ existing parameters
+        num_add = len(N.loc[('STAX', slice(None), slice(None))])*3  # number of added parameters
 
-            S = np.zeros([num_old, num_add])  # transformation matrix S
-            q0 = np.zeros([num_add, 1])  # additional parameters = velocities at t0
+        S = np.zeros([num_old, num_add])  # transformation matrix S
+        q0 = np.zeros([num_add, 1])  # additional parameters = velocities at t0
 
-            q0_indices, tilde_indices, coor_indices = [], [], []
+        q0_indices, tilde_indices, coor_indices = [], [], []
 
-            # form S-matrix to adapt N-, b- and x0-matrix
-            N_indices = N.columns.to_list()
-            for idx, line in enumerate(N_indices):
-                N_tilde_index = [line[0], line[1], line[2]]
-                if line[0] in ['STAX', 'STAY', 'STAZ']:
-                    sta_name = station_cdp2name[line[1]]
+        # form S-matrix to adapt N-, b- and x0-matrix
+        N_indices = N.columns.to_list()
+        for idx, line in enumerate(N_indices):
+            N_tilde_index = [line[0], line[1], line[2]]
+            if line[0] in ['STAX', 'STAY', 'STAZ']:
+                sta_name = station_cdp2name[line[1]]
 
-                    ## generate new indices
-                    if line[0] == 'STAX':
-                        t_type = 'VX'
-                    elif line[0] == 'STAY':
-                        t_type = 'VY'
-                    elif line[0] == 'STAZ':
-                        t_type = 'VZ'
+                ## generate new indices
+                if line[0] == 'STAX':
+                    t_type = 'VX'
+                elif line[0] == 'STAY':
+                    t_type = 'VY'
+                elif line[0] == 'STAZ':
+                    t_type = 'VZ'
 
-                    coor_indices.append(line)
+                coor_indices.append(line)
 
-                    ## calculate S-matrix
-                    idx_vel = idx_vel + 1 if 'idx_vel' in locals() else 0
-                    if sta_name in list(stations_in_sess.keys()):
-                        q0_indices.append((t_type, line[1], str(stations_in_sess[sta_name]['ref_epoch_MJD'])))  # indices for q0
-                        q0[idx] = stations_in_sess[sta_name][t_type + '_m_y']
-                        t0, ti = stations_in_sess[sta_name]['ref_epoch_MJD'], stations_in_sess[sta_name]['obs_epoch_MJD']
-                        S[idx, idx_vel] = (ti - t0) / 365  # time in [years]
-                        N_tilde_index[2] = str(t0)  # replace last index of N_tilde with "new" reference epoch
-                tilde_indices.append(tuple(N_tilde_index))
+                ## calculate S-matrix
+                idx_vel = idx_vel + 1 if 'idx_vel' in locals() else 0
+                if sta_name in list(stations_in_sess.keys()):
+                    q0_indices.append((t_type, line[1], str(stations_in_sess[sta_name]['ref_epoch_MJD'])))  # indices for q0
+                    q0[idx] = stations_in_sess[sta_name][t_type + '_m_y']
+                    t0, ti = stations_in_sess[sta_name]['ref_epoch_MJD'], stations_in_sess[sta_name]['obs_epoch_MJD']
+                    S[idx, idx_vel] = (ti - t0) / 365  # time in [years]
+                    N_tilde_index[2] = str(t0)  # replace last index of N_tilde with "new" reference epoch
+            tilde_indices.append(tuple(N_tilde_index))
 
+        del stations_in_sess, idx, line, N_indices, N_tilde_index, sta_name, t_type, idx_vel, t0, ti
 
-            q0_indices = pd.MultiIndex.from_tuples(q0_indices, names=["type", "code", "refepoch"])
-            coor_indices = pd.MultiIndex.from_tuples(coor_indices, names=["type", "code", "refepoch"])
-            tilde_indices = pd.MultiIndex.from_tuples(tilde_indices, names=["type", "code", "refepoch"])
+        q0_indices = pd.MultiIndex.from_tuples(q0_indices, names=["type", "code", "refepoch"])
+        coor_indices = pd.MultiIndex.from_tuples(coor_indices, names=["type", "code", "refepoch"])
+        tilde_indices = pd.MultiIndex.from_tuples(tilde_indices, names=["type", "code", "refepoch"])
 
-            # adjust and extend matrices
-            ## x0
-            q0 = pd.DataFrame(q0, index=q0_indices)  # vector of additional parameters
-            x0_tmp = pd.Series(x0.values, index=tilde_indices)  # temporary matrix with old values but adjusted indices
-            x0_extended = pd.concat([x0_tmp, q0], axis=0)  # extended matrix
-            tilde_indices_extended = pd.MultiIndex.from_tuples(x0_extended.index.to_list(), names=["type", "code", "refepoch"])  # extract new indices (old + additional)
+        # adjust and extend matrices
+        S = pd.DataFrame(S, index=tilde_indices, columns=q0_indices)  # S-matrix
+        q0 = pd.DataFrame(q0, index=q0_indices)  # vector of additional parameters
 
-            ## N
-            N_tmp = pd.DataFrame(N.values, index=tilde_indices, columns=tilde_indices)
-            # add_zeros = pd.DataFrame(np.zeros([num_old + num_add, num_old + num_add]), index=tilde_indices_extended, columns=tilde_indices_extended)
-            # N_extended = N_tmp.add(add_zeros, fill_value=0)
+        ## x0
+        x0_tmp = pd.Series(x0.values, index=tilde_indices)  # temporary matrix with old values but adjusted indices
+        x0_extended = pd.concat([x0_tmp, q0], axis=0)  # extended matrix
+        tilde_indices_extended = pd.MultiIndex.from_tuples(x0_extended.index.to_list(), names=["type", "code", "refepoch"])  # extract new indices (old + additional)
+        Sq0 = S.dot(q0)
+        x0_tilde = x0_extended.subtract(Sq0, fill_value=0)
 
-            ## b
-            b_tmp = pd.Series(b.values, index=tilde_indices)
-            # add_zeros = pd.Series(np.zeros(num_old + num_add), index=tilde_indices_extended)
-            # b_extended = b_tmp.add(add_zeros, fill_value=0)
+        ## N
+        N_tmp = pd.DataFrame(N.values, index=tilde_indices, columns=tilde_indices)
+        N_tilde = pd.DataFrame(np.block([[N_tmp, N_tmp.dot(S)], [np.transpose(S).dot(N_tmp), np.transpose(S).dot(N_tmp).dot(S)]]), index=tilde_indices_extended, columns=tilde_indices_extended)
 
-            # transform matrices - *_tilde
-            S = pd.DataFrame(S, index=tilde_indices, columns=q0_indices)  # S-matrix
-            N_NS = pd.concat([N_tmp, N_tmp.dot(S)], axis=1)
-            StN_StNS = pd.concat([np.transpose(S).dot(N_tmp), np.transpose(S).dot(N_tmp).dot(S)], axis=1)
-            N_tilde = pd.concat([N_NS, StN_StNS], axis=0)
-            b_tilde = pd.concat([b_tmp, np.transpose(S).dot(b_tmp)], axis=0)
+        ## b
+        b_tmp = pd.Series(b.values, index=tilde_indices)
+        Stb = np.transpose(S).dot(b_tmp)
+        b_tilde = pd.concat([b_tmp, Stb])
 
-            Sq0 = S.dot(q0)
-            x0_tilde = x0_extended.subtract(Sq0, fill_value=0)
+        # save new matrices
+        glob_N_tilde[sess], glob_b_tilde[sess], glob_x0_tilde[sess] = N_tilde, b_tilde, x0_tilde
 
-            # save new matrices
-            glob_N_tilde[sess], glob_b_tilde[sess], glob_x0_tilde[sess] = N_tilde, b_tilde, x0_tilde
+        del N, b, x0, S, q0_indices, q0, x0_tmp, x0_extended, tilde_indices, tilde_indices_extended, N_tmp, b_tmp, N_tilde, b_tilde, Sq0, x0_tilde
 
-            del N, b, x0, S, q0_indices, stations_in_sess, N_indices, idx, line, sta_name, t_type, q0, x0_tmp, x0_extended, \
-                tilde_indices, tilde_indices_extended, N_tmp, b_tmp, N_NS, StN_StNS, \
-                N_tilde, b_tilde, Sq0, x0_tilde, idx_vel
+    return glob_N_tilde, glob_b_tilde, glob_x0_tilde
 
-        return glob_N_tilde, glob_b_tilde, glob_x0_tilde
-
-    except Exception:
-        print(error[0] + 'addVEL.py: an error occured!' + error[1])
-        exit()
+    #except Exception:
+     #   print(error[0] + 'addVEL.py: an error occured!' + error[1])
+     #   exit()
+#

@@ -114,10 +114,10 @@ station_info, station_breaks, station_active = makeStationList(glob_stations, st
 
 # plotting station + source activity and station network
 print('\n\nPlotting source and station activity and network of global solution ...')
-#plotactivity(source_active, list(glob_sources.keys()), list(source_all.keys()), source_info['datum'], source_info['reduced'], source_info['fixed'], PathGS['out'], 'source_activity.pdf')
-#plotactivity(station_active, list(glob_stations.keys()), list(station_breaks.keys()), station_info['datum'], station_info['reduced'], 0, PathGS['out'], 'station_activity.pdf')
-#plotnetwork(glob_stations, list(station_breaks.keys()), station_info['datum'], station_info['reduced'], PathGS['out'], 'station_network.pdf')
-#print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
+# plotactivity(source_active, list(glob_sources.keys()), list(source_all.keys()), source_info['datum'], source_info['reduced'], source_info['fixed'], PathGS['out'], 'source_activity.pdf')
+# plotactivity(station_active, list(glob_stations.keys()), list(station_breaks.keys()), station_info['datum'], station_info['reduced'], 0, PathGS['out'], 'station_activity.pdf')
+# plotnetwork(glob_stations, list(station_breaks.keys()), station_info['datum'], station_info['reduced'], PathGS['out'], 'station_network.pdf')
+# print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
 
 ############################################# analyse parameters ######################################################
 print('\nC ... Analyse parameters')
@@ -200,11 +200,13 @@ del glob_N, glob_b, N_red, b_red, index_est, index_red, sess
 ## check rank defect
 rankN = np.linalg.matrix_rank(N_stack.values)
 rank_defect = len(N_stack) - rankN
+if rank_defect == 0:
+    print(error[0] + 'stacked N-matrix is regular ...' + error[1])
 
 print('\nF ... Applying datum constraints')  # TODO: check for velties
 if ParamGS['STAX'] == 1:
     trf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['trf']
-    N_datum, b_datum = applyDATUM_stations(station_info, station_breaks, N_stack, b_stack, trf_apriori, int(PathGS['sta_datum_scale']))  # TODO: method B or H?
+    N_datum, b_datum = applyDATUM_stations(station_info, station_breaks, N_stack, b_stack, trf_apriori, int(PathGS['sta_datum_scale']))
 
 if ParamGS['RS_RA'] == 1:
     crf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['crf']

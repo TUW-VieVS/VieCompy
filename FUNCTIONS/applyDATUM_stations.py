@@ -4,10 +4,11 @@ import pandas as pd
 
 def applyDATUM_stations(station_info, station_breaks, N_stack, b_stack, trf_apriori, calc_scale):
     """ This function is used to form the constraint matrix for the application of the no-net-translation
-    (NNT) and no-net-rotation (NNR) conditions on station coordinates and velocities.
+    (NNT) and no-net-rotation (NNR) conditions on station coordinates and velocities and perform a Helmert similarity
+    transformation.
     Input: - station_info ... dictionary with lists of station information
            - station_breaks ... list of all stations + information on breaks
-           - N_stack, b_stack ... stacked datum-free N-matrix, b-matrix
+           - N_stack, b_stack ... stacked datum-free N-matrix and b-vector
            - trf_apriori ... selected a priori trf catalogue
            - calc_scale ... flag for calculation of scale [0,1]
     Output: - N_datum, b_datum ... stacked N-matrix, b-matrix with datum conditions applied
@@ -22,102 +23,95 @@ def applyDATUM_stations(station_info, station_breaks, N_stack, b_stack, trf_apri
     try:
 
         # check input and print summary
-        N_indices = N_stack.columns.to_list()
-        est_vel = 'VX' in {item[0] for item in N_indices}  # check if velocities are to be estimated
+        N_index = N_stack.columns.to_list()
+        est_vel = 'VX' in {item[0] for item in N_index}  # check if velocities are to be estimated
 
-        print('NNT/ NNR for station coordinates', end=' ')
+        helmert_param = ['T_x', 'T_y', 'T_z', 'm', 'R_x', 'R_y', 'R_z', 'T_x_rate', 'T_y_rate', 'T_z_rate', 'm_rate', 'R_x_rate', 'R_y_rate', 'R_z_rate']
+        B_column = []
+        for line in helmert_param:
+            B_column.append((line, '0000', '99999'))
+        print('- station coordinates', end='')
         if est_vel:
-            print('and velocities', end=' ')
+            print(' and velocities: NNT/ NNR', end='')
             if calc_scale:
-                print('(14-parameter-transformation)')
+                d = 14
+                print('/ NNS (14-parameter-transformation)')
             else:
-                print('(12-parameter-transformation)')
+                del B_column[3], B_column[10]
+                d = 12
+                print(' (12-parameter-transformation)')
         else:
+            del B_column[7:]
             if calc_scale:
-                print('(7-parameter-transformation)')
+                d = 7
+                print('/NNS (7-parameter-transformation)')
             else:
-                print('(6-parameter-transformation)')
+                del B_column[3]
+                d = 6
+                print(' (6-parameter-transformation)')
 
         # form B matrices for datum conditions (station coordinates (and velocities))
-        B_index = []
         R_E = 6371000  # earth radius, used to reduce a priori coordinates
-        for line in N_indices:
+        for line in N_index:
             param_type, cdp, refep = line[0], line[1], line[2]
-            sta = station_info['discont'][cdp][0]
-            if sta not in station_info['reduced']:
+            if param_type in ['STAX', 'STAZ', 'STAZ']:
+                sta = station_info['discont'][cdp][0]
                 # check if current station is a datum station (partial-trace-minimum)
-                B_index.append(line)  # add index to index list of B-matrix
                 if sta in station_info['datum']:
+                    # delta = station_breaks[sta][refep]['STAX_m'] TODO
                     if not est_vel:
                         # only coordinates -> 6/7 parameter transformation (Tx, Ty, Tz, m, Rx, Ry, Rz)
                         if param_type == 'STAX':
-                            new_line = np.array([1, 0, 0, station_breaks[sta][refep]['STAX']/R_E, 0, station_breaks[sta][refep]['STAZ']/R_E, -station_breaks[sta][refep]['STAY']/R_E])
+                            new_line = np.array([1, 0, 0, station_breaks[sta][refep]['STAX_m']/R_E, 0, station_breaks[sta][refep]['STAZ_m']/R_E, -station_breaks[sta][refep]['STAY_m']/R_E])
                         elif param_type == 'STAY':
-                            new_line = np.array([0, 1, 0, station_breaks[sta][refep]['STAY']/R_E, -station_breaks[sta][refep]['STAZ']/R_E, 0, station_breaks[sta][refep]['STAX']/R_E])
+                            new_line = np.array([0, 1, 0, station_breaks[sta][refep]['STAY_m']/R_E, -station_breaks[sta][refep]['STAZ_m']/R_E, 0, station_breaks[sta][refep]['STAX_m']/R_E])
                         elif param_type == 'STAZ':
-                            new_line = np.array([0, 0, 1, station_breaks[sta][refep]['STAZ']/R_E, station_breaks[sta][refep]['STAY']/R_E, -station_breaks[sta][refep]['STAX']/R_E, 0])
+                            new_line = np.array([0, 0, 1, station_breaks[sta][refep]['STAZ_m']/R_E, station_breaks[sta][refep]['STAY_m']/R_E, -station_breaks[sta][refep]['STAX_m']/R_E, 0])
+
+                        if not calc_scale:
+                            new_line = np.delete(new_line, 3)
                     else:
                         # coordinates + velocities -> 12/14 parameter transformation (Tx, Ty, Tz, m, Rx, Ry, Rz + time derivatives/ rates)
                         if param_type == 'STAX':
-                            new_line = np.array([1, 0, 0, station_breaks[sta][refep]['STAX']/R_E, 0, station_breaks[sta][refep]['STAZ']/R_E, -station_breaks[sta][refep]['STAY']/R_E, 0, 0, 0, 0, 0, 0, 0])
+                            new_line = np.array([1, 0, 0, station_breaks[sta][refep]['STAX_m']/R_E, 0, station_breaks[sta][refep]['STAZ_m']/R_E, -station_breaks[sta][refep]['STAY_m']/R_E, 0, 0, 0, 0, 0, 0, 0])
                         elif param_type == 'STAY':
-                            new_line = np.array([0, 1, 0, station_breaks[sta][refep]['STAY']/R_E, -station_breaks[sta][refep]['STAZ']/R_E, 0, station_breaks[sta][refep]['STAX']/R_E, 0, 0, 0, 0, 0, 0, 0])
+                            new_line = np.array([0, 1, 0, station_breaks[sta][refep]['STAY_m']/R_E, -station_breaks[sta][refep]['STAZ_m']/R_E, 0, station_breaks[sta][refep]['STAX_m']/R_E, 0, 0, 0, 0, 0, 0, 0])
                         elif param_type == 'STAZ':
-                            new_line = np.array([0, 0, 1, station_breaks[sta][refep]['STAZ']/R_E, station_breaks[sta][refep]['STAY']/R_E, -station_breaks[sta][refep]['STAX']/R_E, 0, 0, 0, 0, 0, 0, 0, 0])
+                            new_line = np.array([0, 0, 1, station_breaks[sta][refep]['STAZ_m']/R_E, station_breaks[sta][refep]['STAY_m']/R_E, -station_breaks[sta][refep]['STAX_m']/R_E, 0, 0, 0, 0, 0, 0, 0, 0])
                         elif param_type == 'VX':
-                            new_line = np.array([0, 0, 0, station_breaks[sta][refep]['VX'], 0, station_breaks[sta][refep]['VZ'], -station_breaks[sta][refep]['VY'], 1, 0, 0, station_breaks[sta][refep]['STAX']/R_E, 0, station_breaks[sta][refep]['STAZ']/R_E, -station_breaks[sta][refep]['STAY']/R_E])
+                            new_line = np.array([0, 0, 0, station_breaks[sta][refep]['VX_m_y'], 0, station_breaks[sta][refep]['VZ_m_y'], -station_breaks[sta][refep]['VY_m_y'], 1, 0, 0, station_breaks[sta][refep]['STAX_m']/R_E, 0, station_breaks[sta][refep]['STAZ_m']/R_E, -station_breaks[sta][refep]['STAY_m']/R_E])
                         elif param_type == 'VY':
-                            new_line = np.array([0, 0, 0, station_breaks[sta][refep]['VY'], -station_breaks[sta][refep]['VZ'], 0, station_breaks[sta][refep]['VX'], 0, 1, 0, station_breaks[sta][refep]['STAY']/R_E, -station_breaks[sta][refep]['STAZ']/R_E, 0, station_breaks[sta][refep]['STAX']/R_E])
+                            new_line = np.array([0, 0, 0, station_breaks[sta][refep]['VY_m_y'], -station_breaks[sta][refep]['VZ_m_y'], 0, station_breaks[sta][refep]['VX_m_y'], 0, 1, 0, station_breaks[sta][refep]['STAY_m']/R_E, -station_breaks[sta][refep]['STAZ_m']/R_E, 0, station_breaks[sta][refep]['STAX_m']/R_E])
                         elif param_type == 'VZ':
-                            new_line = np.array([0, 0, 0, station_breaks[sta][refep]['VZ'], station_breaks[sta][refep]['VY'], -station_breaks[sta][refep]['VX'], 0, 0, 0, 1, station_breaks[sta][refep]['STAZ']/R_E, station_breaks[sta][refep]['STAY']/R_E, -station_breaks[sta][refep]['STAX']/R_E, 0])
+                            new_line = np.array([0, 0, 0, station_breaks[sta][refep]['VZ_m_y'], station_breaks[sta][refep]['VY_m_y'], -station_breaks[sta][refep]['VX_m_y'], 0, 0, 0, 1, station_breaks[sta][refep]['STAZ_m']/R_E, station_breaks[sta][refep]['STAY_m']/R_E, -station_breaks[sta][refep]['STAX_m']/R_E, 0])
+
+                        if not calc_scale:
+                            new_line = np.delete(new_line, [3, 10])
                 else:
-                    if not est_vel:
-                        new_line = np.zeros(7)
-                    else:
-                        new_line = np.zeros(14)
+                    new_line = np.zeros(d)
+            else:
+                new_line = np.zeros(d)
 
-                # check if scale should be constrained/estimated
-                if not calc_scale:  # remove columns if not
-                    if not est_vel:
-                        new_line = np.delete(new_line, [3])
-                    else:
-                        new_line = np.delete(new_line, [3, 10])
-                B_data = new_line if 'B_data' not in locals() else np.vstack((B_data, new_line))
-                del new_line
+            B_data = new_line if 'B_data' not in locals() else np.vstack((B_data, new_line))
+            del new_line
 
-        B_column = ['T_x', 'T_y', 'T_z', 'm', 'R_x', 'R_y', 'R_z', 'T_x_rate', 'T_y_rate', 'T_z_rate', 'm_rate', 'R_x_rate', 'R_y_rate', 'R_z_rate']
-        if not est_vel:
-            del B_column[7:]
-            if not calc_scale:
-                del B_column[3]
-        else:
-            if not calc_scale:
-                del B_column[3], B_column[10]
-        if calc_scale:
-            print(warning[0] + 'Attention: NNS is applied!' + warning[1])
+        # apply datum conditions - Helmert rendering
+        NB_MultiIndex = pd.MultiIndex.from_tuples(N_index + B_column, names=["type", "code", "refepoch"])
+        B_MultiIndex = pd.MultiIndex.from_tuples(N_index, names=["type", "code", "refepoch"])
+        B = pd.DataFrame(B_data, index=B_MultiIndex, columns=B_column)
 
-        B_multiIndex = pd.MultiIndex.from_tuples(B_index, names=["type", "code", "refepoch"])
-        B = pd.DataFrame(B_data, index=B_multiIndex, columns=B_column)
-        b = pd.Series(np.zeros(B.shape[1]), index=B_column)
-        Bt = B.transpose()
+        null = pd.DataFrame(np.zeros([len(B_column), len(B_column)]), index=B_column, columns=B_column)
+        N_datum = pd.DataFrame(np.block([[N_stack, B], [B.transpose(), null]]), index=NB_MultiIndex, columns=NB_MultiIndex)
+        b_datum = pd.concat([b_stack, null[('T_x', '0000', '99999')].squeeze()])
 
-        # apply datum conditions to NEQ by adding the corresponding rows and columns of B-matrix to N
-        NB22 = pd.DataFrame(np.zeros([len(B_column), len(B_column)]), index=B_column, columns=B_column)
-        N_datumB = pd.concat([pd.concat([N_stack, B], axis=1), pd.concat([Bt, NB22], axis=1)], axis=0)
-        b_datumB = pd.concat([b_stack, b])
+        # test if conditions of NNT/ NNR are met - TODO
+        ## NNT
+        sum_delta_xi = 0
 
-        # apply datum conditons to NEQ by adding the H-matrix to N
-        Ph_array = np.diag(np.ones(len(B_column)))  # weight matrix for transformation parameter - default: I
-        Ph = pd.DataFrame(Ph_array, index=B_column, columns=B_column)
 
-        BtB = Bt.dot(B)
-        BtB_inv = pd.DataFrame(np.linalg.inv(BtB.values), BtB.columns, BtB.index)
-        H = BtB_inv.dot(Bt)
-        Ht = H.transpose()
-        HtPH = Ht.dot(Ph).dot(H)
-        N_datumH = N_stack.add(HtPH)
 
-        return N_datumH, b_stack
+
+        return N_datum, b_datum
 
     except Exception:
         print(error[0] + 'applyDATUM_stations.py: an error occured!' + error[1])
