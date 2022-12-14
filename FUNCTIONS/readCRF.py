@@ -106,8 +106,12 @@ def readCRF(crf_file, source_in_SNX_IERS):
                         entry = line.split()
                         sou[source] = dict()
                         sou[source]['ref_frame'] = line[59:78].strip()
-                        sou[source]['ref_RA'], sou[source]['ref_DE'] = hms2rad(int(entry[1]), int(entry[2]), float(entry[3])), deg2rad(int(entry[4]), int(entry[5]), float(entry[6]))
                         sou[source]['epoch'] = float(entry[7])
+                        sou[source]['ICRF_designation'], sou[source]['defining_source'] = '', 0
+                        sou[source]['ref_RA'], sou[source]['ref_DE'] = hms2rad(int(entry[1]), int(entry[2]), float(entry[3])), deg2rad(int(entry[4]), int(entry[5]), float(entry[6]))
+                        sou[source]['ref_RA_unc'], sou[source]['ref_DE_unc'] = 0, 0
+                        sou[source]['mean_epoch'] = 0
+                        sou[source]['start_epoch'], sou[source]['end_epoch'] = 0, 99999
                     else:  # if coordinates are missing, collect them and afterwards search for them in IVS_SrcNamesTable.txt
                         missing_sources.append(source)
 
@@ -139,14 +143,22 @@ def readCRF(crf_file, source_in_SNX_IERS):
                         line = sources_in_IVSfile[idx_source]
                         sou[source] = dict()
                         sou[source]['ref_frame'] = line[98:120].strip()
+                        sou[source]['epoch'] = 0
                         sou[source]['ICRF_designation'] = line[10:27].strip()
                         sou[source]['ref_RA'], sou[source]['ref_DE'] = hms2rad(int(line[64:66]), int(line[67:69]), float(line[70:79])), deg2rad(int(line[81:84]), int(line[85:87]), float(line[88:96]))
-                        sou[source]['start_epoch'] = line[124:134]
+                        sou[source]['ref_RA_unc'], sou[source]['ref_DE_unc'] = 0, 0
+                        sou[source]['mean_epoch'] = 0
+                        sou[source]['start_epoch'], sou[source]['end_epoch'] = line[124:134], 99999
                 else:
                     sou[source] = dict()
                     sou[source]['ref_frame'] = '-'
-                    sou[source]['start_epoch'], sou[source]['end_epoch'] = 0, 99999
+                    sou[source]['epoch'] = 0
+                    sou[source]['ICRF_designation'] = '-'
                     sou[source]['ref_RA'], sou[source]['ref_DE'] = 0, 0
+                    sou[source]['ref_RA_unc'], sou[source]['ref_DE_unc'] = 0, 0
+                    sou[source]['mean_epoch'] = 0
+                    sou[source]['start_epoch'], sou[source]['end_epoch'] = 0, 99999
+
                     print(error[0] + 'Error: No coordinates found for source ' + source + '! Coordinates are set to zero!' + error[1])
 
         return sou

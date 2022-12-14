@@ -58,21 +58,17 @@ if int(PathGS['bckwrdsol']) == 1:
 
 ############################################### read input files ######################################################
 print('\nB ... Reading input files')
-## Stations
-station_info, vie_aplrc, gpt3 = readStationFiles(ParamGS, PathGS)  # TODO: reference pressure? if APL_VIENNA in SNX use vie_aplrg? don't return both...
+## get information on stations and sources of global solution
+GLOB_info = readInputFiles(ParamGS, PathGS)  # TODO: reference pressure? if APL_VIENNA in SNX use vie_aplrg? don't return both...
 
 ### seasonal variations in station position
-freq_cpsd = np.array([0.005461, 0.002730375267416])  # semi-annual (ssa), annual (365.25 solar days)
+GLOB_info['stations']['seasonalVar'] = dict()
+GLOB_info['stations']['seasonalVar']['frequency_cpsd'] = np.array([0.005461, 0.002730375267416])  # semi-annual (ssa), annual (365.25 solar days)
 sol2sid = 366.2422 / 365.2422  # ratio between solar and sideral day
-Psd = 1 / freq_cpsd  # periods sideral day
-P_stseaspos = Psd / sol2sid  # periods solar day
-Acs_spec = {'Ar': [1, 1], 'Ae': [1, 1], 'An': [1, 1]}  # cosine and sine amplitudes are always estimated together for all stations!
-
-## Sources
-source_info = dict()
-source_info['datum'], source_info['reduced'], source_info['fixed'],  = [], [], []
-if ParamGS['RS_RA'] == 1:
-    source_info = readSourceFiles(PathGS)
+GLOB_info['stations']['seasonalVar']['period_sid'] = 1 / GLOB_info['stations']['seasonalVar']['frequency_cpsd']  # periods sideral day
+GLOB_info['stations']['seasonalVar']['period_sol'] = GLOB_info['stations']['seasonalVar']['period_sid'] / sol2sid  # periods solar day
+GLOB_info['stations']['seasonalVar']['amplitude_cs'] = {'Ar': [1, 1], 'Ae': [1, 1], 'An': [1, 1]}  # cosine and sine amplitudes are always estimated together for all stations!
+del sol2sid
 
 ## ERP tidal variations - TODO
 ### initialize special tide parameters for tidal ERP terms from 'tidalERPvar_list.txt'
@@ -101,23 +97,24 @@ print('----------------------------------------------------------------')
 print('A ... Reading session-wise SINEX files')
 list_of_sinex_files = glob.glob(os.path.join(PathGS['in'], '*.snx'))  # list of SINEX files in input folder
 list_of_sinex_files = [os.path.basename(file).split()[-1] for file in list_of_sinex_files]
+del file
 
-glob_sessionInfo, glob_stations, glob_sources, glob_parameter, combined_parameter, glob_x0, glob_N, glob_b, glob_lTPl = SNX2dict(list_of_sinex_files, PathGS, station_info)
+GLOB_sessions, parameter_combined = SINEX2Session(list_of_sinex_files, PathGS, GLOB_info)
 
 ########################################### checking stations and sources #############################################
 print('\nB ... Checking stations and sources')
 ## Sources: get source participation in global adjustment
-source_info, source_all, source_active = makeSourceList(glob_sources, source_info)
+source_info, sources_combined, sources_activivity = checkSourceList(GLOB_sessions, GLOB_info['sources'])
 
 ## Stations: get station participation in global adjustment and check for estimation of seasonal variations, axis offsets, APL regression coefficient, ...
-station_info, station_breaks, station_active = makeStationList(glob_stations, station_info)
+station_info, station_combined, stations_activity = checkStationList(GLOB_sessions, GLOB_info['stations'])
 
 # plotting station + source activity and station network
 print('\n\nPlotting source and station activity and network of global solution ...')
-# plotactivity(source_active, list(glob_sources.keys()), list(source_all.keys()), source_info['datum'], source_info['reduced'], source_info['fixed'], PathGS['out'], 'source_activity.pdf')
-# plotactivity(station_active, list(glob_stations.keys()), list(station_breaks.keys()), station_info['datum'], station_info['reduced'], 0, PathGS['out'], 'station_activity.pdf')
-# plotnetwork(glob_stations, list(station_breaks.keys()), station_info['datum'], station_info['reduced'], PathGS['out'], 'station_network.pdf')
-# print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
+plotactivity(source_active, list(glob_sources.keys()), list(source_all.keys()), source_info['datum'], source_info['reduced'], source_info['fixed'], PathGS['out'], 'source_activity.pdf')
+plotactivity(station_active, list(glob_stations.keys()), list(station_breaks.keys()), station_info['datum'], station_info['reduced'], 0, PathGS['out'], 'station_activity.pdf')
+plotnetwork(glob_stations, list(station_breaks.keys()), station_info['datum'], station_info['reduced'], PathGS['out'], 'station_network.pdf')
+print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
 
 ############################################# analyse parameters ######################################################
 print('\nC ... Analyse parameters')
