@@ -2,12 +2,12 @@ import numpy as np
 import pandas as pd
 
 
-def reduceNEQs(glob_N, glob_b, glob_sessionInfo, index_est, index_red, PathGS):
+def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS):
     """ This function is used to split the NEQs in two parts: (1) the global parameters and (2) the session-wise
     reduced parameter and form the reduced normal equation system for stacking. If necessary, N21, N22 and b2
     are saved in the output folder for calculation of the backward solution.
     Input: - glob_N, glob_b ... dictionaries with N- and b-matrices of all sessions from the global adjustment
-           - glob_sessionInfo ... dictionary with session information (vTPV, lTPl, ...)
+           - GLOB_sessions ... dictionary with session information (vTPV, lTPl, ...)
            - index_est, index_red ... list of tuples with indices which of to-be estimated and reduced parameter
            - PathGS ... dictionary with paths of global solution
     Output: - N_red, b_red, lTPl_red ... dictionaries with reduced N- and b-matrices used in the stacking process and reduced lTPl
@@ -81,7 +81,7 @@ def reduceNEQs(glob_N, glob_b, glob_sessionInfo, index_est, index_red, PathGS):
             N21 = N12.transpose()
             N_red[sess] = N11.subtract(N12.dot(invN22).dot(N21))
             b_red[sess] = b1.subtract(N12.dot(invN22).dot(b2))
-            lTPl_red[sess] = glob_sessionInfo[sess]['lTPlred'] - b2.dot(invN22).dot(b2)
+            lTPl_red[sess] = GLOB_sessions[sess].lTPl - b2.dot(invN22).dot(b2)
 
             if PathGS['bckwrdsol']:  # save session-wise N22, N21 and b2 for backward solution
                 data4BWS[sess] = dict()

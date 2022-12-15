@@ -395,13 +395,17 @@ def readSNX(filepath, filename):
                 ######################################## +SOLUTION/APRIORI ############################################
                 if blockNames[10] in file[start]:
                     for row in block:
-                        apriori.append(row.split())
+                        row = row.split()
+                        row[8], row[9] = float(row[8]), float(row[9])
+                        apriori.append(row)
                     apriori = pd.DataFrame(apriori, columns=['Index', 'Type', 'Code', 'Pt', 'Soln', 'Ref_Epoch', 'Unit', 'S', 'Apriori_value', 'Std_Dev'])
 
                 ################################## +SOLUTION/NORMAL_EQUATION_VECTOR ###################################
                 if blockNames[11] in file[start]:
                     for row in block:
-                        b.append(row.split())
+                        row = row.split()
+                        row[8] = float(row[8])
+                        b.append(row)
                     b = pd.DataFrame(b, columns=['Index', 'Type', 'Code', 'Pt', 'Soln', 'Ref_Epoch', 'Unit', 'S', 'RightHandSideVector_b'])
 
                 ################################## +SOLUTION/NORMAL_EQUATION_MATRIX ###################################

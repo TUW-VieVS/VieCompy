@@ -55,6 +55,7 @@ if int(PathGS['bckwrdsol']) == 1:
     if not os.path.exists(os.path.join('DATA/OUT/' + PathGS['out'] + '/BACKWARD_DATA/')):
         os.makedirs(os.path.join('DATA/OUT/' + PathGS['out'] + '/BACKWARD_DATA/'))  # make new directory
     print('Data for backward solution will be saved to DATA/OUT/' + PathGS['out'] + '/BACKWARD_DATA/!')
+del i, line, file
 
 ############################################### read input files ######################################################
 print('\nB ... Reading input files')
@@ -97,31 +98,29 @@ print('----------------------------------------------------------------')
 print('A ... Reading session-wise SINEX files')
 list_of_sinex_files = glob.glob(os.path.join(PathGS['in'], '*.snx'))  # list of SINEX files in input folder
 list_of_sinex_files = [os.path.basename(file).split()[-1] for file in list_of_sinex_files]
-del file
 
 GLOB_sessions, parameter_combined = SINEX2Session(list_of_sinex_files, PathGS, GLOB_info)
 
 ########################################### checking stations and sources #############################################
 print('\nB ... Checking stations and sources')
 ## Sources: get source participation in global adjustment
-source_info, sources_combined, sources_activivity = checkSourceList(GLOB_sessions, GLOB_info['sources'])
+GLOB_info['sources'], sources_combined, sources_activivity = checkSourceList(GLOB_sessions, GLOB_info['sources'])
 
 ## Stations: get station participation in global adjustment and check for estimation of seasonal variations, axis offsets, APL regression coefficient, ...
-station_info, station_combined, stations_activity = checkStationList(GLOB_sessions, GLOB_info['stations'])
+GLOB_info['stations'], stations_combined, stations_activity, cdp2name = checkStationList(GLOB_sessions, GLOB_info['stations'])
 
 # plotting station + source activity and station network
 print('\n\nPlotting source and station activity and network of global solution ...')
-plotactivity(source_active, list(glob_sources.keys()), list(source_all.keys()), source_info['datum'], source_info['reduced'], source_info['fixed'], PathGS['out'], 'source_activity.pdf')
-plotactivity(station_active, list(glob_stations.keys()), list(station_breaks.keys()), station_info['datum'], station_info['reduced'], 0, PathGS['out'], 'station_activity.pdf')
-plotnetwork(glob_stations, list(station_breaks.keys()), station_info['datum'], station_info['reduced'], PathGS['out'], 'station_network.pdf')
-print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
+# plotactivity(sources_activivity, list(GLOB_sessions.keys()), sources_combined, GLOB_info['sources']['datum'], GLOB_info['sources']['reduced'], GLOB_info['sources']['fixed'], PathGS['out'], 'source_activity.pdf')
+# plotactivity(stations_activity, list(GLOB_sessions.keys()), list(stations_combined.keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], 0, PathGS['out'], 'station_activity.pdf')
+# plotnetwork(GLOB_sessions, list(stations_combined.keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], PathGS['out'], 'station_network.pdf')
+# print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
 
 ############################################# analyse parameters ######################################################
 print('\nC ... Analyse parameters')
 ## check if parameters are in N-matrices
-est_param_missing, red_param_missing = dict(), dict()
-for sess in glob_N:
-    N_type = list(set([idx[0] for idx in list(glob_N[sess].index)]))  # unique list of estimated parameters in N
+for sess in GLOB_sessions:
+    N_type = list(set([idx[0] for idx in list(GLOB_sessions[sess].N.index)]))  # unique list of estimated parameters in N
 
     # check if to be estimated/ reduced parameters are in N
     est_param_missing_in_N, red_param_missing_in_N = [], []
@@ -138,19 +137,10 @@ for sess in glob_N:
     if len(red_param_missing_in_N) > 0:
         print(warning[0] + 'Warning: The following to be session-wise reduced parameters are not included in the N-matrix of session ' + sess + ': ' + warning[1], end=' ')
         print(*red_param_missing_in_N, sep=', ')
-del N_type, param, est_param_missing_in_N, red_param_missing_in_N
+del sess, N_type, param, est_param_missing_in_N, red_param_missing_in_N
 
 ## analyse parameters to be estimated/ reduced/ ...
-index_est, index_red = analyseParam(ParamGS, station_breaks, station_info, Acs_spec, source_all, source_info, glob_parameter)  # TODO: in function
-
-### generate a transformation dictionary CDP - name
-cdp, name = [], []
-for idx, sta in enumerate(station_breaks):
-    cdp.append(station_breaks[sta][list(station_breaks[sta].keys())[0]]['CDP'])
-    name.append(sta)
-station_name2cdp = dict(zip(name, cdp))
-station_cdp2name = dict(zip(cdp, name))
-del file, list_of_sinex_files, cdp, name, idx, sta
+index_est, index_red = analyseParam(ParamGS, stations_combined, sources_combined, GLOB_info, GLOB_sessions, cdp2name)  # TODO: in function
 
 #######################################################################################################################
 #                                         3. PREPARING GLOBAL NEQ                                                     #
@@ -161,6 +151,13 @@ del file, list_of_sinex_files, cdp, name, idx, sta
 # expansion of normal equation system
 # stacking of NEQ
 # appying datum conditions
+
+#
+glob_N, glob_b, glob_x0 = dict(), dict(), dict()
+for sess in GLOB_sessions:
+    glob_N[sess] = GLOB_sessions[sess].N
+    glob_b[sess] = GLOB_sessions[sess].b
+    glob_x0[sess] = GLOB_sessions[sess].x0
 
 print('\n----------------------------------------------------------------')
 print('|                   3. PREPARING GLOBAL NEQs                   |')
@@ -175,15 +172,15 @@ print('\nA ... Adapting a priori values and parameterization')
 ##################################### expansion of normal equation system #############################################
 print('\nB ... Expansion of NEQs')
 print('adding station velocity information ...')
-glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, glob_stations, station_cdp2name)
+glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name)
 
 ################################ applying parameter constraints (absolute + relative) ################################# TODO: absolute cons, h
 print('\nC ... Applying soft constraints')
-glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)
+# glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)
 
 ##################################### reduction of normal equation systems ############################################
 print('\nD ... Session-wise reduction of NEQs')
-N_red, b_red, lTPl_red, data4BWS = reduceNEQs(glob_N, glob_b, glob_sessionInfo, index_est, index_red, PathGS)
+N_red, b_red, lTPl_red, data4BWS = reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS)
 
 #################################### stacking of normal equation systems ##############################################
 print('\nE ... Stacking of NEQs')

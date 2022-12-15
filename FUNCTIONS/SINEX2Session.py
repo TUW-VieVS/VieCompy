@@ -219,148 +219,147 @@ def SINEX2Session(list_of_sinex_files, PathGS, glob_info):
     warning = ['\33[93m', '\33[0m']
     error = ['\33[91m', '\33[0m']
 
-    #try:
-    if not len(list_of_sinex_files) == 0:
-        GLBO_sessions = dict()  # dictionary with session-wise information
-        sess_removed = []  # list of sessions that are removed from global adjustment due to high RMS
+    try:
+        if not len(list_of_sinex_files) == 0:
+            GLBO_sessions = dict()  # dictionary with session-wise information
+            sess_removed = []  # list of sessions that are removed from global adjustment due to high RMS
 
-        dict_parameter_combined = dict()
-        # read session-wise SINEX files and save information in dictionaries
-        for idx_sess, current_snx in enumerate(list_of_sinex_files):
-            ## read SINEX files and generate object of class SINEX
-            SNX = readSNX(PathGS['in'], current_snx)
-            current_sess_name = current_snx.split("_")[0]
-            print(' - ' + current_snx + ' ... ' + str(idx_sess + 1) + ' out of ' + str(len(list_of_sinex_files)))
+            dict_parameter_combined = dict()
+            # read session-wise SINEX files and save information in dictionaries
+            for idx_sess, current_snx in enumerate(list_of_sinex_files):
+                ## read SINEX files and generate object of class SINEX
+                SNX = readSNX(PathGS['in'], current_snx)
+                current_sess_name = current_snx.split("_")[0]
+                print(' - ' + current_snx + ' ... ' + str(idx_sess + 1) + ' out of ' + str(len(list_of_sinex_files)))
 
-            ## skip sessions with big a posteriori sigma
-            sigma0_2 = float(SNX.statistics['VARIANCE_FACTOR'])  # variance factor/ variance of unit weight a posteriori
-            sigma0 = np.sqrt(sigma0_2)  # skip sessions with mo > maxRMS
-            if sigma0 > float(PathGS['maxRMS']):
-                sess_removed.append(current_snx)  # save removed sessions
-                continue  # skip session with high RMS
+                ## skip sessions with big a posteriori sigma
+                sigma0_2 = float(SNX.statistics['VARIANCE_FACTOR'])  # variance factor/ variance of unit weight a posteriori
+                sigma0 = np.sqrt(sigma0_2)  # skip sessions with mo > maxRMS
+                if sigma0 > float(PathGS['maxRMS']):
+                    sess_removed.append(current_snx)  # save removed sessions
+                    continue  # skip session with high RMS
 
-            ## get station list, first and last observations, ...
-            station_names, station_firstObsMJD, station_lastObsMJD, station_CDP = [], [], [], list(SNX.sites.keys())
-            for idx_sta, cdp in enumerate(station_CDP):
-                station_names.append(glob_info['stations']['codes'][cdp])  # list with station names of session
-                station_firstObsMJD.append(SNX.sites[cdp]['first_obs'])  # list of first observations per station [MJD]
-                station_lastObsMJD.append(SNX.sites[cdp]['last_obs'])  # list of first observations per station [MJD]
-            del cdp, idx_sta
+                ## get station list, first and last observations, ...
+                station_names, station_firstObsMJD, station_lastObsMJD, station_CDP = [], [], [], list(SNX.sites.keys())
+                for idx_sta, cdp in enumerate(station_CDP):
+                    station_names.append(glob_info['stations']['codes'][cdp])  # list with station names of session
+                    station_firstObsMJD.append(SNX.sites[cdp]['first_obs'])  # list of first observations per station [MJD]
+                    station_lastObsMJD.append(SNX.sites[cdp]['last_obs'])  # list of first observations per station [MJD]
+                del cdp, idx_sta
 
-            ## extract information from SNX object
-            ###################################### SessionInfo object #################################################
-            sessioninfo = SessionInfo(SNX.Parametrization.TRF, SNX.Parametrization.CRF,
-                                      int(SNX.statistics['NUMBER_OF_OBSERVATIONS']),
-                                      int(SNX.statistics['NUMBER_OF_UNKNOWNS']),
-                                      SNX.statistics['SQUARE_SUM_OF_RESIDUALS_(VTPV)'],
-                                      SNX.statistics['WEIGHTED_SQUARE_SUM_OF_O-C'],
-                                      SNX.statistics['VARIANCE_FACTOR'], min(station_firstObsMJD), max(station_lastObsMJD))
+                ## extract information from SNX object
+                ###################################### SessionInfo object #################################################
+                sessioninfo = SessionInfo(SNX.Parametrization.TRF, SNX.Parametrization.CRF,
+                                          int(SNX.statistics['NUMBER_OF_OBSERVATIONS']),
+                                          int(SNX.statistics['NUMBER_OF_UNKNOWNS']),
+                                          SNX.statistics['SQUARE_SUM_OF_RESIDUALS_(VTPV)'],
+                                          SNX.statistics['WEIGHTED_SQUARE_SUM_OF_O-C'],
+                                          SNX.statistics['VARIANCE_FACTOR'], min(station_firstObsMJD), max(station_lastObsMJD))
 
-            ######################################### Station object ##################################################
-            dict_stations = dict()
-            aprioriTRF = readTRF(SNX.Parametrization.TRF, station_names, station_CDP, station_firstObsMJD)  # extract information from apriori TRF
-            for cdp in list(SNX.sites.keys()):
-                ### get a priori coordinates from SINEX
-                cdp_in_SNX = SNX.Apriori.loc[SNX.Apriori['Code'] == cdp]
-                if len(cdp_in_SNX) != 0:
-                    ref_epoch = datetime2mjd(yydoysssss2datetime(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAX']['Ref_Epoch'].values[0]))
-                    x, y, z = float(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAX']['Apriori_value']), \
-                              float(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAY']['Apriori_value']), \
-                              float(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAZ']['Apriori_value'])
-                    xunc, yunc, zunc = float(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAX']['Std_Dev']), \
-                                       float(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAY']['Std_Dev']), \
-                                       float(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAZ']['Std_Dev'])
-                    ### generate new object
-                    station = Station(glob_info['stations']['codes'][cdp], SNX.sites[cdp]['DOMES'], ref_epoch,
-                                      SNX.sites[cdp]['first_obs'], SNX.sites[cdp]['mean_obs'], SNX.sites[cdp]['last_obs'],
-                                      x, y, z, xunc, yunc, zunc, SNX.sites[cdp]['ecc_type'], SNX.sites[cdp]['ecc_Up/X'],
-                                      SNX.sites[cdp]['ecc_North/Y'], SNX.sites[cdp]['ecc_East/Z'], aprioriTRF[cdp])
-                    dict_stations[cdp] = station
-                    del cdp_in_SNX, station
-                else:
-                    print(error[0] + 'SINEX2Session.py: No entries for station ' + glob_info['stations']['codes'][cdp] + ' were found in the SINEX file of session ' + current_snx + '!')
-                    exit()
-            del station_names, station_firstObsMJD, station_lastObsMJD, aprioriTRF
-
-            ########################################### Source object #################################################
-            source_names = [SNX.sources[sou][0] for sou in SNX.sources]
-            aprioriCRF = readCRF(SNX.Parametrization.CRF, source_names)
-            dict_sources = dict()
-            for sou in SNX.sources:
-                source = Source(SNX.sources[sou][0], SNX.sources[sou][1], aprioriCRF[SNX.sources[sou][0]])
-                dict_sources[sou] = source
-                del source
-            del source_names, aprioriCRF, sou
-
-            ########################################### Parameter object ##############################################
-            dict_parameter_of_current_session = dict()
-            for param in ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:  # extract epochs of estimation per EOP
-                # Parameter object per parameter
-                param_epochs = [datetime2mjd(yydoysssss2datetime(t)) for t in SNX.Estimates.loc[SNX.Estimates['Type'] == param]['Ref_Epoch']]
-                param_epochs.sort()
-                parameter = Parameter(param, param_epochs)
-                dict_parameter_of_current_session[param] = parameter
-                # dictionary with all epochs from all sessions
-                if param not in dict_parameter_combined:
-                    dict_parameter_combined[param] = []
-                dict_parameter_combined[param].extend(param_epochs)
-                dict_parameter_combined[param] = list(set(dict_parameter_combined[param]))
-                dict_parameter_combined[param].sort()
-                del param_epochs, parameter
-            for param in ['TROTOT', 'TGETOT', 'TGNTOT']:  # extract epochs of estimation per atmosperhic parameter per station
-                param_dict = dict()
+                ######################################### Station object ##################################################
+                dict_stations = dict()
+                aprioriTRF = readTRF(SNX.Parametrization.TRF, station_names, station_CDP, station_firstObsMJD)  # extract information from apriori TRF
                 for cdp in list(SNX.sites.keys()):
-                    # Parameter object per parameter and station
-                    param_epochs_cdp = SNX.Estimates.loc[SNX.Estimates['Type'] == param].loc[SNX.Estimates['Code'] == cdp]
-                    param_epochs_cdp = [datetime2mjd(yydoysssss2datetime(t)) for t in param_epochs_cdp['Ref_Epoch']]
-                    param_epochs_cdp.sort()
-                    param_dict[cdp] = param_epochs_cdp
+                    ### get a priori coordinates from SINEX
+                    cdp_in_SNX = SNX.Apriori.loc[SNX.Apriori['Code'] == cdp]
+                    if len(cdp_in_SNX) != 0:
+                        ref_epoch = datetime2mjd(yydoysssss2datetime(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAX']['Ref_Epoch'].values[0]))
+                        x, y, z = float(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAX']['Apriori_value']), \
+                                  float(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAY']['Apriori_value']), \
+                                  float(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAZ']['Apriori_value'])
+                        xunc, yunc, zunc = float(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAX']['Std_Dev']), \
+                                           float(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAY']['Std_Dev']), \
+                                           float(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAZ']['Std_Dev'])
+                        ### generate new object
+                        station = Station(glob_info['stations']['codes'][cdp], SNX.sites[cdp]['DOMES'], ref_epoch,
+                                          SNX.sites[cdp]['first_obs'], SNX.sites[cdp]['mean_obs'], SNX.sites[cdp]['last_obs'],
+                                          x, y, z, xunc, yunc, zunc, SNX.sites[cdp]['ecc_type'], SNX.sites[cdp]['ecc_Up/X'],
+                                          SNX.sites[cdp]['ecc_North/Y'], SNX.sites[cdp]['ecc_East/Z'], aprioriTRF[cdp])
+                        dict_stations[cdp] = station
+                        del cdp_in_SNX, station
+                    else:
+                        print(error[0] + 'SINEX2Session.py: No entries for station ' + glob_info['stations']['codes'][cdp] + ' were found in the SINEX file of session ' + current_snx + '!')
+                        exit()
+                del station_names, station_firstObsMJD, station_lastObsMJD, aprioriTRF
+
+                ########################################### Source object #################################################
+                source_names = [SNX.sources[sou][0] for sou in SNX.sources]
+                aprioriCRF = readCRF(SNX.Parametrization.CRF, source_names)
+                dict_sources = dict()
+                for sou in SNX.sources:
+                    source = Source(SNX.sources[sou][0], SNX.sources[sou][1], aprioriCRF[SNX.sources[sou][0]])
+                    dict_sources[sou] = source
+                    del source
+                del source_names, aprioriCRF, sou
+
+                ########################################### Parameter object ##############################################
+                dict_parameter_of_current_session = dict()
+                for param in ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:  # extract epochs of estimation per EOP
+                    # Parameter object per parameter
+                    param_epochs = [datetime2mjd(yydoysssss2datetime(t)) for t in SNX.Estimates.loc[SNX.Estimates['Type'] == param]['Ref_Epoch']]
+                    param_epochs.sort()
+                    parameter = Parameter(param, param_epochs)
+                    dict_parameter_of_current_session[param] = parameter
                     # dictionary with all epochs from all sessions
                     if param not in dict_parameter_combined:
-                        dict_parameter_combined[param] = dict()
-                    if cdp not in dict_parameter_combined[param]:
-                        dict_parameter_combined[param][cdp] = []
-                    dict_parameter_combined[param][cdp].extend(param_epochs_cdp)
-                    dict_parameter_combined[param][cdp] = list(set(dict_parameter_combined[param][cdp]))
-                    dict_parameter_combined[param][cdp].sort()
-                parameter = Parameter(param, param_dict)
-                dict_parameter_of_current_session[param] = parameter
-                del parameter, param_epochs_cdp
-            del param
+                        dict_parameter_combined[param] = []
+                    dict_parameter_combined[param].extend(param_epochs)
+                    dict_parameter_combined[param] = list(set(dict_parameter_combined[param]))
+                    dict_parameter_combined[param].sort()
+                    del param_epochs, parameter
+                for param in ['TROTOT', 'TGETOT', 'TGNTOT']:  # extract epochs of estimation per atmosperhic parameter per station
+                    param_dict = dict()
+                    for cdp in list(SNX.sites.keys()):
+                        # Parameter object per parameter and station
+                        param_epochs_cdp = SNX.Estimates.loc[SNX.Estimates['Type'] == param].loc[SNX.Estimates['Code'] == cdp]
+                        param_epochs_cdp = [datetime2mjd(yydoysssss2datetime(t)) for t in param_epochs_cdp['Ref_Epoch']]
+                        param_epochs_cdp.sort()
+                        param_dict[cdp] = param_epochs_cdp
+                        # dictionary with all epochs from all sessions
+                        if param not in dict_parameter_combined:
+                            dict_parameter_combined[param] = dict()
+                        if cdp not in dict_parameter_combined[param]:
+                            dict_parameter_combined[param][cdp] = []
+                        dict_parameter_combined[param][cdp].extend(param_epochs_cdp)
+                        dict_parameter_combined[param][cdp] = list(set(dict_parameter_combined[param][cdp]))
+                        dict_parameter_combined[param][cdp].sort()
+                    parameter = Parameter(param, param_dict)
+                    dict_parameter_of_current_session[param] = parameter
+                    del parameter, param_epochs_cdp
+                del param
 
-            ## generate MultiIndex DataFrames for x0, N, b
-            t = list(SNX.NormalEquationVector['Type'])
-            c = list(SNX.NormalEquationVector['Code'])
-            re = list(SNX.NormalEquationVector['Ref_Epoch'])
-            re = np.array(list(map(lambda x: datetime2mjd(yydoysssss2datetime(x)), re)))
+                ## generate MultiIndex DataFrames for x0, N, b
+                t = list(SNX.NormalEquationVector['Type'])
+                c = list(SNX.NormalEquationVector['Code'])
+                re = list(SNX.NormalEquationVector['Ref_Epoch'])
+                re = np.array(list(map(lambda x: datetime2mjd(yydoysssss2datetime(x)), re)))
 
-            flag_sou = np.logical_or(np.array(list(map(lambda x: True if x == 'RS_RA' else False, t))), np.array(list(map(lambda x: True if x == 'RS_DE' else False, t))))
-            re[flag_sou] = 99999  # set reference epoch of sources to 99999
-            multiIndex = pd.MultiIndex.from_arrays([t, c, re], names=["Type", "Code", "Ref_Epoch"])
-            b = pd.Series(SNX.NormalEquationVector['RightHandSideVector_b'].values, index=multiIndex)
-            N = pd.DataFrame(SNX.NormalEquationMatrix.values, index=multiIndex, columns=multiIndex)
-            x0 = pd.Series(SNX.Apriori['Apriori_value'].values, index=multiIndex)
+                flag_sou = np.logical_or(np.array(list(map(lambda x: True if x == 'RS_RA' else False, t))), np.array(list(map(lambda x: True if x == 'RS_DE' else False, t))))
+                re[flag_sou] = 99999  # set reference epoch of sources to 99999
+                multiIndex = pd.MultiIndex.from_arrays([t, c, re], names=["Type", "Code", "Ref_Epoch"])
+                b = pd.Series(SNX.NormalEquationVector['RightHandSideVector_b'].values, index=multiIndex)
+                N = pd.DataFrame(SNX.NormalEquationMatrix.values, index=multiIndex, columns=multiIndex)
+                x0 = pd.Series(SNX.Apriori['Apriori_value'].values, index=multiIndex)
 
-            ## Session object
-            session = Session(dict_stations, dict_sources, sessioninfo, dict_parameter_of_current_session, x0, N, b, SNX.statistics['WEIGHTED_SQUARE_SUM_OF_O-C'])
-            GLBO_sessions[current_sess_name] = session
+                ## Session object
+                session = Session(dict_stations, dict_sources, sessioninfo, dict_parameter_of_current_session, x0, N, b, SNX.statistics['WEIGHTED_SQUARE_SUM_OF_O-C'])
+                GLBO_sessions[current_sess_name] = session
 
-            del SNX, current_sess_name, sigma0_2, sigma0, t, c, \
-                re, flag_sou, multiIndex, b, N, x0, dict_stations, dict_sources, \
-                dict_parameter_of_current_session, session
-    else:  # error message if there are no SINEX files selected
-        print(error[0] + 'SINEX2Session.py: There are no files in the given ' + PathGS['in'] + ' directory!' + error[1])
+                del SNX, current_sess_name, sigma0_2, sigma0, t, c, re, flag_sou, multiIndex, b, N, x0, dict_stations, \
+                    dict_sources, dict_parameter_of_current_session, session
+        else:  # error message if there are no SINEX files selected
+            print(error[0] + 'SINEX2Session.py: There are no files in the given ' + PathGS['in'] + ' directory!' + error[1])
+            exit()
+
+        # print skipped/ removed sessions due to high RMS
+        if len(sess_removed) != 0:
+            print(warning[0] + '\nWarning: The following sessions are removed from the global solution due to a high RMS:' + warning[1])
+            for item in sess_removed:
+                print(warning[0] + ' - ' + item + warning[1])
+        print('Finished reading SINEX files!')
+
+        return GLBO_sessions, dict_parameter_combined
+
+    except Exception:
+        print(error[0] + 'SINEX2Session.py: an error occured!' + error[1])
         exit()
-
-    # print skipped/ removed sessions due to high RMS
-    if len(sess_removed) != 0:
-        print(warning[0] + '\nWarning: The following sessions are removed from the global solution due to a high RMS:' + warning[1])
-        for item in sess_removed:
-            print(warning[0] + ' - ' + item + warning[1])
-    print('Finished reading SINEX files!')
-
-    return GLBO_sessions, dict_parameter_combined
-
-    #except Exception:
-    #    print(error[0] + 'SINEX2Session.py: an error occured!' + error[1])
-    #    exit()
