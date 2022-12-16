@@ -389,23 +389,25 @@ def readSNX(filepath, filename):
                 ######################################## +SOLUTION/ESTIMATES ##########################################
                 if blockNames[9] in file[start]:
                     for row in block:
-                        estimates.append(row.split())
+                        entry = row.split()
+                        entry[5], entry[8], entry[9] = datetime2mjd(yydoysssss2datetime(entry[5])), float(entry[8]), float(entry[9])
+                        estimates.append(entry)
                     estimates = pd.DataFrame(estimates, columns=['Index', 'Type', 'Code', 'Pt', 'Soln', 'Ref_Epoch', 'Unit', 'S', 'Estimated_value', 'Std_Dev'])
 
                 ######################################## +SOLUTION/APRIORI ############################################
                 if blockNames[10] in file[start]:
                     for row in block:
-                        row = row.split()
-                        row[8], row[9] = float(row[8]), float(row[9])
-                        apriori.append(row)
+                        entry = row.split()
+                        entry[5], entry[8], entry[9] = datetime2mjd(yydoysssss2datetime(entry[5])), float(entry[8]), float(entry[9])
+                        apriori.append(entry)
                     apriori = pd.DataFrame(apriori, columns=['Index', 'Type', 'Code', 'Pt', 'Soln', 'Ref_Epoch', 'Unit', 'S', 'Apriori_value', 'Std_Dev'])
 
                 ################################## +SOLUTION/NORMAL_EQUATION_VECTOR ###################################
                 if blockNames[11] in file[start]:
                     for row in block:
-                        row = row.split()
-                        row[8] = float(row[8])
-                        b.append(row)
+                        entry = row.split()
+                        entry[5], entry[8] = datetime2mjd(yydoysssss2datetime(entry[5])), float(entry[8])
+                        b.append(entry)
                     b = pd.DataFrame(b, columns=['Index', 'Type', 'Code', 'Pt', 'Soln', 'Ref_Epoch', 'Unit', 'S', 'RightHandSideVector_b'])
 
                 ################################## +SOLUTION/NORMAL_EQUATION_MATRIX ###################################

@@ -196,15 +196,15 @@ rankN = np.linalg.matrix_rank(N_stack.values)
 rank_defect = len(N_stack) - rankN
 if rank_defect == 0:
     print(error[0] + 'stacked N-matrix is regular ...' + error[1])
+else:
+    print('\nF ... Applying datum constraints')  # TODO: check for velties
+    if ParamGS['STAX'] == 1:
+        trf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['trf']
+        N_datum, b_datum = applyDATUM_stations(station_info, station_breaks, N_stack, b_stack, trf_apriori, int(PathGS['sta_datum_scale']))
 
-print('\nF ... Applying datum constraints')  # TODO: check for velties
-if ParamGS['STAX'] == 1:
-    trf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['trf']
-    N_datum, b_datum = applyDATUM_stations(station_info, station_breaks, N_stack, b_stack, trf_apriori, int(PathGS['sta_datum_scale']))
-
-if ParamGS['RS_RA'] == 1:
-    crf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['crf']
-    N_datum = applyDATUM_sources(glob_sources, source_info, N_stack, b_stack, crf_apriori, PathGS['sou_datum_dz'])  # TODO
+    if ParamGS['RS_RA'] == 1:
+        crf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['crf']
+        N_datum = applyDATUM_sources(glob_sources, source_info, N_stack, b_stack, crf_apriori, PathGS['sou_datum_dz'])  # TODO
 
 #######################################################################################################################
 #                                               4. GLOBAL SOLUTION                                                    #
@@ -227,12 +227,12 @@ print(dx_global)
 
 ########################## backward solution - estimate session-wise reduced paramater ################################ - TODO
 print('\nB ... Backward solution: Estimating session-wise reduced parameters')
-if PathGS['bckwrdsol'] == '1':
-    dx_backward, data4BWS = solveBWS(data4BWS, dx_global, N_global, lTPl_global)
+#if PathGS['bckwrdsol'] == '1':
+ #   dx_backward, data4BWS = solveBWS(data4BWS, dx_global, N_global, lTPl_global)
 
 #################### derivation of covariance information for global and session-wise parameter ####################### - TODO
 print('\nC ... Derivation of covariance information')
-x = solveCOVAR(b_global, dx_global, Q_global, lTPl_global, data4BWS, glob_sessionInfo)
+x = solveCOVAR(b_global, dx_global, Q_global, lTPl_global, data4BWS, GLOB_sessions)
 
 #######################################################################################################################
 #                                                5. ANALYSE RESULTS                                                   #

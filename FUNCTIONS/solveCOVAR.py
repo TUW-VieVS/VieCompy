@@ -23,7 +23,7 @@ def solveCOVAR(b_global, dx_global, Q_global, lTPl_global, data4BWS, glob_sessio
         # get total number of observations, unknowns and constraints to calculate variance factor a posteriori
         num_obs_all, num_unk_all, num_cons_all = 0, len(dx_global), 0  # TODO number of cons
         for sess in glob_sessionInfo:
-            num_obs_all = num_obs_all + glob_sessionInfo[sess]['num_obs']
+            num_obs_all = num_obs_all + glob_sessionInfo[sess].info.number_of_observations
             num_unk_all = num_unk_all + len(data4BWS[sess]['b2'])
 
         dof = num_obs_all - num_unk_all + num_cons_all  # degree of freedom

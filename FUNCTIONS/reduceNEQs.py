@@ -22,7 +22,7 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS):
 
     try:
         # generate templates - used to add zero lines for missing global parameters
-        multiIndex_est = pd.MultiIndex.from_tuples(index_est, names=["type", "code", "refepoch"])
+        multiIndex_est = pd.MultiIndex.from_tuples(index_est, names=["Type", "Code", "Ref_Epoch"])
         N11_template = pd.DataFrame(np.zeros([len(index_est), len(index_est)]), index=multiIndex_est, columns=multiIndex_est)
         b1_template = pd.Series(np.zeros(len(index_est)), index=multiIndex_est)
 

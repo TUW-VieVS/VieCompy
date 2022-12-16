@@ -3,8 +3,6 @@ import pandas as pd
 from readSNX import readSNX
 from readCRF import readCRF
 from readTRF import readTRF
-from yydoysssss2datetime import yydoysssss2datetime
-from datetime2mjd import datetime2mjd
 
 
 class SessionInfo:
@@ -221,7 +219,7 @@ def SINEX2Session(list_of_sinex_files, PathGS, glob_info):
 
     try:
         if not len(list_of_sinex_files) == 0:
-            GLBO_sessions = dict()  # dictionary with session-wise information
+            GLOB_sessions = dict()  # dictionary with session-wise information
             sess_removed = []  # list of sessions that are removed from global adjustment due to high RMS
 
             dict_parameter_combined = dict()
@@ -238,6 +236,7 @@ def SINEX2Session(list_of_sinex_files, PathGS, glob_info):
                 if sigma0 > float(PathGS['maxRMS']):
                     sess_removed.append(current_snx)  # save removed sessions
                     continue  # skip session with high RMS
+                del sigma0_2, sigma0
 
                 ## get station list, first and last observations, ...
                 station_names, station_firstObsMJD, station_lastObsMJD, station_CDP = [], [], [], list(SNX.sites.keys())
@@ -263,7 +262,7 @@ def SINEX2Session(list_of_sinex_files, PathGS, glob_info):
                     ### get a priori coordinates from SINEX
                     cdp_in_SNX = SNX.Apriori.loc[SNX.Apriori['Code'] == cdp]
                     if len(cdp_in_SNX) != 0:
-                        ref_epoch = datetime2mjd(yydoysssss2datetime(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAX']['Ref_Epoch'].values[0]))
+                        ref_epoch = cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAX']['Ref_Epoch'].values[0]
                         x, y, z = float(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAX']['Apriori_value']), \
                                   float(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAY']['Apriori_value']), \
                                   float(cdp_in_SNX.loc[cdp_in_SNX['Type'] == 'STAZ']['Apriori_value'])
@@ -280,7 +279,7 @@ def SINEX2Session(list_of_sinex_files, PathGS, glob_info):
                     else:
                         print(error[0] + 'SINEX2Session.py: No entries for station ' + glob_info['stations']['codes'][cdp] + ' were found in the SINEX file of session ' + current_snx + '!')
                         exit()
-                del station_names, station_firstObsMJD, station_lastObsMJD, aprioriTRF
+                del station_names, station_firstObsMJD, station_lastObsMJD
 
                 ########################################### Source object #################################################
                 source_names = [SNX.sources[sou][0] for sou in SNX.sources]
@@ -296,7 +295,7 @@ def SINEX2Session(list_of_sinex_files, PathGS, glob_info):
                 dict_parameter_of_current_session = dict()
                 for param in ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:  # extract epochs of estimation per EOP
                     # Parameter object per parameter
-                    param_epochs = [datetime2mjd(yydoysssss2datetime(t)) for t in SNX.Estimates.loc[SNX.Estimates['Type'] == param]['Ref_Epoch']]
+                    param_epochs = list(SNX.Estimates.loc[SNX.Estimates['Type'] == param]['Ref_Epoch'])
                     param_epochs.sort()
                     parameter = Parameter(param, param_epochs)
                     dict_parameter_of_current_session[param] = parameter
@@ -312,7 +311,7 @@ def SINEX2Session(list_of_sinex_files, PathGS, glob_info):
                     for cdp in list(SNX.sites.keys()):
                         # Parameter object per parameter and station
                         param_epochs_cdp = SNX.Estimates.loc[SNX.Estimates['Type'] == param].loc[SNX.Estimates['Code'] == cdp]
-                        param_epochs_cdp = [datetime2mjd(yydoysssss2datetime(t)) for t in param_epochs_cdp['Ref_Epoch']]
+                        param_epochs_cdp = list(param_epochs_cdp['Ref_Epoch'])
                         param_epochs_cdp.sort()
                         param_dict[cdp] = param_epochs_cdp
                         # dictionary with all epochs from all sessions
@@ -332,10 +331,13 @@ def SINEX2Session(list_of_sinex_files, PathGS, glob_info):
                 t = list(SNX.NormalEquationVector['Type'])
                 c = list(SNX.NormalEquationVector['Code'])
                 re = list(SNX.NormalEquationVector['Ref_Epoch'])
-                re = np.array(list(map(lambda x: datetime2mjd(yydoysssss2datetime(x)), re)))
-
-                flag_sou = np.logical_or(np.array(list(map(lambda x: True if x == 'RS_RA' else False, t))), np.array(list(map(lambda x: True if x == 'RS_DE' else False, t))))
-                re[flag_sou] = 99999  # set reference epoch of sources to 99999
+                flag_sta = list(map(lambda x: x == 'STAX' or x == 'STAY' or x == 'STAZ', t))
+                for idx, item in enumerate(c):
+                    if flag_sta[idx]:
+                        re[idx] = aprioriTRF[item]['ref_epoch']
+                re = np.array(re)
+                flag_sou = np.array(list(map(lambda x: x == 'RS_RA' or x == 'RS_DE', t)))
+                re[flag_sou] = 99999.0  # set reference epoch of sources to 99999
                 multiIndex = pd.MultiIndex.from_arrays([t, c, re], names=["Type", "Code", "Ref_Epoch"])
                 b = pd.Series(SNX.NormalEquationVector['RightHandSideVector_b'].values, index=multiIndex)
                 N = pd.DataFrame(SNX.NormalEquationMatrix.values, index=multiIndex, columns=multiIndex)
@@ -343,10 +345,10 @@ def SINEX2Session(list_of_sinex_files, PathGS, glob_info):
 
                 ## Session object
                 session = Session(dict_stations, dict_sources, sessioninfo, dict_parameter_of_current_session, x0, N, b, SNX.statistics['WEIGHTED_SQUARE_SUM_OF_O-C'])
-                GLBO_sessions[current_sess_name] = session
+                GLOB_sessions[current_sess_name] = session
 
-                del SNX, current_sess_name, sigma0_2, sigma0, t, c, re, flag_sou, multiIndex, b, N, x0, dict_stations, \
-                    dict_sources, dict_parameter_of_current_session, session
+                del SNX, current_sess_name, t, c, re, flag_sou, multiIndex, b, N, x0, dict_stations, \
+                    dict_sources, dict_parameter_of_current_session, session, aprioriTRF
         else:  # error message if there are no SINEX files selected
             print(error[0] + 'SINEX2Session.py: There are no files in the given ' + PathGS['in'] + ' directory!' + error[1])
             exit()
@@ -358,7 +360,7 @@ def SINEX2Session(list_of_sinex_files, PathGS, glob_info):
                 print(warning[0] + ' - ' + item + warning[1])
         print('Finished reading SINEX files!')
 
-        return GLBO_sessions, dict_parameter_combined
+        return GLOB_sessions, dict_parameter_combined
 
     except Exception:
         print(error[0] + 'SINEX2Session.py: an error occured!' + error[1])
