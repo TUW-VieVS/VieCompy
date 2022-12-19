@@ -1,4 +1,4 @@
-in=DATA/SNX/glob_21APRXA
+in=DATA/SNX/21XA
 out=glob_stacoord
 sta_ao=test_ao.txt
 sta_stseason=test_stseason.txt

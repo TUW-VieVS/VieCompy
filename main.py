@@ -162,6 +162,11 @@ for sess in GLOB_sessions:
 print('\n----------------------------------------------------------------')
 print('|                   3. PREPARING GLOBAL NEQs                   |')
 print('----------------------------------------------------------------')
+########################################### scaling of parameters #####################################################
+# print('\nA ... Scaling of parameter')
+# glob_x0_scaled, glob_N_scaled, glob_b_scaled = scaleNEQ(glob_x0, glob_N, glob_b)
+
+
 ################################## adapting a priori values/ parametertization ######################################## TODO: implement adaption of values and parameterization
 print('\nA ... Adapting a priori values and parameterization')
 # glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo)
@@ -172,11 +177,12 @@ print('\nA ... Adapting a priori values and parameterization')
 ##################################### expansion of normal equation system #############################################
 print('\nB ... Expansion of NEQs')
 print('adding station velocity information ...')
-glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name)
+if ParamGS['VX']:
+    glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name)
 
 ################################ applying parameter constraints (absolute + relative) ################################# TODO: absolute cons, h
 print('\nC ... Applying soft constraints')
-# glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)
+glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)
 
 ##################################### reduction of normal equation systems ############################################
 print('\nD ... Session-wise reduction of NEQs')

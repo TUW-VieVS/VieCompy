@@ -18,6 +18,7 @@ def applyCONS(glob_N, glob_b, ParamGS):
     error = ['\33[91m', '\33[0m']
 
     try:
+        glob_Nc, glob_bc = dict(), dict()
         for idx_sess, sess in enumerate(glob_N):
             N, b = glob_N[sess], glob_b[sess]
 
@@ -63,46 +64,20 @@ def applyCONS(glob_N, glob_b, ParamGS):
                 Nc = Ht.dot(Ph).dot(H)
                 bc = Ht.dot(Ph).dot(h)
 
-                sorting_order = pd.MultiIndex.from_tuples(sorting_order, names=["type", "code", "refepoch"])
+                sorting_order = pd.MultiIndex.from_tuples(sorting_order, names=["Type", "Code", "Ref_Epoch"])
                 Nc = pd.DataFrame(Nc, index=sorting_order, columns=sorting_order)
                 bc = pd.Series(bc, index=sorting_order)
 
                 Ntotal = N.add(Nc, fill_value=0)
                 btotal = b.add(bc, fill_value=0)
-
-                if 'glob_Nc' not in locals():
-                    glob_Nc, glob_bc = dict(), dict()
                 glob_Nc[sess], glob_bc[sess] = Ntotal, btotal
-                del parameter_in_SNX, sorting_order, H, Ph, h, Ht, Nc, bc, Ntotal, btotal
-                return glob_Nc, glob_bc
-            else:
-                return glob_N, glob_b
 
-        ### station coordinates
-        # if len(idx_redsta_Nb) != 0:
-        #     H = np.zeros([len(idx_redsta_Nb), len(idx_red_Nb)])
-        #     H[np.arange(len(H)), np.array(idx_redsta_Nb)] = 1  # design matrix of pseudo-observations
-        #     sta_std_constraint = 2  # 2cm
-        #     Pc = np.diag(np.ones(len(idx_redsta_Nb)) * 1 / pow(sta_std_constraint, 2))  # form weight matrix of pseudo-observations using standard deviation/ variance of constraint
-        #     Nc = np.matmul(np.matmul(H.transpose(), Pc), H)
-        #     h = np.ones([len(idx_redsta_Nb), 1]) * 0  # reduced pseudo-observation vector (0 mas - ideal value)
+            del parameter_in_SNX, sorting_order, H, Ph, h, Ht, Nc, bc, Ntotal, btotal
 
-        #     N22_array = N22_array + Nc
-        #     b2_array[idx_redsta_Nb] = b2_array[idx_redsta_Nb] + np.matmul(Pc, h)
-        #     del H, Pc, Nc, h
-
-        ### source coordinates
-        # if len(idx_redsou_Nb) != 0:
-        #     H = np.zeros([len(idx_redsou_Nb), len(idx_red_Nb)])
-        #     H[np.arange(len(H)), np.array(idx_redsou_Nb)] = 1  # design matrix of pseudo-observations
-        #     sou_std_constraint = 2  # TODO: why?
-        #     Pc = np.diag(np.ones(len(idx_redsou_Nb)) * 1 / pow(sta_std_constraint, 2))  # form weight matrix of pseudo-observations using standard deviation/ variance of constraint
-        #     Nc = np.matmul(np.matmul(H.transpose(), Pc), H)
-        #     h = np.ones([len(idx_redsou_Nb), 1]) * 0  # reduced pseudo-observation vector (0 mas - ideal value)
-
-        #     N22_array = N22_array + Nc
-        #     b2_array[idx_redsou_Nb] = b2_array[idx_redsou_Nb] + np.matmul(Pc, h)
-        #     del H, Pc, Nc, h
+        if len(glob_Nc) != 0:
+            return glob_Nc, glob_bc
+        else:
+            return glob_N, glob_b
 
     except Exception:
         print(error[0] + 'applyCONS.py: an error occured!' + error[1])
