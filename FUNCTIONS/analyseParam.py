@@ -48,12 +48,13 @@ def analyseParam(ParamGS, stations_combined, sources_combined, GLOB_info, GLOB_s
                                      ('VX', cdp, ref_ep), ('VY', cdp, ref_ep), ('VZ', cdp, ref_ep)]
                     else:
                         new_index = [('STAX', cdp, ref_ep), ('STAY', cdp, ref_ep), ('STAZ', cdp, ref_ep)]
-                    if sta not in GLOB_info['stations']['reduced']:  # TODO: what if fixed?
+                    if sta not in GLOB_info['stations']['reduced']:
                         if new_index[0] not in index_est:
                             nest['STA'] = nest['STA'] + 3
-                            nest['STA_V'] = nest['STA_V'] + 3
+                            if ParamGS['VX'] == 1:
+                                nest['STA_V'] = nest['STA_V'] + 3
                             index_est = [*index_est, *new_index]
-                    elif sta in GLOB_info['stations']['reduced']:  # station is reduced (= velocity is fixed to a priori value) - TODO
+                    elif sta in GLOB_info['stations']['reduced']:  # station is reduced (= velocity is fixed to a priori value)
                         if new_index[0] not in index_red:
                             nred['STA'] = nred['STA'] + 3
                             nred['STA_V'] = nred['STA_V'] + 3

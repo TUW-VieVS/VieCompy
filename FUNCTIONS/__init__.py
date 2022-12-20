@@ -11,7 +11,6 @@ from checkStationList import checkStationList
 from datetime2mjd import datetime2mjd
 from deg2rad import deg2rad
 from ell2xyz import ell2xyz
-from formHPh import formHPh
 from getgpt3_5 import getgpt3_5
 from getGSparam import getGSparam
 from getGSpath import getGSpath

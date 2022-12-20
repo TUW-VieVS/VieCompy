@@ -153,26 +153,34 @@ index_est, index_red = analyseParam(ParamGS, stations_combined, sources_combined
 # appying datum conditions
 
 #
-glob_N, glob_b, glob_x0 = dict(), dict(), dict()
+glob_N, glob_b, glob_x0, GLOB_stations = dict(), dict(), dict(), dict()
 for sess in GLOB_sessions:
-    glob_N[sess] = GLOB_sessions[sess].N
-    glob_b[sess] = GLOB_sessions[sess].b
-    glob_x0[sess] = GLOB_sessions[sess].x0
+    current_Session = GLOB_sessions[sess]
+    glob_N[sess] = current_Session.N
+    glob_b[sess] = current_Session.b
+    glob_x0[sess] = current_Session.x0
+
+    # collect all station information into one dictionary
+    stations_of_sess = current_Session.stations
+    for cdp in stations_of_sess:
+        station = stations_of_sess[cdp]
+        ref_ep = station.ref_epoch
+        if cdp in GLOB_stations:
+            if ref_ep in GLOB_stations[cdp]:
+                continue
+            else:
+                GLOB_stations[cdp][ref_ep] = station
+        else:
+            GLOB_stations[cdp] = dict()
+            GLOB_stations[cdp][ref_ep] = station
 
 print('\n----------------------------------------------------------------')
 print('|                   3. PREPARING GLOBAL NEQs                   |')
 print('----------------------------------------------------------------')
-########################################### scaling of parameters #####################################################
-# print('\nA ... Scaling of parameter')
-# glob_x0_scaled, glob_N_scaled, glob_b_scaled = scaleNEQ(glob_x0, glob_N, glob_b)
-
 
 ################################## adapting a priori values/ parametertization ######################################## TODO: implement adaption of values and parameterization
-print('\nA ... Adapting a priori values and parameterization')
+print('\nA ... Adapting a priori values and parameterization - not fully implemented yet')
 # glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo)
-
-# epoch transformation
-# glob_N, glob_b, glob_lTPl, glob_x0 = applyTRAFO.transformEPOCH(glob_N, glob_b, glob_lTPl, glob_x0, glob_stations, station_cdp2name)
 
 ##################################### expansion of normal equation system #############################################
 print('\nB ... Expansion of NEQs')
@@ -197,16 +205,16 @@ for sess in N_red:
 del glob_N, glob_b, N_red, b_red, index_est, index_red, sess
 
 ####################################### applying datum conditions ##################################################### - TODO
+print('\nF ... Applying datum constraints')
 ## check rank defect
 rankN = np.linalg.matrix_rank(N_stack.values)
 rank_defect = len(N_stack) - rankN
 if rank_defect == 0:
-    print(error[0] + 'stacked N-matrix is regular ...' + error[1])
-else:
-    print('\nF ... Applying datum constraints')  # TODO: check for velties
+    print(' ... stacked N-matrix is regular - no datum conditions necessary!')
+else:  # TODO: check for velties
     if ParamGS['STAX'] == 1:
-        trf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['trf']
-        N_datum, b_datum = applyDATUM_stations(station_info, station_breaks, N_stack, b_stack, trf_apriori, int(PathGS['sta_datum_scale']))
+        trf_apriori = GLOB_sessions[list(GLOB_sessions.keys())[0]].info.TRF
+        N_datum, b_datum = applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, trf_apriori, int(PathGS['sta_datum_scale']))
 
     if ParamGS['RS_RA'] == 1:
         crf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['crf']

@@ -5,7 +5,8 @@ import pandas as pd
 def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS):
     """ This function is used to split the NEQs in two parts: (1) the global parameters and (2) the session-wise
     reduced parameter and form the reduced normal equation system for stacking. If necessary, N21, N22 and b2
-    are saved in the output folder for calculation of the backward solution.
+    are saved for the calculation of the backward solution.
+
     Input: - glob_N, glob_b ... dictionaries with N- and b-matrices of all sessions from the global adjustment
            - GLOB_sessions ... dictionary with session information (vTPV, lTPl, ...)
            - index_est, index_red ... list of tuples with indices which of to-be estimated and reduced parameter
@@ -41,37 +42,6 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS):
             b1, b2 = b.filter(index_est, axis=0), b.filter(index_red, axis=0)
 
             # TODO in vievs - reduced stations/ sources are constrained?
-            ### station coordinates
-            # idx_redsta = []
-            # for i, line in enumerate(N22):
-            #     if line[0].startswith('STA'):
-            #         idx_redsta.append(i)
-
-            #if len(idx_redsta) != 0:
-            #    H = np.zeros([len(idx_redsta), len(N22)])
-            #    H[np.arange(len(H)), np.array(idx_redsta)] = 1  # design matrix of pseudo-observations
-            #    sta_std_constraint = 2  # 2cm
-            #    Pc = np.diag(np.ones(len(idx_redsta)) * 1 / pow(sta_std_constraint, 2))  # form weight matrix of pseudo-observations using standard deviation/ variance of constraint
-            #    Nc = np.matmul(np.matmul(H.transpose(), Pc), H)
-            #    h = np.ones([len(idx_redsta), 1]) * 0  # reduced pseudo-observation vector (0 mas - ideal value)
-
-            #    N22 = N22.add(Nc)
-            #    b2[idx_redsta] = b2[idx_redsta]  #.add(np.matmul(Pc, h))
-            #    del H, Pc, Nc, h
-
-            ### source coordinates
-            #if len(idx_redsou_Nb) != 0:
-            #    H = np.zeros([len(idx_redsou_Nb), len(idx_N_redb)])
-            #    H[np.arange(len(H)), np.array(idx_redsou_Nb)] = 1  # design matrix of pseudo-observations
-            #    sou_std_constraint = 2  # TODO: why?
-            #    Pc = np.diag(np.ones(len(idx_redsou_Nb)) * 1 / pow(sta_std_constraint,
-            #                                                       2))  # form weight matrix of pseudo-observations using standard deviation/ variance of constraint
-            #    Nc = np.matmul(np.matmul(H.transpose(), Pc), H)
-            #    h = np.ones([len(idx_redsou_Nb), 1]) * 0  # reduced pseudo-observation vector (0 mas - ideal value)#
-
-            #    N22_array = N22_array + Nc
-            #    b2_array[idx_redsou_Nb] = b2_array[idx_redsou_Nb] + np.matmul(Pc, h)
-            #    del H, Pc, Nc, h
 
             # reduction of N-matrix/ b-vector
             if np.linalg.cond(N22) > 1e16:  # TODO: threshold from Angermann et al 2004 page 21
