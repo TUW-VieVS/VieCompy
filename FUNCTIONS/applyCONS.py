@@ -2,7 +2,6 @@ import pandas as pd
 import numpy as np
 import math
 from scipy.linalg import block_diag
-from formHPh import formHPh
 
 
 def formHPh(parameter, constraint, N_index, sorting_order, type_constraint):

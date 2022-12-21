@@ -1,10 +1,9 @@
 # initialization file for package FUNCTIONS
 from adaptAPR import adaptAPR
 from addVEL import addVEL
+from analyseParam import analyseParam
 from applyCONS import applyCONS
-from applyDATUM_sources import applyDATUM_sources
 import applyDATUM
-import applyTRAFO
 from checkInput import checkInput
 from checkSourceList import checkSourceList
 from checkStationList import checkStationList
@@ -16,7 +15,6 @@ from getGSparam import getGSparam
 from getGSpath import getGSpath
 from hms2days import hms2days
 from hms2rad import hms2rad
-from analyseParam import analyseParam
 from plotactivity import plotactivity
 from plotnetwork import plotnetwork
 from plotsolution import plotsolution
