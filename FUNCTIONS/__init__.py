@@ -3,7 +3,7 @@ from adaptAPR import adaptAPR
 from addVEL import addVEL
 from applyCONS import applyCONS
 from applyDATUM_sources import applyDATUM_sources
-from applyDATUM_stations import applyDATUM_stations
+import applyDATUM
 import applyTRAFO
 from checkInput import checkInput
 from checkSourceList import checkSourceList

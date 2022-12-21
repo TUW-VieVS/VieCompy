@@ -20,11 +20,11 @@ def formHPh(ParamGS, N, param, sorting_order, idx_sess):
     error = ['\33[91m', '\33[0m']
 
     try:
-        flag_param_in_N = [tmp[0].startswith(param) for tmp in N.index]  # find parameter in N-matrix
-        idx_param_in_N = N.index[flag_param_in_N]  # get index of parameter
-        num_param = flag_param_in_N.count(True)  # number of parameter
+        flag_param = [tmp[0].startswith(param) for tmp in N.index]  # find parameter in N-matrix
+        idx_param_in_N = N.index[flag_param]  # get index of parameter
+        num_param = flag_param.count(True)  # number of parameter
         param_list = idx_param_in_N.to_list()
-        sorting_order = sorting_order + param_list  # save the sorting order of parameter in H, Ph, h matrices
+        #sorting_order = sorting_order + param_list  # save the sorting order of parameter in H, Ph, h matrices
 
         stat_list = list(set([tmp[1] for tmp in idx_param_in_N]))  # get list of stations or '0000' (EOPs)
 
@@ -33,6 +33,11 @@ def formHPh(ParamGS, N, param, sorting_order, idx_sess):
         for i_stat in stat_list:
             flag_stat = [tmp[1].startswith(i_stat) for tmp in idx_param_in_N]
             num_param_per_stat = flag_stat.count(True)  # number of parameter per station
+
+            indices_param_stat = idx_param_in_N[flag_stat].to_list()  # get index of parameter of current station
+            indices_param_stat.sort(key=lambda x: x[2])  # make sure indices are in right order
+            sorting_order = sorting_order + indices_param_stat  # save the sorting order of parameter in H, Ph, h matrices
+            
             diag_mat = np.diag(np.diag(np.ones([num_param_per_stat - 1, num_param_per_stat])))
             diag_mat = np.append(diag_mat, np.zeros([num_param_per_stat - 1, 1]), axis=1)
             offdiag_mat = np.diag(np.diag(np.ones([num_param_per_stat, num_param_per_stat])), 1)[:num_param_per_stat - 1, :num_param_per_stat]

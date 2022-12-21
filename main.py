@@ -211,14 +211,12 @@ rankN = np.linalg.matrix_rank(N_stack.values)
 rank_defect = len(N_stack) - rankN
 if rank_defect == 0:
     print(' ... stacked N-matrix is regular - no datum conditions necessary!')
-else:  # TODO: check for velties
-    if ParamGS['STAX'] == 1:
-        trf_apriori = GLOB_sessions[list(GLOB_sessions.keys())[0]].info.TRF
-        N_datum, b_datum = applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, trf_apriori, int(PathGS['sta_datum_scale']))
+# else:  # TODO: check for velties
+if ParamGS['STAX'] == 1:
+    N_datum, b_datum = applyDATUM.applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, int(PathGS['sta_datum_scale']))
 
-    if ParamGS['RS_RA'] == 1:
-        crf_apriori = glob_sessionInfo[list(glob_sessionInfo.keys())[0]]['crf']
-        N_datum = applyDATUM_sources(glob_sources, source_info, N_stack, b_stack, crf_apriori, PathGS['sou_datum_dz'])  # TODO
+if ParamGS['RS_RA'] == 1:
+    N_datum = applyDATUM.applyDATUM_sources(GLOB_info, GLOB_stations, N_stack, b_stack, PathGS['sou_datum_dz'])  # TODO
 
 #######################################################################################################################
 #                                               4. GLOBAL SOLUTION                                                    #
@@ -241,8 +239,8 @@ print(dx_global)
 
 ########################## backward solution - estimate session-wise reduced paramater ################################ - TODO
 print('\nB ... Backward solution: Estimating session-wise reduced parameters')
-#if PathGS['bckwrdsol'] == '1':
- #   dx_backward, data4BWS = solveBWS(data4BWS, dx_global, N_global, lTPl_global)
+# if PathGS['bckwrdsol'] == '1':
+#    dx_backward, data4BWS = solveBWS(data4BWS, dx_global, N_global, lTPl_global)
 
 #################### derivation of covariance information for global and session-wise parameter ####################### - TODO
 print('\nC ... Derivation of covariance information')
