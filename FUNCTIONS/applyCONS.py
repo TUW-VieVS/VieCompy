@@ -131,8 +131,7 @@ def applyCONS(glob_N, glob_b, ParamGS):
                         elif param == 'RS':  # mas -> rad
                             cons = ParamGS[match] / 1e3 / 3600 * ((2 * math.pi) / 360)
                         else:
-                            print(error[0] + 'appyCONS.py: Constraint ' + match + ' can not be applied!' + error[1])
-                            exit()
+                            cons = ParamGS[match]
 
                         # form H, Ph for relative constraints
                         Hi_rel, Phi_rel, hi_rel, sorting_order = formHPh(param, cons, N.index, sorting_order, 'rel')

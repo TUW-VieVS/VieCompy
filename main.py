@@ -126,7 +126,10 @@ for sess in GLOB_sessions:
     est_param_missing_in_N, red_param_missing_in_N = [], []
     for param in ParamGS:
         if ParamGS[param] == 1 and param not in N_type:
-            est_param_missing_in_N.append(param)
+            if param in ['VX', 'VY', 'VZ']:
+                continue
+            else:
+                est_param_missing_in_N.append(param)
         elif ParamGS[param] == 2 and param not in N_type:
             red_param_missing_in_N.append(param)
 
@@ -185,8 +188,8 @@ print('\nA ... Adapting a priori values and parameterization - not fully impleme
 ##################################### expansion of normal equation system #############################################
 print('\nB ... Expansion of NEQs')
 print('adding station velocity information ...')
-if ParamGS['VX']:
-    glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name)
+# if ParamGS['VX']:
+# glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name)
 
 ################################ applying parameter constraints (absolute + relative) ################################# TODO: absolute cons, h
 print('\nC ... Applying soft constraints')
@@ -194,19 +197,20 @@ glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)
 
 ##################################### reduction of normal equation systems ############################################
 print('\nD ... Session-wise reduction of NEQs')
-N_red, b_red, lTPl_red, data4BWS = reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS)
+# N_red, b_red, lTPl_red, data4BWS = reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS)
 
 #################################### stacking of normal equation systems ##############################################
 print('\nE ... Stacking of NEQs')
-for sess in N_red:
-    N_stack = N_red[sess] if 'N_stack' not in locals() else N_stack.add(N_red[sess])
-    b_stack = b_stack.add(b_red[sess]) if 'b_stack' in locals() else b_red[sess]
-    lTPl_stack = lTPl_stack + lTPl_red[sess] if 'lTPl_stack' in locals() else lTPl_red[sess]
-del glob_N, glob_b, N_red, b_red, index_est, index_red, sess
+# for sess in N_red:
+#     N_stack = N_red[sess] if 'N_stack' not in locals() else N_stack.add(N_red[sess])
+#     b_stack = b_stack.add(b_red[sess]) if 'b_stack' in locals() else b_red[sess]
+#     lTPl_stack = lTPl_stack + lTPl_red[sess] if 'lTPl_stack' in locals() else lTPl_red[sess]
+# del glob_N, glob_b, N_red, b_red, index_est, index_red, sess
 
 ####################################### applying datum conditions ##################################################### - TODO
 print('\nF ... Applying datum constraints')
 ## check rank defect
+N_stack, b_stack = glob_N['17DEC01XB'], glob_b['17DEC01XB']
 rankN = np.linalg.matrix_rank(N_stack.values)
 rank_defect = len(N_stack) - rankN
 if rank_defect == 0:

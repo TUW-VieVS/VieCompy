@@ -49,7 +49,8 @@ def checkSourceList(GLOB_sessions, source_info):
                         sources_activity[j][i] = 1
                 else:
                     sources_activity[sources_combined.index(sou)][i] = 1
-        del sources_sess1, new_sou, i, sess, j, code, sou
+            del new_sou, i, sess, j, code, sou
+        del sources_sess1
 
         # check which sources are datum/ reduced/ fixed
         sou_fixed_gs = []  # fixed sources

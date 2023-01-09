@@ -1,10 +1,10 @@
-in=DATA/SNX/21XA
+in=DATA/SNX/2017_wtropo
 out=glob_stacoord
 sta_ao=test_ao.txt
 sta_stseason=test_stseason.txt
 sta_aplrg=test_aplrg.txt
 sta_datum=test_datum.txt
-sta_reduced=test_reduced.txt
+sta_reduced=no_reduced.txt
 sta_discont=VLBI-DISCONT.txt
 sta_velconst=test_velconst.txt
 sta_velties=test_velties.txt

@@ -65,7 +65,8 @@ def checkStationList(GLOB_sessions, station_info):
                         del new_ant
                     else:
                         stations_activity[len(stations_combined)][i] = 1
-        del stations_sess1_names, stations_sess1_refepochs, i, sess, code, sta, refepoch
+            del i, sess, code, sta, refepoch
+        del stations_sess1_names, stations_sess1_refepochs
 
         # check which stations are datum/ reduced/ ...
         sta_reduced_gs = []
