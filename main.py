@@ -113,7 +113,7 @@ GLOB_info['stations'], stations_combined, stations_activity, cdp2name = checkSta
 print('\n\nPlotting source and station activity and network of global solution ...')
 # plotactivity(sources_activivity, list(GLOB_sessions.keys()), sources_combined, GLOB_info['sources']['datum'], GLOB_info['sources']['reduced'], GLOB_info['sources']['fixed'], PathGS['out'], 'source_activity.pdf')
 # plotactivity(stations_activity, list(GLOB_sessions.keys()), list(stations_combined.keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], 0, PathGS['out'], 'station_activity.pdf')
-# plotnetwork(GLOB_sessions, list(stations_combined.keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], PathGS['out'], 'station_network.pdf')
+plotnetwork(GLOB_sessions, list(stations_combined.keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], PathGS['out'], 'station_network.pdf')
 # print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
 
 ############################################# analyse parameters ######################################################
@@ -176,6 +176,7 @@ for sess in GLOB_sessions:
         else:
             GLOB_stations[cdp] = dict()
             GLOB_stations[cdp][ref_ep] = station
+del stations_of_sess, cdp, station, ref_ep
 
 print('\n----------------------------------------------------------------')
 print('|                   3. PREPARING GLOBAL NEQs                   |')
@@ -197,7 +198,7 @@ glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)
 
 ##################################### reduction of normal equation systems ############################################
 print('\nD ... Session-wise reduction of NEQs')
-# N_red, b_red, lTPl_red, data4BWS = reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS)
+N_red, b_red, lTPl_red, data4BWS = reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS)
 
 #################################### stacking of normal equation systems ##############################################
 print('\nE ... Stacking of NEQs')
@@ -210,7 +211,9 @@ print('\nE ... Stacking of NEQs')
 ####################################### applying datum conditions ##################################################### - TODO
 print('\nF ... Applying datum constraints')
 ## check rank defect
-N_stack, b_stack = glob_N['17DEC01XB'], glob_b['17DEC01XB']
+N_stack, b_stack, lTPl_stack = N_red['21APR06XA'], b_red['21APR06XA'], lTPl_red['21APR06XA']
+x0_global = glob_x0['21APR06XA']
+
 rankN = np.linalg.matrix_rank(N_stack.values)
 rank_defect = len(N_stack) - rankN
 if rank_defect == 0:
@@ -233,13 +236,13 @@ print('\n----------------------------------------------------------------')
 print('|                      4. GLOBAL SOLUTION                      |')
 print('----------------------------------------------------------------')
 
-########################## global solution (final inversion) - estimate global parameter ############################## - TODO
-print('\nA ... Global solution: Estimating global parameters')
 N_global = N_datum if 'N_datum' in locals() else N_stack
 b_global = b_datum if 'b_datum' in locals() else b_stack
 lTPl_global = lTPl_stack
-dx_global, Q_global = solveGLOBS(N_global, b_global)
-print(dx_global)
+
+########################## global solution (final inversion) - estimate global parameter ############################## - TODO
+print('\nA ... Global solution: Estimating global parameters')
+x_global, dx_global, Q_global = solveGLOBS(N_global, b_global, x0_global)
 
 ########################## backward solution - estimate session-wise reduced paramater ################################ - TODO
 print('\nB ... Backward solution: Estimating session-wise reduced parameters')
@@ -248,7 +251,7 @@ print('\nB ... Backward solution: Estimating session-wise reduced parameters')
 
 #################### derivation of covariance information for global and session-wise parameter ####################### - TODO
 print('\nC ... Derivation of covariance information')
-x = solveCOVAR(b_global, dx_global, Q_global, lTPl_global, data4BWS, GLOB_sessions)
+# x = solveCOVAR(b_global, dx_global, Q_global, lTPl_global, data4BWS, GLOB_sessions)
 
 #######################################################################################################################
 #                                                5. ANALYSE RESULTS                                                   #
@@ -274,7 +277,4 @@ print('----------------------------------------------------------------')
 # SOU: parameter   source    mjd    value    standard deviation [Units are [mas]]
 # SOU: IVS_name  IERS_name  Right_Ascension  Declination  Uncertainty  Corr.  Mean    First   Last    Nb    Nb     Nb    Database name
 
-# TODO: Attention: adaptAPR + addVEL x0 are changed ... doesnt make sense since I need x0 of individual sessions for
-# TODO: calculating x0+dx after backward solution
-
-# TODO: take a look at output of vie_glob in VieVS = VieVS/VLBI/OUT/GLOB/BACKWARD_DATA/...
+createOUT.writeResults(x_global, GLOB_info, GLOB_sessions, ParamGS, PathGS)

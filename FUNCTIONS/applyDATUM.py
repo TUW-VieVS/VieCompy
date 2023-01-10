@@ -18,7 +18,7 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale):
     :param est_scale: flag for calculation of scale [0,1] 
     :type est_scale: int
 
-    :return: stacked normal equation matrices and right hand side vectors with datum constraints
+    :return: normal equation matrices and right hand side vectors with datum constraints
     :rtype: DataFrame
 
     External calls:
@@ -63,7 +63,7 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale):
         R_E = 6371000  # earth radius, used to reduce a priori coordinates
         for line in N_index:
             param_type, code, refep = line[0], line[1], line[2]
-            if param_type in ['STAX', 'STAZ', 'STAZ']:
+            if param_type in ['STAX', 'STAY', 'STAZ']:
                 sta = GLOB_info['stations']['codes'][code]
                 # check if current station is a datum station (partial-trace-minimum)
                 if sta in GLOB_info['stations']['datum']:
