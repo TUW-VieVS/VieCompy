@@ -114,68 +114,67 @@ def applyCONS(glob_N, glob_b, ParamGS):
             ## SATELLITE: (16) SAT_pos1, (17) SAT_pos2, (18) SAT_pos3 - TODO
             ## OTHERS: (19) SCALE - TODO
             for param in parameter_in_SNX:
-                if ParamGS[param] == 2:  # if parameter is reduced, apply constraints
-                    flag_rel, flag_abs = 0, 0
-                    # check if relative constraints should be applied
-                    key_rel = 'cons_' + param + '_rel'  # key name of relative constraint
-                    if any((match := item).startswith(key_rel) for item in ParamGS.keys()):
-                        flag_rel = 1
-                        cons_unit = match.split('_')[-1]
-                        if idx_sess == 0:
-                            print(' - applying rel. constraints of ' + str(ParamGS[match]) + ' ' + cons_unit + ' on ' + param)
-                        # adjust unit of constraint
-                        if cons_unit == 'cm':  # cm -> m
-                            cons = ParamGS[match] / 100
-                        elif param == 'UT':  # mas -> ms
-                            cons = ParamGS[match] / 15
-                        elif param == 'RS':  # mas -> rad
-                            cons = ParamGS[match] / 1e3 / 3600 * ((2 * math.pi) / 360)
-                        else:
-                            cons = ParamGS[match]
+                flag_rel, flag_abs = 0, 0
+                # check if relative constraints should be applied
+                key_rel = 'cons_' + param + '_rel'  # key name of relative constraint
+                if any((match := item).startswith(key_rel) for item in ParamGS.keys()):
+                    flag_rel = 1
+                    cons_unit = match.split('_')[-1]
+                    if idx_sess == 0:
+                        print(' - applying rel. constraints of ' + str(ParamGS[match]) + ' ' + cons_unit + ' on ' + param)
+                    # adjust unit of constraint
+                    if cons_unit == 'cm':  # cm -> m
+                        cons = ParamGS[match] / 100
+                    elif param == 'UT':  # mas -> ms
+                        cons = ParamGS[match] / 15
+                    elif param == 'RS':  # mas -> rad
+                        cons = ParamGS[match] / 1e3 / 3600 * ((2 * math.pi) / 360)
+                    else:
+                        cons = ParamGS[match]
 
-                        # form H, Ph for relative constraints
-                        Hi_rel, Phi_rel, hi_rel, sorting_order = formHPh(param, cons, N.index, sorting_order, 'rel')
+                    # form H, Ph for relative constraints
+                    Hi_rel, Phi_rel, hi_rel, sorting_order = formHPh(param, cons, N.index, sorting_order, 'rel')
 
-                    # check if absolute constraints should be applied
-                    key_abs = 'cons_' + param + '_abs'  # key name of absolute constraint - TODO
-                    if any((match := item).startswith(key_abs) for item in ParamGS.keys()):
-                        flag_abs = 1
-                        cons_unit = match.split('_')[-1]
-                        if idx_sess == 0:
-                            print(' - applying abs. constraints of ' + str(ParamGS[match]) + ' ' + cons_unit + ' on ' + param)
-                        # adjust unit of constraint
-                        if cons_unit == 'cm':  # cm -> m
-                            cons = ParamGS[match] / 100
-                        elif param == 'UT':  # mas -> ms
-                            cons = ParamGS[match] / 15
-                        elif param == 'RS':  # mas -> rad
-                            cons = ParamGS[match] / 1e3 / 3600 * ((2 * math.pi) / 360)
-                        else:
-                            print(error[0] + 'appyCONS.py: Constraint ' + match + ' can not be applied!' + error[1])
-                            exit()
+                # check if absolute constraints should be applied
+                key_abs = 'cons_' + param + '_abs'  # key name of absolute constraint - TODO
+                if any((match := item).startswith(key_abs) for item in ParamGS.keys()):
+                    flag_abs = 1
+                    cons_unit = match.split('_')[-1]
+                    if idx_sess == 0:
+                        print(' - applying abs. constraints of ' + str(ParamGS[match]) + ' ' + cons_unit + ' on ' + param)
+                    # adjust unit of constraint
+                    if cons_unit == 'cm':  # cm -> m
+                        cons = ParamGS[match] / 100
+                    elif param == 'UT':  # mas -> ms
+                        cons = ParamGS[match] / 15
+                    elif param == 'RS':  # mas -> rad
+                        cons = ParamGS[match] / 1e3 / 3600 * ((2 * math.pi) / 360)
+                    else:
+                        print(error[0] + 'appyCONS.py: Constraint ' + match + ' can not be applied!' + error[1])
+                        exit()
 
-                        # form H, Ph for absolute constraints
-                        Hi_abs, Phi_abs, hi_abs, tmp = formHPh(param, cons, N.index, [], 'abs')
+                    # form H, Ph for absolute constraints
+                    Hi_abs, Phi_abs, hi_abs, tmp = formHPh(param, cons, N.index, [], 'abs')
 
-                    # if both relative and absolute constraints should be applied - combine matrices
-                    if flag_rel or flag_abs:
-                        if flag_rel and flag_abs:
-                            Hi = np.vstack((Hi_rel, Hi_abs))
-                            Phi = block_diag(Phi_rel, Phi_abs)
-                            hi = np.vstack((hi_rel, hi_abs))
-                            del Hi_rel, Phi_rel, hi_rel, Hi_abs, Phi_abs, hi_abs
-                        elif flag_rel:
-                            Hi, Phi, hi = Hi_rel, Phi_rel, hi_rel
-                            del Hi_rel, Phi_rel, hi_rel
-                        elif flag_abs:
-                            Hi, Phi, hi, sorting_order = Hi_abs, Phi_abs, hi_abs
-                            del Hi_abs, Phi_abs, hi_abs
+                # if both relative and absolute constraints should be applied - combine matrices
+                if flag_rel or flag_abs:
+                    if flag_rel and flag_abs:
+                        Hi = np.vstack((Hi_rel, Hi_abs))
+                        Phi = block_diag(Phi_rel, Phi_abs)
+                        hi = np.vstack((hi_rel, hi_abs))
+                        del Hi_rel, Phi_rel, hi_rel, Hi_abs, Phi_abs, hi_abs
+                    elif flag_rel:
+                        Hi, Phi, hi = Hi_rel, Phi_rel, hi_rel
+                        del Hi_rel, Phi_rel, hi_rel
+                    elif flag_abs:
+                        Hi, Phi, hi, sorting_order = Hi_abs, Phi_abs, hi_abs
+                        del Hi_abs, Phi_abs, hi_abs
 
-                        # stack matrices of parameter of current session
-                        H = block_diag(H, Hi) if 'H' in locals() else Hi
-                        Ph = block_diag(Ph, Phi) if 'Ph' in locals() else Phi
-                        h = np.append(h, hi) if 'h' in locals() else hi
-                        del Hi, Phi, hi
+                    # stack matrices of parameter of current session
+                    H = block_diag(H, Hi) if 'H' in locals() else Hi
+                    Ph = block_diag(Ph, Phi) if 'Ph' in locals() else Phi
+                    h = np.append(h, hi) if 'h' in locals() else hi
+                    del Hi, Phi, hi
 
             # calculate complete normal equation system for constrained solution
             if 'H' in locals():

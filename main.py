@@ -99,7 +99,7 @@ print('A ... Reading session-wise SINEX files')
 list_of_sinex_files = glob.glob(os.path.join(PathGS['in'], '*.snx'))  # list of SINEX files in input folder
 list_of_sinex_files = [os.path.basename(file).split()[-1] for file in list_of_sinex_files]
 
-GLOB_sessions, parameter_combined = SINEX2Session(list_of_sinex_files, PathGS, GLOB_info)
+GLOB_sessions, parameter_combined, removed_sessions = SINEX2Session(list_of_sinex_files, PathGS, GLOB_info)
 
 ########################################### checking stations and sources #############################################
 print('\nB ... Checking stations and sources')
@@ -277,4 +277,4 @@ print('----------------------------------------------------------------')
 # SOU: parameter   source    mjd    value    standard deviation [Units are [mas]]
 # SOU: IVS_name  IERS_name  Right_Ascension  Declination  Uncertainty  Corr.  Mean    First   Last    Nb    Nb     Nb    Database name
 
-createOUT.writeResults(x_global, GLOB_info, GLOB_sessions, ParamGS, PathGS)
+createOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions)
