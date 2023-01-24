@@ -211,8 +211,8 @@ print('\nE ... Stacking of NEQs')
 ####################################### applying datum conditions ##################################################### - TODO
 print('\nF ... Applying datum constraints')
 ## check rank defect
-N_stack, b_stack, lTPl_stack = N_red['21APR06XA'], b_red['21APR06XA'], lTPl_red['21APR06XA']
-x0_global = glob_x0['21APR06XA']
+N_stack, b_stack, lTPl_stack = N_red['21APR21XA'], b_red['21APR21XA'], lTPl_red['21APR21XA']
+x0_global = glob_x0['21APR21XA']
 
 rankN = np.linalg.matrix_rank(N_stack.values)
 rank_defect = len(N_stack) - rankN
@@ -276,5 +276,5 @@ print('----------------------------------------------------------------')
 # STA: station  Xapr+dX  Yapr+dY  Zapr+dZ  mX  mY  mZ  epoch  mjd_session  session  Xapr  Yapr  Zapr  vXapr  vYapr  vZapr  epoch_apr  start&end of apriori interval
 # SOU: parameter   source    mjd    value    standard deviation [Units are [mas]]
 # SOU: IVS_name  IERS_name  Right_Ascension  Declination  Uncertainty  Corr.  Mean    First   Last    Nb    Nb     Nb    Database name
-
-createOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions)
+x = 0
+# createOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions)

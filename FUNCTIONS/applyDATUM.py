@@ -59,8 +59,14 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale):
                 d = 6
                 print(' (6-parameter-transformation)')
 
-        # form B matrices for datum conditions (station coordinates (and velocities))
+        # form B matrix for datum conditions (station coordinates (and velocities))
+        ## scaling of B matrix
         R_E = 6371000  # earth radius, used to reduce a priori coordinates
+        sqrt_N = np.sqrt(len(GLOB_info['stations']['datum']))
+
+        R_E = 1  # earth radius, used to reduce a priori coordinates
+        sqrt_N = 1
+
         for line in N_index:
             param_type, code, refep = line[0], line[1], line[2]
             if param_type in ['STAX', 'STAY', 'STAZ']:
@@ -70,28 +76,28 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale):
                     if not est_vel:
                         # only coordinates -> 6/7 parameter transformation (Tx, Ty, Tz, m, Rx, Ry, Rz)
                         if param_type == 'STAX':
-                            new_line = np.array([1, 0, 0, GLOB_stations[code][refep].ref_x/R_E, 0, GLOB_stations[code][refep].ref_z/R_E, -GLOB_stations[code][refep].ref_y/R_E])
+                            new_line = np.array([1/sqrt_N, 0, 0, GLOB_stations[code][refep].ref_x/R_E, 0, GLOB_stations[code][refep].ref_z/R_E, -GLOB_stations[code][refep].ref_y/R_E])
                         elif param_type == 'STAY':
-                            new_line = np.array([0, 1, 0, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_z/R_E, 0, GLOB_stations[code][refep].ref_x/R_E])
+                            new_line = np.array([0, 1/sqrt_N, 0, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_z/R_E, 0, GLOB_stations[code][refep].ref_x/R_E])
                         elif param_type == 'STAZ':
-                            new_line = np.array([0, 0, 1, GLOB_stations[code][refep].ref_z/R_E, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_x/R_E, 0])
+                            new_line = np.array([0, 0, 1/sqrt_N, GLOB_stations[code][refep].ref_z/R_E, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_x/R_E, 0])
 
                         if not est_scale:
                             new_line = np.delete(new_line, 3)
                     else:
                         # coordinates + velocities -> 12/14 parameter transformation (Tx, Ty, Tz, m, Rx, Ry, Rz + time derivatives/ rates)
                         if param_type == 'STAX':
-                            new_line = np.array([1, 0, 0, GLOB_stations[code][refep].ref_x/R_E, 0, GLOB_stations[code][refep].ref_z/R_E, -GLOB_stations[code][refep].ref_y/R_E, 0, 0, 0, 0, 0, 0, 0])
+                            new_line = np.array([1/sqrt_N, 0, 0, GLOB_stations[code][refep].ref_x/R_E, 0, GLOB_stations[code][refep].ref_z/R_E, -GLOB_stations[code][refep].ref_y/R_E, 0, 0, 0, 0, 0, 0, 0])
                         elif param_type == 'STAY':
-                            new_line = np.array([0, 1, 0, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_z/R_E, 0, GLOB_stations[code][refep].ref_x/R_E, 0, 0, 0, 0, 0, 0, 0])
+                            new_line = np.array([0, 1/sqrt_N, 0, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_z/R_E, 0, GLOB_stations[code][refep].ref_x/R_E, 0, 0, 0, 0, 0, 0, 0])
                         elif param_type == 'STAZ':
-                            new_line = np.array([0, 0, 1, GLOB_stations[code][refep].ref_z/R_E, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_x/R_E, 0, 0, 0, 0, 0, 0, 0, 0])
+                            new_line = np.array([0, 0, 1/sqrt_N, GLOB_stations[code][refep].ref_z/R_E, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_x/R_E, 0, 0, 0, 0, 0, 0, 0, 0])
                         elif param_type == 'VX':
-                            new_line = np.array([0, 0, 0, GLOB_stations[code][refep].ref_vx, 0, GLOB_stations[code][refep].ref_vz, -GLOB_stations[code][refep].ref_vy, 1, 0, 0, GLOB_stations[code][refep].ref_x/R_E, 0, GLOB_stations[code][refep].ref_z/R_E, -GLOB_stations[code][refep].ref_y/R_E])
+                            new_line = np.array([0, 0, 0, GLOB_stations[code][refep].ref_vx, 0, GLOB_stations[code][refep].ref_vz, -GLOB_stations[code][refep].ref_vy, 1/sqrt_N, 0, 0, GLOB_stations[code][refep].ref_x/R_E, 0, GLOB_stations[code][refep].ref_z/R_E, -GLOB_stations[code][refep].ref_y/R_E])
                         elif param_type == 'VY':
-                            new_line = np.array([0, 0, 0, GLOB_stations[code][refep].ref_vy, -GLOB_stations[code][refep].ref_vz, 0, GLOB_stations[code][refep].ref_vx, 0, 1, 0, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_z/R_E, 0, GLOB_stations[code][refep].ref_x/R_E])
+                            new_line = np.array([0, 0, 0, GLOB_stations[code][refep].ref_vy, -GLOB_stations[code][refep].ref_vz, 0, GLOB_stations[code][refep].ref_vx, 0, 1/sqrt_N, 0, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_z/R_E, 0, GLOB_stations[code][refep].ref_x/R_E])
                         elif param_type == 'VZ':
-                            new_line = np.array([0, 0, 0, GLOB_stations[code][refep].ref_vz, GLOB_stations[code][refep].ref_vy, -GLOB_stations[code][refep].ref_vx, 0, 0, 0, 1, GLOB_stations[code][refep].ref_z/R_E, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_x/R_E, 0])
+                            new_line = np.array([0, 0, 0, GLOB_stations[code][refep].ref_vz, GLOB_stations[code][refep].ref_vy, -GLOB_stations[code][refep].ref_vx, 0, 0, 0, 1/sqrt_N, GLOB_stations[code][refep].ref_z/R_E, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_x/R_E, 0])
 
                         if not est_scale:
                             new_line = np.delete(new_line, [3, 10])
@@ -112,7 +118,19 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale):
         N_datum = pd.DataFrame(np.block([[N_stack, B], [B.transpose(), null]]), index=NB_MultiIndex, columns=NB_MultiIndex)
         b_datum = pd.concat([b_stack, null[('T_x', '----', '99999')].squeeze()])
 
-        return N_datum, b_datum
+        # apply datum conditions - NNT/NNR
+        H = np.linalg.inv(B.dot(B.transpose())).dot(B)
+        H = pd.DataFrame(H, B.index, B.columns)
+
+        P_H = np.eye(len(B_column))
+        P_H = pd.DataFrame(P_H, B.columns, B.columns)
+        HPHT = H.dot(P_H).dot(H.transpose())
+        HPHT = pd.DataFrame(HPHT, B.index, B.index)
+
+        N_datum_NNTNNR = N_stack.add(HPHT)
+        b_datum_NNTNNR = b_stack
+
+        return N_datum_NNTNNR, b_datum_NNTNNR
 
     except Exception:
         print(error[0] + 'applyDATUM_stations.py: an error occured!' + error[1])

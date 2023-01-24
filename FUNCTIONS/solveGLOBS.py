@@ -31,6 +31,15 @@ def solveGLOBS(N_global, b_global, x0_global):
         dx_global = Q_global.dot(b_global)
         x_global = x0_global.add(dx_global).dropna()  # drop non global parameters
 
+        # check NNR / NNT
+        NNT_dx = sum(dx_global.loc[['STAX']])
+        NNT_dy = sum(dx_global.loc[['STAY']])
+        NNT_dz = sum(dx_global.loc[['STAZ']])
+
+        if NNT_dx > 1e-12 or NNT_dy > 1e-12 or NNT_dz > 1e-12:
+            print(error[0] + 'solveGLOBS.py: NNT constraint is not fullfilled!' + error[1])
+            exit()
+
         return x_global, dx_global, Q_global
 
     except np.linalg.LinAlgError as e:
