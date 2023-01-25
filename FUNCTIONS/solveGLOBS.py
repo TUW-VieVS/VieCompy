@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 
 
-def solveGLOBS(N_global, b_global, x0_global):
+def solveGLOBS(N_global, b_global, x0_global, B):
     """ This function is used to calculate the estimates of the global parameters and the cofactor-matrix.
 
     :param N_global: stacked/ global and constrained normal equation matrix
@@ -11,6 +11,8 @@ def solveGLOBS(N_global, b_global, x0_global):
     :type b_global: MultiIndex DataFrame
     :param x0_global: (adapted) a priori values of global solution
     :type x0_global: MultiIndex DataFrame
+    :param B: Jacobian matrix of datum constraints
+    :type B: MultiIndex DataFrame
 
     :return: total estimates of global parameters
     :rtype: MultiIndex DataFrame
@@ -31,14 +33,28 @@ def solveGLOBS(N_global, b_global, x0_global):
         dx_global = Q_global.dot(b_global)
         x_global = x0_global.add(dx_global).dropna()  # drop non global parameters
 
-        # check NNR / NNT
-        NNT_dx = sum(dx_global.loc[['STAX']])
-        NNT_dy = sum(dx_global.loc[['STAY']])
-        NNT_dz = sum(dx_global.loc[['STAZ']])
+        # check NNR / NNT conditions
+        dx_NNTNNR = dx_global[['STAX', 'STAY', 'STAZ']]
 
-        if NNT_dx > 1e-12 or NNT_dy > 1e-12 or NNT_dz > 1e-12:
-            print(error[0] + 'solveGLOBS.py: NNT constraint is not fullfilled!' + error[1])
-            exit()
+        ## NNT
+        B_NNT = B[[('T_x', '----', '99999'), ('T_y', '----', '99999'), ('T_z', '----', '99999')]].transpose()
+        NNT = B_NNT.dot(dx_NNTNNR)
+
+        ## NNR
+        B_NNR = B[[('R_x', '----', '99999'), ('R_y', '----', '99999'), ('R_z', '----', '99999')]].transpose()
+        NNR = B_NNR.dot(dx_NNTNNR)
+
+        if any(abs(NNT) > 1e-12) and any(abs(NNR) > 1e-12):
+            print(error[0] + 'NNT/ NNR conditions are not fullfilled!' + error[1])
+            # exit()
+        elif not any(abs(NNT) > 1e-12) and not any(abs(NNR) > 1e-12):
+            print(error[0] + 'NNT/ NNR conditions are fullfilled!' + error[1])
+        elif not any(abs(NNT) > 1e-12) and any(abs(NNR) > 1e-12):
+            print(error[0] + 'NNR condition is not fullfiled!' + error[1])
+            # exit()
+        elif any(abs(NNT) > 1e-12) and not any(abs(NNR) > 1e-12):
+            print(error[0] + 'NNT condition is not fullfiled!' + error[1])
+            # exit()
 
         return x_global, dx_global, Q_global
 

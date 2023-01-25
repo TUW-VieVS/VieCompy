@@ -54,8 +54,6 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS):
             N11, N12, N22 = N.filter(index_est, axis=0).filter(index_est, axis=1), N.filter(index_est, axis=0).filter(index_red, axis=1), N.filter(index_red, axis=0).filter(index_red, axis=1)
             b1, b2 = b.filter(index_est, axis=0), b.filter(index_red, axis=0)
 
-            # TODO in vievs - reduced stations/ sources are constrained?
-
             # reduction of N-matrix/ b-vector
             if np.linalg.cond(N22) > 1e16:  # TODO: threshold from Angermann et al 2004 page 21
                 print(warning[0] + 'Warning: N22 of session ' + sess + ' is close to singular or badly scaled for session!' + warning[1])

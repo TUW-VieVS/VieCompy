@@ -37,10 +37,10 @@ def readFiles(filepath):
         file.close()
         return list_of_names
     except FileNotFoundError:
-        print(error[0] + 'readInputFiles.py - func readFiles: File ' + filepath + ' not found!' + error[1])
+        print(error[0] + 'readInputFiles.py - readFiles: File ' + filepath + ' not found!' + error[1])
         exit()
     except Exception:
-        print(error[0] + 'readInputFiles.py - func readFiles: an error occured!' + error[1])
+        print(error[0] + 'readInputFiles.py - readFiles: an error occured!' + error[1])
         exit()
 
 
@@ -114,10 +114,10 @@ def readVLBIDiscontFile(filepath, cdp2name):
         return discont_dict
 
     except FileNotFoundError:
-        print(error[0] + 'readInputFiles.py - func readVLBIDiscont: File ' + filepath + ' not found!' + error[1])
+        print(error[0] + 'readInputFiles.py - readVLBIDiscont: File ' + filepath + ' not found!' + error[1])
         exit()
     except Exception:
-        print(error[0] + 'readInputFiles.py - func readVLBIDiscont: an error occured!' + error[1])
+        print(error[0] + 'readInputFiles.py - readVLBIDiscont: an error occured!' + error[1])
         exit()
 
 

@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 
 
-def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale):
+def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, method):
     """ This function is used to form the constraint matrix for the application of the no-net-translation
     (NNT) and no-net-rotation (NNR) conditions on station coordinates and velocities and perform a Helmert similarity
     transformation.
@@ -19,6 +19,8 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale):
     :type est_scale: int
 
     :return: normal equation matrices and right hand side vectors with datum constraints
+    :rtype: DataFrame
+    :return: Jacobian matrix of datum constraints for check of NNR condition
     :rtype: DataFrame
 
     External calls:
@@ -41,10 +43,10 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale):
             B_column.append((line, '----', '99999'))
         print('- station coordinates', end='')
         if est_vel:
-            print(' and velocities: NNT/ NNR', end='')
+            print(' and velocities', end='')
             if est_scale:
                 d = 14
-                print('/ NNS (14-parameter-transformation)')
+                print(' (14-parameter-transformation)')
             else:
                 del B_column[3], B_column[10]
                 d = 12
@@ -53,20 +55,25 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale):
             del B_column[7:]
             if est_scale:
                 d = 7
-                print('/NNS (7-parameter-transformation)')
+                print(' (7-parameter-transformation)')
             else:
                 del B_column[3]
                 d = 6
                 print(' (6-parameter-transformation)')
 
+        # scaling of B matrix
+        if method == 'Helmut rendering':
+            R_E = 6371000  # mean earth radius, used to scale a priori coordinates
+            sqrt_N = np.sqrt(len(GLOB_info['stations']['datum']))  # used to scale "ones"
+        elif method == 'NNT / NNR':
+            R_E = 1
+            sqrt_N = 1
+        else:
+            print(error[0] + 'applyDATUM.py - applyDATUM_stations: selected method "' + method + '" is not implemented! Please select "Helmut rendering" or "NNT / NNR" for the application of datum constraints!' + error[1])
+            exit()
+        print('- method: ' + method, end='')
+
         # form B matrix for datum conditions (station coordinates (and velocities))
-        ## scaling of B matrix
-        R_E = 6371000  # earth radius, used to reduce a priori coordinates
-        sqrt_N = np.sqrt(len(GLOB_info['stations']['datum']))
-
-        R_E = 1  # earth radius, used to reduce a priori coordinates
-        sqrt_N = 1
-
         for line in N_index:
             param_type, code, refep = line[0], line[1], line[2]
             if param_type in ['STAX', 'STAY', 'STAZ']:
@@ -76,64 +83,64 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale):
                     if not est_vel:
                         # only coordinates -> 6/7 parameter transformation (Tx, Ty, Tz, m, Rx, Ry, Rz)
                         if param_type == 'STAX':
-                            new_line = np.array([1/sqrt_N, 0, 0, GLOB_stations[code][refep].ref_x/R_E, 0, GLOB_stations[code][refep].ref_z/R_E, -GLOB_stations[code][refep].ref_y/R_E])
+                            new_B_row = np.array([1/sqrt_N, 0, 0, GLOB_stations[code][refep].ref_x/R_E, 0, GLOB_stations[code][refep].ref_z/R_E, -GLOB_stations[code][refep].ref_y/R_E])
                         elif param_type == 'STAY':
-                            new_line = np.array([0, 1/sqrt_N, 0, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_z/R_E, 0, GLOB_stations[code][refep].ref_x/R_E])
+                            new_B_row = np.array([0, 1/sqrt_N, 0, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_z/R_E, 0, GLOB_stations[code][refep].ref_x/R_E])
                         elif param_type == 'STAZ':
-                            new_line = np.array([0, 0, 1/sqrt_N, GLOB_stations[code][refep].ref_z/R_E, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_x/R_E, 0])
+                            new_B_row = np.array([0, 0, 1/sqrt_N, GLOB_stations[code][refep].ref_z/R_E, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_x/R_E, 0])
 
                         if not est_scale:
-                            new_line = np.delete(new_line, 3)
+                            new_B_row = np.delete(new_B_row, 3)
                     else:
                         # coordinates + velocities -> 12/14 parameter transformation (Tx, Ty, Tz, m, Rx, Ry, Rz + time derivatives/ rates)
                         if param_type == 'STAX':
-                            new_line = np.array([1/sqrt_N, 0, 0, GLOB_stations[code][refep].ref_x/R_E, 0, GLOB_stations[code][refep].ref_z/R_E, -GLOB_stations[code][refep].ref_y/R_E, 0, 0, 0, 0, 0, 0, 0])
+                            new_B_row = np.array([1/sqrt_N, 0, 0, GLOB_stations[code][refep].ref_x/R_E, 0, GLOB_stations[code][refep].ref_z/R_E, -GLOB_stations[code][refep].ref_y/R_E, 0, 0, 0, 0, 0, 0, 0])
                         elif param_type == 'STAY':
-                            new_line = np.array([0, 1/sqrt_N, 0, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_z/R_E, 0, GLOB_stations[code][refep].ref_x/R_E, 0, 0, 0, 0, 0, 0, 0])
+                            new_B_row = np.array([0, 1/sqrt_N, 0, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_z/R_E, 0, GLOB_stations[code][refep].ref_x/R_E, 0, 0, 0, 0, 0, 0, 0])
                         elif param_type == 'STAZ':
-                            new_line = np.array([0, 0, 1/sqrt_N, GLOB_stations[code][refep].ref_z/R_E, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_x/R_E, 0, 0, 0, 0, 0, 0, 0, 0])
+                            new_B_row = np.array([0, 0, 1/sqrt_N, GLOB_stations[code][refep].ref_z/R_E, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_x/R_E, 0, 0, 0, 0, 0, 0, 0, 0])
                         elif param_type == 'VX':
-                            new_line = np.array([0, 0, 0, GLOB_stations[code][refep].ref_vx, 0, GLOB_stations[code][refep].ref_vz, -GLOB_stations[code][refep].ref_vy, 1/sqrt_N, 0, 0, GLOB_stations[code][refep].ref_x/R_E, 0, GLOB_stations[code][refep].ref_z/R_E, -GLOB_stations[code][refep].ref_y/R_E])
+                            new_B_row = np.array([0, 0, 0, GLOB_stations[code][refep].ref_vx, 0, GLOB_stations[code][refep].ref_vz, -GLOB_stations[code][refep].ref_vy, 1/sqrt_N, 0, 0, GLOB_stations[code][refep].ref_x/R_E, 0, GLOB_stations[code][refep].ref_z/R_E, -GLOB_stations[code][refep].ref_y/R_E])
                         elif param_type == 'VY':
-                            new_line = np.array([0, 0, 0, GLOB_stations[code][refep].ref_vy, -GLOB_stations[code][refep].ref_vz, 0, GLOB_stations[code][refep].ref_vx, 0, 1/sqrt_N, 0, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_z/R_E, 0, GLOB_stations[code][refep].ref_x/R_E])
+                            new_B_row = np.array([0, 0, 0, GLOB_stations[code][refep].ref_vy, -GLOB_stations[code][refep].ref_vz, 0, GLOB_stations[code][refep].ref_vx, 0, 1/sqrt_N, 0, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_z/R_E, 0, GLOB_stations[code][refep].ref_x/R_E])
                         elif param_type == 'VZ':
-                            new_line = np.array([0, 0, 0, GLOB_stations[code][refep].ref_vz, GLOB_stations[code][refep].ref_vy, -GLOB_stations[code][refep].ref_vx, 0, 0, 0, 1/sqrt_N, GLOB_stations[code][refep].ref_z/R_E, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_x/R_E, 0])
+                            new_B_row = np.array([0, 0, 0, GLOB_stations[code][refep].ref_vz, GLOB_stations[code][refep].ref_vy, -GLOB_stations[code][refep].ref_vx, 0, 0, 0, 1/sqrt_N, GLOB_stations[code][refep].ref_z/R_E, GLOB_stations[code][refep].ref_y/R_E, -GLOB_stations[code][refep].ref_x/R_E, 0])
 
                         if not est_scale:
-                            new_line = np.delete(new_line, [3, 10])
+                            new_B_row = np.delete(new_B_row, [3, 10])
                 else:
-                    new_line = np.zeros(d)
+                    new_B_row = np.zeros(d)
             else:
-                new_line = np.zeros(d)
+                new_B_row = np.zeros(d)
 
-            B_data = new_line if 'B_data' not in locals() else np.vstack((B_data, new_line))
-            del new_line
+            B_data = new_B_row if 'B_data' not in locals() else np.vstack((B_data, new_B_row))
+            del new_B_row
 
-        # apply datum conditions - Helmert rendering
-        NB_MultiIndex = pd.MultiIndex.from_tuples(N_index + B_column, names=["Type", "Code", "Ref_Epoch"])
-        B_MultiIndex = pd.MultiIndex.from_tuples(N_index, names=["Type", "Code", "Ref_Epoch"])
-        B = pd.DataFrame(B_data, index=B_MultiIndex, columns=B_column)
+        B = pd.DataFrame(B_data, index=N_stack.index, columns=B_column)
 
-        null = pd.DataFrame(np.zeros([len(B_column), len(B_column)]), index=B_column, columns=B_column)
-        N_datum = pd.DataFrame(np.block([[N_stack, B], [B.transpose(), null]]), index=NB_MultiIndex, columns=NB_MultiIndex)
-        b_datum = pd.concat([b_stack, null[('T_x', '----', '99999')].squeeze()])
+        # apply datum conditions
+        ## Helmert rendering (expand N matrix by rows and columns of B)
+        if method == 'Helmut rendering':
+            null = pd.DataFrame(np.zeros([len(B_column), len(B_column)]), index=B_column, columns=B_column)
+            N_datum = pd.concat([pd.concat([N_stack, B], axis=1), pd.concat([B.transpose(), null], axis=1)], axis=0)
+            b_datum = pd.concat([b_stack, null[('T_x', '----', '99999')].squeeze()])
 
-        # apply datum conditions - NNT/NNR
-        H = np.linalg.inv(B.dot(B.transpose())).dot(B)
-        H = pd.DataFrame(H, B.index, B.columns)
+        ## NNT/NNR (form H matrix and perform matrix addition)
+        elif method == 'NNT / NNR':
+            H = np.linalg.inv(B.transpose().dot(B)).dot(B.transpose())
+            H = pd.DataFrame(H, B.columns, B.index)
 
-        P_H = np.eye(len(B_column))
-        P_H = pd.DataFrame(P_H, B.columns, B.columns)
-        HPHT = H.dot(P_H).dot(H.transpose())
-        HPHT = pd.DataFrame(HPHT, B.index, B.index)
+            P_H = pd.DataFrame(np.eye(len(B_column))*1e15, B.columns, B.columns)
+            HTPH = H.transpose().dot(P_H).dot(H)
+            HTPH = pd.DataFrame(HTPH, B.index, B.index)
 
-        N_datum_NNTNNR = N_stack.add(HPHT)
-        b_datum_NNTNNR = b_stack
+            N_datum = N_stack.add(HTPH)
+            b_datum = b_stack
 
-        return N_datum_NNTNNR, b_datum_NNTNNR
+        return N_datum, b_datum, B
 
     except Exception:
-        print(error[0] + 'applyDATUM_stations.py: an error occured!' + error[1])
+        print(error[0] + 'applyDATUM.py - applyDATUM_stations.py: an error occured!' + error[1])
         exit()
 
 

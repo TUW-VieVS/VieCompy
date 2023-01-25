@@ -200,6 +200,10 @@ glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)
 print('\nD ... Session-wise reduction of NEQs')
 N_red, b_red, lTPl_red, data4BWS = reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS)
 
+if not float(N_red['21APR21XA'].loc[[('STAX', '7377', 55197.0)], [('STAX', '7377', 55197.0)]].values) == 177898.11652933946:
+    print('N changed')
+    exit()
+
 #################################### stacking of normal equation systems ##############################################
 print('\nE ... Stacking of NEQs')
 # for sess in N_red:
@@ -217,10 +221,12 @@ x0_global = glob_x0['21APR21XA']
 rankN = np.linalg.matrix_rank(N_stack.values)
 rank_defect = len(N_stack) - rankN
 if rank_defect == 0:
-    print(' ... stacked N-matrix is regular - no datum conditions necessary!')
+    print('... stacked N-matrix is regular - no datum conditions necessary!')
 # else:  # TODO: check for velties
 if ParamGS['STAX'] == 1:
-    N_datum, b_datum = applyDATUM.applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, int(PathGS['sta_datum_scale']))
+    method = 'Helmut rendering'
+    method = 'NNT / NNR'
+    N_datum, b_datum, B = applyDATUM.applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, int(PathGS['sta_datum_scale']), method)
 
 if ParamGS['RS_RA'] == 1:
     N_datum = applyDATUM.applyDATUM_sources(GLOB_info, GLOB_stations, N_stack, b_stack, PathGS['sou_datum_dz'])  # TODO
@@ -232,7 +238,7 @@ if ParamGS['RS_RA'] == 1:
 # backward solution - estimate session-wise reduced paramater
 # derivation of covariance information for global and session-wise parameter
 
-print('\n----------------------------------------------------------------')
+print('\n\n----------------------------------------------------------------')
 print('|                      4. GLOBAL SOLUTION                      |')
 print('----------------------------------------------------------------')
 
@@ -242,7 +248,7 @@ lTPl_global = lTPl_stack
 
 ########################## global solution (final inversion) - estimate global parameter ############################## - TODO
 print('\nA ... Global solution: Estimating global parameters')
-x_global, dx_global, Q_global = solveGLOBS(N_global, b_global, x0_global)
+x_global, dx_global, Q_global = solveGLOBS(N_global, b_global, x0_global, B)
 
 ########################## backward solution - estimate session-wise reduced paramater ################################ - TODO
 print('\nB ... Backward solution: Estimating session-wise reduced parameters')
