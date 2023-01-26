@@ -48,12 +48,12 @@ def solveGLOBS(N_global, b_global, x0_global, B):
             print(error[0] + 'NNT/ NNR conditions are not fullfilled!' + error[1])
             # exit()
         elif not any(abs(NNT) > 1e-12) and not any(abs(NNR) > 1e-12):
-            print(error[0] + 'NNT/ NNR conditions are fullfilled!' + error[1])
+            print('NNT/ NNR conditions are fullfilled!')
         elif not any(abs(NNT) > 1e-12) and any(abs(NNR) > 1e-12):
-            print(error[0] + 'NNR condition is not fullfiled!' + error[1])
+            print(error[0] + 'NNR condition is not fullfilled!' + error[1])
             # exit()
         elif any(abs(NNT) > 1e-12) and not any(abs(NNR) > 1e-12):
-            print(error[0] + 'NNT condition is not fullfiled!' + error[1])
+            print(error[0] + 'NNT condition is not fullfilled!' + error[1])
             # exit()
 
         return x_global, dx_global, Q_global

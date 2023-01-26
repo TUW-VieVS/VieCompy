@@ -33,7 +33,7 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
         for sess in glob_N:
             N, b, x0 = glob_N[sess], glob_b[sess], glob_x0[sess]
             stations_in_sess = list(GLOB_sessions[sess].stations.keys())
-            num_old = len(N)  # number of old/ existing parameters
+            num_old = len(N)  # size of N
             num_add = len(N.loc[('STAX', slice(None), slice(None))])*3  # number of added parameters
 
             S = np.zeros([num_old, num_add])  # transformation matrix S

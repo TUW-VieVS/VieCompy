@@ -62,14 +62,18 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
                 print(' (6-parameter-transformation)')
 
         # scaling of B matrix
-        if method == 'Helmut rendering':
+        N = len(GLOB_info['stations']['datum'])
+        if method == 'Helmert rendering':
             R_E = 6371000  # mean earth radius, used to scale a priori coordinates
-            sqrt_N = np.sqrt(len(GLOB_info['stations']['datum']))  # used to scale "ones"
+            sqrt_N = np.sqrt(N)  # used to scale "ones"
         elif method == 'NNT / NNR':
             R_E = 1
             sqrt_N = 1
+        elif method == 'BTPB':
+            R_E = 6371000  # mean earth radius, used to scale a priori coordinates
+            sqrt_N = np.sqrt(N)  # used to scale "ones"
         else:
-            print(error[0] + 'applyDATUM.py - applyDATUM_stations: selected method "' + method + '" is not implemented! Please select "Helmut rendering" or "NNT / NNR" for the application of datum constraints!' + error[1])
+            print(error[0] + 'applyDATUM.py - applyDATUM_stations: selected method "' + method + '" is not implemented! Please select "Helmert rendering" or "NNT / NNR" for the application of datum constraints!' + error[1])
             exit()
         print('- method: ' + method, end='')
 
@@ -120,7 +124,7 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
 
         # apply datum conditions
         ## Helmert rendering (expand N matrix by rows and columns of B)
-        if method == 'Helmut rendering':
+        if method == 'Helmert rendering':
             null = pd.DataFrame(np.zeros([len(B_column), len(B_column)]), index=B_column, columns=B_column)
             N_datum = pd.concat([pd.concat([N_stack, B], axis=1), pd.concat([B.transpose(), null], axis=1)], axis=0)
             b_datum = pd.concat([b_stack, null[('T_x', '----', '99999')].squeeze()])
@@ -130,11 +134,16 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
             H = np.linalg.inv(B.transpose().dot(B)).dot(B.transpose())
             H = pd.DataFrame(H, B.columns, B.index)
 
-            P_H = pd.DataFrame(np.eye(len(B_column))*1e15, B.columns, B.columns)
+            P_H = pd.DataFrame(np.eye(len(B_column)) * 1e15, B.columns, B.columns)
             HTPH = H.transpose().dot(P_H).dot(H)
-            HTPH = pd.DataFrame(HTPH, B.index, B.index)
 
             N_datum = N_stack.add(HTPH)
+            b_datum = b_stack
+
+        elif method == 'BTPB':
+            P_B = pd.DataFrame(np.eye(len(B.columns)), B.columns, B.columns)
+            BTPB = B.dot(P_B).dot(B.transpose())
+            N_datum = N_stack.add(BTPB)
             b_datum = b_stack
 
         return N_datum, b_datum, B

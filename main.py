@@ -200,9 +200,8 @@ glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)
 print('\nD ... Session-wise reduction of NEQs')
 N_red, b_red, lTPl_red, data4BWS = reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS)
 
-if not float(N_red['21APR21XA'].loc[[('STAX', '7377', 55197.0)], [('STAX', '7377', 55197.0)]].values) == 177898.11652933946:
-    print('N changed')
-    exit()
+# if not float(N_red['21APR21XA'].loc[[('STAX', '7377', 55197.0)], [('STAX', '7377', 55197.0)]].values) == 177898.11652933946:
+#     print('N changed')
 
 #################################### stacking of normal equation systems ##############################################
 print('\nE ... Stacking of NEQs')
@@ -224,8 +223,9 @@ if rank_defect == 0:
     print('... stacked N-matrix is regular - no datum conditions necessary!')
 # else:  # TODO: check for velties
 if ParamGS['STAX'] == 1:
-    method = 'Helmut rendering'
-    method = 'NNT / NNR'
+    #method = 'Helmert rendering'
+    #method = 'NNT / NNR'
+    mehtod = 'BTPB'
     N_datum, b_datum, B = applyDATUM.applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, int(PathGS['sta_datum_scale']), method)
 
 if ParamGS['RS_RA'] == 1:
@@ -249,7 +249,7 @@ lTPl_global = lTPl_stack
 ########################## global solution (final inversion) - estimate global parameter ############################## - TODO
 print('\nA ... Global solution: Estimating global parameters')
 x_global, dx_global, Q_global = solveGLOBS(N_global, b_global, x0_global, B)
-
+print(dx_global*100)
 ########################## backward solution - estimate session-wise reduced paramater ################################ - TODO
 print('\nB ... Backward solution: Estimating session-wise reduced parameters')
 # if PathGS['bckwrdsol'] == '1':
