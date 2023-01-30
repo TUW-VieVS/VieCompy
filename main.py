@@ -225,8 +225,8 @@ if rank_defect == 0:
 if ParamGS['STAX'] == 1:
     #method = 'Helmert rendering'
     #method = 'NNT / NNR'
-    mehtod = 'BTPB'
-    N_datum, b_datum, B = applyDATUM.applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, int(PathGS['sta_datum_scale']), method)
+    method = 'BTPB'
+    N_datum, b_datum, B = applyDATUM.applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, int(PathGS['sta_datum_scale']), method, PathGS['out'])
 
 if ParamGS['RS_RA'] == 1:
     N_datum = applyDATUM.applyDATUM_sources(GLOB_info, GLOB_stations, N_stack, b_stack, PathGS['sou_datum_dz'])  # TODO

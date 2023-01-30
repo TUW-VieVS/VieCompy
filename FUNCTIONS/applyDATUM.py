@@ -1,8 +1,11 @@
 import numpy as np
 import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+import os
 
 
-def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, method):
+def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, method, out_path):
     """ This function is used to form the constraint matrix for the application of the no-net-translation
     (NNT) and no-net-rotation (NNR) conditions on station coordinates and velocities and perform a Helmert similarity
     transformation.
@@ -17,6 +20,10 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
     :type b_stack: DataFrame
     :param est_scale: flag for calculation of scale [0,1] 
     :type est_scale: int
+    :param method: method of datum constraint application
+    :type method: string
+    :param out_path: path to output folder
+    :type out_path: string
 
     :return: normal equation matrices and right hand side vectors with datum constraints
     :rtype: DataFrame
@@ -146,10 +153,28 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
             N_datum = N_stack.add(BTPB)
             b_datum = b_stack
 
+        # Plot
+        B_sorted = B.sort_index(level=['Code', 'Type'])
+        N_sorted = N_stack.sort_index(level=['Code', 'Type'])
+        N_d_sorted = N_datum.sort_index(level=['Code', 'Type'])
+
+        fig_names = ['heatmap_B_' + method + '.pdf', 'heatmap_N_' + method + '.pdf', 'heatmap_Nd_' + method + '.pdf']
+
+        fig, ax = plt.subplots(1, 1, figsize=(14, 8))
+        sns.heatmap(B_sorted, cmap='PuBuGn', linewidths=0.30, ax=ax, vmin=-1, vmax=1)
+        fig.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), fig_names[0]))
+        fig, ax = plt.subplots(1, 1, figsize=(14, 8))
+        sns.heatmap(N_sorted, cmap='RdYlGn', linewidths=0.30, ax=ax, vmin=-180000, vmax=180000)
+        fig.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), fig_names[1]))
+        fig, ax = plt.subplots(1, 1, figsize=(14, 8))
+        sns.heatmap(N_d_sorted, cmap='RdYlGn', linewidths=0.30, ax=ax, vmin=-180000, vmax=180000)
+        fig.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), fig_names[2]))
+        plt.show()
+
         return N_datum, b_datum, B
 
     except Exception:
-        print(error[0] + 'applyDATUM.py - applyDATUM_stations.py: an error occured!' + error[1])
+        print(error[0] + '\napplyDATUM.py - applyDATUM_stations.py: an error occured!' + error[1])
         exit()
 
 
