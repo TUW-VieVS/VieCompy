@@ -33,6 +33,10 @@ def solveGLOBS(N_global, b_global, x0_global, B):
         dx_global = Q_global.dot(b_global)
         x_global = x0_global.add(dx_global).dropna()  # drop non global parameters
 
+        # check condition number of Q
+        cond_N = np.linalg.cond(N_global)
+        print('The condition number of the normal equation matrix is: ' + cond_N)
+
         # check NNR / NNT conditions
         dx_NNTNNR = dx_global[['STAX', 'STAY', 'STAZ']]
 

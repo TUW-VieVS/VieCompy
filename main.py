@@ -223,8 +223,8 @@ if rank_defect == 0:
     print('... stacked N-matrix is regular - no datum conditions necessary!')
 # else:  # TODO: check for velties
 if ParamGS['STAX'] == 1:
-    #method = 'Helmert rendering'
-    #method = 'NNT / NNR'
+    # method = 'Helmert rendering'
+    # method = 'NNT / NNR'
     method = 'BTPB'
     N_datum, b_datum, B = applyDATUM.applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, int(PathGS['sta_datum_scale']), method, PathGS['out'])
 
