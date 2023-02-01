@@ -48,7 +48,7 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
                          'R_x_rate', 'R_y_rate', 'R_z_rate']
         B_column = []
         for line in helmert_param:
-            B_column.append((line, '----', '99999'))
+            B_column.append((line, '----', 99999))
         print('- station coordinates', end='')
         if est_vel:
             print(' and velocities', end='')
@@ -69,21 +69,15 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
                 d = 6
                 print(' (6-parameter-transformation)')
 
-        # scaling of B matrix
         N = len(GLOB_info['stations']['datum'])
-        if method == 'Helmert rendering':
-            R_E = 6371000  # mean earth radius, used to scale a priori coordinates
-            sqrt_N = np.sqrt(N)  # used to scale "ones"
-        elif method == 'NNT / NNR':
-            R_E = 1
-            sqrt_N = 1
-        elif method == 'BTPB':
-            R_E = 6371000  # mean earth radius, used to scale a priori coordinates
-            sqrt_N = np.sqrt(N)  # used to scale "ones"
+        if method == 'Helmert rendering' or method == 'BTPB':
+            scale_c = 6371000  #np.sqrt(6371000 * N)  # mean earth radius, used to scale a priori coordinates
+            scale_1 = np.sqrt(N)  # used to scale "ones"
+        elif method == 'NNT / NNR':  # no scaling
+            scale_c = 1
+            scale_1 = 1
         else:
-            print(error[
-                      0] + 'applyDATUM.py - applyDATUM_stations: selected method "' + method + '" is not implemented! Please select "Helmert rendering" or "NNT / NNR" for the application of datum constraints!' +
-                  error[1])
+            print(error[0] + 'applyDATUM.py - applyDATUM_stations: selected method "' + method + '" is not implemented! Please select "Helmert rendering" or "NNT / NNR" for the application of datum constraints!' + error[1])
             exit()
         print('- method: ' + method, end='')
 
@@ -97,52 +91,52 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
                     if not est_vel:
                         # only coordinates -> 6/7 parameter transformation (Tx, Ty, Tz, m, Rx, Ry, Rz)
                         if param_type == 'STAX':
-                            new_B_row = np.array([1 / sqrt_N, 0, 0, GLOB_stations[code][refep].ref_x / R_E, 0,
-                                                  GLOB_stations[code][refep].ref_z / R_E,
-                                                  -GLOB_stations[code][refep].ref_y / R_E])
+                            new_B_row = np.array([1 / scale_1, 0, 0, GLOB_stations[code][refep].ref_x / scale_c,
+                                                  0, GLOB_stations[code][refep].ref_z / scale_c,
+                                                  -GLOB_stations[code][refep].ref_y / scale_c])
                         elif param_type == 'STAY':
-                            new_B_row = np.array([0, 1 / sqrt_N, 0, GLOB_stations[code][refep].ref_y / R_E,
-                                                  -GLOB_stations[code][refep].ref_z / R_E, 0,
-                                                  GLOB_stations[code][refep].ref_x / R_E])
+                            new_B_row = np.array([0, 1 / scale_1, 0, GLOB_stations[code][refep].ref_y / scale_c,
+                                                  -GLOB_stations[code][refep].ref_z / scale_c, 0,
+                                                  GLOB_stations[code][refep].ref_x / scale_c])
                         elif param_type == 'STAZ':
-                            new_B_row = np.array([0, 0, 1 / sqrt_N, GLOB_stations[code][refep].ref_z / R_E,
-                                                  GLOB_stations[code][refep].ref_y / R_E,
-                                                  -GLOB_stations[code][refep].ref_x / R_E, 0])
+                            new_B_row = np.array([0, 0, 1 / scale_1, GLOB_stations[code][refep].ref_z / scale_c,
+                                                  GLOB_stations[code][refep].ref_y / scale_c,
+                                                  -GLOB_stations[code][refep].ref_x / scale_c, 0])
 
                         if not est_scale:
                             new_B_row = np.delete(new_B_row, 3)
                     else:
                         # coordinates + velocities -> 12/14 parameter transformation (Tx, Ty, Tz, m, Rx, Ry, Rz + time derivatives/ rates)
                         if param_type == 'STAX':
-                            new_B_row = np.array([1 / sqrt_N, 0, 0, GLOB_stations[code][refep].ref_x / R_E, 0,
-                                                  GLOB_stations[code][refep].ref_z / R_E,
-                                                  -GLOB_stations[code][refep].ref_y / R_E, 0, 0, 0, 0, 0, 0, 0])
+                            new_B_row = np.array([1 / scale_1, 0, 0, GLOB_stations[code][refep].ref_x / scale_c, 0,
+                                                  GLOB_stations[code][refep].ref_z / scale_c,
+                                                  -GLOB_stations[code][refep].ref_y / scale_c, 0, 0, 0, 0, 0, 0, 0])
                         elif param_type == 'STAY':
-                            new_B_row = np.array([0, 1 / sqrt_N, 0, GLOB_stations[code][refep].ref_y / R_E,
-                                                  -GLOB_stations[code][refep].ref_z / R_E, 0,
-                                                  GLOB_stations[code][refep].ref_x / R_E, 0, 0, 0, 0, 0, 0, 0])
+                            new_B_row = np.array([0, 1 / scale_1, 0, GLOB_stations[code][refep].ref_y / scale_c,
+                                                  -GLOB_stations[code][refep].ref_z / scale_c, 0,
+                                                  GLOB_stations[code][refep].ref_x / scale_c, 0, 0, 0, 0, 0, 0, 0])
                         elif param_type == 'STAZ':
-                            new_B_row = np.array([0, 0, 1 / sqrt_N, GLOB_stations[code][refep].ref_z / R_E,
-                                                  GLOB_stations[code][refep].ref_y / R_E,
-                                                  -GLOB_stations[code][refep].ref_x / R_E, 0, 0, 0, 0, 0, 0, 0, 0])
+                            new_B_row = np.array([0, 0, 1 / scale_1, GLOB_stations[code][refep].ref_z / scale_c,
+                                                  GLOB_stations[code][refep].ref_y / scale_c,
+                                                  -GLOB_stations[code][refep].ref_x / scale_c, 0, 0, 0, 0, 0, 0, 0, 0])
                         elif param_type == 'VX':
                             new_B_row = np.array(
                                 [0, 0, 0, GLOB_stations[code][refep].ref_vx, 0, GLOB_stations[code][refep].ref_vz,
-                                 -GLOB_stations[code][refep].ref_vy, 1 / sqrt_N, 0, 0,
-                                 GLOB_stations[code][refep].ref_x / R_E, 0, GLOB_stations[code][refep].ref_z / R_E,
-                                 -GLOB_stations[code][refep].ref_y / R_E])
+                                 -GLOB_stations[code][refep].ref_vy, 1 / scale_1, 0, 0,
+                                 GLOB_stations[code][refep].ref_x / scale_c, 0, GLOB_stations[code][refep].ref_z / scale_c,
+                                 -GLOB_stations[code][refep].ref_y / scale_c])
                         elif param_type == 'VY':
                             new_B_row = np.array(
                                 [0, 0, 0, GLOB_stations[code][refep].ref_vy, -GLOB_stations[code][refep].ref_vz, 0,
-                                 GLOB_stations[code][refep].ref_vx, 0, 1 / sqrt_N, 0,
-                                 GLOB_stations[code][refep].ref_y / R_E, -GLOB_stations[code][refep].ref_z / R_E, 0,
-                                 GLOB_stations[code][refep].ref_x / R_E])
+                                 GLOB_stations[code][refep].ref_vx, 0, 1 / scale_1, 0,
+                                 GLOB_stations[code][refep].ref_y / scale_c, -GLOB_stations[code][refep].ref_z / scale_c, 0,
+                                 GLOB_stations[code][refep].ref_x / scale_c])
                         elif param_type == 'VZ':
                             new_B_row = np.array(
                                 [0, 0, 0, GLOB_stations[code][refep].ref_vz, GLOB_stations[code][refep].ref_vy,
-                                 -GLOB_stations[code][refep].ref_vx, 0, 0, 0, 1 / sqrt_N,
-                                 GLOB_stations[code][refep].ref_z / R_E, GLOB_stations[code][refep].ref_y / R_E,
-                                 -GLOB_stations[code][refep].ref_x / R_E, 0])
+                                 -GLOB_stations[code][refep].ref_vx, 0, 0, 0, 1 / scale_1,
+                                 GLOB_stations[code][refep].ref_z / scale_c, GLOB_stations[code][refep].ref_y / scale_c,
+                                 -GLOB_stations[code][refep].ref_x / scale_c, 0])
 
                         if not est_scale:
                             new_B_row = np.delete(new_B_row, [3, 10])
@@ -161,7 +155,7 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
         if method == 'Helmert rendering':
             null = pd.DataFrame(np.zeros([len(B_column), len(B_column)]), index=B_column, columns=B_column)
             N_datum = pd.concat([pd.concat([N_stack, B], axis=1), pd.concat([B.transpose(), null], axis=1)], axis=0)
-            b_datum = pd.concat([b_stack, null[('T_x', '----', '99999')].squeeze()])
+            b_datum = pd.concat([b_stack, null[('T_x', '----', 99999)].squeeze()])
 
         ## NNT/NNR (form Moore-Penrose Pseudoinverse and perform matrix addition)
         elif method == 'NNT / NNR':
@@ -209,7 +203,6 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
         fig, ax = plt.subplots(1, 1, figsize=(14, 8))
         sns.heatmap(N_d_sorted, cmap='RdYlGn', linewidths=0.30, ax=ax, vmin=-180000, vmax=180000)
         fig.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), fig_names[2]))
-        plt.show()
 
         return N_datum, b_datum, B
 

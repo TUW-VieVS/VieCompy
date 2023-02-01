@@ -226,7 +226,7 @@ if ParamGS['STAX'] == 1:
     # method = 'Helmert rendering'
     # method = 'NNT / NNR'
     method = 'BTPB'
-    N_datum, b_datum, B = applyDATUM.applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, int(PathGS['sta_datum_scale']), method, PathGS['out'])
+    N_datum, b_datum, B_matrix = applyDATUM.applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, int(PathGS['sta_datum_scale']), method, PathGS['out'])
 
 if ParamGS['RS_RA'] == 1:
     N_datum = applyDATUM.applyDATUM_sources(GLOB_info, GLOB_stations, N_stack, b_stack, PathGS['sou_datum_dz'])  # TODO
@@ -248,12 +248,13 @@ lTPl_global = lTPl_stack
 
 ########################## global solution (final inversion) - estimate global parameter ############################## - TODO
 print('\nA ... Global solution: Estimating global parameters')
-x_global, dx_global, Q_global = solveGLOBS(N_global, b_global, x0_global, B)
+x_global, dx_global, Q_global = solveGLOBS(N_global, b_global, x0_global, B_matrix)
 print(dx_global*100)
+
 ########################## backward solution - estimate session-wise reduced paramater ################################ - TODO
 print('\nB ... Backward solution: Estimating session-wise reduced parameters')
-# if PathGS['bckwrdsol'] == '1':
-#    dx_backward, data4BWS = solveBWS(data4BWS, dx_global, N_global, lTPl_global)
+if PathGS['bckwrdsol'] == '1':
+    dx_backward, data4BWS = solveBWS(data4BWS, dx_global, N_global)
 
 #################### derivation of covariance information for global and session-wise parameter ####################### - TODO
 print('\nC ... Derivation of covariance information')
@@ -282,5 +283,6 @@ print('----------------------------------------------------------------')
 # STA: station  Xapr+dX  Yapr+dY  Zapr+dZ  mX  mY  mZ  epoch  mjd_session  session  Xapr  Yapr  Zapr  vXapr  vYapr  vZapr  epoch_apr  start&end of apriori interval
 # SOU: parameter   source    mjd    value    standard deviation [Units are [mas]]
 # SOU: IVS_name  IERS_name  Right_Ascension  Declination  Uncertainty  Corr.  Mean    First   Last    Nb    Nb     Nb    Database name
-x = 0
+
 # createOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions)
+x = 0

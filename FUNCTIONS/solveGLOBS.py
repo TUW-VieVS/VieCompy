@@ -16,6 +16,8 @@ def solveGLOBS(N_global, b_global, x0_global, B):
 
     :return: total estimates of global parameters
     :rtype: MultiIndex DataFrame
+    :return: estimates of global parameters
+    :rtype: MultiIndex DataFrame
     :return: cofactor matrix
     :rtype: MultiIndex DataFrame
 
@@ -29,36 +31,35 @@ def solveGLOBS(N_global, b_global, x0_global, B):
 
     try:
         # calculate global estimates by inverting the stacked normal equation system
-        Q_global = pd.DataFrame(np.linalg.inv(N_global.values), N_global.columns, N_global.index)  # cofactor matrix
-        dx_global = Q_global.dot(b_global)
-        x_global = x0_global.add(dx_global).dropna()  # drop non global parameters
+        Q_global = pd.DataFrame(np.linalg.inv(N_global.values), N_global.columns, N_global.index).sort_index(level=['Code', 'Type'])  # cofactor matrix
+        dx_global = Q_global.dot(b_global).sort_index(level=['Code', 'Type'])
+        x_global = x0_global.add(dx_global).dropna().sort_index(level=['Code', 'Type'])  # drop non global parameters
 
         # check condition number of Q
         cond_N = np.linalg.cond(N_global)
-        print('The condition number of the normal equation matrix is: ' + cond_N)
+        if cond_N > 1e5:
+            tmp = 'The condition number of the normal equation matrix is: ' + str(cond_N)
+            print(warning[0] + tmp + warning[1])
+            del tmp
 
         # check NNR / NNT conditions
         dx_NNTNNR = dx_global[['STAX', 'STAY', 'STAZ']]
+        B_NNT = B[[('T_x', '----', 99999), ('T_y', '----', 99999), ('T_z', '----', 99999)]].transpose()
+        B_NNR = B[[('R_x', '----', 99999), ('R_y', '----', 99999), ('R_z', '----', 99999)]].transpose()
+        NNT_NNR = pd.concat([B_NNT.dot(dx_NNTNNR), B_NNR.dot(dx_NNTNNR)])
 
-        ## NNT
-        B_NNT = B[[('T_x', '----', '99999'), ('T_y', '----', '99999'), ('T_z', '----', '99999')]].transpose()
-        NNT = B_NNT.dot(dx_NNTNNR)
-
-        ## NNR
-        B_NNR = B[[('R_x', '----', '99999'), ('R_y', '----', '99999'), ('R_z', '----', '99999')]].transpose()
-        NNR = B_NNR.dot(dx_NNTNNR)
-
-        if any(abs(NNT) > 1e-12) and any(abs(NNR) > 1e-12):
+        if any(abs(NNT_NNR) > 1e-12):
             print(error[0] + 'NNT/ NNR conditions are not fullfilled!' + error[1])
+            print(NNT_NNR)
             # exit()
-        elif not any(abs(NNT) > 1e-12) and not any(abs(NNR) > 1e-12):
+        else:
             print('NNT/ NNR conditions are fullfilled!')
-        elif not any(abs(NNT) > 1e-12) and any(abs(NNR) > 1e-12):
-            print(error[0] + 'NNR condition is not fullfilled!' + error[1])
-            # exit()
-        elif any(abs(NNT) > 1e-12) and not any(abs(NNR) > 1e-12):
-            print(error[0] + 'NNT condition is not fullfilled!' + error[1])
-            # exit()
+
+        # check column length
+        col_len = np.zeros(len(B.columns))
+        for i, col in enumerate(B.columns):
+            col_len[i] = sum(np.power(B.loc[:, [col]].values, 2))
+        check_column_length = pd.Series(col_len, B.columns)
 
         return x_global, dx_global, Q_global
 

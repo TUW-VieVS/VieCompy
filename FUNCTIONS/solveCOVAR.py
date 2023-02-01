@@ -8,13 +8,13 @@ def solveCOVAR(b_global, dx_global, Q_global, lTPl_global, data4BWS, GLOB_sessio
 
     :param b_global: stacked/ global and constrained right hand side vector
     :type b_global: MultiIndex DataFrame
-    :param dx_global: estimated surcharges for global parameters
+    :param dx_global: estimates for global parameters
     :type dx_global: MultiIndex DataFrame
     :param Q_global: cofactor matrix
     :type Q_global: MultiIndex DataFrame
     :param lTPl_global: global lTPl value
     :type lTPl_global: float
-    :param data4BWS: data for backward solution [N22, invN22, N21, N12, b2, lTPl]
+    :param data4BWS: data for backward solution [N22, invN22, N21, N12, b2, lTPl, Q22, sigma]
     :type data4BWS: dictionary
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects

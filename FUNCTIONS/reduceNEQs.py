@@ -8,7 +8,7 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS):
     are saved for the calculation of the backward solution.
 
     :param glob_N: normal equation matrices per session
-    :type glob_N: dictionary
+    :type glob_N: dictionary with MultiIndex DataFrames
     :param glob_b: right hand side vectors per session
     :type glob_b: dictionary
     :param GLOB_sessions: objects of class Session
