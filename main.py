@@ -190,7 +190,7 @@ print('\nA ... Adapting a priori values and parameterization - not fully impleme
 print('\nB ... Expansion of NEQs')
 print('adding station velocity information ...')
 # if ParamGS['VX']:
-# glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name)
+glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name)
 
 ################################ applying parameter constraints (absolute + relative) ################################# TODO: absolute cons, h
 print('\nC ... Applying soft constraints')
