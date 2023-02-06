@@ -16,14 +16,14 @@ from getGSparam import getGSparam
 from getGSpath import getGSpath
 from hms2days import hms2days
 from hms2rad import hms2rad
-from plotactivity import plotactivity
-from plotnetwork import plotnetwork
+import plotGLOB
 from plotsolution import plotsolution
 from readCRF import readCRF
 from readSNX import readSNX
 from readInputFiles import readInputFiles
 from readTRF import readTRF
 from reduceNEQs import reduceNEQs
+from reduceNEQs_adjusted import reduceNEQs_adjusted
 from SINEX2Session import SINEX2Session
 from solveBWS import solveBWS
 from solveCOVAR import solveCOVAR

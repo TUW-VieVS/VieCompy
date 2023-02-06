@@ -64,7 +64,7 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
     try:
         # check input and print summary
         N_index = N_stack.columns.to_list()
-        est_vel = 'VX' in {item[0] for item in N_index}  # check if velocities are to be estimated
+        est_vel = 'VELX' in {item[0] for item in N_index}  # check if velocities are to be estimated
 
         helmert_param = ['T_x', 'T_y', 'T_z', 'm', 'R_x', 'R_y', 'R_z', 'T_x_rate', 'T_y_rate', 'T_z_rate', 'm_rate', 'R_x_rate', 'R_y_rate', 'R_z_rate']
         B_column = []
@@ -86,7 +86,7 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
         if method not in ['Helmert rendering', 'BTPB', 'NNT / NNR']:
             print(error[0] + 'applyDATUM.py - applyDATUM_stations: selected method "' + method + '" is not implemented! Please select "Helmert rendering" or "NNT / NNR" for the application of datum constraints!' + error[1])
             exit()
-        print('- method: ' + method, end='')
+        print('- method: ' + method)
 
         # form B matrix for datum conditions (station coordinates (and velocities))
         B_column = pd.MultiIndex.from_tuples(B_column, names=["Type", "Code", "Ref_Epoch"])
@@ -100,20 +100,21 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
             code, refep = line[1], line[2]
             sta = GLOB_info['stations']['codes'][code]
             # check if current station is a datum station (partial-trace-minimum)
-            if sta in GLOB_info['stations']['datum']:
-                x0, y0, z0 = GLOB_stations[code][refep].ref_x, GLOB_stations[code][refep].ref_y, GLOB_stations[code][refep].ref_z
-                vx0, vy0, vz0 = GLOB_stations[code][refep].ref_vx, GLOB_stations[code][refep].ref_vy, GLOB_stations[code][refep].ref_vz
+            print(error[0] + 'ATTENTION ALL STATIONS ARE USED FOR DATUM DEFINITION!' + error[1])
+            # if sta in GLOB_info['stations']['datum']:
+            x0, y0, z0 = GLOB_stations[code][refep].ref_x, GLOB_stations[code][refep].ref_y, GLOB_stations[code][refep].ref_z
+            vx0, vy0, vz0 = GLOB_stations[code][refep].ref_vx, GLOB_stations[code][refep].ref_vy, GLOB_stations[code][refep].ref_vz
 
-                XYZ0.loc[[line]], XYZ0.loc[[changeType(line, 'STAY')]], XYZ0.loc[[changeType(line, 'STAZ')]] = x0, y0, z0
-                B.loc[[line]] = np.array([1, 0, 0, x0, 0, z0, -y0, 0, 0, 0, 0, 0, 0, 0])
-                B.loc[[changeType(line, 'STAY')]] = np.array([0, 1, 0, y0, -z0, 0, x0, 0, 0, 0, 0, 0, 0, 0])
-                B.loc[[changeType(line, 'STAZ')]] = np.array([0, 0, 1, z0, y0, -x0, 0, 0, 0, 0, 0, 0, 0, 0])
+            XYZ0.loc[[line]], XYZ0.loc[[changeType(line, 'STAY')]], XYZ0.loc[[changeType(line, 'STAZ')]] = x0, y0, z0
+            B.loc[[line]] = np.array([1, 0, 0, x0, 0, z0, -y0, 0, 0, 0, 0, 0, 0, 0])
+            B.loc[[changeType(line, 'STAY')]] = np.array([0, 1, 0, y0, -z0, 0, x0, 0, 0, 0, 0, 0, 0, 0])
+            B.loc[[changeType(line, 'STAZ')]] = np.array([0, 0, 1, z0, y0, -x0, 0, 0, 0, 0, 0, 0, 0, 0])
 
-                if est_vel:
-                    XYZ0.loc[[changeType(line, 'VX')]], XYZ0.loc[[changeType(line, 'VY')]], XYZ0.loc[[changeType(line, 'VZ')]] = vx0, vy0, vz0
-                    B.loc[[changeType(line, 'VX')]] = np.array([0, 0, 0, vx0, 0, vz0, -vy0, 1, 0, 0, x0, 0, z0, -y0])
-                    B.loc[[changeType(line, 'VY')]] = np.array([0, 0, 0, vy0, -vz0, 0, vx0, 0, 1, 0, y0, -z0, 0, x0])
-                    B.loc[[changeType(line, 'VZ')]] = np.array([0, 0, 0, vz0, vy0, -vx0, 0, 0, 0, 1, z0, y0, -x0, 0])
+            if est_vel:
+                XYZ0.loc[[changeType(line, 'VX')]], XYZ0.loc[[changeType(line, 'VY')]], XYZ0.loc[[changeType(line, 'VZ')]] = vx0, vy0, vz0
+                B.loc[[changeType(line, 'VX')]] = np.array([0, 0, 0, vx0, 0, vz0, -vy0, 1, 0, 0, x0, 0, z0, -y0])
+                B.loc[[changeType(line, 'VY')]] = np.array([0, 0, 0, vy0, -vz0, 0, vx0, 0, 1, 0, y0, -z0, 0, x0])
+                B.loc[[changeType(line, 'VZ')]] = np.array([0, 0, 0, vz0, vy0, -vx0, 0, 0, 0, 1, z0, y0, -x0, 0])
 
         if not est_scale:
             B = B.drop([('m', '----', 99999), ('m_rate', '----', 99999)], axis=1)
@@ -121,22 +122,25 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
             B = B.drop(['VX', 'VY', 'VZ'], axis=0, level='Type')
             B = B.drop(['T_x_rate', 'T_y_rate', 'T_z_rate', 'm_rate', 'R_x_rate', 'R_y_rate', 'R_z_rate'], axis=1, level='Type')
 
-        # scale B (in case of Helmert rendering of BTPB
+        # scale B (in case of Helmert rendering or BTPB)
         N = len(GLOB_info['stations']['datum'])
-        if method == 'Helmert rendering' or method == 'BTPB':
-            scale_c = np.sum(np.sqrt(np.power(XYZ0.loc[['STAX']], 2).values + np.power(XYZ0.loc[['STAY']], 2).values + np.power(XYZ0.loc[['STAZ']], 2).values))  # used to scale a priori coordinates
-            scale_1 = np.sqrt(N)  # used to scale "ones"
-            if est_vel:
-                B.loc[:, ['T_x', 'T_y', 'T_z', 'T_x_rate', 'T_y_rate', 'T_z_rate']] = B.loc[:, ['T_x', 'T_y', 'T_z', 'T_x_rate', 'T_y_rate', 'T_z_rate']] / scale_1
-                B.loc[:, ['R_x', 'R_y', 'R_z', 'R_x_rate', 'R_y_rate', 'R_z_rate']] = B.loc[:, ['R_x', 'R_y', 'R_z', 'R_x_rate', 'R_y_rate', 'R_z_rate']] / scale_c
-            else:
-                B.loc[:, ['T_x', 'T_y', 'T_z']] = B.loc[:, ['T_x', 'T_y', 'T_z']] / scale_1
-                B.loc[:, ['R_x', 'R_y', 'R_z']] = B.loc[:, ['R_x', 'R_y', 'R_z']] / scale_c
+        scaling = 1
+        if scaling:
+            if method == 'Helmert rendering' or method == 'BTPB':
+                scale_c = np.sum(np.sqrt(np.power(XYZ0.loc[['STAX']], 2).values + np.power(XYZ0.loc[['STAY']], 2).values + np.power(XYZ0.loc[['STAZ']], 2).values))  # used to scale a priori coordinates
+                scale_1 = np.sqrt(N)  # used to scale "ones"
+                #scale_c = 6378000
+                if est_vel:
+                    B.loc[:, ['T_x', 'T_y', 'T_z', 'T_x_rate', 'T_y_rate', 'T_z_rate']] = B.loc[:, ['T_x', 'T_y', 'T_z', 'T_x_rate', 'T_y_rate', 'T_z_rate']] / scale_1
+                    B.loc[:, ['R_x', 'R_y', 'R_z', 'R_x_rate', 'R_y_rate', 'R_z_rate']] = B.loc[:, ['R_x', 'R_y', 'R_z', 'R_x_rate', 'R_y_rate', 'R_z_rate']] / scale_c
+                else:
+                    B.loc[:, ['T_x', 'T_y', 'T_z']] = B.loc[:, ['T_x', 'T_y', 'T_z']] / scale_1
+                    B.loc[:, ['R_x', 'R_y', 'R_z']] = B.loc[:, ['R_x', 'R_y', 'R_z']] / scale_c
 
         # apply datum conditions
         ## Helmert rendering (expand N matrix by rows and columns of B)
         if method == 'Helmert rendering':
-            null = pd.DataFrame(np.zeros([len(B_column), len(B_column)]), index=B_column, columns=B_column)
+            null = pd.DataFrame(np.zeros([len(B.columns), len(B.columns)]), index=B.columns, columns=B.columns)
             N_datum = pd.concat([pd.concat([N_stack, B], axis=1), pd.concat([B.transpose(), null], axis=1)], axis=0)
             b_datum = pd.concat([b_stack, null[('T_x', '----', 99999)].squeeze()])
 
@@ -171,23 +175,44 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
                 print('BTPB is singular!')
 
         # Plot
-        B_sorted = B.sort_index(level=['Code', 'Type'])
-        N_sorted = N_stack.sort_index(level=['Code', 'Type'])
-        N_d_sorted = N_datum.sort_index(level=['Code', 'Type'])
+        out_path_datum = os.path.realpath('DATA/OUT/' + out_path + '/DATUM/')
+        if not os.path.exists(out_path_datum):
+            os.makedirs(out_path_datum)
+        BT_sorted = B.transpose().sort_index(level=['Code', 'Type'], axis=1)
+        N_sorted = N_stack.sort_index(level=['Code', 'Type']).sort_index(level=['Code', 'Type'], axis=1)
+        invN_datum = pd.DataFrame(np.linalg.inv(N_datum), index=N_datum.index, columns=N_datum.columns)
+        invN_datum_sorted = invN_datum.sort_index(level=['Code', 'Type']).sort_index(level=['Code', 'Type'], axis=1)
 
-        fig_names = ['heatmap_B_' + method + '.pdf', 'heatmap_N_' + method + '.pdf', 'heatmap_Nd_' + method + '.pdf']
+        method = 'HR_scaled'
+        plot_format = '.jpg'
+        fig_names = ['datum_heatmap_BT_' + method + plot_format, 'datum_heatmap_N_' + method + plot_format, 'datum_heatmap_invNd_' + method + plot_format]
 
         fig, ax = plt.subplots(1, 1, figsize=(14, 8))
-        sns.heatmap(B_sorted, cmap='PuBuGn', linewidths=0.30, ax=ax, vmin=-1, vmax=1)
-        fig.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), fig_names[0]))
-        fig, ax = plt.subplots(1, 1, figsize=(14, 8))
-        sns.heatmap(N_sorted, cmap='RdYlGn', linewidths=0.30, ax=ax, vmin=-180000, vmax=180000)
-        fig.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), fig_names[1]))
-        fig, ax = plt.subplots(1, 1, figsize=(14, 8))
-        sns.heatmap(N_d_sorted, cmap='RdYlGn', linewidths=0.30, ax=ax, vmin=-180000, vmax=180000)
-        fig.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), fig_names[2]))
+        if B.max().max() < 1:
+            sns.heatmap(BT_sorted, cmap='RdYlGn', linewidths=0.30, ax=ax, vmin=-0.5, vmax=0.5, square=True)
+        else:
+            sns.heatmap(BT_sorted, cmap='RdYlGn', linewidths=0.30, ax=ax, vmin=-5e6, vmax=5e6, square=True)
+        plt.subplots_adjust(bottom=0.22, top=0.95, left=0.25, right=0.95)
+        plt.tight_layout()
+        ax.tick_params(axis='both', which='major', labelsize=10)
+        fig.savefig(os.path.join(out_path_datum, fig_names[0]))
 
-        return N_datum, b_datum, B
+        fig, ax = plt.subplots(1, 1, figsize=(14, 8))
+        sns.heatmap(N_sorted, cmap='RdYlGn', linewidths=0.30, ax=ax, vmin=-180000, vmax=180000, square=True)
+        plt.subplots_adjust(bottom=0.22, top=0.95, left=0.05, right=0.95)
+        plt.tight_layout()
+        ax.tick_params(axis='both', which='major', labelsize=10)
+        fig.savefig(os.path.join(out_path_datum, fig_names[1]))
+
+        fig, ax = plt.subplots(1, 1, figsize=(14, 8))
+        sns.heatmap(invN_datum_sorted, cmap='RdYlGn', linewidths=0.30, ax=ax, vmin=-0.5, vmax=0.5, square=True)
+        plt.subplots_adjust(bottom=0.22, top=0.95, left=0.05, right=0.95)
+        plt.tight_layout()
+        ax.tick_params(axis='both', which='major', labelsize=10)
+        fig.savefig(os.path.join(out_path_datum, fig_names[2]))
+        plt.show()
+
+        return N_datum, b_datum, XYZ0
 
     except Exception:
         print(error[0] + '\napplyDATUM.py - applyDATUM_stations.py: an error occured!' + error[1])

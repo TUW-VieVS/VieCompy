@@ -83,38 +83,38 @@ class Station:
     """
     def __init__(self, name, DOMES, obs_epoch, first_obs, mean_obs, last_obs, x, y, z, xunc, yunc, zunc, ecc_type,
                  ecc_ux, ecc_ny, ecc_ez, aprioriTRF):
-        self.name = name                                    # station name
-        self.DOMES = DOMES                                  # DOMES
-        self.obs_epoch = obs_epoch                          # observation epoch [MJD]
-        self.start_epoch = first_obs                        # first observation [MJD]
-        self.mean_epoch = mean_obs                          # mean observation [MJD]
-        self.end_epoch = last_obs                           # end observation [MJD]
-        self.x = x                                          # x-coordinate [m]
-        self.y = y                                          # y-coordinate [m]
-        self.z = z                                          # z-coordinate [m]
-        self.x_uncertainty = xunc                           # uncertainty of x-coordinate [m]
-        self.y_uncertainty = yunc                           # uncertainty of y-coordinate [m]
-        self.z_uncertainty = zunc                           # uncertainty of z-coordinate [m]
-        self.eccentricity_type = ecc_type                   # eccentricity type ('XYZ' or 'UEN')
-        self.eccentricity_ux = ecc_ux                       # eccentricity in Up or X
-        self.eccentricity_ny = ecc_ny                       # eccentricity in North or Y
-        self.eccentricity_ez = ecc_ez                       # eccentricity in East or Z
-        self.reference_frame = aprioriTRF['ref_frame']      # dictionary with station related information from a priori TRF
-        self.start_epoch = aprioriTRF['start_epoch']        # start epoch [MJD]
-        self.end_epoch = aprioriTRF['end_epoch']            # end spoch [MJD]
-        self.ref_epoch = aprioriTRF['ref_epoch']            # reference epoch [MJD]
-        self.ref_x = aprioriTRF['ref_X']                    # x-coordinate at reference epoch [m]
-        self.ref_y = aprioriTRF['ref_Y']                    # y-coordinate at reference epoch [m]
-        self.ref_z = aprioriTRF['ref_Z']                    # z-coordinate at reference epoch [m]
-        self.ref_x_uncertainty = aprioriTRF['ref_X_unc']    # uncertainty of x-coordinate at reference epoch [m]
-        self.ref_y_uncertainty = aprioriTRF['ref_Y_unc']    # uncertainty of y-coordinate at reference epoch [m]
-        self.ref_z_uncertainty = aprioriTRF['ref_Z_unc']    # uncertainty of z-coordinate at reference epoch [m]
-        self.ref_vx = aprioriTRF['ref_VX']                  # x-velocity at reference epoch [m/yr]
-        self.ref_vy = aprioriTRF['ref_VY']                  # y-velocity at reference epoch [m/yr]
-        self.ref_vz = aprioriTRF['ref_VZ']                  # z-velocity at reference epoch [m/yr]
-        self.ref_vx_uncertainty = aprioriTRF['ref_VX_unc']  # uncertainty of x-velocity at reference epoch [m/yr]
-        self.ref_vy_uncertainty = aprioriTRF['ref_VY_unc']  # uncertainty of y-velocity at reference epoch [m/yr]
-        self.ref_vz_uncertainty = aprioriTRF['ref_VZ_unc']  # uncertainty of z-velocity at reference epoch [m/yr]
+        self.name = name                                      # station name
+        self.DOMES = DOMES                                    # DOMES
+        self.obs_epoch = obs_epoch                            # observation epoch [MJD]
+        self.start_epoch = first_obs                          # first observation [MJD]
+        self.mean_epoch = mean_obs                            # mean observation [MJD]
+        self.end_epoch = last_obs                             # end observation [MJD]
+        self.x = x                                            # x-coordinate [m]
+        self.y = y                                            # y-coordinate [m]
+        self.z = z                                            # z-coordinate [m]
+        self.x_uncertainty = xunc                             # uncertainty of x-coordinate [m]
+        self.y_uncertainty = yunc                             # uncertainty of y-coordinate [m]
+        self.z_uncertainty = zunc                             # uncertainty of z-coordinate [m]
+        self.eccentricity_type = ecc_type                     # eccentricity type ('XYZ' or 'UEN')
+        self.eccentricity_ux = ecc_ux                         # eccentricity in Up or X
+        self.eccentricity_ny = ecc_ny                         # eccentricity in North or Y
+        self.eccentricity_ez = ecc_ez                         # eccentricity in East or Z
+        self.reference_frame = aprioriTRF['ref_frame']        # dictionary with station related information from a priori TRF
+        self.start_epoch = aprioriTRF['start_epoch']          # start epoch [MJD]
+        self.end_epoch = aprioriTRF['end_epoch']              # end spoch [MJD]
+        self.ref_epoch = aprioriTRF['ref_epoch']              # reference epoch [MJD]
+        self.ref_x = aprioriTRF['ref_STAX']                   # x-coordinate at reference epoch [m]
+        self.ref_y = aprioriTRF['ref_STAY']                   # y-coordinate at reference epoch [m]
+        self.ref_z = aprioriTRF['ref_STAZ']                   # z-coordinate at reference epoch [m]
+        self.ref_x_uncertainty = aprioriTRF['ref_STAX_unc']   # uncertainty of x-coordinate at reference epoch [m]
+        self.ref_y_uncertainty = aprioriTRF['ref_STAY_unc']   # uncertainty of y-coordinate at reference epoch [m]
+        self.ref_z_uncertainty = aprioriTRF['ref_STAZ_unc']   # uncertainty of z-coordinate at reference epoch [m]
+        self.ref_vx = aprioriTRF['ref_VELX']                  # x-velocity at reference epoch [m/yr]
+        self.ref_vy = aprioriTRF['ref_VELY']                  # y-velocity at reference epoch [m/yr]
+        self.ref_vz = aprioriTRF['ref_VELZ']                  # z-velocity at reference epoch [m/yr]
+        self.ref_vx_uncertainty = aprioriTRF['ref_VELX_unc']  # uncertainty of x-velocity at reference epoch [m/yr]
+        self.ref_vy_uncertainty = aprioriTRF['ref_VELY_unc']  # uncertainty of y-velocity at reference epoch [m/yr]
+        self.ref_vz_uncertainty = aprioriTRF['ref_VELZ_unc']  # uncertainty of z-velocity at reference epoch [m/yr]
 
 
 

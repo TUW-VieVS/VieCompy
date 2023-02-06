@@ -45,11 +45,12 @@ def checkSourceList(GLOB_sessions, source_info):
                         new_sou = np.zeros(len(GLOB_sessions))
                         new_sou[i] = 1
                         sources_activity = np.row_stack([sources_activity, new_sou])
+                        del new_sou
                     else:
                         sources_activity[j][i] = 1
                 else:
                     sources_activity[sources_combined.index(sou)][i] = 1
-            del new_sou, i, sess, j, code, sou
+            del i, sess, j, code, sou
         del sources_sess1
 
         # check which sources are datum/ reduced/ fixed

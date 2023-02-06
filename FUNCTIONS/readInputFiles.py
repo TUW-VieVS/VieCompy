@@ -196,7 +196,7 @@ def readInputFiles(ParamGS, PathGS):
 
         # constant velocities and velocity ties
         glob_info['stations']['velconst'], glob_info['stations']['velties'] = dict(), []  # dictionary with station names and intervals - TODO: intervals?
-        if ParamGS['VX'] == 1:  # if station velocities are estimated ...
+        if ParamGS['VELX'] == 1:  # if station velocities are estimated ...
             # ... check for which stations constant velocities should be estimated
             path2velconst = os.path.join('DATA/GLOB/TRF/VELOC', PathGS['sta_velconst'])
             if os.path.exists(path2velconst):  # check if file exists

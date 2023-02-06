@@ -43,15 +43,15 @@ def analyseParam(ParamGS, stations_combined, sources_combined, GLOB_info, GLOB_s
             for sta in stations_combined:
                 for ref_ep in stations_combined[sta]:
                     cdp = name2cdp[sta]
-                    if ParamGS['VX'] == 1:  # check if velocities are to be estimated
+                    if ParamGS['VELX'] == 1:  # check if velocities are to be estimated
                         new_index = [('STAX', cdp, ref_ep), ('STAY', cdp, ref_ep), ('STAZ', cdp, ref_ep),
-                                     ('VX', cdp, ref_ep), ('VY', cdp, ref_ep), ('VZ', cdp, ref_ep)]
+                                     ('VELX', cdp, ref_ep), ('VELY', cdp, ref_ep), ('VELZ', cdp, ref_ep)]
                     else:
                         new_index = [('STAX', cdp, ref_ep), ('STAY', cdp, ref_ep), ('STAZ', cdp, ref_ep)]
                     if sta not in GLOB_info['stations']['reduced']:
                         if new_index[0] not in index_est:
                             nest['STA'] = nest['STA'] + 3
-                            if ParamGS['VX'] == 1:
+                            if ParamGS['VELX'] == 1:
                                 nest['STA_V'] = nest['STA_V'] + 3
                             index_est = [*index_est, *new_index]
                     elif sta in GLOB_info['stations']['reduced']:  # station is reduced (= velocity is fixed to a priori value)

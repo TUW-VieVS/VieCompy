@@ -111,9 +111,9 @@ GLOB_info['stations'], stations_combined, stations_activity, cdp2name = checkSta
 
 # plotting station + source activity and station network
 print('\n\nPlotting source and station activity and network of global solution ...')
-# plotactivity(sources_activivity, list(GLOB_sessions.keys()), sources_combined, GLOB_info['sources']['datum'], GLOB_info['sources']['reduced'], GLOB_info['sources']['fixed'], PathGS['out'], 'source_activity.pdf')
-# plotactivity(stations_activity, list(GLOB_sessions.keys()), list(stations_combined.keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], 0, PathGS['out'], 'station_activity.pdf')
-plotnetwork(GLOB_sessions, list(stations_combined.keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], PathGS['out'], 'station_network.pdf')
+# plotGLOB.plotactivity(sources_activivity, list(GLOB_sessions.keys()), sources_combined, GLOB_info['sources']['datum'], GLOB_info['sources']['reduced'], GLOB_info['sources']['fixed'], PathGS['out'], 'source_activity.pdf')
+# plotGLOB.plotactivity(stations_activity, list(GLOB_sessions.keys()), list(stations_combined.keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], 0, PathGS['out'], 'station_activity.pdf')
+# plotGLOB.plotnetwork(GLOB_sessions, list(stations_combined.keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], PathGS['out'], 'station_network.pdf')
 # print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
 
 ############################################# analyse parameters ######################################################
@@ -189,7 +189,7 @@ print('\nA ... Adapting a priori values and parameterization - not fully impleme
 ##################################### expansion of normal equation system #############################################
 print('\nB ... Expansion of NEQs')
 print('adding station velocity information ...')
-# if ParamGS['VX']:
+# if ParamGS['VELX']:
 glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name)
 
 ################################ applying parameter constraints (absolute + relative) ################################# TODO: absolute cons, h
@@ -214,8 +214,8 @@ print('\nE ... Stacking of NEQs')
 ####################################### applying datum conditions ##################################################### - TODO
 print('\nF ... Applying datum constraints')
 ## check rank defect
-N_stack, b_stack, lTPl_stack = N_red['21APR21XA'], b_red['21APR21XA'], lTPl_red['21APR21XA']
-x0_global = glob_x0['21APR21XA']
+N_stack, b_stack, lTPl_stack = N_red['17NOV28XB'], b_red['17NOV28XB'], lTPl_red['17NOV28XB']
+x0_global = glob_x0['17NOV28XB']
 
 rankN = np.linalg.matrix_rank(N_stack.values)
 rank_defect = len(N_stack) - rankN
@@ -223,10 +223,10 @@ if rank_defect == 0:
     print('... stacked N-matrix is regular - no datum conditions necessary!')
 # else:  # TODO: check for velties
 if ParamGS['STAX'] == 1:
-    # method = 'Helmert rendering'
+    method = 'Helmert rendering'
     # method = 'NNT / NNR'
-    method = 'BTPB'
-    N_datum, b_datum, B_matrix = applyDATUM.applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, int(PathGS['sta_datum_scale']), method, PathGS['out'])
+    # method = 'BTPB'
+    N_datum, b_datum, XYZ0 = applyDATUM.applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, int(PathGS['sta_datum_scale']), method, PathGS['out'])
 
 if ParamGS['RS_RA'] == 1:
     N_datum = applyDATUM.applyDATUM_sources(GLOB_info, GLOB_stations, N_stack, b_stack, PathGS['sou_datum_dz'])  # TODO
@@ -248,7 +248,7 @@ lTPl_global = lTPl_stack
 
 ########################## global solution (final inversion) - estimate global parameter ############################## - TODO
 print('\nA ... Global solution: Estimating global parameters')
-x_global, dx_global, Q_global = solveGLOBS(N_global, b_global, x0_global, B_matrix)
+x_global, dx_global, Q_global = solveGLOBS(N_global, b_global, x0_global, XYZ0)
 print(dx_global*100)
 
 ########################## backward solution - estimate session-wise reduced paramater ################################ - TODO

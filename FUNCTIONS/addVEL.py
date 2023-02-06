@@ -48,13 +48,13 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
                     sess_station = GLOB_sessions[sess].stations[line[1]]  # current station object
                     ## generate new indices
                     if line[0] == 'STAX':
-                        t_type = 'VX'
+                        t_type = 'VELX'
                         value = sess_station.ref_vx
                     elif line[0] == 'STAY':
-                        t_type = 'VY'
+                        t_type = 'VELY'
                         value = sess_station.ref_vy
                     elif line[0] == 'STAZ':
-                        t_type = 'VZ'
+                        t_type = 'VELZ'
                         value = sess_station.ref_vz
 
                     coor_indices.append(line)
@@ -100,4 +100,3 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
     except Exception:
         print(error[0] + 'addVEL.py: an error occured!' + error[1])
         exit()
-#

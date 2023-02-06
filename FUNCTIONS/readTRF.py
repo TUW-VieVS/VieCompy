@@ -100,10 +100,10 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                     sta[cdp]['ref_frame'] = trf_file.lower()
                     sta[cdp]['start_epoch'], sta[cdp]['end_epoch'] = start_mjd, end_mjd
                     sta[cdp]['ref_epoch'] = datetime2mjd(yydoysssss2datetime(coord_vel_at_ep[0].split()[5]))
-                    sta[cdp]['ref_X'], sta[cdp]['ref_Y'], sta[cdp]['ref_Z'] = float(coord_vel_at_ep[0].split()[8]), float(coord_vel_at_ep[1].split()[8]), float(coord_vel_at_ep[2].split()[8])
-                    sta[cdp]['ref_VX'], sta[cdp]['ref_VY'], sta[cdp]['ref_VZ'] = float(coord_vel_at_ep[3].split()[8]), float(coord_vel_at_ep[4].split()[8]), float(coord_vel_at_ep[5].split()[8])
-                    sta[cdp]['ref_X_unc'], sta[cdp]['ref_Y_unc'], sta[cdp]['ref_Z_unc'] = float(coord_vel_at_ep[0].split()[9]), float(coord_vel_at_ep[1].split()[9]), float(coord_vel_at_ep[2].split()[9])
-                    sta[cdp]['ref_VX_unc'], sta[cdp]['ref_VY_unc'], sta[cdp]['ref_VZ_unc'] = float(coord_vel_at_ep[3].split()[9]), float(coord_vel_at_ep[4].split()[9]), float(coord_vel_at_ep[5].split()[9])
+                    sta[cdp]['ref_STAX'], sta[cdp]['ref_STAY'], sta[cdp]['ref_STAZ'] = float(coord_vel_at_ep[0].split()[8]), float(coord_vel_at_ep[1].split()[8]), float(coord_vel_at_ep[2].split()[8])
+                    sta[cdp]['ref_VELX'], sta[cdp]['ref_VELY'], sta[cdp]['ref_VELZ'] = float(coord_vel_at_ep[3].split()[8]), float(coord_vel_at_ep[4].split()[8]), float(coord_vel_at_ep[5].split()[8])
+                    sta[cdp]['ref_STAX_unc'], sta[cdp]['ref_STAY_unc'], sta[cdp]['ref_STAZ_unc'] = float(coord_vel_at_ep[0].split()[9]), float(coord_vel_at_ep[1].split()[9]), float(coord_vel_at_ep[2].split()[9])
+                    sta[cdp]['ref_VELX_unc'], sta[cdp]['ref_VELY_unc'], sta[cdp]['ref_VELZ_unc'] = float(coord_vel_at_ep[3].split()[9]), float(coord_vel_at_ep[4].split()[9]), float(coord_vel_at_ep[5].split()[9])
                     del selected_epn
 
                 else:  # if coordinates are missing, collect them and afterwards search for them in vievsTRF
@@ -147,19 +147,19 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                         sta[cdp]['ref_frame'] = 'vievsTrf'
                         sta[cdp]['start_epoch'], sta[cdp]['end_epoch'] = start_mjd, end_mjd
                         sta[cdp]['ref_epoch'] = float(coord_vel_at_ep[7])
-                        sta[cdp]['ref_X'], sta[cdp]['ref_Y'], sta[cdp]['ref_Z'] = float(coord_vel_at_ep[1]), float(coord_vel_at_ep[2]), float(coord_vel_at_ep[3])
-                        sta[cdp]['ref_VX'], sta[cdp]['ref_VY'], sta[cdp]['ref_VZ'] = float(coord_vel_at_ep[4]), float(coord_vel_at_ep[5]), float(coord_vel_at_ep[6])
-                        sta[cdp]['ref_X_unc'], sta[cdp]['ref_Y_unc'], sta[cdp]['ref_Z_unc'] = 0, 0, 0
-                        sta[cdp]['ref_VX_unc'], sta[cdp]['ref_VY_unc'], sta[cdp]['ref_VZ_unc'] = 0, 0, 0
+                        sta[cdp]['ref_STAX'], sta[cdp]['ref_STAY'], sta[cdp]['ref_STAZ'] = float(coord_vel_at_ep[1]), float(coord_vel_at_ep[2]), float(coord_vel_at_ep[3])
+                        sta[cdp]['ref_VELX'], sta[cdp]['ref_VELY'], sta[cdp]['ref_VELZ'] = float(coord_vel_at_ep[4]), float(coord_vel_at_ep[5]), float(coord_vel_at_ep[6])
+                        sta[cdp]['ref_STAX_unc'], sta[cdp]['ref_STAY_unc'], sta[cdp]['ref_STAZ_unc'] = 0, 0, 0
+                        sta[cdp]['ref_VELX_unc'], sta[cdp]['ref_VELY_unc'], sta[cdp]['ref_VELZ_unc'] = 0, 0, 0
                     else:  # if coordinates are missing
                         sta[cdp] = dict()
                         sta[cdp]['ref_frame'] = '-'
                         sta[cdp]['start_epoch'], sta[cdp]['end_epoch'] = 0, 99999
                         sta[cdp]['ref_epoch'] = 0
-                        sta[cdp]['ref_X'], sta[cdp]['ref_Y'], sta[cdp]['ref_Z'] = 0, 0, 0
-                        sta[cdp]['ref_VX'], sta[cdp]['ref_VY'], sta[cdp]['ref_VZ'] = 0, 0, 0
-                        sta[cdp]['ref_X_unc'], sta[cdp]['ref_Y_unc'], sta[cdp]['ref_Z_unc'] = 0, 0, 0
-                        sta[cdp]['ref_VX_unc'], sta[cdp]['ref_VY_unc'], sta[cdp]['ref_VZ_unc'] = 0, 0, 0
+                        sta[cdp]['ref_STAX'], sta[cdp]['ref_STAY'], sta[cdp]['ref_STAZ'] = 0, 0, 0
+                        sta[cdp]['ref_VELX'], sta[cdp]['ref_VELY'], sta[cdp]['ref_VELZ'] = 0, 0, 0
+                        sta[cdp]['ref_STAX_unc'], sta[cdp]['ref_STAY_unc'], sta[cdp]['ref_STAZ_unc'] = 0, 0, 0
+                        sta[cdp]['ref_VELX_unc'], sta[cdp]['ref_VELY_unc'], sta[cdp]['ref_VELZ_unc'] = 0, 0, 0
                         print(error[0] + 'Error: No coordinates found for station ' + station + '! Coordinates and velocities are set to zero!' + error[1])
 
         ################################################ VIEVSTRF #####################################################
@@ -197,19 +197,19 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                     sta[cdp]['ref_frame'] = 'vievsTrf'
                     sta[cdp]['start_epoch'], sta[cdp]['end_epoch'] = start_mjd, end_mjd
                     sta[cdp]['ref_epoch'] = float(coord_vel_at_ep[7])
-                    sta[cdp]['ref_X'], sta[cdp]['ref_Y'], sta[cdp]['ref_Z'] = float(coord_vel_at_ep[1]), float(coord_vel_at_ep[2]), float(coord_vel_at_ep[3])
-                    sta[cdp]['ref_VX'], sta[cdp]['ref_VY'], sta[cdp]['ref_VZ'] = float(coord_vel_at_ep[4]), float(coord_vel_at_ep[5]), float(coord_vel_at_ep[6])
-                    sta[cdp]['ref_X_unc'], sta[cdp]['ref_Y_unc'], sta[cdp]['ref_Z_unc'] = 0, 0, 0
-                    sta[cdp]['ref_VX_unc'], sta[cdp]['ref_VY_unc'], sta[cdp]['ref_VZ_unc'] = 0, 0, 0
+                    sta[cdp]['ref_STAX'], sta[cdp]['ref_STAY'], sta[cdp]['ref_STAZ'] = float(coord_vel_at_ep[1]), float(coord_vel_at_ep[2]), float(coord_vel_at_ep[3])
+                    sta[cdp]['ref_VELX'], sta[cdp]['ref_VELY'], sta[cdp]['ref_VELZ'] = float(coord_vel_at_ep[4]), float(coord_vel_at_ep[5]), float(coord_vel_at_ep[6])
+                    sta[cdp]['ref_STAX_unc'], sta[cdp]['ref_STAY_unc'], sta[cdp]['ref_STAZ_unc'] = 0, 0, 0
+                    sta[cdp]['ref_VELX_unc'], sta[cdp]['ref_VELY_unc'], sta[cdp]['ref_VELZ_unc'] = 0, 0, 0
                 else:  # if coordinates are missing
                     sta[cdp] = dict()
                     sta[cdp]['ref_frame'] = 0
                     sta[cdp]['start_epoch'], sta[cdp]['end_epoch'] = 0, 99999
                     sta[cdp]['ref_epoch'] = 0
-                    sta[cdp]['ref_X'], sta[cdp]['ref_Y'], sta[cdp]['ref_Z'] = 0, 0, 0
-                    sta[cdp]['ref_VX'], sta[cdp]['ref_VY'], sta[cdp]['ref_VZ'] = 0, 0, 0
-                    sta[cdp]['ref_X_unc'], sta[cdp]['ref_Y_unc'], sta[cdp]['ref_Z_unc'] = 0, 0, 0
-                    sta[cdp]['ref_VX_unc'], sta[cdp]['ref_VY_unc'], sta[cdp]['ref_VZ_unc'] = 0, 0, 0
+                    sta[cdp]['ref_STAX'], sta[cdp]['ref_STAY'], sta[cdp]['ref_STAZ'] = 0, 0, 0
+                    sta[cdp]['ref_VELX'], sta[cdp]['ref_VELY'], sta[cdp]['ref_VELZ'] = 0, 0, 0
+                    sta[cdp]['ref_STAX_unc'], sta[cdp]['ref_STAY_unc'], sta[cdp]['ref_STAZ_unc'] = 0, 0, 0
+                    sta[cdp]['ref_VELX_unc'], sta[cdp]['ref_VELY_unc'], sta[cdp]['ref_VELZ_unc'] = 0, 0, 0
                     print(error[0] + 'Error: No vievsTrf coordinates found for station ' + station + '! Coordinates and velocities are set to zero!' + error[1])
         return sta
     except FileNotFoundError:
