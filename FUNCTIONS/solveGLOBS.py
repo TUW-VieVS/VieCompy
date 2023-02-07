@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 
 
-def solveGLOBS(N_global, b_global, x0_global, B):
+def solveGLOBS(N_global, b_global, x0_global, XYZ0):
     """ This function is used to calculate the estimates of the global parameters and the cofactor-matrix.
 
     :param N_global: stacked/ global and constrained normal equation matrix
@@ -11,8 +11,8 @@ def solveGLOBS(N_global, b_global, x0_global, B):
     :type b_global: MultiIndex DataFrame
     :param x0_global: (adapted) a priori values of global solution
     :type x0_global: MultiIndex DataFrame
-    :param B: Jacobian matrix of datum constraints
-    :type B: MultiIndex DataFrame
+    :param XYZ0: a priori coordinates of conventional frame for check of NNR condition
+    :type XYZ0: MultiIndex DataFrame
 
     :return: total estimates of global parameters
     :rtype: MultiIndex DataFrame
@@ -55,11 +55,7 @@ def solveGLOBS(N_global, b_global, x0_global, B):
         else:
             print('NNT/ NNR conditions are fullfilled!')
 
-        # check column length
-        col_len = np.zeros(len(B.columns))
-        for i, col in enumerate(B.columns):
-            col_len[i] = sum(np.power(B.loc[:, [col]].values, 2))
-        check_column_length = pd.Series(col_len, B.columns)
+
 
         return x_global, dx_global, Q_global
 

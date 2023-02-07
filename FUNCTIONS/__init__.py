@@ -23,7 +23,6 @@ from readSNX import readSNX
 from readInputFiles import readInputFiles
 from readTRF import readTRF
 from reduceNEQs import reduceNEQs
-from reduceNEQs_adjusted import reduceNEQs_adjusted
 from SINEX2Session import SINEX2Session
 from solveBWS import solveBWS
 from solveCOVAR import solveCOVAR
