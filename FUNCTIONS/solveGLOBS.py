@@ -38,24 +38,26 @@ def solveGLOBS(N_global, b_global, x0_global, XYZ0):
         # check condition number of Q
         cond_N = np.linalg.cond(N_global)
         if cond_N > 1e5:
-            tmp = 'The condition number of the normal equation matrix is: ' + str(cond_N)
+            tmp = 'N is bady scaled! The condition number of the normal equation matrix is: ' + str(cond_N) + '!'
             print(warning[0] + tmp + warning[1])
             del tmp
 
         # check NNR / NNT conditions
-        dx_NNTNNR = dx_global[['STAX', 'STAY', 'STAZ']]
-        B_NNT = B[[('T_x', '----', 99999), ('T_y', '----', 99999), ('T_z', '----', 99999)]].transpose()
-        B_NNR = B[[('R_x', '----', 99999), ('R_y', '----', 99999), ('R_z', '----', 99999)]].transpose()
-        NNT_NNR = pd.concat([B_NNT.dot(dx_NNTNNR), B_NNR.dot(dx_NNTNNR)])
+        dx_STA = dx_global[['STAX', 'STAY', 'STAZ']]
+        STAX = list(set([t for t in dx_STA.index if t[0] == 'STAX']))
+        NNR = np.zeros(3)
+        for idx, stax in enumerate(STAX):
+            NNR = NNR + np.cross([XYZ0[stax], XYZ0['STAY', stax[1], stax[2]], XYZ0['STAZ', stax[1], stax[2]]], [dx_STA[stax], dx_STA['STAY', stax[1], stax[2]], dx_STA['STAZ', stax[1], stax[2]]])
 
-        if any(abs(NNT_NNR) > 1e-12):
+        NNTNNR_Index = pd.MultiIndex.from_tuples([('T_x', '----', 99999), ('T_y', '----', 99999), ('T_z', '----', 99999), ('R_x', '----', 99999), ('R_y', '----', 99999), ('R_z', '----', 99999)], names=["Type", "Code", "Ref_Epoch"])
+        NNTNNR = pd.Series([sum(dx_global['STAX']), sum(dx_global['STAY']), sum(dx_global['STAZ']), NNR[0], NNR[1], NNR[2]], index=NNTNNR_Index)
+
+        if any(abs(NNTNNR) > 1e-9):
             print(error[0] + 'NNT/ NNR conditions are not fullfilled!' + error[1])
-            print(NNT_NNR)
+            print(NNTNNR)
             # exit()
         else:
             print('NNT/ NNR conditions are fullfilled!')
-
-
 
         return x_global, dx_global, Q_global
 

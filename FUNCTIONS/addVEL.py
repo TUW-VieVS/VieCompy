@@ -81,7 +81,7 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
             x0_extended = pd.concat([x0_tmp, q0], axis=0)  # extended matrix
             indices_extended = pd.MultiIndex.from_tuples(x0_extended.index.to_list(), names=["Type", "Code", "Ref_Epoch"])  # extract new indices (old + additional)
             Sq0 = S.dot(q0)
-            x0_tilde = x0_extended.subtract(Sq0, fill_value=0)
+            x0_tilde = x0_extended.subtract(Sq0, fill_value=0).squeeze()
 
             ## N
             N_tilde = pd.DataFrame(np.block([[N, N.dot(S)], [np.transpose(S).dot(N), np.transpose(S).dot(N).dot(S)]]), index=indices_extended, columns=indices_extended)

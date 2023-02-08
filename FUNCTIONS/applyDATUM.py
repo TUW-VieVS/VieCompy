@@ -126,12 +126,12 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
         N = len(GLOB_info['stations']['datum'])
         N = len(B.index)/3
         print(error[0] + 'ATTENTION ALL STATIONS ARE USED FOR DATUM DEFINITION!' + error[1])
-        scaling = 1
+        scaling = 0
         if scaling:
             if method == 'Helmert rendering' or method == 'BTPB':
                 scale_c = np.sqrt(np.sum(np.power(XYZ0.loc[['STAX']], 2).values + np.power(XYZ0.loc[['STAY']], 2).values + np.power(XYZ0.loc[['STAZ']], 2).values))  # used to scale a priori coordinates
                 scale_1 = np.sqrt(N)  # used to scale "ones"
-                # scale_c = 6378000
+                scale_c = 6378000
                 if est_vel:
                     B.loc[:, ['T_x', 'T_y', 'T_z', 'T_x_rate', 'T_y_rate', 'T_z_rate']] = B.loc[:, ['T_x', 'T_y', 'T_z', 'T_x_rate', 'T_y_rate', 'T_z_rate']] / scale_1
                     B.loc[:, ['R_x', 'R_y', 'R_z', 'R_x_rate', 'R_y_rate', 'R_z_rate']] = B.loc[:, ['R_x', 'R_y', 'R_z', 'R_x_rate', 'R_y_rate', 'R_z_rate']] / scale_c
