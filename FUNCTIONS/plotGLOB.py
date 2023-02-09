@@ -5,7 +5,9 @@ import matplotlib.ticker as mticker
 import matplotlib.patches as mpatches
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
-from xyz2ell import xyz2ell
+import sys
+sys.path.insert(0, 'TRANSFORMATIONS/')
+from TRANSFORMATIONS import *
 
 
 def plotactivity(acitivity_mask, list_of_sessions, list_of_names, datum, reduced, fixed, out_path, out_filename):

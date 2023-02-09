@@ -184,14 +184,18 @@ class Session:
     """
 
     def __init__(self, dict_stations, dict_sources, session_info, dict_parameter, x0, N, b, lTPl):
-        self.stations = dict_stations        # gathered information on stations
-        self.sources = dict_sources          # gathered information on sources
-        self.info = session_info                # gathered information on session
-        self.parameter = dict_parameter      # gathered information on parameters
-        self.x0 = x0                            # a priori values
-        self.N = N                              # normal equation matrix
-        self.b = b                              # right hand side vector
-        self.lTPl = lTPl                        # lTPl
+        self.stations = dict_stations          # gathered information on stations
+        self.sources = dict_sources            # gathered information on sources
+        self.info = session_info               # gathered information on session
+        self.parameter = dict_parameter        # gathered information on parameters
+        self.x0 = x0                           # a priori values
+        self.N = N                             # normal equation matrix
+        self.b = b                             # right hand side vector
+        self.lTPl = lTPl                       # lTPl
+        self.BWS = []                          # data for backward solution / results (placeholder)
+
+    def add_BWS(self, BWS_class):
+        self.BWS = BWS_class
 
 
 def SINEX2Session(list_of_sinex_files, PathGS, glob_info):

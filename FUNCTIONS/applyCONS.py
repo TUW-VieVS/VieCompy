@@ -94,6 +94,8 @@ def applyCONS(glob_N, glob_b, ParamGS):
 
     try:
         glob_Nc, glob_bc = dict(), dict()
+        num_cond_soft = np.zeros(len(glob_N))  # number of applied conditions
+
         for idx_sess, sess in enumerate(glob_N):
             N, b = glob_N[sess], glob_b[sess]
 
@@ -109,8 +111,8 @@ def applyCONS(glob_N, glob_b, ParamGS):
 
             ## TROPOSHERIC: (3) TROTOT, (4) TGNTOT, (5) TGETOT
             ## EOP: (6) XPO, (7) YPO, (8) UT, (9) NUT_X, (10) NUT_Y
-            ## SOURCE: (11) RS_RA, (12) RS_DE - TODO
-            ## STATION: (13) STAX, (14) STAY, (15) STAZ - TODO
+            ## SOURCE: (11) RS_RA, (12) RS_DE
+            ## STATION: (13) STAX, (14) STAY, (15) STAZ
             ## SATELLITE: (16) SAT_pos1, (17) SAT_pos2, (18) SAT_pos3 - TODO
             ## OTHERS: (19) SCALE - TODO
             for param in parameter_in_SNX:
@@ -167,7 +169,7 @@ def applyCONS(glob_N, glob_b, ParamGS):
                         Hi, Phi, hi = Hi_rel, Phi_rel, hi_rel
                         del Hi_rel, Phi_rel, hi_rel
                     elif flag_abs:
-                        Hi, Phi, hi, sorting_order = Hi_abs, Phi_abs, hi_abs
+                        Hi, Phi, hi = Hi_abs, Phi_abs, hi_abs
                         del Hi_abs, Phi_abs, hi_abs
 
                     # stack matrices of parameter of current session
@@ -178,6 +180,7 @@ def applyCONS(glob_N, glob_b, ParamGS):
 
             # calculate complete normal equation system for constrained solution
             if 'H' in locals():
+                num_cond_soft[idx_sess] = H.shape[0]  # TODO: VieVS minus absolute constraints for RS_RA, RS_DE if sources estimated sessionwise(?)
                 Ht = H.transpose()
                 Nc = Ht.dot(Ph).dot(H)
                 bc = Ht.dot(Ph).dot(h)
@@ -193,9 +196,9 @@ def applyCONS(glob_N, glob_b, ParamGS):
             del parameter_in_SNX
 
         if len(glob_Nc) != 0:
-            return glob_Nc, glob_bc
+            return glob_Nc, glob_bc, num_cond_soft
         else:
-            return glob_N, glob_b
+            return glob_N, glob_b, num_cond_soft
 
     except Exception:
         print(error[0] + 'applyCONS.py: an error occured!' + error[1])

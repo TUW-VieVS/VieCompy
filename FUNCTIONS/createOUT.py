@@ -2,8 +2,7 @@ import os.path
 
 
 def writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions):
-    """ This function is used to derivate the covariance information of the global estimates and session-wise
-    reduced estimates.
+    """ This function is used to write results of global solution/ backward solution to a file.
 
     :param x_global: total estimates of global parameters
     :type x_global: MultiIndex Dataframe
@@ -36,8 +35,10 @@ def writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, Pat
         file = open(os.path.join('DATA/OUT', PathGS['out'], 'glob_result.txt'), 'w')
 
         # write information to file
-        file.write('*\n* RESULTS OF GLOBAL SOLUTION\n*\n')
-        block_separator = '*\n* -----------------------------------------------------------------------------\n*\n'
+        block_separator = '* -----------------------------------------------------------------------------\n'
+        file.write(block_separator)
+        file.write('* RESULTS OF GLOBAL SOLUTION\n')
+        file.write(block_separator)
 
         # parameterization of common adjustment
         block_parameterizationTRF_start = '+TRF/PARAMETERIZATION\n'
@@ -61,24 +62,29 @@ def writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, Pat
                          block_parameterizationCRF_end])
         file.write(block_separator)
 
-        block_parameterizationEOP_start = '+EOP/PARAMETERIZATION\n'
-        block_parameterizationEOP_line1 = '* (0 = fixed,  1 = estimated,  2 = reduced)\n'
-        block_parameterizationEOP_line2 = ' XPO:\t ' + str(ParamGS['XPO']) + '\n'
-        block_parameterizationEOP_line3 = ' YPO:\t ' + str(ParamGS['YPO']) + '\n'
-        block_parameterizationEOP_line4 = ' UT:\t ' + str(ParamGS['UT']) + '\n'
-        block_parameterizationEOP_line5 = ' NUT_X:\t ' + str(ParamGS['NUT_X']) + '\n'
-        block_parameterizationEOP_line6 = ' NUT_Y:\t ' + str(ParamGS['NUT_Y']) + '\n'
+        block_parameterizationEOP_start = '+EOP/PARAMETERIZATION (0 = fixed,  1 = estimated,  2 = reduced)\n'
+        block_parameterizationEOP_line1 = ' XPO:\t ' + str(ParamGS['XPO']) + '\n'
+        block_parameterizationEOP_line2 = ' YPO:\t ' + str(ParamGS['YPO']) + '\n'
+        block_parameterizationEOP_line3 = ' UT:\t ' + str(ParamGS['UT']) + '\n'
+        block_parameterizationEOP_line4 = ' NUT_X:\t ' + str(ParamGS['NUT_X']) + '\n'
+        block_parameterizationEOP_line5 = ' NUT_Y:\t ' + str(ParamGS['NUT_Y']) + '\n'
         block_parameterizationEOP_end = '-EOP/PARAMETERIZATION\n'
         file.writelines([block_parameterizationEOP_start, block_parameterizationEOP_line1,
                          block_parameterizationEOP_line2, block_parameterizationEOP_line3,
                          block_parameterizationEOP_line4, block_parameterizationEOP_line5,
-                         block_parameterizationEOP_line6, block_parameterizationEOP_end])
+                         block_parameterizationEOP_end])
         file.write(block_separator)
 
         # sessions in common adjustment
         block_sessions_start = '+SESSIONS\n'
         block_sessions_line1 = ' number of sessions in global adjustment:\t ' + str(len(GLOB_sessions)) + '\n'
-        block_sessions_line2 = ' sessions in global solution:\t\t\t\t ' + '\n '.join(list(GLOB_sessions.keys())) + '\n'
+        block_sessions_line2 = ' sessions in global solution:\t\t\t\t ' + list(GLOB_sessions.keys())[0] + '\n'
+        file.writelines([block_sessions_start, block_sessions_line1, block_sessions_line2])
+        for i_sess, sess in enumerate(GLOB_sessions):
+            if i_sess != 0:
+                line = '\n\n\n\n{:8s}\n'.format(sess)
+                file.write(line)
+
         block_sessions_line3 = ' maximal RMS:\t\t\t\t\t\t\t\t ' + PathGS['maxRMS'] + '\n'
         block_sessions_line4 = ' sessions removed due to high RMS:\t\t ' + '\n '.join(removed_sessions) + '\n'
         block_sessions_end = '-SESSIONS\n'
@@ -92,7 +98,7 @@ def writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, Pat
         file.writelines([block_STAXYZ_start, block_STAXYZ_line1])
         for cdp in GLOB_stations.keys():
             for ref_epoch in x_global.loc['STAX', cdp].keys():
-                line = '{:8s}\t\t{:<+8.4f}\t\t{:<+8.4f}\t\t{:<+8.4f}\t\t{:<5.3f}\t\t{:<5.3f}\t\t{:<5.3f}\n'.format(
+                line = '{:8s}\t\t{:<+14.4f}\t\t{:<+14.4f}\t\t{:<+14.4f}\t\t{:<10.3f}\t\t{:<10.3f}\t\t{:<10.3f}\n'.format(
                     GLOB_stations[cdp][ref_epoch].name, round(x_global.loc['STAX', cdp, ref_epoch], 4),
                     round(x_global.loc['STAY', cdp, ref_epoch], 4), round(x_global.loc['STAZ', cdp, ref_epoch], 4),
                     ref_epoch, GLOB_stations[cdp][ref_epoch].start_epoch, GLOB_stations[cdp][ref_epoch].end_epoch)

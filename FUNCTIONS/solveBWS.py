@@ -2,7 +2,7 @@ import pandas as pd
 import numpy as np
 
 
-def solveBWS(data4BWS, dx_global, N_global):
+def solveBWS(data4BWS, dx_global, Q_global):
     """ This function is used to calculate the estimates of the session-wise reduced parameters and the cofactor matrix
     per session.
 
@@ -10,8 +10,8 @@ def solveBWS(data4BWS, dx_global, N_global):
     :type data4BWS: dictionary with MultiIndex DataFrames
     :param dx_global: estimates of global parameters
     :type dx_global: MultiIndex DataFrame
-    :param N_global: stacked/ global and constrained normal equation matrix
-    :type N_global: MultiIndex DataFrame
+    :param Q_global: cofactor matrix
+    :type Q_global: MultiIndex DataFrame
 
     :return: estimates of reduced parameters per session
     :rtype: MultiIndex DataFrame
@@ -29,6 +29,9 @@ def solveBWS(data4BWS, dx_global, N_global):
     try:
         # calculate estimates of session-wise reduced parameters per session + cofactor-matrix Q22
         dx_backward = dict()
+        helmert_param = ['T_x', 'T_y', 'T_z', 'm', 'R_x', 'R_y', 'R_z', 'T_x_rate', 'T_y_rate', 'T_z_rate', 'm_rate', 'R_x_rate', 'R_y_rate', 'R_z_rate']
+        Q11 = Q_global.loc[~Q_global.index.isin(helmert_param, level='Type'), ~Q_global.columns.isin(helmert_param, level='Type')]
+
         for sess in data4BWS:
             N22, invN22, N21, N12, b2 = data4BWS[sess]['N22'], data4BWS[sess]['invN22'], data4BWS[sess]['N21'], data4BWS[sess]['N12'], data4BWS[sess]['b2']
 
@@ -38,11 +41,10 @@ def solveBWS(data4BWS, dx_global, N_global):
             dx_backward[sess] = minuend.subtract(subtrahend)
 
             # cofactor-matrix
-            invN_global = pd.DataFrame(np.linalg.inv(N_global.values), N_global.columns, N_global.index)
-            Q22 = invN22.dot(N21).dot(invN_global).dot(N12).dot(invN22)
+            Q22 = invN22.dot(N21).dot(Q11).dot(N12).dot(invN22)
             data4BWS[sess]['Q22'] = Q22
             data4BWS[sess]['sigma'] = pd.Series(np.sqrt(np.diag(Q22)), Q22.index)
-            del Q22
+            del N22, invN22, N21, N12, b2, minuend, subtrahend, Q22
 
         return dx_backward, data4BWS
     except Exception:

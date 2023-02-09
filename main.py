@@ -14,6 +14,7 @@ from FUNCTIONS import *
 sys.path.insert(0, 'TRANSFORMATIONS/')
 from TRANSFORMATIONS import *
 import numpy as np
+import pandas as pd
 import os.path
 import glob
 
@@ -184,7 +185,7 @@ print('\n----------------------------------------------------------------')
 print('|                   3. PREPARING GLOBAL NEQs                   |')
 print('----------------------------------------------------------------')
 
-################################## adapting a priori values/ parametertization ######################################## TODO: implement adaption of values and parameterization
+################################## adapting a priori values/ parametertization ########################################
 print('\nA ... Adapting a priori values and parameterization - not fully implemented yet')
 # glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo)
 
@@ -194,16 +195,13 @@ print('adding station velocity information ...')
 # if ParamGS['VELX']:
 glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name)
 
-################################ applying parameter constraints (absolute + relative) ################################# TODO: absolute cons, h
+################################ applying parameter constraints (absolute + relative) #################################
 print('\nC ... Applying soft constraints')
-glob_N, glob_b = applyCONS(glob_N, glob_b, ParamGS)
+glob_N, glob_b, num_cond_soft = applyCONS(glob_N, glob_b, ParamGS)  # TODO: number of conditions
 
 ##################################### reduction of normal equation systems ############################################
 print('\nD ... Session-wise reduction of NEQs')
-N_red, b_red, lTPl_red, data4BWS = reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS)
-
-# if not float(N_red['21APR21XA'].loc[[('STAX', '7377', 55197.0)], [('STAX', '7377', 55197.0)]].values) == 177898.11652933946:
-#     print('N changed')
+N_red, b_red, lTPl_red, GLOB_sessions = reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS)
 
 #################################### stacking of normal equation systems ##############################################
 print('\nE ... Stacking of NEQs')
@@ -213,7 +211,7 @@ print('\nE ... Stacking of NEQs')
 #     lTPl_stack = lTPl_stack + lTPl_red[sess] if 'lTPl_stack' in locals() else lTPl_red[sess]
 # del glob_N, glob_b, N_red, b_red, index_est, index_red, sess
 
-####################################### applying datum conditions ##################################################### - TODO
+####################################### applying datum conditions #####################################################
 print('\nF ... Applying datum constraints')
 ## check rank defect
 N_stack, b_stack, lTPl_stack = N_red['17NOV28XB'], b_red['17NOV28XB'], lTPl_red['17NOV28XB']
@@ -221,14 +219,16 @@ x0_global = glob_x0['17NOV28XB']
 
 rankN = np.linalg.matrix_rank(N_stack.values)
 rank_defect = len(N_stack) - rankN
-if rank_defect == 0:
-    print('... stacked N-matrix is regular - no datum conditions necessary!')
+
+num_cond_datum = 0
+# if rank_defect == 0:
+#    print('... stacked N-matrix is regular - no datum conditions necessary!')
 # else:  # TODO: check for velties
 if ParamGS['STAX'] == 1:
     method = 'Helmert rendering'
     # method = 'NNT / NNR'
     # method = 'BTPB'
-    N_datum, b_datum, XYZ0 = applyDATUM.applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, int(PathGS['sta_datum_scale']), method, PathGS['out'])
+    N_datum, b_datum, XYZ0, num_cond_datum = applyDATUM.applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, int(PathGS['sta_datum_scale']), method, PathGS['out'])
 
 if ParamGS['RS_RA'] == 1:
     N_datum = applyDATUM.applyDATUM_sources(GLOB_info, GLOB_stations, N_stack, b_stack, PathGS['sou_datum_dz'])  # TODO
@@ -237,6 +237,7 @@ if ParamGS['RS_RA'] == 1:
 #                                               4. GLOBAL SOLUTION                                                    #
 #######################################################################################################################
 # global solution (final inversion) - estimate global parameter
+# check NNT/ NNR condition
 # backward solution - estimate session-wise reduced paramater
 # derivation of covariance information for global and session-wise parameter
 
@@ -248,19 +249,36 @@ N_global = N_datum if 'N_datum' in locals() else N_stack
 b_global = b_datum if 'b_datum' in locals() else b_stack
 lTPl_global = lTPl_stack
 
-########################## global solution (final inversion) - estimate global parameter ############################## - TODO
+################################ global solution - estimate global parameter ##########################################
 print('\nA ... Global solution: Estimating global parameters')
-x_global, dx_global, Q_global = solveGLOBS(N_global, b_global, x0_global, XYZ0)
-print(dx_global*100)
+x_global, dx_global, Q_global = solve.solveGLOBS(N_global, b_global, x0_global)
 
-########################## backward solution - estimate session-wise reduced paramater ################################ - TODO
+######################################### check NNT/ NNR condition ####################################################
+if num_cond_datum != 0:
+    STAX = list(set([t for t in dx_global.index if t[0] == 'STAX']))
+    NNR = np.zeros(3)
+    for idx, stax in enumerate(STAX):
+        NNR = NNR + np.cross([XYZ0[stax], XYZ0['STAY', stax[1], stax[2]], XYZ0['STAZ', stax[1], stax[2]]], [dx_global[stax], dx_global['STAY', stax[1], stax[2]], dx_global['STAZ', stax[1], stax[2]]])
+
+    NNTNNR_Index = pd.MultiIndex.from_tuples([('T_x', '----', 99999), ('T_y', '----', 99999), ('T_z', '----', 99999), ('R_x', '----', 99999), ('R_y', '----', 99999), ('R_z', '----', 99999)], names=["Type", "Code", "Ref_Epoch"])
+    NNTNNR = pd.Series([sum(dx_global['STAX']), sum(dx_global['STAY']), sum(dx_global['STAZ']), NNR[0], NNR[1], NNR[2]], index=NNTNNR_Index)
+
+    if any(abs(NNTNNR) > 1e-9):
+        print(error[0] + 'NNT/ NNR conditions are not fullfilled!' + error[1])
+        print(NNTNNR)
+        # exit()
+    else:
+        print('NNT/ NNR conditions are fullfilled!')
+    del STAX, NNR, idx, stax, NNTNNR_Index
+
+########################## backward solution - estimate session-wise reduced paramater ################################
 print('\nB ... Backward solution: Estimating session-wise reduced parameters')
 if PathGS['bckwrdsol'] == '1':
-    dx_backward, data4BWS = solveBWS(data4BWS, dx_global, N_global)
+    GLOB_sessions = solve.solveBWS(GLOB_sessions, dx_global, Q_global)
 
-#################### derivation of covariance information for global and session-wise parameter ####################### - TODO
+#################### derivation of covariance information for global and session-wise parameter #######################
 print('\nC ... Derivation of covariance information')
-# x = solveCOVAR(b_global, dx_global, Q_global, lTPl_global, data4BWS, GLOB_sessions)
+# x = solve.solveCOVAR(b_global, dx_global, Q_global, lTPl_global, GLOB_sessions, num_cond_soft, num_cond_datum) - TODO
 
 #######################################################################################################################
 #                                                5. ANALYSE RESULTS                                                   #
