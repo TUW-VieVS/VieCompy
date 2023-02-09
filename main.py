@@ -11,6 +11,8 @@ Updates: """
 import sys
 sys.path.insert(0, 'FUNCTIONS/')
 from FUNCTIONS import *
+sys.path.insert(0, 'TRANSFORMATIONS/')
+from TRANSFORMATIONS import *
 import numpy as np
 import os.path
 import glob
@@ -34,8 +36,8 @@ print('A ... Checking parameterization for global solution')
 ## get parameterization from GUI
 filepath_parameter = 'parameterGS.txt'
 filepath_path = 'pathGS.txt'
-ParamGS = getGSparam(filepath_parameter)
-PathGS = getGSpath(filepath_path)
+ParamGS = getGSParam.getGSparameter(filepath_parameter)
+PathGS = getGSParam.getGSpath(filepath_path)
 del filepath_parameter, filepath_path
 
 ## check parameterization for global solution
@@ -104,10 +106,10 @@ GLOB_sessions, parameter_combined, removed_sessions = SINEX2Session(list_of_sine
 ########################################### checking stations and sources #############################################
 print('\nB ... Checking stations and sources')
 ## Sources: get source participation in global adjustment
-GLOB_info['sources'], sources_combined, sources_activivity = checkSourceList(GLOB_sessions, GLOB_info['sources'])
+GLOB_info['sources'], sources_combined, sources_activivity = checkNetwork.checkSources(GLOB_sessions, GLOB_info['sources'])
 
 ## Stations: get station participation in global adjustment and check for estimation of seasonal variations, axis offsets, APL regression coefficient, ...
-GLOB_info['stations'], stations_combined, stations_activity, cdp2name = checkStationList(GLOB_sessions, GLOB_info['stations'])
+GLOB_info['stations'], stations_combined, stations_activity, cdp2name = checkNetwork.checkStations(GLOB_sessions, GLOB_info['stations'])
 
 # plotting station + source activity and station network
 print('\n\nPlotting source and station activity and network of global solution ...')
@@ -284,5 +286,5 @@ print('----------------------------------------------------------------')
 # SOU: parameter   source    mjd    value    standard deviation [Units are [mas]]
 # SOU: IVS_name  IERS_name  Right_Ascension  Declination  Uncertainty  Corr.  Mean    First   Last    Nb    Nb     Nb    Database name
 
-# createOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions)
+createOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions)
 x = 0

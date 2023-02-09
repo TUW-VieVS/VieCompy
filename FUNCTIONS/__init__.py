@@ -5,17 +5,15 @@ from analyseParam import analyseParam
 from applyCONS import applyCONS
 import applyDATUM
 from checkInput import checkInput
-from checkSourceList import checkSourceList
-from checkStationList import checkStationList
+import checkNetwork
 import createOUT
-from datetime2mjd import datetime2mjd
-from deg2rad import deg2rad
-from ell2xyz import ell2xyz
+# from datetime2mjd import datetime2mjd
+# from deg2rad import deg2rad
+# from ell2xyz import ell2xyz
 from getgpt3_5 import getgpt3_5
-from getGSparam import getGSparam
-from getGSpath import getGSpath
-from hms2days import hms2days
-from hms2rad import hms2rad
+import getGSParam
+# from hms2days import hms2days
+# from hms2rad import hms2rad
 import plotGLOB
 from plotsolution import plotsolution
 from readCRF import readCRF
@@ -28,6 +26,6 @@ from solveBWS import solveBWS
 from solveCOVAR import solveCOVAR
 from solveGLOBS import solveGLOBS
 from spec_tiderp import spec_tiderp
-from xyz2ell import xyz2ell
-from yydoysssss2datetime import yydoysssss2datetime
+# from xyz2ell import xyz2ell
+# from yydoysssss2datetime import yydoysssss2datetime
 
