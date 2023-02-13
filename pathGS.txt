@@ -1,5 +1,5 @@
-in=DATA/SNX/2017_wtropo
-out=glob_stacoord
+in=DATA/SNX/CONT17
+out=glob_CONT17
 sta_ao=test_ao.txt
 sta_stseason=test_stseason.txt
 sta_aplrg=test_aplrg.txt

@@ -187,7 +187,7 @@ def applyCONS(glob_N, glob_b, ParamGS):
 
                 sorting_order = pd.MultiIndex.from_tuples(sorting_order, names=["Type", "Code", "Ref_Epoch"])
                 Nc = pd.DataFrame(Nc, index=sorting_order, columns=sorting_order)
-                bc = pd.Series(bc, index=sorting_order)
+                bc = pd.Series(bc.squeeze(), index=sorting_order)
 
                 Ntotal = N.add(Nc, fill_value=0)
                 btotal = b.add(bc, fill_value=0)

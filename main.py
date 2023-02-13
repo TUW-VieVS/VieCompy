@@ -213,10 +213,30 @@ print('\nE ... Stacking of NEQs')
 
 ####################################### applying datum conditions #####################################################
 print('\nF ... Applying datum constraints')
-## check rank defect
+
+## test
 N_stack, b_stack, lTPl_stack = N_red['17NOV28XB'], b_red['17NOV28XB'], lTPl_red['17NOV28XB']
 x0_global = glob_x0['17NOV28XB']
 
+new_sort = []
+for sta in GLOB_stations:
+    new_sort.append(('STAX', sta, 57023.0))
+
+for sta in GLOB_stations:
+    new_sort.append(('STAY', sta, 57023.0))
+
+for sta in GLOB_stations:
+    new_sort.append(('STAZ', sta, 57023.0))
+
+new_sort_MI = pd.MultiIndex.from_tuples(new_sort, names=["Type", "Code", "Ref_Epoch"])
+new_df = pd.DataFrame(np.zeros([42, 42]), index=new_sort_MI, columns=new_sort_MI)
+
+l, r = new_df.align(N_stack, join="inner", axis=0)
+ll, rr = new_df.align(r, join="inner", axis=1)
+
+np.savetxt(r'C:\Users\Lkern\PycharmProjects\GitLab\vie_glob\DATA\OUT\glob_CONT17\test_noEOP.txt', rr.values, fmt='%30.15f')
+
+## check rank defect
 rankN = np.linalg.matrix_rank(N_stack.values)
 rank_defect = len(N_stack) - rankN
 
