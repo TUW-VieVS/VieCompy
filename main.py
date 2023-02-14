@@ -197,7 +197,7 @@ glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2nam
 
 ################################ applying parameter constraints (absolute + relative) #################################
 print('\nC ... Applying soft constraints')
-glob_N, glob_b, num_cond_soft = applyCONS(glob_N, glob_b, ParamGS)  # TODO: number of conditions
+glob_N, glob_b, GLOB_info, num_cond_soft = applyCONS(glob_N, glob_b, ParamGS, GLOB_info)  # TODO: number of conditions
 
 ##################################### reduction of normal equation systems ############################################
 print('\nD ... Session-wise reduction of NEQs')
@@ -324,5 +324,5 @@ print('----------------------------------------------------------------')
 # SOU: parameter   source    mjd    value    standard deviation [Units are [mas]]
 # SOU: IVS_name  IERS_name  Right_Ascension  Declination  Uncertainty  Corr.  Mean    First   Last    Nb    Nb     Nb    Database name
 
-createOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions)
+writeOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions)
 x = 0
