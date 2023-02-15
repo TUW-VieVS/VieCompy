@@ -178,7 +178,7 @@ def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
                     if param in ['STAX', 'STAY', 'STAZ', 'TROTOT', 'TGETOT', 'TGNTOT'] and cons_unit == 'cm':
                         cons = changeUnit(ParamGS[match], cons_unit, 'm')  # cm -> m
                     elif param == 'UT' and cons_unit == 'mas':
-                        cons = ParamGS[match] / 15  # mas -> ms
+                        cons = changeUnit(ParamGS[match], cons_unit, 'ms')  # mas -> ms
                     elif param in ['RS_RA', 'RS_DE'] and cons_unit == 'mas':
                         cons = changeUnit(ParamGS[match], cons_unit, 'rad')  # mas -> rad
                     elif param in ['XPO', 'YPO', 'NUT_X', 'NUT_Y'] and cons_unit == 'mas':
@@ -207,7 +207,7 @@ def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
                     if param in ['STAX', 'STAY', 'STAZ', 'TROTOT', 'TGETOT', 'TGNTOT'] and cons_unit == 'cm':
                         cons = changeUnit(ParamGS[match], cons_unit, 'm')  # cm -> m
                     elif param == 'UT' and cons_unit == 'mas':
-                        cons = ParamGS[match] / 15  # mas -> ms
+                        cons = changeUnit(ParamGS[match], cons_unit, 'ms')  # mas -> ms
                     elif param in ['RS_RA', 'RS_DE'] and cons_unit == 'mas':
                         cons = changeUnit(ParamGS[match], cons_unit, 'rad')  # mas -> rad
                     elif param in ['XPO', 'YPO', 'NUT_X', 'NUT_Y'] and cons_unit == 'mas':
@@ -243,13 +243,11 @@ def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
             # calculate complete normal equation system for constrained solution
             if 'H' in locals():
                 num_cond_soft[idx_sess] = H.shape[0]  # TODO: VieVS minus absolute constraints for RS_RA, RS_DE if sources estimated sessionwise(?)
+                sorting_order = pd.MultiIndex.from_tuples(sorting_order, names=["Type", "Code", "Ref_Epoch"])
+                H = pd.DataFrame(H, columns=sorting_order)
                 Ht = H.transpose()
                 Nc = Ht.dot(Ph).dot(H)
-                bc = Ht.dot(Ph).dot(h)
-
-                sorting_order = pd.MultiIndex.from_tuples(sorting_order, names=["Type", "Code", "Ref_Epoch"])
-                Nc = pd.DataFrame(Nc, index=sorting_order, columns=sorting_order)
-                bc = pd.Series(bc.squeeze(), index=sorting_order)
+                bc = Ht.dot(Ph).dot(h).squeeze()
 
                 Ntotal = N.add(Nc, fill_value=0)
                 btotal = b.add(bc, fill_value=0)
@@ -258,7 +256,7 @@ def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
             del parameter_in_SNX
 
         if len(glob_Nc) != 0:
-            return glob_Nc, glob_bc, num_cond_soft
+            return glob_Nc, glob_bc, GLOB_info, num_cond_soft
         else:
             return glob_N, glob_b, GLOB_info, num_cond_soft
 

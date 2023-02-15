@@ -18,7 +18,7 @@ def analyseParam(ParamGS, stations_combined, sources_combined, GLOB_info, GLOB_s
     :param cdp2name: conversion CDP - station name
     :type cdp2name: dictionary
 
-    :return: indices of parameters which are estimated (= N11) and reduced (= N22)
+    :return: indices of parameters which are estimated (= N11) and reduced (= N22) and fixed
     :rtype: list of tuples
 
     External calls:
@@ -31,14 +31,14 @@ def analyseParam(ParamGS, stations_combined, sources_combined, GLOB_info, GLOB_s
     error = ['\33[91m', '\33[0m']
 
     try:
-        nest, nred = dict(), dict()  # dictionaries with number of estimates/ reduced parameter per parameter
-        index_est, index_red = [], []  # indices of all estimated/ reduced parameters
+        nest, nred, nfix = dict(), dict(), dict()  # dictionaries with number of estimates/ reduced/ fixed parameter per parameter
+        index_est, index_red, index_fix = [], [], []  # indices of all estimated/ reduced/ fixed parameters
         name2cdp = dict(zip(cdp2name.values(), cdp2name.keys()))
 
         ## Station
         ### coordinates and velocities
-        nest['STA'], nred['STA'] = 0, 0
-        nest['STA_V'], nred['STA_V'] = 0, 0
+        nest['STA'], nred['STA'], nfix['STA'] = 0, 0, 0
+        nest['VEL'], nred['VEL'], nfix['VEL'] = 0, 0, 0
         if ParamGS['STAX'] == 1:
             for sta in stations_combined:
                 for ref_ep in stations_combined[sta]:
@@ -48,17 +48,34 @@ def analyseParam(ParamGS, stations_combined, sources_combined, GLOB_info, GLOB_s
                                      ('VELX', cdp, ref_ep), ('VELY', cdp, ref_ep), ('VELZ', cdp, ref_ep)]
                     else:
                         new_index = [('STAX', cdp, ref_ep), ('STAY', cdp, ref_ep), ('STAZ', cdp, ref_ep)]
-                    if sta not in GLOB_info['stations']['reduced']:
+
+                    #### station is not reduced nor fixed
+                    if sta not in GLOB_info['stations']['reduced'] and sta not in GLOB_info['stations']['fixed']:
                         if new_index[0] not in index_est:
                             nest['STA'] = nest['STA'] + 3
                             if ParamGS['VELX'] == 1:
-                                nest['STA_V'] = nest['STA_V'] + 3
-                            index_est = [*index_est, *new_index]
-                    elif sta in GLOB_info['stations']['reduced']:  # station is reduced (= velocity is fixed to a priori value)
+                                nest['VEL'] = nest['VEL'] + 3
+                                index_est = [*index_est, *new_index]
+                            elif ParamGS['VELX'] == 0:
+                                nfix['VEL'] = nfix['VEL'] + 3
+                                index_est = [*index_est, *new_index[0:3]]
+                                index_fix = [*index_fix, *new_index[3:]]
+
+                    #### station is reduced (= velocity is fixed to a priori value)
+                    elif sta in GLOB_info['stations']['reduced']:
                         if new_index[0] not in index_red:
                             nred['STA'] = nred['STA'] + 3
-                            nred['STA_V'] = nred['STA_V'] + 3
-                            index_red = [*index_red, *new_index]
+                            index_red = [*index_red, *new_index[0:3]]
+                            if ParamGS['VELX'] == 1:
+                                nfix['VEL'] = nfix['VEL'] + 3
+                                index_fix = [*index_fix, *new_index[3:]]
+                    #### station is fixed
+                    elif sta in GLOB_info['stations']['fixed']:
+                        if new_index[0] not in index_fix:
+                            nfix['STA'] = nfix['STA'] + 3
+                            if ParamGS['VELX'] == 1:
+                                nfix['VEL'] = nfix['VEL'] + 3
+                            index_fix = [*index_fix, *new_index]
                     del new_index
 
         ### seasonal variations of station positions
@@ -91,37 +108,52 @@ def analyseParam(ParamGS, stations_combined, sources_combined, GLOB_info, GLOB_s
 
         ## Source
         ### coordinates
-        nest['RS'], nest['RS_V'], nred['RS'], nred['RS_V'] = 0, 0, 0, 0
+        nest['RS'], nred['RS'], nfix['RS'] = 0, 0, 0,
+        nest['RS_V'], nred['RS_V'] = 0, 0
         if ParamGS['RS_RA'] == 1:
             for sou in sources_combined:
-                if sou not in GLOB_info['sources']['reduced']:
+                #### source is not reduced nor fixed
+                if sou not in GLOB_info['sources']['reduced'] and sou not in GLOB_info['sources']['fixed']:
                     nest['RS'] = nest['RS'] + 2
                     index_est = [*index_est, ('RS_RA', sou), ('RS_DE', sou)]
+                #### source is reduced
                 elif sou in GLOB_info['sources']['reduced']:  # station is reduced
                     nred['RS'] = nred['RS'] + 2
                     index_red = [*index_red, ('RS_RA', sou), ('RS_DE', sou)]
-            ## velocities
+                elif sou in GLOB_info['sources']['fixed']:
+                    nfix['RS'] = nfix['RS'] + 2
+                    index_fix = [*index_fix, ('RS_RA', sou), ('RS_DE', sou)]
+            ### velocities
             if ParamGS['RS_VRA'] == 1:
                 nest['RS_V'], nred['RS_V'] = nest['RS'], nred['RS']
                 for sou in sources_combined:
-                    if sou not in GLOB_info['sources']['reduced']:
+                    if sou not in GLOB_info['sources']['reduced'] and sou not in GLOB_info['sources']['fixed']:
                         index_est = [*index_est, ('RS_VRA', sou), ('RS_VDE', sou)]
-                    elif sou in GLOB_info['sources']['reduced']:  # source is reduced
-                        index_red = [*index_red, ('RS_VRA', sou), ('RS_VDE', sou)]
+                    elif sou in GLOB_info['sources']['reduced'] or sou not in GLOB_info['sources']['fixed']:  # source is reduced
+                        print(warning[0] + 'Sources are reduced - what happend')
 
         ## EOP, ZWD, tropo gradients - time steps
-        nest['EOP'], nred['EOP'], nred['TGENTOT'], nred['TROTOT'] = 0, 0, 0, 0
+        nest['EOP'], nred['EOP'], nfix['EOP'] = 0, 0, 0
+        nred['TGENTOT'], nred['TROTOT'] = 0, 0
         for sess in GLOB_sessions:
             for param in GLOB_sessions[sess].parameter.keys():
                 if param in {'XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y'}:  # EOP
+                    ### EOPs are fixed
+                    if ParamGS[param] == 0:
+                        nfix['EOP'] = nfix['EOP'] + len(GLOB_sessions[sess].parameter[param].epochs)
+                        for mjd in GLOB_sessions[sess].parameter[param].epochs:
+                            index_fix = [*index_fix, (param, '----', mjd)]
+                    ### EOPs are estimated
                     if ParamGS[param] == 1:
-                        nest['EOP'] = nest['EOP'] + len(GLOB_sessions[sess].parameter[param].epochs)  # number of estimated EOP
+                        nest['EOP'] = nest['EOP'] + len(GLOB_sessions[sess].parameter[param].epochs)
                         for mjd in GLOB_sessions[sess].parameter[param].epochs:
                             index_est = [*index_est, (param, '----', mjd)]
+                    # EOPs are reduced
                     elif ParamGS[param] == 2:
-                        nred['EOP'] = nred['EOP'] + len(GLOB_sessions[sess].parameter[param].epochs)  # number of reduced EOP
+                        nred['EOP'] = nred['EOP'] + len(GLOB_sessions[sess].parameter[param].epochs)
                         for mjd in GLOB_sessions[sess].parameter[param].epochs:
                             index_red = [*index_red, (param, '----', mjd)]
+                ### Trosospheric parameters are always reduced
                 elif param in {'TGETOT', 'TGNTOT'}:
                     for cdp in GLOB_sessions[sess].parameter[param].epochs:
                         nred['TGENTOT'] = nred['TGENTOT'] + len(GLOB_sessions[sess].parameter[param].epochs[cdp])
@@ -183,16 +215,18 @@ def analyseParam(ParamGS, stations_combined, sources_combined, GLOB_info, GLOB_s
             index_est = [*index_est, ('GAMMA', None, None)]  # TODO: what about refep?
 
         ## calculate dimensions for new N-matrix = number of estimated global parameters
-        number_est = nest['STA'] + nest['STA_V'] + nest['seasA'] + nest['APLRG'] + nest['AO'] + nest['RS'] + \
+        number_est = nest['STA'] + nest['VEL'] + nest['seasA'] + nest['APLRG'] + nest['AO'] + nest['RS'] + \
                      nest['RS_V'] + nest['EOP'] + nest['LPOLE'] + nest['HPOLE'] + nest['TIDPM'] + nest['TIDUT'] + \
                      nest['LOVE'] + nest['SHIDA'] + nest['FCNset'] + nest['accSSB'] + nest['GAMMA']
 
         number_red = nred['STA'] + nred['RS'] + nred['EOP'] + nred['TGENTOT'] + nred['TROTOT']
 
+        number_fix = nfix['STA'] + nfix['VEL'] + nfix['RS'] + nfix['EOP']
+
         print('\nEstimated parameters:')
         print('\t-------------------------------------------')
         print('\t| Station coordinates:\t\t\t   %6d |' % nest['STA'])
-        print('\t| Station velocities:\t\t\t   %6d |' % nest['STA_V'])
+        print('\t| Station velocities:\t\t\t   %6d |' % nest['VEL'])
         print('\t| Seasonal position amplitudes:    %6d |' % nest['seasA'])
         print('\t| APL regression coefficients:\t   %6d |' % nest['APLRG'])
         print('\t| Axis offsets:\t\t\t\t\t   %6d |' % nest['AO'])
@@ -217,7 +251,7 @@ def analyseParam(ParamGS, stations_combined, sources_combined, GLOB_info, GLOB_s
         print('\t| Number of redcued parameters:    %6d |' % number_red)
         print('\t-------------------------------------------')
 
-        return list(set(index_est)), list(set(index_red))
+        return list(set(index_est)), list(set(index_red)), list(set(index_fix))
     except Exception:
         print(error[0] + 'analyseParam.py: an error occured!' + error[1])
         exit()

@@ -57,7 +57,7 @@ class BACKWARD:
         self.std = std
 
 
-def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS):
+def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, PathGS):
     """ This function is used to split the NEQs in two parts: (1) the global parameters and (2) the session-wise
     reduced parameter and form the reduced normal equation system for stacking. If necessary, N21, N22 and b2
     are saved for the calculation of the backward solution.
@@ -72,6 +72,8 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS):
     :type index_est: list of tuples
     :param index_red: indices of parameters which are reduced
     :type index_red: list of tuples
+    :param index_fix: indices of parameters which are fixed
+    :type index_fix: list of tuples
     :param PathGS: paths of global solution
     :type PathGS: dictionary
 
@@ -95,17 +97,20 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, PathGS):
         N11_template = pd.DataFrame(np.zeros([len(index_est), len(index_est)]), index=multiIndex_est, columns=multiIndex_est)
         b1_template = pd.Series(np.zeros(len(index_est)), index=multiIndex_est)
 
-        data4BWS = dict()
         N_red, b_red, lTPl_red = dict(), dict(), dict()
 
         for sess in glob_N:
             N, b = glob_N[sess], glob_b[sess]
 
-            # splitting matrices for reduction
             N = N.add(N11_template, fill_value=0)  # adding lines with zeros for missing global parameters to N-/b-matrix
             b = b.add(b1_template, fill_value=0)
             N, b = N.fillna(0), b.fillna(0)
 
+            # remove fixed parameters
+            N = N.drop(index_fix, axis=1).drop(index_fix, axis=0)
+            b = b.drop(index_fix, axis=0)
+
+            # splitting matrices for reduction
             N11, N12, N22 = N.filter(index_est, axis=0).filter(index_est, axis=1), N.filter(index_est, axis=0).filter(index_red, axis=1), N.filter(index_red, axis=0).filter(index_red, axis=1)
             b1, b2 = b.filter(index_est, axis=0), b.filter(index_red, axis=0)
 

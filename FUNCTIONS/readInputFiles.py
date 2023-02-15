@@ -143,12 +143,12 @@ def readInputFiles(ParamGS, PathGS):
     error = ['\33[91m', '\33[0m']
 
     try:
-        glob_info = dict()
-        glob_info['stations'], glob_info['sources'] = dict(), dict()
+        GLOB_info = dict()
+        GLOB_info['stations'], GLOB_info['sources'] = dict(), dict()
 
         ########################################### STATION INFORMATION ###############################################
         # CDP of stations ('ns-codes.txt')
-        glob_info['stations']['codes'] = dict()
+        GLOB_info['stations']['codes'] = dict()
         path2ns_codes = os.path.join('DATA/GLOB/TRF/ns-codes.txt')  # path to file with station codes and names
         if os.path.exists(path2ns_codes):  # check if file exists
             print('Reading ns-codes.txt', end='')
@@ -157,7 +157,7 @@ def readInputFiles(ParamGS, PathGS):
                 if not line.startswith('*'):
                     cdp, name = line[23:27], line[4:12]
                     if not cdp.startswith('--'):
-                        glob_info['stations']['codes'][cdp] = name.replace(" ", "")  # dictionary with CDP as key and station name as value
+                        GLOB_info['stations']['codes'][cdp] = name.replace(" ", "")  # dictionary with CDP as key and station name as value
             file.close()
         else:
             print(error[0] + '\nreadInputFiles.py: File ns-codes.txt could not be found in the DATA/GLOB/TRF/ directory!' + error[1])
@@ -165,24 +165,24 @@ def readInputFiles(ParamGS, PathGS):
         del path2ns_codes, cdp, name
 
         # position discontinuities/ breaks ('VLBI-DISCONT.txt', file provided by IVS analysis coordinator A. Nothnagel, Bonn)
-        glob_info['stations']['discontinuities'] = dict()
+        GLOB_info['stations']['discontinuities'] = dict()
         path2discont = os.path.join('DATA/GLOB/TRF/DISCONT', PathGS['sta_discont'])
         if os.path.exists(path2discont):
             print(', VLBI-DISCONT.txt', end='')
-            glob_info['stations']['discontinuities'] = readVLBIDiscontFile(path2discont, glob_info['stations']['codes'])
+            GLOB_info['stations']['discontinuities'] = readVLBIDiscontFile(path2discont, GLOB_info['stations']['codes'])
         else:
             print(error[0] + '\nreadInputFiles.py: File ' + PathGS['sta_discont'] + ' could not be found in the ' + os.path.basename(path2discont) + ' directory!' + error[1])
             exit()
         del path2discont
 
-        # datum and session-wise reduced stations
-        glob_info['stations']['datum'], glob_info['stations']['reduced'] = [], []
+        # datum, session-wise reduced and fixed stations
+        GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], GLOB_info['stations']['fixed'] = [], [], []
         if ParamGS['STAX'] == 1:
             # path to file with station names for NNT/NNR condition
             path2datumsta = os.path.join('DATA/GLOB/TRF/DATUM', PathGS['sta_datum'])
             if os.path.exists(path2datumsta):
                 print(', ' + PathGS['sta_datum'], end='')
-                glob_info['stations']['datum'] = readFiles(path2datumsta)
+                GLOB_info['stations']['datum'] = readFiles(path2datumsta)
             else:
                 print(error[0] + '\nreadInputFiles.py: File ' + PathGS['sta_datum'] + ' could not be found in the ' + os.path.basename(path2datumsta) + ' directory!' + error[1])
                 exit()
@@ -191,11 +191,17 @@ def readInputFiles(ParamGS, PathGS):
             path2redsta = os.path.join('DATA/GLOB/TRF/REDUCE', PathGS['sta_reduced'])
             if os.path.exists(path2redsta):
                 print(', ' + PathGS['sta_reduced'], end='')
-                glob_info['stations']['reduced'] = readFiles(path2redsta)
-            del path2datumsta, path2redsta
+                GLOB_info['stations']['reduced'] = readFiles(path2redsta)
+
+            # fixed stations
+            path2fixsta = os.path.join('DATA/GLOB/TRF/FIXED', PathGS['sta_fixed'])
+            if os.path.exists(path2fixsta):
+                print(', ' + PathGS['sta_fixed'], end='')
+                GLOB_info['stations']['fixed'] = readFiles(path2fixsta)
+            del path2datumsta, path2redsta, path2fixsta
 
         # constant velocities and velocity ties
-        glob_info['stations']['velconst'], glob_info['stations']['velties'] = dict(), []  # dictionary with station names and intervals - TODO: intervals?
+        GLOB_info['stations']['velconst'], GLOB_info['stations']['velties'] = dict(), []  # dictionary with station names and intervals - TODO: intervals?
         if ParamGS['VELX'] == 1:  # if station velocities are estimated ...
             # ... check for which stations constant velocities should be estimated
             path2velconst = os.path.join('DATA/GLOB/TRF/VELOC', PathGS['sta_velconst'])
@@ -205,9 +211,9 @@ def readInputFiles(ParamGS, PathGS):
                 for line in file:
                     item = line.split()
                     if len(item) == 2:
-                        glob_info['stations']['velconst'][item[0]] = item[1]
+                        GLOB_info['stations']['velconst'][item[0]] = item[1]
                     else:
-                        glob_info['stations']['velconst'][item[0]] = []
+                        GLOB_info['stations']['velconst'][item[0]] = []
                 file.close()
             else:
                 print(error[0] + '\nreadInputFiles.py: File ' + PathGS['sta_velconst'] + ' could not be found in the ' + os.path.basename(path2velconst) + ' directory!' + error[1])
@@ -216,43 +222,43 @@ def readInputFiles(ParamGS, PathGS):
             path2velties = os.path.join('DATA/GLOB/TRF/VELOC/TIES', PathGS['sta_velties'])
             if os.path.exists(path2velties):
                 print(', ' + PathGS['sta_velties'], end='')
-                glob_info['stations']['velties'] = readFiles(path2velties)
+                GLOB_info['stations']['velties'] = readFiles(path2velties)
             else:
                 print(error[0] + '\nreadInputFiles.py: File ' + PathGS['sta_velties'] + ' could not be found in the ' + os.path.basename(path2velties) + ' directory!' + error[1])
                 exit()
             del path2velconst, path2velties
 
         # stations where axis offset needs to be estimated
-        glob_info['stations']['ao'] = []
+        GLOB_info['stations']['ao'] = []
         if ParamGS['AO'] == 1:
             path2ao = os.path.join('DATA/GLOB/TRF/AO', PathGS['sta_ao'])
             if os.path.exists(path2ao):
                 print(', ' + PathGS['sta_ao'], end='')
-                glob_info['stations']['ao'] = readFiles(path2ao)
+                GLOB_info['stations']['ao'] = readFiles(path2ao)
             else:
                 print(error[0] + '\nreadInputFiles.py: File ' + PathGS['sta_ao'] + ' could not be found in the ' + os.path.basename(path2ao) + ' directory!' + error[1])
                 exit()
             del path2ao
 
         # stations where seasonal harmonics of station positions need to be estimated
-        glob_info['stations']['stseason'] = []
+        GLOB_info['stations']['stseason'] = []
         if ParamGS['ACR'] == 1 or ParamGS['ACE'] == 1 or ParamGS['ACN'] == 1:
             path2stseason = os.path.join('DATA/GLOB/TRF/STSEASON', PathGS['sta_stseason'])
             if os.path.exists(path2stseason):
                 print(', ' + PathGS['sta_stseason'], end='')
-                glob_info['stations']['stseason'] = readFiles(path2stseason)
+                GLOB_info['stations']['stseason'] = readFiles(path2stseason)
             else:
                 print(error[0] + '\nreadInputFiles.py: File ' + PathGS['sta_stseason'] + ' could not be found in the ' + os.path.basename(path2stseason) + ' directory!' + error[1])
                 exit()
             del path2stseason
 
         # stations where APL regression need to be estimated
-        glob_info['stations']['aplrg'] = []
+        GLOB_info['stations']['aplrg'] = []
         if ParamGS['APLRG'] == 1:
             path2aplrg = os.path.join('DATA/GLOB/TRF/APLRG', PathGS['sta_aplrg'])
             if os.path.exists(path2aplrg):
                 print(', ' + PathGS['sta_aplrg'], end='')
-                glob_info['stations']['aplrg'] = readFiles(path2aplrg)
+                GLOB_info['stations']['aplrg'] = readFiles(path2aplrg)
             else:
                 print(error[0] + '\nreadInputFiles.py: File ' + PathGS['sta_aplrg'] + ' could not be found in the ' + os.path.basename(path2aplrg) + ' directory!' + error[1])
                 exit()
@@ -260,13 +266,13 @@ def readInputFiles(ParamGS, PathGS):
 
         # get reference pressure and APL regression coefficient
         ## APL_RC_vievs1.txt
-        glob_info['stations']['vie_aplrc'] = dict()
+        GLOB_info['stations']['vie_aplrc'] = dict()
         path2apl = os.path.join('DATA/GLOB/TRF/APL_RC_vievs1.txt')
         if os.path.exists(path2apl):
             file = open(path2apl, 'r')
             for line in file:
                 if not line.startswith('%'):
-                    glob_info['stations']['vie_aplrc'][line.split()[0]] = [float(line.split()[1]), float(line.split()[2])]
+                    GLOB_info['stations']['vie_aplrc'][line.split()[0]] = [float(line.split()[1]), float(line.split()[2])]
             file.close()
         else:
             print(error[0] + '\nreadInputFiles.py: File ' + os.path.basename(path2apl) + ' could not be found in the DATA/GLOB/TRF/ directory!' + error[1])
@@ -274,7 +280,7 @@ def readInputFiles(ParamGS, PathGS):
         del path2apl
 
         ## GPT3
-        glob_info['stations']['gpt3'] = []
+        GLOB_info['stations']['gpt3'] = []
         path2gpt3 = os.path.join('DATA/GLOB/TRF/gpt3_5.grd')
         if os.path.exists(path2gpt3):
             file = open(path2gpt3, 'r')
@@ -282,8 +288,8 @@ def readInputFiles(ParamGS, PathGS):
                 if not line.startswith('%'):
                     item = line.split()
                     val = [float(i) for i in item[0:-1]]
-                    glob_info['stations']['gpt3'].append(val)
-            glob_info['stations']['gpt3'] = np.array(glob_info['stations']['gpt3'])
+                    GLOB_info['stations']['gpt3'].append(val)
+            GLOB_info['stations']['gpt3'] = np.array(GLOB_info['stations']['gpt3'])
         else:
             print(error[0] + '\nreadInputFiles.py: File ' + os.path.basename(path2gpt3) + ' could not be found in the DATA/GLOB/TRF/ directory!' + error[1])
             exit()
@@ -307,34 +313,34 @@ def readInputFiles(ParamGS, PathGS):
 
         if ParamGS['RS_RA'] == 1:
             # path to file with source names for NNT/NNR condition
-            glob_info['sources']['datum'] = []
+            GLOB_info['sources']['datum'] = []
             path2datumsou = os.path.join('DATA/GLOB/CRF/DATUM', PathGS['sou_datum'])
             if os.path.exists(path2datumsou):
                 print('Reading ' + PathGS['sou_datum'] + ' ...')
-                glob_info['sources']['datum'] = readFiles(path2datumsou)
+                GLOB_info['sources']['datum'] = readFiles(path2datumsou)
             else:
                 print(error[0] + 'File ' + PathGS['sou_datum'] + ' could not be found in the ' + os.path.basename(
                     path2datumsou) + ' directory!' + error[1])
                 exit()
 
             # path to file with sources that will be fixed to apriori values
-            glob_info['sources']['fixed'] = []
+            GLOB_info['sources']['fixed'] = []
             path2fixedsou = os.path.join('DATA/GLOB/CRF/FIXED', PathGS['sou_fixed'])
             if os.path.exists(path2fixedsou):
                 print('Reading ' + PathGS['sou_fixed'] + ' ...')
-                glob_info['sources']['fixed'] = readFiles(path2fixedsou)
+                GLOB_info['sources']['fixed'] = readFiles(path2fixedsou)
 
             # path to file with sources that will be session-wise reduced
-            glob_info['sources']['reduced'] = []
+            GLOB_info['sources']['reduced'] = []
             path2redsou = os.path.join('DATA/GLOB/CRF/REDUCE', PathGS['sou_reduced'])
             if os.path.exists(path2redsou):
                 print('Reading ' + PathGS['sou_reduced'] + ' ...')
-                glob_info['sources']['reduced'] = readFiles(path2redsou)
+                GLOB_info['sources']['reduced'] = readFiles(path2redsou)
             del path2datumsou, path2fixedsou, path2redsou
         else:
-            glob_info['sources']['datum'], glob_info['sources']['reduced'], glob_info['sources']['fixed'], = [], [], []
+            GLOB_info['sources']['datum'], GLOB_info['sources']['reduced'], GLOB_info['sources']['fixed'], = [], [], []
 
-        return glob_info
+        return GLOB_info
     except Exception:
         print(error[0] + '\nreadInputFiles.py: an error occured!' + error[1])
         exit()

@@ -5,6 +5,7 @@ sta_stseason=test_stseason.txt
 sta_aplrg=test_aplrg.txt
 sta_datum=test_datum.txt
 sta_reduced=no_reduced.txt
+sta_fixed=test_fix.txt
 sta_discont=VLBI-DISCONT.txt
 sta_velconst=test_velconst.txt
 sta_velties=test_velties.txt

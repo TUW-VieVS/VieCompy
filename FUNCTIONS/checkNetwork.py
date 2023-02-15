@@ -68,7 +68,7 @@ def checkStations(GLOB_sessions, station_info):
             del i, sess, code, sta, refepoch
         del stations_sess1_names, stations_sess1_refepochs
 
-        # check which stations are datum/ reduced/ ...
+        # reduced stations
         sta_reduced_gs = []
         check4sta = list(set(station_info['reduced']) & set(stations_combined_names))
         if len(check4sta) > 0:
@@ -80,8 +80,8 @@ def checkStations(GLOB_sessions, station_info):
                 print(line, end=' ')
         station_info['reduced'] = sta_reduced_gs
 
-        # get datum stations
-        sta_datum_gs = []  # datum stations
+        # datum stations
+        sta_datum_gs = []
         check4sta = list(set(station_info['datum']) & set(stations_combined_names))
         if len(check4sta) > 0:
             print('\nThe following stations are used in the NNT/NNR adjustment:')
@@ -90,6 +90,17 @@ def checkStations(GLOB_sessions, station_info):
                 sta_datum_gs.append(line)
                 print(line, end=' ')
         station_info['datum'] = sta_datum_gs
+
+        # fixed stations
+        sta_fixed_gs = []
+        check4sta = list(set(station_info['fixed']) & set(stations_combined_names))
+        if len(check4sta) > 0:
+            print('\nThe following stations are fixed to their a priori values:')
+            print(' - ', end='')
+            for line in check4sta:
+                sta_fixed_gs.append(line)
+                print(line, end=' ')
+        station_info['fixed'] = sta_fixed_gs
 
         # check for seasonal variations, axis offsets, APL regression coefficient, ...
         ## seasonal variations
