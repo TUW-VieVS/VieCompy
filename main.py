@@ -197,12 +197,14 @@ if ParamGS['VELX']:
 
 ################################ applying parameter constraints (absolute + relative) #################################
 print('\nC ... Applying soft constraints')
+N_woCONS = glob_N['17NOV28XB']
 glob_N, glob_b, GLOB_info, num_cond_soft = applyCONS(glob_N, glob_b, ParamGS, GLOB_info)  # TODO: number of conditions
+N_wCONS = glob_N['17NOV28XB']
 
 ##################################### reduction of normal equation systems ############################################
 print('\nD ... Session-wise reduction of NEQs')
 N_red, b_red, lTPl_red, GLOB_sessions = reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, PathGS)
-
+N_reduced = N_red['17NOV28XB']
 
 # index_red_new = copy.deepcopy(index_red)
 # index_est_new = copy.deepcopy(index_est)
@@ -237,23 +239,35 @@ print('\nF ... Applying datum constraints')
 N_stack, b_stack, lTPl_stack = N_red['17NOV28XB'], b_red['17NOV28XB'], lTPl_red['17NOV28XB']
 x0_global = glob_x0['17NOV28XB']
 
+sort_type = ['STAX', 'STAY', 'STAZ', 'TROTOT', 'TGNTOT', 'TGETOT', 'RS_RA', 'RS_DE', 'XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']
+sort_code_sta = list(GLOB_stations.keys())
+sort_code_ra = list(GLOB_sessions['17NOV28XB'].sources.keys())
+
 new_sort = []
-for sta in GLOB_stations:
-    new_sort.append(('STAX', sta, 57023.0))
-
-for sta in GLOB_stations:
-    new_sort.append(('STAY', sta, 57023.0))
-
-for sta in GLOB_stations:
-    new_sort.append(('STAZ', sta, 57023.0))
+N_index = N_woCONS.index
+for t in sort_type:
+    if t in ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:
+        ep = [e[2] for e in N_index if e[0] == t]
+        ep.sort()
+        for e in ep:
+            new_sort.append((t, '----', e))
+    if t in ['RS_RA', 'RS_DE']:
+        for c in sort_code_ra:
+            new_sort.append((t, c, 99999.0))
+    else:
+        for c in sort_code_sta:
+            ep = [e[2] for e in N_index if e[0] == t and e[1] == c]
+            ep.sort()
+            for e in ep:
+                new_sort.append((t, c, e))
 
 new_sort_MI = pd.MultiIndex.from_tuples(new_sort, names=["Type", "Code", "Ref_Epoch"])
-new_df = pd.DataFrame(np.zeros([42, 42]), index=new_sort_MI, columns=new_sort_MI)
+new_df = pd.DataFrame(np.zeros([len(N_index), len(N_index)]), index=new_sort_MI, columns=new_sort_MI)
 
-l, r = new_df.align(N_stack, join="inner", axis=0)
+l, r = new_df.align(N_woCONS, join="inner", axis=0)
 ll, rr = new_df.align(r, join="inner", axis=1)
 
-np.savetxt(r'C:\Users\Lkern\PycharmProjects\GitLab\vie_glob\DATA\OUT\glob_CONT17\test_noEOP.txt', rr.values, fmt='%30.15f')
+np.savetxt(r'C:\Users\Lkern\PycharmProjects\GitLab\vie_glob\DATA\OUT\glob_CONT17\N_wCONS.txt', rr.values, fmt='%30.10f')
 
 ## check rank defect
 rankN = np.linalg.matrix_rank(N_stack.values)
