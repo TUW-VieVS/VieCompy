@@ -152,6 +152,7 @@ def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
 
             # generate H and Ph matrix
             for param in parameter_in_SNX:
+                flag_rel, flag_abs = 0, 0
 
                 ## PWCK, RQCK, BDCO (- are usually already reduced in VieVS)
                 if param in ['PWCK', 'RQCK', 'BDCO']:
@@ -163,7 +164,6 @@ def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
                     print(error[0] + 'applyCONS.py: Unknown parameter "' + param + '" in SINEX file!' + error[1])
                     exit()
 
-                flag_rel, flag_abs = 0, 0
                 ####################################### relative constraints ##########################################
                 key_rel = 'cons_' + param + '_rel'  # key name of relative constraint
                 if any((match := item).startswith(key_rel) for item in ParamGS.keys()):
@@ -195,6 +195,8 @@ def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
                 ####################################### absolute constraints ##########################################
                 key_abs = 'cons_' + param + '_abs'  # key name of absolute constraint
                 if any((match := item).startswith(key_abs) for item in ParamGS.keys()):
+                    print('Check if absolute constraints are applied correctly!')
+                    exit()
                     flag_abs = 1
                     cons_unit = match.split('_')[-1]
 
@@ -250,10 +252,17 @@ def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
                 Nc = Ht.dot(Ph).dot(H)
                 bc = Ht.dot(Ph).dot(h).squeeze()
 
-                Ntotal = N.add(Nc, fill_value=0)
-                btotal = b.add(bc, fill_value=0)
+                N_template = pd.DataFrame(np.zeros([len(N), len(N)]), index=N.index, columns=N.index)
+                Nc_full = Nc.add(N_template, fill_value=0)
+                bc_full = bc.add(N_template[N.index[0]].squeeze(), fill_value=0)
+
+                Nc_full = Nc_full.apply(lambda x: x.apply(Decimal))
+                bc_full = bc_full.apply(lambda x: Decimal(x))
+
+                Ntotal = N.add(Nc_full, fill_value=Decimal(0))
+                btotal = b.add(bc_full, fill_value=Decimal(0))
                 glob_Nc[sess], glob_bc[sess] = Ntotal, btotal
-                del H, Ph, h, Ht, Nc, bc, Ntotal, btotal, sorting_order
+                del H, Ph, h, Ht, Nc, bc, Nc_full, bc_full, N_template, Ntotal, btotal, sorting_order
             del parameter_in_SNX
 
         if len(glob_Nc) != 0:
