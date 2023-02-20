@@ -244,7 +244,7 @@ sort_code_sta = list(GLOB_stations.keys())
 sort_code_ra = list(GLOB_sessions['17NOV28XB'].sources.keys())
 
 new_sort = []
-N_index = N_woCONS.index
+N_index = N_reduced.index
 for t in sort_type:
     if t in ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:
         ep = [e[2] for e in N_index if e[0] == t]
@@ -264,10 +264,10 @@ for t in sort_type:
 new_sort_MI = pd.MultiIndex.from_tuples(new_sort, names=["Type", "Code", "Ref_Epoch"])
 new_df = pd.DataFrame(np.zeros([len(N_index), len(N_index)]), index=new_sort_MI, columns=new_sort_MI)
 
-l, r = new_df.align(N_woCONS, join="inner", axis=0)
+l, r = new_df.align(N_reduced, join="inner", axis=0)
 ll, rr = new_df.align(r, join="inner", axis=1)
 
-np.savetxt(r'C:\Users\Lkern\PycharmProjects\GitLab\vie_glob\DATA\OUT\glob_CONT17\N_wCONS.txt', rr.values, fmt='%30.10f')
+np.savetxt(r'C:\Users\Lkern\PycharmProjects\GitLab\vie_glob\DATA\OUT\glob_CONT17\N_red_woRS.txt', rr.values, fmt='%30.10f')
 
 ## check rank defect
 rankN = np.linalg.matrix_rank(N_stack.values)
@@ -305,7 +305,7 @@ lTPl_global = lTPl_stack
 ################################ global solution - estimate global parameter ##########################################
 print('\nA ... Global solution: Estimating global parameters')
 x_global, dx_global, Q_global = solve.solveGLOBS(N_global, b_global, x0_global)
-
+print(dx_global)
 ######################################### check NNT/ NNR condition ####################################################
 if num_cond_datum != 0:
     STAX = list(set([t for t in dx_global.index if t[0] == 'STAX']))
@@ -326,8 +326,8 @@ if num_cond_datum != 0:
 
 ########################## backward solution - estimate session-wise reduced paramater ################################
 print('\nB ... Backward solution: Estimating session-wise reduced parameters')
-if PathGS['bckwrdsol'] == '1':
-    GLOB_sessions = solve.solveBWS(GLOB_sessions, dx_global, Q_global)
+#if PathGS['bckwrdsol'] == '1':
+#    GLOB_sessions = solve.solveBWS(GLOB_sessions, dx_global, Q_global)
 
 #################### derivation of covariance information for global and session-wise parameter #######################
 print('\nC ... Derivation of covariance information')
@@ -357,5 +357,6 @@ print('----------------------------------------------------------------')
 # SOU: parameter   source    mjd    value    standard deviation [Units are [mas]]
 # SOU: IVS_name  IERS_name  Right_Ascension  Declination  Uncertainty  Corr.  Mean    First   Last    Nb    Nb     Nb    Database name
 
-writeOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions)
+# writeOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions)
+writeOUT.writedx(dx_global, GLOB_stations, PathGS)
 x = 0

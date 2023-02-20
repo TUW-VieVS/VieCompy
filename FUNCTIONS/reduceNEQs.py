@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+from decimal import Decimal
 
 
 class BACKWARD:
@@ -95,7 +96,9 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
         # generate templates - used to add zero lines for missing global parameters
         multiIndex_est = pd.MultiIndex.from_tuples(index_est, names=["Type", "Code", "Ref_Epoch"])
         N11_template = pd.DataFrame(np.zeros([len(index_est), len(index_est)]), index=multiIndex_est, columns=multiIndex_est)
-        b1_template = pd.Series(np.zeros(len(index_est)), index=multiIndex_est)
+        b1_template = N11_template[N11_template.index[0]].squeeze()
+        # N11_template = N11_template.apply(lambda x: x.apply(Decimal))
+        # b1_template = b1_template.apply(lambda x: Decimal(x))
 
         N_red, b_red, lTPl_red = dict(), dict(), dict()
 

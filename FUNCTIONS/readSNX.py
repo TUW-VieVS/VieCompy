@@ -401,7 +401,7 @@ def readSNX(filepath, filename):
                 if blockNames[9] in file[start]:
                     for row in block:
                         entry = row.split()
-                        entry[5], entry[8], entry[9] = datetime2mjd(yydoysssss2datetime(entry[5])), Decimal(entry[8]), Decimal(entry[9])
+                        entry[5], entry[8], entry[9] = datetime2mjd(yydoysssss2datetime(entry[5])), float(entry[8]), float(entry[9])
                         estimates.append(entry)
                     estimates = pd.DataFrame(estimates, columns=['Index', 'Type', 'Code', 'Pt', 'Soln', 'Ref_Epoch', 'Unit', 'S', 'Estimated_value', 'Std_Dev'])
 
@@ -409,7 +409,7 @@ def readSNX(filepath, filename):
                 if blockNames[10] in file[start]:
                     for row in block:
                         entry = row.split()
-                        entry[5], entry[8], entry[9] = datetime2mjd(yydoysssss2datetime(entry[5])), Decimal(entry[8]), Decimal(entry[9])
+                        entry[5], entry[8], entry[9] = datetime2mjd(yydoysssss2datetime(entry[5])), float(entry[8]), float(entry[9])
                         apriori.append(entry)
                     apriori = pd.DataFrame(apriori, columns=['Index', 'Type', 'Code', 'Pt', 'Soln', 'Ref_Epoch', 'Unit', 'S', 'Apriori_value', 'Std_Dev'])
 
@@ -417,7 +417,7 @@ def readSNX(filepath, filename):
                 if blockNames[11] in file[start]:
                     for row in block:
                         entry = row.split()
-                        entry[5], entry[8] = datetime2mjd(yydoysssss2datetime(entry[5])), Decimal(entry[8])
+                        entry[5], entry[8] = datetime2mjd(yydoysssss2datetime(entry[5])), float(entry[8])
                         b.append(entry)
                     b = pd.DataFrame(b, columns=['Index', 'Type', 'Code', 'Pt', 'Soln', 'Ref_Epoch', 'Unit', 'S', 'RightHandSideVector_b'])
 
@@ -437,6 +437,22 @@ def readSNX(filepath, filename):
                         else:
                             N_array[r, c:c + 3] = [Decimal(entry[2]), Decimal(entry[3]), Decimal(entry[4])]
                             N_array[c:c + 3, r] = [Decimal(entry[2]), Decimal(entry[3]), Decimal(entry[4])]
+                    N = pd.DataFrame(N_array)
+
+                    N_array = np.zeros([len(b), len(b)])
+                    for row in block:
+                        if 'e+19' in row:
+                            x = 0
+                        entry = row.split()
+                        r, c = int(entry[0]) - 1, int(entry[1]) - 1  # row and column
+                        if len(entry) == 3:
+                            N_array[r, c] = float(entry[2])
+                        elif len(entry) == 4:
+                            N_array[r, c:c + 2] = [float(entry[2]), float(entry[3])]
+                            N_array[c:c + 2, r] = [float(entry[2]), float(entry[3])]
+                        else:
+                            N_array[r, c:c + 3] = [float(entry[2]), float(entry[3]), float(entry[4])]
+                            N_array[c:c + 3, r] = [float(entry[2]), float(entry[3]), float(entry[4])]
                     N = pd.DataFrame(N_array)
                 del block
             except:  # new/ not implemented block

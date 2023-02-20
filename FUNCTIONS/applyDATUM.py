@@ -122,7 +122,8 @@ def applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, m
         if not est_scale:
             B = B.drop([('m', '----', 99999), ('m_rate', '----', 99999)], axis=1)
         if not est_vel:
-            B = B.drop(['VELX', 'VELY', 'VELZ'], axis=0, level='Type')
+            if 'VELX' in [t[0] for t in list(B.index)]:
+                B = B.drop(['VELX', 'VELY', 'VELZ'], axis=0, level='Type')
             B = B.drop(['T_x_rate', 'T_y_rate', 'T_z_rate', 'm_rate', 'R_x_rate', 'R_y_rate', 'R_z_rate'], axis=1, level='Type')
 
         # scale B (in case of Helmert rendering or BTPB)

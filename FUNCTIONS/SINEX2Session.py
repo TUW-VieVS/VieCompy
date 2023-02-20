@@ -291,13 +291,14 @@ def SINEX2Session(list_of_sinex_files, PathGS, glob_info):
 
                 ########################################### Source object #################################################
                 source_names = [SNX.sources[sou][0] for sou in SNX.sources]
-                aprioriCRF = readCRF(SNX.Parametrization.CRF, source_names)
                 dict_sources = dict()
-                for sou in SNX.sources:
-                    source = Source(SNX.sources[sou][0], SNX.sources[sou][1], aprioriCRF[SNX.sources[sou][0]])
-                    dict_sources[sou] = source
-                    del source
-                del source_names, aprioriCRF, sou
+                if len(source_names) != 0:
+                    aprioriCRF = readCRF(SNX.Parametrization.CRF, source_names)
+                    for sou in SNX.sources:
+                        source = Source(SNX.sources[sou][0], SNX.sources[sou][1], aprioriCRF[SNX.sources[sou][0]])
+                        dict_sources[sou] = source
+                        del source
+                    del source_names, aprioriCRF, sou
 
                 ########################################### Parameter object ##############################################
                 dict_parameter_of_current_session = dict()
