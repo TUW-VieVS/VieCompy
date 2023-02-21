@@ -102,21 +102,21 @@ print('A ... Reading session-wise SINEX files')
 list_of_sinex_files = glob.glob(os.path.join(PathGS['in'], '*.snx'))  # list of SINEX files in input folder
 list_of_sinex_files = [os.path.basename(file).split()[-1] for file in list_of_sinex_files]
 
-GLOB_sessions, parameter_combined, removed_sessions = SINEX2Session(list_of_sinex_files, PathGS, GLOB_info)
+GLOB_sessions = SINEX2Session(list_of_sinex_files, PathGS, GLOB_info)
 
 ########################################### checking stations and sources #############################################
 print('\nB ... Checking stations and sources')
 ## Sources: get source participation in global adjustment
-GLOB_info['sources'], sources_combined, sources_activivity = checkNetwork.checkSources(GLOB_sessions, GLOB_info['sources'])
+GLOB_info['sources'] = checkNetwork.checkSources(GLOB_sessions, GLOB_info['sources'])
 
 ## Stations: get station participation in global adjustment and check for estimation of seasonal variations, axis offsets, APL regression coefficient, ...
-GLOB_info['stations'], stations_combined, stations_activity, cdp2name = checkNetwork.checkStations(GLOB_sessions, GLOB_info['stations'])
+GLOB_info['stations'] = checkNetwork.checkStations(GLOB_sessions, GLOB_info['stations'])
 
 # plotting station + source activity and station network
 print('\n\nPlotting source and station activity and network of global solution ...')
-# plotGLOB.plotactivity(sources_activivity, list(GLOB_sessions.keys()), sources_combined, GLOB_info['sources']['datum'], GLOB_info['sources']['reduced'], GLOB_info['sources']['fixed'], PathGS['out'], 'source_activity.pdf')
-# plotGLOB.plotactivity(stations_activity, list(GLOB_sessions.keys()), list(stations_combined.keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], 0, PathGS['out'], 'station_activity.pdf')
-# plotGLOB.plotnetwork(GLOB_sessions, list(stations_combined.keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], PathGS['out'], 'station_network.pdf')
+# plotGLOB.plotactivity(GLOB_info['sources']['activity'], list(GLOB_sessions.keys()), GLOB_info['sources']['all'], GLOB_info['sources']['datum'], GLOB_info['sources']['reduced'], GLOB_info['sources']['fixed'], PathGS['out'], 'source_activity.pdf')
+# plotGLOB.plotactivity(GLOB_info['stations']['activity'], list(GLOB_sessions.keys()), list(GLOB_info['stations']['all'].keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], 0, PathGS['out'], 'station_activity.pdf')
+# plotGLOB.plotnetwork(GLOB_sessions, list(GLOB_info['stations']['all'].keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], PathGS['out'], 'station_network.pdf')
 # print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
 
 ############################################# analyse parameters ######################################################
@@ -146,7 +146,7 @@ for sess in GLOB_sessions:
 del sess, N_type, param, est_param_missing_in_N, red_param_missing_in_N
 
 ## analyse parameters to be estimated/ reduced/ fixed
-index_est, index_red, index_fix = analyseParam(ParamGS, stations_combined, sources_combined, GLOB_info, GLOB_sessions, cdp2name)  # TODO: in function
+index_est, index_red, index_fix = analyseParam(ParamGS, GLOB_info, GLOB_sessions)  # TODO: in function
 
 #######################################################################################################################
 #                                         3. PREPARING GLOBAL NEQ                                                     #
@@ -193,7 +193,7 @@ print('\nA ... Adapting a priori values and parameterization - not fully impleme
 print('\nB ... Expansion of NEQs')
 print('adding station velocity information ...')
 if ParamGS['VELX']:
-    glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name)
+    glob_N, glob_b, glob_x0 = addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, GLOB_info['stations']['codes'])
 
 ################################ applying parameter constraints (absolute + relative) #################################
 print('\nC ... Applying soft constraints')
@@ -205,24 +205,6 @@ N_wCONS = glob_N['17NOV28XB']
 print('\nD ... Session-wise reduction of NEQs')
 N_red, b_red, lTPl_red, GLOB_sessions = reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, PathGS)
 N_reduced = N_red['17NOV28XB']
-
-# index_red_new = copy.deepcopy(index_red)
-# index_est_new = copy.deepcopy(index_est)
-# index_red_new_new = []
-# for i, a in enumerate(index_red):
-#     if a[0] in ['UT', 'XPO', 'YPO', 'NUT_X', 'NUT_Y']:
-#         index_red_new.pop(i)
-#         index_est_new.append(a)
-#         index_red_new_new.append(a)
-
-# del ParamGS['cons_XPO_rel_mas'], ParamGS['cons_YPO_rel_mas'], ParamGS['cons_UT_rel_mas'], ParamGS['cons_NUT_X_rel_mas'], ParamGS['cons_NUT_Y_rel_mas']
-# glob_N_new, glob_b_new, GLOB_info, num_cond_soft = applyCONS(glob_N, glob_b, ParamGS, GLOB_info)
-# N_red_new, b_red_new, lTPl_red, GLOB_sessions = reduceNEQs(glob_N_new, glob_b_new, GLOB_sessions, index_est_new, index_red_new, index_fix, PathGS)
-
-# ParamGS['cons_XPO_rel_mas'], ParamGS['cons_YPO_rel_mas'], ParamGS['cons_UT_rel_mas'], ParamGS['cons_NUT_X_rel_mas'], ParamGS['cons_NUT_Y_rel_mas'] = 10,10,10,0.0001,0.0001
-# del ParamGS['cons_TROTOT_rel_cm'], ParamGS['cons_TGETOT_rel_cm'], ParamGS['cons_TGNTOT_rel_cm']
-# glob_N_new, glob_b_new, GLOB_info, num_cond_soft = applyCONS(N_red_new, b_red_new, ParamGS, GLOB_info)
-# N_red_new, b_red_new, lTPl_red, GLOB_sessions = reduceNEQs(glob_N_new, glob_b_new, GLOB_sessions, index_est, index_red_new_new, index_fix, PathGS)
 
 #################################### stacking of normal equation systems ##############################################
 print('\nE ... Stacking of NEQs')
@@ -261,13 +243,13 @@ for t in sort_type:
             for e in ep:
                 new_sort.append((t, c, e))
 
-new_sort_MI = pd.MultiIndex.from_tuples(new_sort, names=["Type", "Code", "Ref_Epoch"])
-new_df = pd.DataFrame(np.zeros([len(N_index), len(N_index)]), index=new_sort_MI, columns=new_sort_MI)
+# new_sort_MI = pd.MultiIndex.from_tuples(new_sort, names=["Type", "Code", "Ref_Epoch"])
+# new_df = pd.DataFrame(np.zeros([len(N_index), len(N_index)]), index=new_sort_MI, columns=new_sort_MI)
 
-l, r = new_df.align(N_reduced, join="inner", axis=0)
-ll, rr = new_df.align(r, join="inner", axis=1)
+# l, r = new_df.align(N_reduced, join="inner", axis=0)
+# ll, rr = new_df.align(r, join="inner", axis=1)
 
-np.savetxt(r'C:\Users\Lkern\PycharmProjects\GitLab\vie_glob\DATA\OUT\glob_CONT17\N_red_woRS.txt', rr.values, fmt='%30.10f')
+# np.savetxt(r'C:\Users\Lkern\PycharmProjects\GitLab\vie_glob\DATA\OUT\glob_CONT17\N_red_woRS.txt', rr.values, fmt='%30.10f')
 
 ## check rank defect
 rankN = np.linalg.matrix_rank(N_stack.values)
@@ -281,10 +263,10 @@ if ParamGS['STAX'] == 1:
     method = 'Helmert rendering'
     # method = 'NNT / NNR'
     # method = 'BTPB'
-    N_datum, b_datum, XYZ0, num_cond_datum = applyDATUM.applyDATUM_stations(GLOB_info, GLOB_stations, N_stack, b_stack, int(PathGS['sta_datum_scale']), method, PathGS['out'])
+    N_datum, b_datum, XYZ0, num_cond_datum = applyDATUM.applyTerrestrialDATUM(GLOB_info, GLOB_stations, N_stack, b_stack, int(PathGS['sta_datum_scale']), method, PathGS['out'])
 
 if ParamGS['RS_RA'] == 1:
-    N_datum = applyDATUM.applyDATUM_sources(GLOB_info, GLOB_stations, N_stack, b_stack, PathGS['sou_datum_dz'])  # TODO
+    N_datum = applyDATUM.applyCelestialDATUM(GLOB_info, GLOB_sources, N_stack, b_stack, PathGS['sou_datum_dz'])  # TODO
 
 #######################################################################################################################
 #                                               4. GLOBAL SOLUTION                                                    #
@@ -305,33 +287,21 @@ lTPl_global = lTPl_stack
 ################################ global solution - estimate global parameter ##########################################
 print('\nA ... Global solution: Estimating global parameters')
 x_global, dx_global, Q_global = solve.solveGLOBS(N_global, b_global, x0_global)
-print(dx_global)
-######################################### check NNT/ NNR condition ####################################################
-if num_cond_datum != 0:
-    STAX = list(set([t for t in dx_global.index if t[0] == 'STAX']))
-    NNR = np.zeros(3)
-    for idx, stax in enumerate(STAX):
-        NNR = NNR + np.cross([XYZ0[stax], XYZ0['STAY', stax[1], stax[2]], XYZ0['STAZ', stax[1], stax[2]]], [dx_global[stax], dx_global['STAY', stax[1], stax[2]], dx_global['STAZ', stax[1], stax[2]]])
 
-    NNTNNR_Index = pd.MultiIndex.from_tuples([('T_x', '----', 99999), ('T_y', '----', 99999), ('T_z', '----', 99999), ('R_x', '----', 99999), ('R_y', '----', 99999), ('R_z', '----', 99999)], names=["Type", "Code", "Ref_Epoch"])
-    NNTNNR = pd.Series([sum(dx_global['STAX']), sum(dx_global['STAY']), sum(dx_global['STAZ']), NNR[0], NNR[1], NNR[2]], index=NNTNNR_Index)
-
-    if any(abs(NNTNNR) > 1e-9):
-        print(error[0] + 'NNT/ NNR conditions are not fullfilled!' + error[1])
-        print(NNTNNR)
-        # exit()
-    else:
-        print('NNT/ NNR conditions are fullfilled!')
-    del STAX, NNR, idx, stax, NNTNNR_Index
+# check NNT/ NNR condition
+if ParamGS['STAX'] == 1:
+    applyDATUM.checkTerrestrialDATUM(dx_global, XYZ0)
+if ParamGS['RS_RA'] == 1:  # TODO
+    applyDATUM.checkTerrestrialDATUM(0, 0)
 
 ########################## backward solution - estimate session-wise reduced paramater ################################
 print('\nB ... Backward solution: Estimating session-wise reduced parameters')
-#if PathGS['bckwrdsol'] == '1':
-#    GLOB_sessions = solve.solveBWS(GLOB_sessions, dx_global, Q_global)
+if PathGS['bckwrdsol'] == '1':
+    GLOB_sessions = solve.solveBWS(GLOB_sessions, dx_global, Q_global)
 
 #################### derivation of covariance information for global and session-wise parameter #######################
 print('\nC ... Derivation of covariance information')
-# x = solve.solveCOVAR(b_global, dx_global, Q_global, lTPl_global, GLOB_sessions, num_cond_soft, num_cond_datum) - TODO
+x = solve.solveCOVAR(b_global, dx_global, Q_global, lTPl_global, GLOB_sessions, num_cond_soft, num_cond_datum) - TODO
 
 #######################################################################################################################
 #                                                5. ANALYSE RESULTS                                                   #
@@ -348,15 +318,6 @@ print('----------------------------------------------------------------')
 # 2) estimates of session-wise parameters from SINEX file vs. global solution + accuracy info
 
 ########################################### generate output ########################################################### - TODO
-# look at VieVS: one file per parameter with format
-# EOP: parameter   station    mjd    value    standard deviation [Units are [mas] for xpol, ypol, dX, dY;  [ms] for dut1]; # station = -
-# ZWD: parameter   station    mjd    value    standard deviation [Units are [cm]]
-# TGR: parameter   station    mjd    value    standard deviation [Units are [cm]]
-# STA: parameter   station    mjd    value    standard deviation [Units are [cm]]
-# STA: station  Xapr+dX  Yapr+dY  Zapr+dZ  mX  mY  mZ  epoch  mjd_session  session  Xapr  Yapr  Zapr  vXapr  vYapr  vZapr  epoch_apr  start&end of apriori interval
-# SOU: parameter   source    mjd    value    standard deviation [Units are [mas]]
-# SOU: IVS_name  IERS_name  Right_Ascension  Declination  Uncertainty  Corr.  Mean    First   Last    Nb    Nb     Nb    Database name
-
 # writeOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions)
 writeOUT.writedx(dx_global, GLOB_stations, PathGS)
 x = 0

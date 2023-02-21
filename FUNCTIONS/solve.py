@@ -14,7 +14,7 @@ def solveGLOBS(N_global, b_global, x0_global):
 
     :return: total estimates of global parameters
     :rtype: MultiIndex DataFrame
-    :return: estimates of global parameters
+    :return: corrections/ estimates of global parameters
     :rtype: MultiIndex DataFrame
     :return: cofactor matrix
     :rtype: MultiIndex DataFrame

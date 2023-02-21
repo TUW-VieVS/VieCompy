@@ -97,8 +97,6 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
         multiIndex_est = pd.MultiIndex.from_tuples(index_est, names=["Type", "Code", "Ref_Epoch"])
         N11_template = pd.DataFrame(np.zeros([len(index_est), len(index_est)]), index=multiIndex_est, columns=multiIndex_est)
         b1_template = N11_template[N11_template.index[0]].squeeze()
-        # N11_template = N11_template.apply(lambda x: x.apply(Decimal))
-        # b1_template = b1_template.apply(lambda x: Decimal(x))
 
         N_red, b_red, lTPl_red = dict(), dict(), dict()
 
@@ -110,8 +108,8 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
             N, b = N.fillna(0), b.fillna(0)
 
             # remove fixed parameters
-            N = N.drop(index_fix, axis=1).drop(index_fix, axis=0)
-            b = b.drop(index_fix, axis=0)
+            # N = N.drop(index_fix, axis=1, errors='ignore').drop(index_fix, axis=0, errors='ignore')
+            # b = b.drop(index_fix, axis=0, errors='ignore')
 
             # splitting matrices for reduction
             N11, N12, N22 = N.filter(index_est, axis=0).filter(index_est, axis=1), N.filter(index_est, axis=0).filter(index_red, axis=1), N.filter(index_red, axis=0).filter(index_red, axis=1)

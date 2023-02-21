@@ -1,23 +1,17 @@
 import numpy as np
 
 
-def checkStations(GLOB_sessions, station_info):
+def checkStations(GLOB_sessions, GLOB_info_stations):
     """ This function makes a list with all stations participating in the selected sessions and checks their activity
     within the individual sessions. Furthermore, it is checked if there are stations in the global adjustment for which
     seasonal variations, axis offsets, APL regression coefficient, ... need to be considered.
 
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
-    :param station_info: information on global solution regarding stations
-    :type station_info: dictionary
+    :param GLOB_info_stations: information on global solution regarding stations
+    :type GLOB_info_stations: dictionary
 
     :return: updated information on global solution regarding stations
-    :rtype: dictionary
-    :return: list of all stations in global solution
-    :rtype: list
-    :return: mask of activity of all stations in global solution in individual sessions
-    :rtype: ndarray
-    :return: conversion from CDP to name
     :rtype: dictionary
 
     External calls:
@@ -36,12 +30,11 @@ def checkStations(GLOB_sessions, station_info):
         stations_sess1_cdps = [t for t in stations_sess1]
         stations_sess1_refepochs = [[stations_sess1[t].ref_epoch] for t in stations_sess1]
         stations_combined_names = stations_sess1_names
-        stations_combined = dict(zip(stations_sess1_names, stations_sess1_refepochs))  # stations of first session in list
-        stations_activity = np.concatenate((np.ones([len(GLOB_sessions[list(GLOB_sessions.keys())[0]].stations), 1]),
-                                           np.zeros([len(GLOB_sessions[list(GLOB_sessions.keys())[0]].stations),
-                                                     len(GLOB_sessions) - 1])), axis=1)
-
-        cdp2name = dict(zip(stations_sess1_cdps, stations_sess1_names))  # generate conversion dict
+        GLOB_info_stations['all'] = dict(zip(stations_sess1_names, stations_sess1_refepochs))  # stations of first session in list
+        GLOB_info_stations['acitivity'] = np.concatenate((np.ones([len(GLOB_sessions[list(GLOB_sessions.keys())[0]].stations), 1]),
+                                                          np.zeros([len(GLOB_sessions[list(GLOB_sessions.keys())[0]].stations),
+                                                                    len(GLOB_sessions) - 1])), axis=1)
+        GLOB_info_stations['codes'] = dict(zip(stations_sess1_cdps, stations_sess1_names))  # generate conversion dict
 
         for i, sess in enumerate(GLOB_sessions):
             if i == 0:  # skip first iteration
@@ -49,28 +42,28 @@ def checkStations(GLOB_sessions, station_info):
             for code in GLOB_sessions[sess].stations:
                 sta = GLOB_sessions[sess].stations[code].name
                 refepoch = GLOB_sessions[sess].stations[code].ref_epoch
-                if sta in stations_combined:
-                    stations_activity[stations_combined_names.index(sta)][i] = 1
-                    if refepoch not in list(stations_combined[sta]):  # check if reference epoch is already in dict
-                        stations_combined[sta].append(refepoch)  # dictionary per station and reference epoch
+                if sta in GLOB_info_stations['all']:
+                    GLOB_info_stations['acitivity'][stations_combined_names.index(sta)][i] = 1
+                    if refepoch not in list(GLOB_info_stations['all'][sta]):  # check if reference epoch is already in dict
+                        GLOB_info_stations['all'][sta].append(refepoch)  # dictionary per station and reference epoch
                 else:
                     stations_combined_names.append(sta)
-                    stations_combined[sta] = dict()  # add station
-                    stations_combined[sta][refepoch] = refepoch  # add reference epoch
-                    cdp2name[code] = sta
-                    if len(stations_combined_names) >= len(stations_activity):
+                    GLOB_info_stations['all'][sta] = dict()  # add station
+                    GLOB_info_stations['all'][sta][refepoch] = refepoch  # add reference epoch
+                    GLOB_info_stations['codes'][code] = sta
+                    if len(stations_combined_names) >= len(GLOB_info_stations['acitivity']):
                         new_ant = np.zeros(len(GLOB_sessions))
                         new_ant[i] = 1
-                        stations_activity = np.row_stack([stations_activity, new_ant])
+                        GLOB_info_stations['acitivity'] = np.row_stack([GLOB_info_stations['acitivity'], new_ant])
                         del new_ant
                     else:
-                        stations_activity[len(stations_combined)][i] = 1
+                        GLOB_info_stations['acitivity'][len(GLOB_info_stations['all'])][i] = 1
             del i, sess, code, sta, refepoch
         del stations_sess1_names, stations_sess1_refepochs
 
         # reduced stations
         sta_reduced_gs = []
-        check4sta = list(set(station_info['reduced']) & set(stations_combined_names))
+        check4sta = list(set(GLOB_info_stations['reduced']) & set(stations_combined_names))
         if len(check4sta) > 0:
             print('The following stations are session-wise reduced:')
             print(' - ', end='')
@@ -78,85 +71,81 @@ def checkStations(GLOB_sessions, station_info):
                 sta_reduced_gs.append(line)
                 stations_combined_names.remove(line)
                 print(line, end=' ')
-        station_info['reduced'] = sta_reduced_gs
+        GLOB_info_stations['reduced'] = sta_reduced_gs
 
         # datum stations
         sta_datum_gs = []
-        check4sta = list(set(station_info['datum']) & set(stations_combined_names))
+        check4sta = list(set(GLOB_info_stations['datum']) & set(stations_combined_names))
         if len(check4sta) > 0:
             print('\nThe following stations are used in the NNT/NNR adjustment:')
             print(' - ', end='')
             for line in check4sta:
                 sta_datum_gs.append(line)
                 print(line, end=' ')
-        station_info['datum'] = sta_datum_gs
+        GLOB_info_stations['datum'] = sta_datum_gs
 
         # fixed stations
         sta_fixed_gs = []
-        check4sta = list(set(station_info['fixed']) & set(stations_combined_names))
+        check4sta = list(set(GLOB_info_stations['fixed']) & set(stations_combined_names))
         if len(check4sta) > 0:
             print('\nThe following stations are fixed to their a priori values:')
             print(' - ', end='')
             for line in check4sta:
                 sta_fixed_gs.append(line)
                 print(line, end=' ')
-        station_info['fixed'] = sta_fixed_gs
+        GLOB_info_stations['fixed'] = sta_fixed_gs
 
         # check for seasonal variations, axis offsets, APL regression coefficient, ...
         ## seasonal variations
         sta_stseason_gs = []
-        check4sta = list(set(station_info['stseason']) & set(stations_combined_names))
+        check4sta = list(set(GLOB_info_stations['stseason']) & set(stations_combined_names))
         if len(check4sta) > 0:
             print('\n\nHarmonic seasonal station variations are estimated for the following stations:')
             print(' - ', end='')
             for line in check4sta:
                 sta_stseason_gs.append(line)
                 print(line, end=' ')
-        station_info['stseason'] = sta_stseason_gs
+        GLOB_info_stations['stseason'] = sta_stseason_gs
 
         ## axis offsets
         sta_ao_gs = []
-        check4sta = list(set(station_info['ao']) & set(stations_combined_names))
+        check4sta = list(set(GLOB_info_stations['ao']) & set(stations_combined_names))
         if len(check4sta) > 0:
             print('\n\nAxis offsets are estimated for the following stations:')
             print(' - ', end='')
             for line in check4sta:
                 sta_ao_gs.append(line)
                 print(line, end=' ')
-        station_info['ao'] = sta_ao_gs
+        GLOB_info_stations['ao'] = sta_ao_gs
 
         ## APL regression coefficient
         sta_aplrg_gs = []
-        check4sta = list(set(station_info['aplrg']) & set(stations_combined_names))
+        check4sta = list(set(GLOB_info_stations['aplrg']) & set(stations_combined_names))
         if len(check4sta) > 0:
             print('\n\nAtmosphere pressure loading regression coefficients are estimated for the following stations:')
             print(' - ', end='')
             for line in check4sta:
                 sta_aplrg_gs.append(line)
                 print(line, end=' ')
-        station_info['aplrg'] = sta_aplrg_gs
+        GLOB_info_stations['aplrg'] = sta_aplrg_gs
 
-        return station_info, stations_combined, stations_activity, cdp2name
+        return GLOB_info_stations
     except Exception:
         print(error[0] + 'checkStationList.py: an error occured!' + error[1])
         exit()
 
 
-def checkSources(GLOB_sessions, source_info):
+def checkSources(GLOB_sessions, GLOB_info_sources):
     """ This function makes a list with all sources participating in selected sessions and checks their activity
     within the individual sessions.
 
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
-    :param source_info: information on global solution regarding sources
-    :type source_info: dictionary
+    :param GLOB_info_sources: information on global solution regarding sources
+    :type GLOB_info_sources: dictionary
 
     :return: updated information on global solution regarding sources
     :rtype: dictionary
-    :return: list of all sources in global solution
-    :rtype: list
-    :return: mask of activity of all sources in global solution in individual sessions
-    :rtype: ndarray
 
     External calls:
     Generated by: Lisa Kern, 08-2022
@@ -169,64 +158,66 @@ def checkSources(GLOB_sessions, source_info):
 
     try:
         # make a list of all sources + mask of activity of each source in every session
+        sessions = list(GLOB_sessions.keys)
         sources_sess1 = GLOB_sessions[list(GLOB_sessions.keys())[0]].sources
         sources_combined = [sources_sess1[t].name for t in sources_sess1]  # sources of first session in list
-        sources_activity = np.concatenate((np.ones([len(GLOB_sessions[list(GLOB_sessions.keys())[0]].sources), 1]),
-                                           np.zeros([len(GLOB_sessions[list(GLOB_sessions.keys())[0]].sources),
-                                                     len(GLOB_sessions) - 1])), axis=1)
+        GLOB_info_sources['all'] = [sources_sess1[t].name for t in sources_sess1]
+        GLOB_info_sources['activity'] = np.concatenate((np.ones([len(GLOB_sessions[list(GLOB_sessions.keys())[0]].sources), 1]),
+                                                        np.zeros([len(GLOB_sessions[list(GLOB_sessions.keys())[0]].sources),
+                                                                  len(GLOB_sessions) - 1])), axis=1)
 
         for i, sess in enumerate(GLOB_sessions):
             if i == 0:  # skip first iteration
                 continue
             for j, code in enumerate(GLOB_sessions[sess].sources):
                 sou = GLOB_sessions[sess].sources[code].name
-                if sou not in sources_combined:
-                    sources_combined.append(sou)
-                    if len(sources_combined) > len(sources_sess1):
+                if sou not in GLOB_info_sources['all']:
+                    GLOB_info_sources['all'].append(sou)
+                    if len(GLOB_info_sources['all']) > len(sources_sess1):
                         new_sou = np.zeros(len(GLOB_sessions))
                         new_sou[i] = 1
-                        sources_activity = np.row_stack([sources_activity, new_sou])
+                        GLOB_info_sources['activity'] = np.row_stack([GLOB_info_sources['activity'], new_sou])
                         del new_sou
                     else:
-                        sources_activity[j][i] = 1
+                        GLOB_info_sources['activity'][j][i] = 1
                 else:
-                    sources_activity[sources_combined.index(sou)][i] = 1
+                    GLOB_info_sources['activity'][GLOB_info_sources['all'].index(sou)][i] = 1
             del i, sess, j, code, sou
         del sources_sess1
 
         # check which sources are datum/ reduced/ fixed
         sou_fixed_gs = []  # fixed sources
-        check4sou = list(set(source_info['fixed']) & set(sources_combined))
+        check4sou = list(set(GLOB_info_sources['fixed']) & set(GLOB_info_sources['all']))
         if len(check4sou) > 0:
             print('\nThe following sources are fixed:')
             print(' - ', end='')
             for line in check4sou:
                 sou_fixed_gs.append(line)
                 print(line, end=' ')
-        source_info['fixed'] = sou_fixed_gs
+        GLOB_info_sources['fixed'] = sou_fixed_gs
 
         sou_reduced_gs = []  # reduced sources
-        check4sou = list(set(source_info['reduced']) & set(sources_combined))
+        check4sou = list(set(GLOB_info_sources['reduced']) & set(GLOB_info_sources['all']))
         if len(check4sou) > 0:
             print('\nThe following sources are session-wise reduced:')
             print(' - ', end='')
             for line in check4sou:
                 sou_reduced_gs.append(line)
                 print(line, end=' ')
-        source_info['reduced'] = sou_reduced_gs
+        GLOB_info_sources['reduced'] = sou_reduced_gs
 
         # get datum sources
         sou_datum_gs = []  # datum sources
-        check4sou = list(set(source_info['datum']) & set(sources_combined))
+        check4sou = list(set(GLOB_info_sources['datum']) & set(GLOB_info_sources['all']))
         if len(check4sou) > 0:
             print('\nThe following sources are used in the NNR adjustment:')
             print(' - ', end='')
             for line in check4sou:
                 sou_datum_gs.append(line)
                 print(line, end=' ')
-        source_info['datum'] = sou_datum_gs
+        GLOB_info_sources['datum'] = sou_datum_gs
 
-        return source_info, sources_combined, sources_activity
+        return GLOB_info_sources
     except Exception:
         print(error[0] + 'checkSourceList.py: an error occured!' + error[1])
         exit()

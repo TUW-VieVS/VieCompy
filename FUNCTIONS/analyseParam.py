@@ -1,22 +1,16 @@
-def analyseParam(ParamGS, stations_combined, sources_combined, GLOB_info, GLOB_sessions, cdp2name):
+def analyseParam(ParamGS, GLOB_info, GLOB_sessions):
     """ This function determines the number of estimated and reduced parameters, writes them to console and checks
     which parameters need to be in new N-matrix (global parameters, e.g. love, shida numbers, ...)(=N11) and which need
     to be reduced (=N22).
     
     :param ParamGS: parameter of global solution
     :type ParamGS: dictionary
-    :param stations_combined: station names of all sessions combined + reference epochs
-    :type stations_combined: dictionary
-    :param sources_combined: source names of all sessions combined
-    :type sources_combined: list of strings
-    :param sources_combined: source names of all sessions combined
-    :type sources_combined: list of strings
+    :param GLOB_info: information on global solution regarding stations and sources
+    :type GLOB_info: dictionary
     :param GLOB_info: information on global solution regarding stations and sources
     :type GLOB_info: dictionary
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
-    :param cdp2name: conversion CDP - station name
-    :type cdp2name: dictionary
 
     :return: indices of parameters which are estimated (= N11) and reduced (= N22) and fixed
     :rtype: list of tuples
@@ -33,15 +27,15 @@ def analyseParam(ParamGS, stations_combined, sources_combined, GLOB_info, GLOB_s
     try:
         nest, nred, nfix = dict(), dict(), dict()  # dictionaries with number of estimates/ reduced/ fixed parameter per parameter
         index_est, index_red, index_fix = [], [], []  # indices of all estimated/ reduced/ fixed parameters
-        name2cdp = dict(zip(cdp2name.values(), cdp2name.keys()))
+        name2cdp = dict(zip(GLOB_info['stations']['codes'].values(), GLOB_info['stations']['codes'].keys()))
 
         ## Station
         ### coordinates and velocities
         nest['STA'], nred['STA'], nfix['STA'] = 0, 0, 0
         nest['VEL'], nred['VEL'], nfix['VEL'] = 0, 0, 0
         if ParamGS['STAX'] == 1:
-            for sta in stations_combined:
-                for ref_ep in stations_combined[sta]:
+            for sta in GLOB_info['stations']['all']:
+                for ref_ep in GLOB_info['stations']['all'][sta]:
                     cdp = name2cdp[sta]
                     if ParamGS['VELX'] == 1:  # check if velocities are to be estimated
                         new_index = [('STAX', cdp, ref_ep), ('STAY', cdp, ref_ep), ('STAZ', cdp, ref_ep),
@@ -110,27 +104,26 @@ def analyseParam(ParamGS, stations_combined, sources_combined, GLOB_info, GLOB_s
         ### coordinates
         nest['RS'], nred['RS'], nfix['RS'] = 0, 0, 0,
         nest['RS_V'], nred['RS_V'] = 0, 0
-        if ParamGS['RS_RA'] == 1:
-            for sou in sources_combined:
-                #### source is not reduced nor fixed
+        for sou in GLOB_info['sources']['all']:
+            #### sources are estimated: check if source is reduced or fixed
+            if ParamGS['RS_RA'] == 1:
                 if sou not in GLOB_info['sources']['reduced'] and sou not in GLOB_info['sources']['fixed']:
                     nest['RS'] = nest['RS'] + 2
-                    index_est = [*index_est, ('RS_RA', sou), ('RS_DE', sou)]
+                    index_est = [*index_est, ('RS_RA', sou, 99999.0), ('RS_DE', sou, 99999.0)]
                 #### source is reduced
                 elif sou in GLOB_info['sources']['reduced']:  # station is reduced
                     nred['RS'] = nred['RS'] + 2
-                    index_red = [*index_red, ('RS_RA', sou), ('RS_DE', sou)]
+                    index_red = [*index_red, ('RS_RA', sou, 99999.0), ('RS_DE', sou, 99999.0)]
+                #### source is fixed
                 elif sou in GLOB_info['sources']['fixed']:
                     nfix['RS'] = nfix['RS'] + 2
-                    index_fix = [*index_fix, ('RS_RA', sou), ('RS_DE', sou)]
-            ### velocities
+                    index_fix = [*index_fix, ('RS_RA', sou, 99999.0), ('RS_DE', sou, 99999.0)]
+            elif ParamGS['RS_RA'] == 0:
+                nfix['RS'] = nfix['RS'] + 2
+                index_fix = [*index_fix, ('RS_RA', sou, 99999.0), ('RS_DE', sou, 99999.0)]
+            ### velocities - TODO TODO TODO
             if ParamGS['RS_VRA'] == 1:
-                nest['RS_V'], nred['RS_V'] = nest['RS'], nred['RS']
-                for sou in sources_combined:
-                    if sou not in GLOB_info['sources']['reduced'] and sou not in GLOB_info['sources']['fixed']:
-                        index_est = [*index_est, ('RS_VRA', sou), ('RS_VDE', sou)]
-                    elif sou in GLOB_info['sources']['reduced'] or sou not in GLOB_info['sources']['fixed']:  # source is reduced
-                        print(warning[0] + 'Sources are reduced - what happend')
+                print(error[0] + 'Source velocities estimated - not implemented yet!')
 
         ## EOP, ZWD, tropo gradients - time steps
         nest['EOP'], nred['EOP'], nfix['EOP'] = 0, 0, 0
