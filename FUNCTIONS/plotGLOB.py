@@ -124,8 +124,12 @@ def plotnetwork(GLOB_sessions, list_of_names, datum_sta, reduced_sta, out_path, 
         plt.title('Global solution - station network')
         transform = ccrs.PlateCarree()._as_mpl_transform(ax)
 
+        iter_sessions = list(GLOB_sessions.keys())
+        iter_sessions.remove('all')
+        iter_sessions.remove('removed')
+
         for sta in list_of_names:
-            for sess in GLOB_sessions:
+            for sess in iter_sessions:
                 cdps_in_sess = [t for t in list(GLOB_sessions[sess].stations.keys())]
                 stations_in_sess = [GLOB_sessions[sess].stations[t].name for t in cdps_in_sess]
                 if sta in stations_in_sess:

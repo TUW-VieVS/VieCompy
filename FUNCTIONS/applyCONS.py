@@ -254,19 +254,20 @@ def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
 
                 N_template = pd.DataFrame(np.zeros([len(N), len(N)]), index=N.index, columns=N.index)
                 Nc_full = Nc.add(N_template, fill_value=0)
-                bc_full = bc.add(N_template[N_template.index[0]].squeeze(), fill_value=0)
+                bc_full = bc.add(N_template[N.index[0]].squeeze(), fill_value=0)
 
-                # Nc_full = Nc_full.apply(lambda x: x.apply(Decimal))
-                # bc_full = bc_full.apply(lambda x: Decimal(x))
+                Nc_full = Nc_full.apply(lambda x: x.apply(Decimal))
+                bc_full = bc_full.apply(lambda x: Decimal(x))
 
-                Ntotal = N.add(Nc_full, fill_value=0)
-                btotal = b.add(bc_full, fill_value=0)
+                Ntotal = N.add(Nc_full)
+                btotal = b.add(bc_full)
+
                 glob_Nc[sess], glob_bc[sess] = Ntotal, btotal
-                del H, Ph, h, Ht, Nc, bc, Nc_full, bc_full, N_template, Ntotal, btotal, sorting_order
+                # del H, Ph, h, Ht, Nc, bc, Nc_full, bc_full, N_template, Ntotal, btotal, sorting_order
             del parameter_in_SNX
 
         if len(glob_Nc) != 0:
-            return glob_Nc, glob_bc, GLOB_info, num_cond_soft
+            return glob_Nc, glob_bc, GLOB_info, num_cond_soft, Nc_full
         else:
             return glob_N, glob_b, GLOB_info, num_cond_soft
 

@@ -103,9 +103,9 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
         for sess in glob_N:
             N, b = glob_N[sess], glob_b[sess]
 
-            N = N.add(N11_template, fill_value=0)  # adding lines with zeros for missing global parameters to N-/b-matrix
-            b = b.add(b1_template, fill_value=0)
-            N, b = N.fillna(0), b.fillna(0)
+            # N = N.add(N11_template, fill_value=0)  # adding lines with zeros for missing global parameters to N-/b-matrix
+            # b = b.add(b1_template, fill_value=0)
+            # N, b = N.fillna(0), b.fillna(0)
 
             # remove fixed parameters
             # N = N.drop(index_fix, axis=1, errors='ignore').drop(index_fix, axis=0, errors='ignore')
@@ -116,6 +116,9 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
             b1, b2 = b.filter(index_est, axis=0), b.filter(index_red, axis=0)
 
             # reduction of N-matrix/ b-vector
+
+
+
             if np.linalg.cond(N22) > 1e16:  # TODO: threshold from Angermann et al 2004 page 21
                 print(warning[0] + 'Warning: N22 of session ' + sess + ' is close to singular or badly scaled for session!' + warning[1])
 

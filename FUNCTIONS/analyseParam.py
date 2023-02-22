@@ -29,6 +29,10 @@ def analyseParam(ParamGS, GLOB_info, GLOB_sessions):
         index_est, index_red, index_fix = [], [], []  # indices of all estimated/ reduced/ fixed parameters
         name2cdp = dict(zip(GLOB_info['stations']['codes'].values(), GLOB_info['stations']['codes'].keys()))
 
+        iter_sessions = list(GLOB_sessions.keys())
+        iter_sessions.remove('all')
+        iter_sessions.remove('removed')
+
         ## Station
         ### coordinates and velocities
         nest['STA'], nred['STA'], nfix['STA'] = 0, 0, 0
@@ -128,7 +132,7 @@ def analyseParam(ParamGS, GLOB_info, GLOB_sessions):
         ## EOP, ZWD, tropo gradients - time steps
         nest['EOP'], nred['EOP'], nfix['EOP'] = 0, 0, 0
         nred['TGENTOT'], nred['TROTOT'] = 0, 0
-        for sess in GLOB_sessions:
+        for sess in iter_sessions:
             for param in GLOB_sessions[sess].parameter.keys():
                 if param in {'XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y'}:  # EOP
                     ### EOPs are fixed

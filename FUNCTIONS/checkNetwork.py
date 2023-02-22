@@ -25,18 +25,22 @@ def checkStations(GLOB_sessions, GLOB_info_stations):
 
     try:
         # make a list of all stations and epochs and mask the activity of each station in every session
-        stations_sess1 = GLOB_sessions[list(GLOB_sessions.keys())[0]].stations
+        iter_sessions = list(GLOB_sessions.keys())
+        iter_sessions.remove('all')
+        iter_sessions.remove('removed')
+
+        stations_sess1 = GLOB_sessions[iter_sessions[0]].stations
         stations_sess1_names = [stations_sess1[t].name for t in stations_sess1]
         stations_sess1_cdps = [t for t in stations_sess1]
         stations_sess1_refepochs = [[stations_sess1[t].ref_epoch] for t in stations_sess1]
         stations_combined_names = stations_sess1_names
         GLOB_info_stations['all'] = dict(zip(stations_sess1_names, stations_sess1_refepochs))  # stations of first session in list
-        GLOB_info_stations['acitivity'] = np.concatenate((np.ones([len(GLOB_sessions[list(GLOB_sessions.keys())[0]].stations), 1]),
-                                                          np.zeros([len(GLOB_sessions[list(GLOB_sessions.keys())[0]].stations),
+        GLOB_info_stations['acitivity'] = np.concatenate((np.ones([len(GLOB_sessions[iter_sessions[0]].stations), 1]),
+                                                          np.zeros([len(GLOB_sessions[iter_sessions[0]].stations),
                                                                     len(GLOB_sessions) - 1])), axis=1)
         GLOB_info_stations['codes'] = dict(zip(stations_sess1_cdps, stations_sess1_names))  # generate conversion dict
 
-        for i, sess in enumerate(GLOB_sessions):
+        for i, sess in enumerate(iter_sessions):
             if i == 0:  # skip first iteration
                 continue
             for code in GLOB_sessions[sess].stations:
@@ -131,7 +135,7 @@ def checkStations(GLOB_sessions, GLOB_info_stations):
 
         return GLOB_info_stations
     except Exception:
-        print(error[0] + 'checkStationList.py: an error occured!' + error[1])
+        print(error[0] + 'checkNetwork.py - checkStations: an error occured!' + error[1])
         exit()
 
 
@@ -158,15 +162,17 @@ def checkSources(GLOB_sessions, GLOB_info_sources):
 
     try:
         # make a list of all sources + mask of activity of each source in every session
-        sessions = list(GLOB_sessions.keys)
-        sources_sess1 = GLOB_sessions[list(GLOB_sessions.keys())[0]].sources
-        sources_combined = [sources_sess1[t].name for t in sources_sess1]  # sources of first session in list
+        iter_sessions = list(GLOB_sessions.keys())
+        iter_sessions.remove('all')
+        iter_sessions.remove('removed')
+
+        sources_sess1 = GLOB_sessions[iter_sessions[0]].sources
         GLOB_info_sources['all'] = [sources_sess1[t].name for t in sources_sess1]
-        GLOB_info_sources['activity'] = np.concatenate((np.ones([len(GLOB_sessions[list(GLOB_sessions.keys())[0]].sources), 1]),
-                                                        np.zeros([len(GLOB_sessions[list(GLOB_sessions.keys())[0]].sources),
+        GLOB_info_sources['activity'] = np.concatenate((np.ones([len(GLOB_sessions[iter_sessions[0]].sources), 1]),
+                                                        np.zeros([len(GLOB_sessions[iter_sessions[0]].sources),
                                                                   len(GLOB_sessions) - 1])), axis=1)
 
-        for i, sess in enumerate(GLOB_sessions):
+        for i, sess in enumerate(iter_sessions):
             if i == 0:  # skip first iteration
                 continue
             for j, code in enumerate(GLOB_sessions[sess].sources):
@@ -219,5 +225,5 @@ def checkSources(GLOB_sessions, GLOB_info_sources):
 
         return GLOB_info_sources
     except Exception:
-        print(error[0] + 'checkSourceList.py: an error occured!' + error[1])
+        print(error[0] + 'checkNetwork.py - checkSources: an error occured!' + error[1])
         exit()

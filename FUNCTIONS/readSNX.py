@@ -3,11 +3,8 @@ import os.path
 import pandas as pd
 import numpy as np
 from decimal import Decimal, getcontext
-from yydoysssss2datetime import yydoysssss2datetime
-from datetime2mjd import datetime2mjd
+from TRANSFORMATIONS import *
 
-
-# include <npy_config.h>
 
 class SINEX:
     """ Class with infomation from SINEX file
@@ -332,26 +329,20 @@ def readSNX(filepath, filename):
                         if "zenith wet delay:" in row:
                             info = row.split(" ")
                             if "offsets" in info:
-                                combl['ZWD_int_min'] = float(
-                                    info[info.index("offsets") - 2])  # estimation interval [min]
+                                combl['ZWD_int_min'] = float(info[info.index("offsets") - 2])  # estimation interval
                             if "rel." in info:
-                                combl['ZWD_rel_cons_cm'] = float(
-                                    info[info.index("rel.") + 2])  # relative constraint [cm]
+                                combl['ZWD_rel_cons_cm'] = float(info[info.index("rel.") + 2])  # relative constraint
                             if "abs." in info:
-                                combl['ZWD_rel_cons_cm'] = float(
-                                    info[info.index("abs.") + 2])  # absolute constraint [cm]
+                                combl['ZWD_rel_cons_cm'] = float(info[info.index("abs.") + 2])  # absolute constraint
 
                         if "troposphere horizontal gradients:" in row:
                             info = block[i + 1].split(" ")
                             if "offsets" in info:
-                                combl['GR_int_min'] = float(
-                                    info[info.index("offsets") - 2])  # estimation interval [min]
+                                combl['GR_int_min'] = float(info[info.index("offsets") - 2])  # estimation interval
                             if "rel." in info:
-                                combl['GR_rel_cons_cm'] = float(
-                                    info[info.index("rel.") + 2])  # relative constraint [cm]
+                                combl['GR_rel_cons_cm'] = float(info[info.index("rel.") + 2])  # relative constraint
                             if "abs." in info:
-                                combl['GR_abs_cons_cm'] = float(
-                                    info[info.index("abs.") + 2])  # absolute constraint [cm]
+                                combl['GR_abs_cons_cm'] = float(info[info.index("abs.") + 2])  # absolute constraint
 
                             ## Outlier elimination
                             if "10. Outlier elimination" in row:
@@ -379,10 +370,8 @@ def readSNX(filepath, filename):
                         sites[cdp] = dict()
                         sites[cdp]['DOMES'] = row[9:18]
                         sites[cdp]['Description'] = row[21:43].strip()
-                        sites[cdp]['approx_lon'] = float(row[44:47]) + float(row[48:50]) / 60 + float(row[51:55]) / 3600
-                        sites[cdp]['approx_lat'] = math.copysign(
-                            abs(float(row[56:59])) + float(row[60:62]) / 60 + float(row[63:67]) / 3600,
-                            float(row[56:59]))
+                        sites[cdp]['approx_lon'] = dms2d(float(row[44:47]), float(row[48:50]), float(row[51:55]))
+                        sites[cdp]['approx_lat'] = dms2d(float(row[56:59]), float(row[60:62]), float(row[63:67]))
                         sites[cdp]['approx_h'] = float(row[68:75])
 
                 ###################################### +SITE/ECCENTRICITY #############################################
@@ -415,54 +404,44 @@ def readSNX(filepath, filename):
                 if blockNames[9] in file[start]:
                     for row in block:
                         entry = row.split()
-                        entry[5], entry[8], entry[9] = datetime2mjd(yydoysssss2datetime(entry[5])), float(
-                            entry[8]), float(entry[9])
+                        entry[5], entry[8], entry[9] = datetime2mjd(yydoysssss2datetime(entry[5])), Decimal(entry[8]), Decimal(entry[9])
                         estimates.append(entry)
-                    estimates = pd.DataFrame(estimates,
-                                             columns=['Index', 'Type', 'Code', 'Pt', 'Soln', 'Ref_Epoch', 'Unit', 'S',
-                                                      'Estimated_value', 'Std_Dev'])
+                    estimates = pd.DataFrame(estimates, columns=['Index', 'Type', 'Code', 'Pt', 'Soln', 'Ref_Epoch', 'Unit', 'S', 'Estimated_value', 'Std_Dev'])
 
                 ######################################## +SOLUTION/APRIORI ############################################
                 if blockNames[10] in file[start]:
                     for row in block:
                         entry = row.split()
-                        entry[5], entry[8], entry[9] = datetime2mjd(yydoysssss2datetime(entry[5])), float(
-                            entry[8]), float(entry[9])
+                        entry[5], entry[8], entry[9] = datetime2mjd(yydoysssss2datetime(entry[5])), Decimal(entry[8]), Decimal(entry[9])
                         apriori.append(entry)
-                    apriori = pd.DataFrame(apriori,
-                                           columns=['Index', 'Type', 'Code', 'Pt', 'Soln', 'Ref_Epoch', 'Unit', 'S',
-                                                    'Apriori_value', 'Std_Dev'])
+                    apriori = pd.DataFrame(apriori, columns=['Index', 'Type', 'Code', 'Pt', 'Soln', 'Ref_Epoch', 'Unit', 'S', 'Apriori_value', 'Std_Dev'])
 
                 ################################## +SOLUTION/NORMAL_EQUATION_VECTOR ###################################
                 if blockNames[11] in file[start]:
                     for row in block:
                         entry = row.split()
-                        entry[5], entry[8] = datetime2mjd(yydoysssss2datetime(entry[5])), float(entry[8])
+                        entry[5], entry[8] = datetime2mjd(yydoysssss2datetime(entry[5])), Decimal(entry[8])
                         b.append(entry)
-                    b = pd.DataFrame(b, columns=['Index', 'Type', 'Code', 'Pt', 'Soln', 'Ref_Epoch', 'Unit', 'S',
-                                                 'RightHandSideVector_b'])
+                    b = pd.DataFrame(b, columns=['Index', 'Type', 'Code', 'Pt', 'Soln', 'Ref_Epoch', 'Unit', 'S', 'RightHandSideVector_b'])
 
                 ################################## +SOLUTION/NORMAL_EQUATION_MATRIX ###################################
                 if blockNames[12] in file[start]:
-                    N_array = np.zeros([len(b), len(b)])
+                    N_array = np.zeros([len(b), len(b)], dtype='object')
                     for row in block:
-                        if 'e+19' in row:
-                            x = 0
                         entry = row.split()
                         r, c = int(entry[0]) - 1, int(entry[1]) - 1  # row and column
                         if len(entry) == 3:
-                            N_array[r, c] = float(entry[2])
+                            N_array[r, c] = Decimal(entry[2])
                         elif len(entry) == 4:
-                            N_array[r, c:c + 2] = [float(entry[2]), float(entry[3])]
-                            N_array[c:c + 2, r] = [float(entry[2]), float(entry[3])]
+                            N_array[r, c:c + 2] = [Decimal(entry[2]), Decimal(entry[3])]
+                            N_array[c:c + 2, r] = [Decimal(entry[2]), Decimal(entry[3])]
                         else:
-                            N_array[r, c:c + 3] = [float(entry[2]), float(entry[3]), float(entry[4])]
-                            N_array[c:c + 3, r] = [float(entry[2]), float(entry[3]), float(entry[4])]
+                            N_array[r, c:c + 3] = [Decimal(entry[2]), Decimal(entry[3]), Decimal(entry[4])]
+                            N_array[c:c + 3, r] = [Decimal(entry[2]), Decimal(entry[3]), Decimal(entry[4])]
                     N = pd.DataFrame(N_array)
                 del block
             except:  # new/ not implemented block
-                print(warning[
-                          0] + 'readSNX.py: There is a unknown block in the SINEX file ' + filename + ' available which has not been implemented yet! The information is skipped!' +
+                print(warning[0] + 'readSNX.py: There is a unknown block in the SINEX file ' + filename + ' available which has not been implemented yet! The information is skipped!' +
                       warning[1])
                 continue
 
