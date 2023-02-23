@@ -1,4 +1,4 @@
-in=DATA/SNX/glob_CONT17_woRS
+in=DATA/SNX/CONT17_wRS
 out=glob_CONT17
 sta_ao=test_ao.txt
 sta_stseason=test_stseason.txt

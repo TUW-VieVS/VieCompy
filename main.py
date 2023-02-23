@@ -188,9 +188,9 @@ if ParamGS['VELX']:
 ################################ applying parameter constraints (absolute + relative) #################################
 print('\nC ... Applying soft constraints')
 glob_N = dict([('17NOV28XB', glob_N['17NOV28XB'])])
-N_woCONS = glob_N
+N_woCONS = glob_N['17NOV28XB']
 glob_N, glob_b, GLOB_info, num_cond_soft, Nc_full = applyCONS(glob_N, glob_b, ParamGS, GLOB_info)  # TODO: number of conditions
-N_wCONS = glob_N
+N_wCONS = glob_N['17NOV28XB']
 
 ##################################### reduction of normal equation systems ############################################
 print('\nD ... Session-wise reduction of NEQs')
@@ -213,38 +213,35 @@ N_stack, b_stack, lTPl_stack = N_red['17NOV28XB'], b_red['17NOV28XB'], lTPl_red[
 x0_global = glob_x0['17NOV28XB']
 
 #######################################################################################################################
-#sort_type = ['STAX', 'STAY', 'STAZ', 'TROTOT', 'TGNTOT', 'TGETOT', 'RS_RA', 'RS_DE', 'XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']
-#sort_code_sta = list(GLOB_sessions['17NOV28XB'].stations.keys())
-#sort_code_ra = list(GLOB_sessions['17NOV28XB'].sources.keys())
+sort_type = ['STAX', 'STAY', 'STAZ', 'TROTOT', 'TGNTOT', 'TGETOT', 'RS_RA', 'RS_DE', 'XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']
+sort_code_sta = list(GLOB_sessions['17NOV28XB'].stations.keys())
+sort_code_ra = list(GLOB_sessions['17NOV28XB'].sources.keys())
 
-#new_sort = []
-#N_index = Nc_full.index
-#for t in sort_type:
-#    if t in ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:
-#        ep = [e[2] for e in N_index if e[0] == t]
-#        ep.sort()
-#        for e in ep:
-#            new_sort.append((t, '----', e))
-#    if t in ['RS_RA', 'RS_DE']:
-#        for c in sort_code_ra:
-#            new_sort.append((t, GLOB_sessions['17NOV28XB'].sources[c].name, 99999.0))
-#    else:
-#        for c in sort_code_sta:
-#            ep = [e[2] for e in N_index if e[0] == t and e[1] == c]
-#            ep.sort()
-#            for e in ep:
-#                new_sort.append((t, c, e))
-
-#new_sort_MI = pd.MultiIndex.from_tuples(new_sort, names=["Type", "Code", "Ref_Epoch"])
-#new_df = pd.DataFrame(np.zeros([len(N_index), len(N_index)]), index=new_sort_MI, columns=new_sort_MI)
-
-#l, r = new_df.align(Nc_full, join="inner", axis=0)
-#ll, rr = new_df.align(r, join="inner", axis=1)
-
-#file = open(r'C:\Users\Lkern\PycharmProjects\GitLab\vie_glob\DATA\OUT\glob_CONT17\Nc_full.txt', 'w')
-#for i, line in enumerate(rr.values):
-#    test = ' '.join(str(c) for c in line) + '\n'
-#    file.write(test)
+new_sort = []
+N_index = N_woCONS.index
+for t in sort_type:
+    if t in ['XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']:
+        ep = [e[2] for e in N_index if e[0] == t]
+        ep.sort()
+        for e in ep:
+            new_sort.append((t, '----', e))
+    if t in ['RS_RA', 'RS_DE']:
+        for c in sort_code_ra:
+            new_sort.append((t, GLOB_sessions['17NOV28XB'].sources[c].name, 99999.0))
+    else:
+        for c in sort_code_sta:
+            ep = [e[2] for e in N_index if e[0] == t and e[1] == c]
+            ep.sort()
+            for e in ep:
+                new_sort.append((t, c, e))
+new_sort_MI = pd.MultiIndex.from_tuples(new_sort, names=["Type", "Code", "Ref_Epoch"])
+new_df = pd.DataFrame(np.zeros([len(N_index), len(N_index)]), index=new_sort_MI, columns=new_sort_MI)
+l, r = new_df.align(N_woCONS, join="inner", axis=0)
+ll, rr = new_df.align(r, join="inner", axis=1)
+file = open(r'C:\Users\Lkern\PycharmProjects\GitLab\vie_glob\DATA\OUT\glob_CONT17\N_woCONS_wRS.txt', 'w')
+for i, line in enumerate(rr.values):
+    test = ' '.join(str(c) for c in line) + '\n'
+    file.write(test)
 
 #######################################################################################################################
 ## check rank defect
@@ -259,10 +256,10 @@ if ParamGS['STAX'] == 1:
     method = 'Helmert rendering'
     # method = 'NNT / NNR'
     # method = 'BTPB'
-    N_datum, b_datum, XYZ0, num_cond_datum = applyDATUM.applyTerrestrialDATUM(GLOB_info, GLOB_stations, N_stack, b_stack, int(PathGS['sta_datum_scale']), method, PathGS['out'])
+    N_datum, b_datum, XYZ0, num_cond_datum = applyDATUM.applyTerrestrialDATUM(GLOB_info, GLOB_sessions, N_stack, b_stack, int(PathGS['sta_datum_scale']), method, PathGS['out'])
 
 if ParamGS['RS_RA'] == 1:
-    N_datum = applyDATUM.applyCelestialDATUM(GLOB_info, GLOB_sources, N_stack, b_stack, PathGS['sou_datum_dz'])  # TODO
+    N_datum = applyDATUM.applyCelestialDATUM(GLOB_info, GLOB_sessions, N_stack, b_stack, PathGS['sou_datum_dz'])  # TODO
 
 #######################################################################################################################
 #                                               4. GLOBAL SOLUTION                                                    #
