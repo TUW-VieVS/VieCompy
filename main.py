@@ -187,10 +187,11 @@ if ParamGS['VELX']:
 
 ################################ applying parameter constraints (absolute + relative) #################################
 print('\nC ... Applying soft constraints')
-glob_N = dict([('17NOV28XB', glob_N['17NOV28XB'])])
-N_woCONS = glob_N['17NOV28XB']
+sess = '21FEB10XA'
+glob_N = dict([(sess, glob_N[sess])])
+N_woCONS = glob_N[sess]
 glob_N, glob_b, GLOB_info, num_cond_soft, Nc_full = applyCONS(glob_N, glob_b, ParamGS, GLOB_info)  # TODO: number of conditions
-N_wCONS = glob_N['17NOV28XB']
+N_wCONS = glob_N[sess]
 
 ##################################### reduction of normal equation systems ############################################
 print('\nD ... Session-wise reduction of NEQs')
@@ -209,13 +210,13 @@ print('\nF ... Applying datum constraints')
 
 #######################################################################################################################
 ## test
-N_stack, b_stack, lTPl_stack = N_red['17NOV28XB'], b_red['17NOV28XB'], lTPl_red['17NOV28XB']
-x0_global = glob_x0['17NOV28XB']
+N_stack, b_stack, lTPl_stack = N_red[sess], b_red[sess], lTPl_red[sess]
+x0_global = glob_x0[sess]
 
 #######################################################################################################################
 sort_type = ['STAX', 'STAY', 'STAZ', 'TROTOT', 'TGNTOT', 'TGETOT', 'RS_RA', 'RS_DE', 'XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y']
-sort_code_sta = list(GLOB_sessions['17NOV28XB'].stations.keys())
-sort_code_ra = list(GLOB_sessions['17NOV28XB'].sources.keys())
+sort_code_sta = list(GLOB_sessions[sess].stations.keys())
+sort_code_ra = list(GLOB_sessions[sess].sources.keys())
 
 new_sort = []
 N_index = N_woCONS.index
@@ -227,7 +228,7 @@ for t in sort_type:
             new_sort.append((t, '----', e))
     if t in ['RS_RA', 'RS_DE']:
         for c in sort_code_ra:
-            new_sort.append((t, GLOB_sessions['17NOV28XB'].sources[c].name, 99999.0))
+            new_sort.append((t, GLOB_sessions[sess].sources[c].name, 99999.0))
     else:
         for c in sort_code_sta:
             ep = [e[2] for e in N_index if e[0] == t and e[1] == c]
@@ -238,7 +239,7 @@ new_sort_MI = pd.MultiIndex.from_tuples(new_sort, names=["Type", "Code", "Ref_Ep
 new_df = pd.DataFrame(np.zeros([len(N_index), len(N_index)]), index=new_sort_MI, columns=new_sort_MI)
 l, r = new_df.align(N_woCONS, join="inner", axis=0)
 ll, rr = new_df.align(r, join="inner", axis=1)
-file = open(r'C:\Users\Lkern\PycharmProjects\GitLab\vie_glob\DATA\OUT\glob_CONT17\N_woCONS_wRS.txt', 'w')
+file = open(r'C:\Users\Lkern\PycharmProjects\GitLab\vie_glob\DATA\OUT\glob_21FEB10XA\N_21FEB10XA_lisa2.txt', 'w')
 for i, line in enumerate(rr.values):
     test = ' '.join(str(c) for c in line) + '\n'
     file.write(test)
