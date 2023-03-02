@@ -1,5 +1,5 @@
 import math
-import hms2days
+from TRANSFORMATIONS import hms2days
 import datetime
 
 

@@ -16,7 +16,7 @@ Written in python. 2023.
     pip install -r requirements.txt  # Ensure active virtual environment
 
     # Run tests
-    # to be done
+    python -m pytest
 
 ## Run
 To be done
