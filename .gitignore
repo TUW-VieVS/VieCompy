@@ -1,0 +1,10 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+.pytest_cache/
+
+# PyCharm
+.idea/
+
+# Virtual environments
+env/
+venv/
