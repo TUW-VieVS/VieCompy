@@ -1,5 +1,5 @@
 def checkInput(ParamGS):
-    """ This function checks the input/ parametrization and changes parametrization if possible and necessary, else a 
+    """This function checks the input/ parametrization and changes parametrization if possible and necessary, else a
     warning/ error is generated.
 
     :param ParamGS: parameter of global solution
@@ -14,35 +14,64 @@ def checkInput(ParamGS):
     """
 
     # defines output color for warnings/ errors
-    warning = ['\33[93m', '\33[0m']
-    error = ['\33[91m', '\33[0m']
+    warning = ["\33[93m", "\33[0m"]
+    error = ["\33[91m", "\33[0m"]
 
     # check if station velocities AND coordinates are estimated (otherwise velocities are fixed)
-    if (ParamGS['STAX'] == 0) and (ParamGS['VX'] == 1):
-        ParamGS['VX'], ParamGS['VY'], ParamGS['VZ'] = 0, 0, 0
-        print(warning[0] + 'Warning: Station velocities cannot be estimated without station coordinates! Station '
-                           'velocities will be fixed!' + warning[1])
+    if (ParamGS["STAX"] == 0) and (ParamGS["VX"] == 1):
+        ParamGS["VX"], ParamGS["VY"], ParamGS["VZ"] = 0, 0, 0
+        print(
+            warning[0]
+            + "Warning: Station velocities cannot be estimated without station coordinates! Station "
+            "velocities will be fixed!" + warning[1]
+        )
 
     # check if station coordinates are fixed AND seasonal variations are estimated (otherwise variations are fixed)
-    if (ParamGS['STAX'] == 0) and (ParamGS['ACR'] == 1) or (ParamGS['STAX'] == 0) and (ParamGS['ACE'] == 1) or (
-            ParamGS['STAX'] == 0) and (ParamGS['ACN'] == 1):
-        ParamGS['ACR'], ParamGS['ASR'] = 0, 0
-        ParamGS['ACE'], ParamGS['ASE'] = 0, 0
-        ParamGS['ACN'], ParamGS['ASN'] = 0, 0
-        print(warning[0] + 'Warning: Seasonal variations of station position cannot be estimated if the station '
-                           'coordinates are fixed! Seasonal variations will be fixed!' + warning[1])
+    if (
+        (ParamGS["STAX"] == 0)
+        and (ParamGS["ACR"] == 1)
+        or (ParamGS["STAX"] == 0)
+        and (ParamGS["ACE"] == 1)
+        or (ParamGS["STAX"] == 0)
+        and (ParamGS["ACN"] == 1)
+    ):
+        ParamGS["ACR"], ParamGS["ASR"] = 0, 0
+        ParamGS["ACE"], ParamGS["ASE"] = 0, 0
+        ParamGS["ACN"], ParamGS["ASN"] = 0, 0
+        print(
+            warning[0]
+            + "Warning: Seasonal variations of station position cannot be estimated if the station "
+            "coordinates are fixed! Seasonal variations will be fixed!" + warning[1]
+        )
 
     # check if source velocities AND source coordinates are estimated (otherwise velocities are fixed)
-    if (ParamGS['RS_RA'] == 0) and (ParamGS['RS_VRA'] == 1):
-        ParamGS['RS_VRA'], ParamGS['RS_VDE'] = 0, 0
+    if (ParamGS["RS_RA"] == 0) and (ParamGS["RS_VRA"] == 1):
+        ParamGS["RS_VRA"], ParamGS["RS_VDE"] = 0, 0
         print(
-            warning[0] + 'Warning: Source velocities cannot be estimated without source coordinates! Source velocities '
-                         'will be fixed!' + warning[1])
+            warning[0]
+            + "Warning: Source velocities cannot be estimated without source coordinates! Source velocities "
+            "will be fixed!" + warning[1]
+        )
 
     # check if clock, zenith wet delays and tropospheric gradients are reduced
-    if ParamGS['PWCK'] != 2 or ParamGS['RQCK'] != 2 or ParamGS['TROTOT'] != 2 or ParamGS['TGNTOT'] != 2 or ParamGS[
-        'TGETOT'] != 2:
-        ParamGS['PWCK'], ParamGS['RQCK'], ParamGS['TROTOT'], ParamGS['TGNTOT'], ParamGS['TGETOT'] = 2, 2, 2, 2, 2
-        print(warning[0] + 'Warning: Clock parameters, ZWDs and gradients will be reduced!' + warning[1])
+    if (
+        ParamGS["PWCK"] != 2
+        or ParamGS["RQCK"] != 2
+        or ParamGS["TROTOT"] != 2
+        or ParamGS["TGNTOT"] != 2
+        or ParamGS["TGETOT"] != 2
+    ):
+        (
+            ParamGS["PWCK"],
+            ParamGS["RQCK"],
+            ParamGS["TROTOT"],
+            ParamGS["TGNTOT"],
+            ParamGS["TGETOT"],
+        ) = (2, 2, 2, 2, 2)
+        print(
+            warning[0]
+            + "Warning: Clock parameters, ZWDs and gradients will be reduced!"
+            + warning[1]
+        )
 
     return ParamGS

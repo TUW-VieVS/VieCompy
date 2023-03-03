@@ -3,7 +3,7 @@ import pandas as pd
 
 
 class BACKWARD:
-    """ Class with infomation on backward solution
+    """Class with infomation on backward solution
 
     :param N12: N12 matrix
     :type N12: MultIndex DataFrame
@@ -57,8 +57,10 @@ class BACKWARD:
         self.std = std
 
 
-def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS, PathGS):
-    """ This function is used to split the NEQs in two parts: (1) the global parameters and (2) the session-wise
+def reduceNEQs(
+    glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS, PathGS
+):
+    """This function is used to split the NEQs in two parts: (1) the global parameters and (2) the session-wise
     reduced parameter and form the reduced normal equation system for stacking. If necessary, N21, N22 and b2
     are saved for the calculation of the backward solution.
 
@@ -90,14 +92,19 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
     """
 
     # defines output color for warnings/ errors
-    warning = ['\33[93m', '\33[0m']
-    error = ['\33[91m', '\33[0m']
+    warning = ["\33[93m", "\33[0m"]
+    error = ["\33[91m", "\33[0m"]
 
     try:
         # generate templates - used to add zero lines for missing global parameters
-        multiIndex_est = pd.MultiIndex.from_tuples(index_est, names=["Type", "Code", "Ref_Epoch"])
-        N11_template = pd.DataFrame(np.zeros([len(index_est), len(index_est)]), index=multiIndex_est,
-                                    columns=multiIndex_est)
+        multiIndex_est = pd.MultiIndex.from_tuples(
+            index_est, names=["Type", "Code", "Ref_Epoch"]
+        )
+        N11_template = pd.DataFrame(
+            np.zeros([len(index_est), len(index_est)]),
+            index=multiIndex_est,
+            columns=multiIndex_est,
+        )
         b1_template = N11_template[N11_template.index[0]].squeeze()
 
         N_red, b_red, lTPl_red = dict(), dict(), dict()
@@ -105,8 +112,9 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
         for sess in glob_N:
             N, b = glob_N[sess], glob_b[sess]
 
-            N = N.add(N11_template,
-                      fill_value=0)  # adding lines with zeros for missing global parameters to N-/b-matrix
+            N = N.add(
+                N11_template, fill_value=0
+            )  # adding lines with zeros for missing global parameters to N-/b-matrix
             b = b.add(b1_template, fill_value=0)
             N, b = N.fillna(0), b.fillna(0)
 
@@ -115,15 +123,24 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
             # b = b.drop(index_fix, axis=0, errors='ignore')
 
             # splitting matrices for reduction
-            N11, N12, N22 = N.filter(index_est, axis=0).filter(index_est, axis=1), N.filter(index_est, axis=0).filter(
-                index_red, axis=1), N.filter(index_red, axis=0).filter(index_red, axis=1)
+            N11, N12, N22 = (
+                N.filter(index_est, axis=0).filter(index_est, axis=1),
+                N.filter(index_est, axis=0).filter(index_red, axis=1),
+                N.filter(index_red, axis=0).filter(index_red, axis=1),
+            )
             b1, b2 = b.filter(index_est, axis=0), b.filter(index_red, axis=0)
 
             # reduction of N-matrix/ b-vector
-            if np.linalg.cond(N22) > 1e16:  # TODO: threshold from Angermann et al 2004 page 21
-                print(warning[
-                          0] + 'Warning: N22 of session ' + sess + ' is close to singular or badly scaled for session!' +
-                      warning[1])
+            if (
+                np.linalg.cond(N22) > 1e16
+            ):  # TODO: threshold from Angermann et al 2004 page 21
+                print(
+                    warning[0]
+                    + "Warning: N22 of session "
+                    + sess
+                    + " is close to singular or badly scaled for session!"
+                    + warning[1]
+                )
 
             invN22 = pd.DataFrame(np.linalg.inv(N22.values), N22.columns, N22.index)
             N21 = N12.transpose()
@@ -131,18 +148,26 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
             b_red[sess] = b1.subtract(N12.dot(invN22).dot(b2))
             lTPl_red[sess] = GLOB_sessions[sess].lTPl - b2.dot(invN22).dot(b2)
 
-            if ParamGS['est_BWS']:  # save session-wise N22, N21 and b2 for backward solution in Session class
-                GLOB_sessions[sess].add_BWS(BACKWARD(N12, N21, N22, invN22, b2, lTPl_red[sess]))
+            if ParamGS[
+                "est_BWS"
+            ]:  # save session-wise N22, N21 and b2 for backward solution in Session class
+                GLOB_sessions[sess].add_BWS(
+                    BACKWARD(N12, N21, N22, invN22, b2, lTPl_red[sess])
+                )
 
             del N11, N12, N21, N22, invN22
         return N_red, b_red, lTPl_red, GLOB_sessions
 
     except np.linalg.LinAlgError as err:
-        if 'Singular matrix' in str(err):
+        if "Singular matrix" in str(err):
             print(
-                error[0] + 'reducedNEQs.py: N22 is singular for session ' + sess + ' and can not be inverted!' + error[
-                    1])
+                error[0]
+                + "reducedNEQs.py: N22 is singular for session "
+                + sess
+                + " and can not be inverted!"
+                + error[1]
+            )
             exit()
     except Exception:
-        print(error[0] + 'reduceNEQs.py: an error occured!' + error[1])
+        print(error[0] + "reduceNEQs.py: an error occured!" + error[1])
         exit()

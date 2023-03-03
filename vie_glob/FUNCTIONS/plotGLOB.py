@@ -9,8 +9,17 @@ import matplotlib.ticker as mticker
 from transform import *
 
 
-def plotactivity(acitivity_mask, list_of_sessions, list_of_names, datum, reduced, fixed, out_path, out_filename):
-    """ This function generates a figure with the activity of the antennas or sources in the global solution.
+def plotactivity(
+    acitivity_mask,
+    list_of_sessions,
+    list_of_names,
+    datum,
+    reduced,
+    fixed,
+    out_path,
+    out_filename,
+):
+    """This function generates a figure with the activity of the antennas or sources in the global solution.
 
     :param acitivity_mask: mask for activity of stations/ sources in sessions
     :type acitivity_mask: boolean mask (0 = not participating in session, 1 = participating)
@@ -35,8 +44,8 @@ def plotactivity(acitivity_mask, list_of_sessions, list_of_names, datum, reduced
     """
 
     # defines output color for warnings/ errors
-    warning = ['\33[93m', '\33[0m']
-    error = ['\33[91m', '\33[0m']
+    warning = ["\33[93m", "\33[0m"]
+    error = ["\33[91m", "\33[0m"]
 
     try:
         # check: source or station plot?
@@ -52,45 +61,68 @@ def plotactivity(acitivity_mask, list_of_sessions, list_of_names, datum, reduced
             activity = acitivity_mask[i_s]
             for i_sess, sess in enumerate(activity):
                 if sess == 1:
-                    plt.scatter(i_s + 1, i_sess + 1, s=40, marker='o', edgecolor='k', facecolor='k', zorder=3)
+                    plt.scatter(
+                        i_s + 1,
+                        i_sess + 1,
+                        s=40,
+                        marker="o",
+                        edgecolor="k",
+                        facecolor="k",
+                        zorder=3,
+                    )
 
-        plt.yticks(list(range(1, len(list_of_sessions) + 1, 1)), list_of_sessions, fontsize=fs)
+        plt.yticks(
+            list(range(1, len(list_of_sessions) + 1, 1)), list_of_sessions, fontsize=fs
+        )
         plt.ylim([0, len(list_of_sessions) + 1])
-        plt.xticks(list(range(1, len(list_of_names) + 1, 1)), list_of_names, rotation=90, fontsize=fs)
+        plt.xticks(
+            list(range(1, len(list_of_names) + 1, 1)),
+            list_of_names,
+            rotation=90,
+            fontsize=fs,
+        )
         plt.xlim([0, len(list_of_names) + 1])
 
         # color the datum/ reduced station/ sources
         for i, n in enumerate(list_of_names):
             if n in datum:
-                plt.gca().get_xticklabels()[i].set_color('red')
+                plt.gca().get_xticklabels()[i].set_color("red")
             elif n in reduced:
-                plt.gca().get_xticklabels()[i].set_color('blue')
+                plt.gca().get_xticklabels()[i].set_color("blue")
             else:
-                plt.gca().get_xticklabels()[i].set_color('black')
+                plt.gca().get_xticklabels()[i].set_color("black")
 
         # check wether sources or stations and print title and legend entries accordingly
         if flag_sta:
-            plt.title('Global solution - station activity')
-            red_circle = mpatches.Patch(color='red', label='datum station')
-            blue_circle = mpatches.Patch(color='blue', label='list_of_sessions-wise reduced station')
+            plt.title("Global solution - station activity")
+            red_circle = mpatches.Patch(color="red", label="datum station")
+            blue_circle = mpatches.Patch(
+                color="blue", label="list_of_sessions-wise reduced station"
+            )
         else:
-            plt.title('Global solution - source activity')
-            red_circle = mpatches.Patch(color='red', label='datum source')
-            blue_circle = mpatches.Patch(color='blue', label='list_of_sessions-wise reduced source')
+            plt.title("Global solution - source activity")
+            red_circle = mpatches.Patch(color="red", label="datum source")
+            blue_circle = mpatches.Patch(
+                color="blue", label="list_of_sessions-wise reduced source"
+            )
         plt.legend(handles=[red_circle, blue_circle])
 
         plt.subplots_adjust(bottom=0.15, top=0.95, right=0.95, left=0.13)
         fig = plt.gcf()
-        fig.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), out_filename))
+        fig.savefig(
+            os.path.join(os.path.realpath("DATA/OUT/" + out_path), out_filename)
+        )
         plt.close()
 
     except Exception:
-        print(error[0] + 'plotGLOB.py - plotactivity: an error occured!' + error[1])
+        print(error[0] + "plotGLOB.py - plotactivity: an error occured!" + error[1])
         exit()
 
 
-def plotnetwork(GLOB_sessions, list_of_names, datum_sta, reduced_sta, out_path, out_filename):
-    """ This function plots the network of the antennas in the global solution.
+def plotnetwork(
+    GLOB_sessions, list_of_names, datum_sta, reduced_sta, out_path, out_filename
+):
+    """This function plots the network of the antennas in the global solution.
 
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
@@ -107,11 +139,11 @@ def plotnetwork(GLOB_sessions, list_of_names, datum_sta, reduced_sta, out_path, 
 
     External calls: xyz2cell.py
     Generated by: Lisa Kern, 08-2022
-    Updates: """
+    Updates:"""
 
     # defines output color for warnings/ errors
-    warning = ['\33[93m', '\33[0m']
-    error = ['\33[91m', '\33[0m']
+    warning = ["\33[93m", "\33[0m"]
+    error = ["\33[91m", "\33[0m"]
 
     try:
         fs = 10
@@ -119,46 +151,66 @@ def plotnetwork(GLOB_sessions, list_of_names, datum_sta, reduced_sta, out_path, 
         ax = fig.add_subplot(1, 1, 1, projection=ccrs.PlateCarree())
         ax.set_extent([-180, 180, -90, 90])
         ax.coastlines(linewidth=0.5)
-        ax.add_feature(cfeature.LAND, facecolor='#AAAAAA')
-        plt.title('Global solution - station network')
+        ax.add_feature(cfeature.LAND, facecolor="#AAAAAA")
+        plt.title("Global solution - station network")
         transform = ccrs.PlateCarree()._as_mpl_transform(ax)
 
         iter_sessions = list(GLOB_sessions.keys())
-        iter_sessions.remove('all')
-        iter_sessions.remove('removed')
+        iter_sessions.remove("all")
+        iter_sessions.remove("removed")
 
         for sta in list_of_names:
             for sess in iter_sessions:
                 cdps_in_sess = [t for t in list(GLOB_sessions[sess].stations.keys())]
-                stations_in_sess = [GLOB_sessions[sess].stations[t].name for t in cdps_in_sess]
+                stations_in_sess = [
+                    GLOB_sessions[sess].stations[t].name for t in cdps_in_sess
+                ]
                 if sta in stations_in_sess:
                     cdp = cdps_in_sess[stations_in_sess.index(sta)]
-                    x, y, z = GLOB_sessions[sess].stations[cdp].ref_x, GLOB_sessions[sess].stations[cdp].ref_y, \
-                              GLOB_sessions[sess].stations[cdp].ref_z
+                    x, y, z = (
+                        GLOB_sessions[sess].stations[cdp].ref_x,
+                        GLOB_sessions[sess].stations[cdp].ref_y,
+                        GLOB_sessions[sess].stations[cdp].ref_z,
+                    )
                     ell = xyz2ell([x, y, z])
                     lat, lon = np.degrees(ell[0]), np.degrees(ell[1])
                     if sta in datum_sta:
-                        c = 'red'
+                        c = "red"
                     elif sta in reduced_sta:
-                        c = 'blue'
+                        c = "blue"
                     else:
-                        c = 'black'
-                    ax.scatter(lon, lat, transform=ccrs.PlateCarree(), s=120, marker='.', edgecolor=c, facecolor=c,
-                               linewidths=.2, zorder=3)
-                    ax.annotate(sta, (lon, lat), xycoords=transform, fontsize=fs, weight='bold')
-                    red_circle = mpatches.Patch(color='red', label='datum station')
-                    blue_circle = mpatches.Patch(color='blue', label='session-wise reduced station')
+                        c = "black"
+                    ax.scatter(
+                        lon,
+                        lat,
+                        transform=ccrs.PlateCarree(),
+                        s=120,
+                        marker=".",
+                        edgecolor=c,
+                        facecolor=c,
+                        linewidths=0.2,
+                        zorder=3,
+                    )
+                    ax.annotate(
+                        sta, (lon, lat), xycoords=transform, fontsize=fs, weight="bold"
+                    )
+                    red_circle = mpatches.Patch(color="red", label="datum station")
+                    blue_circle = mpatches.Patch(
+                        color="blue", label="session-wise reduced station"
+                    )
                     ax.legend(handles=[red_circle, blue_circle])
                     break
                 else:
                     continue
 
-        gl = ax.gridlines(color='black', draw_labels=True, linewidth=0.1)
+        gl = ax.gridlines(color="black", draw_labels=True, linewidth=0.1)
         gl.ylocator = mticker.FixedLocator([60, 30, 0, -30, -60])
         ax.set_global()
-        fig.savefig(os.path.join(os.path.realpath('DATA/OUT/' + out_path), out_filename))
+        fig.savefig(
+            os.path.join(os.path.realpath("DATA/OUT/" + out_path), out_filename)
+        )
         plt.close()
 
     except Exception:
-        print(error[0] + 'plotGLOB.py - plotnetwork: an error occured!' + error[1])
+        print(error[0] + "plotGLOB.py - plotnetwork: an error occured!" + error[1])
         exit()
