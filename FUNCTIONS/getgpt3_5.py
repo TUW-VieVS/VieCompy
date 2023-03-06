@@ -1,5 +1,6 @@
-import numpy as np
 import math
+
+import numpy as np
 
 
 def getgpt3_5(firstObs, lat, lon, h, bool_ampl, gpt3):
@@ -72,19 +73,25 @@ def getgpt3_5(firstObs, lat, lon, h, bool_ampl, gpt3):
         # check if antenna is near the poles -> nearest neighbour interpolation is used, else: bilinear
         if 87.5 <= lat <= -87.5:
             # find nearest neighbour
-            idx_min_lat = np.where(diff_lat == np.amin(diff_lat))  # lines with nearest neighbour (in latitude direction)
-            idx_min_lon = np.where(diff_lon == np.amin(diff_lon))  # lines with nearest neighbour (in longitude direction)
-            idx_min = int(np.intersect1d(idx_min_lat, idx_min_lon))  # find line of the nearest grid point (nearest neighbour)
+            idx_min_lat = np.where(
+                diff_lat == np.amin(diff_lat))  # lines with nearest neighbour (in latitude direction)
+            idx_min_lon = np.where(
+                diff_lon == np.amin(diff_lon))  # lines with nearest neighbour (in longitude direction)
+            idx_min = int(
+                np.intersect1d(idx_min_lat, idx_min_lon))  # find line of the nearest grid point (nearest neighbour)
 
             h_ortho = h - gpt3_u[idx_min]  # transform ellipsoidal height to orthometric height
             h_red = h_ortho - gpt3_Hs[idx_min]  # reduced height (station - grid height)
             # calculate pressure and temperature at height of the grid
-            p0 = gpt3_p[idx_min][0] + gpt3_p[idx_min][1] * cosfy + gpt3_p[idx_min][2] * sinfy + gpt3_p[idx_min][3] * coshy + \
+            p0 = gpt3_p[idx_min][0] + gpt3_p[idx_min][1] * cosfy + gpt3_p[idx_min][2] * sinfy + gpt3_p[idx_min][
+                3] * coshy + \
                  gpt3_p[idx_min][4] * sinhy
-            T0 = gpt3_T[idx_min][0] + gpt3_T[idx_min][1] * cosfy + gpt3_T[idx_min][2] * sinfy + gpt3_T[idx_min][3] * coshy + \
+            T0 = gpt3_T[idx_min][0] + gpt3_T[idx_min][1] * cosfy + gpt3_T[idx_min][2] * sinfy + gpt3_T[idx_min][
+                3] * coshy + \
                  gpt3_T[idx_min][4] * sinhy
             # calculate specific humidity
-            Q = gpt3_Q[idx_min][0] + gpt3_Q[idx_min][1] * cosfy + gpt3_Q[idx_min][2] * sinfy + gpt3_Q[idx_min][3] * coshy + \
+            Q = gpt3_Q[idx_min][0] + gpt3_Q[idx_min][1] * cosfy + gpt3_Q[idx_min][2] * sinfy + gpt3_Q[idx_min][
+                3] * coshy + \
                 gpt3_Q[idx_min][4] * sinhy
             Tv = T0 * (1 + 0.6077 * Q)  # virtual temperature [K]
             c = gm * dMtr / (Rg * Tv)
@@ -92,8 +99,10 @@ def getgpt3_5(firstObs, lat, lon, h, bool_ampl, gpt3):
 
         else:  # bilinear interpolation
             # find grid cell enclosing station
-            idx_cell_lat = np.where(diff_lat < 5)  # lines with grid points < 5° away from station (in latitude direction)
-            idx_cell_lon = np.where(diff_lon < 5)  # lines with grid points < 5° away from station (in longitude direction)
+            idx_cell_lat = np.where(
+                diff_lat < 5)  # lines with grid points < 5° away from station (in latitude direction)
+            idx_cell_lon = np.where(
+                diff_lon < 5)  # lines with grid points < 5° away from station (in longitude direction)
             idx_cell = np.intersect1d(idx_cell_lat, idx_cell_lon)  # grid cell including the station
 
             p_cell = []

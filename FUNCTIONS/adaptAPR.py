@@ -1,7 +1,8 @@
 import copy
+import os
+
 import numpy as np
 import pandas as pd
-import os
 
 
 def adaptEOP(x0_used, x0_eop_wanted_file, x0_wanted):
@@ -71,7 +72,6 @@ def adaptTRF(x0_used, x0_trf_wanted_file, x0_wanted):
     warning = ['\33[93m', '\33[0m']
     error = ['\33[91m', '\33[0m']
 
-
     return x0_wanted
 
 
@@ -88,7 +88,6 @@ def adaptCRF(x0_used, x0_crf_wanted_file, x0_wanted):
     # defines output color for warnings/ errors
     warning = ['\33[93m', '\33[0m']
     error = ['\33[91m', '\33[0m']
-
 
     return x0_wanted
 
@@ -183,14 +182,17 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
                     exit()
                     # x0_ = adaptCRF(x0, default_aprModels['CRF'], x0_)
                 else:
-                    print(error[0] + 'The used a priori model for ' + aprModel + ' differs from the desired a priori system!' + error[1])
+                    print(error[
+                              0] + 'The used a priori model for ' + aprModel + ' differs from the desired a priori system!' +
+                          error[1])
                     exit()
 
         # a priori transformation (p1 = C * p2 + c)
         mask_not_adapted = x0_ != 0  # mask a priori values which need to be adapted
         not_adapted_x0 = x0[~mask_not_adapted]  # extract values from x0 which are not adapted
         if len(not_adapted_x0) != len(x0):
-            adapted_x0_ = pd.concat([x0_[mask_not_adapted], not_adapted_x0], axis=0)  # combine new a priori values and not adapted a prioris for subtraction
+            adapted_x0_ = pd.concat([x0_[mask_not_adapted], not_adapted_x0],
+                                    axis=0)  # combine new a priori values and not adapted a prioris for subtraction
             c = adapted_x0_.subtract(x0)  # calculate difference
 
             # align c, C and N
@@ -203,9 +205,7 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
 
         del x0_, C
 
-# TODO: here - refep of x0 and N different
-
-
+    # TODO: here - refep of x0 and N different
 
     return glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR
 

@@ -34,7 +34,7 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
             N, b, x0 = glob_N[sess], glob_b[sess], glob_x0[sess]
             stations_in_sess = list(GLOB_sessions[sess].stations.keys())
             num_old = len(N)  # size of N
-            num_add = len(N.loc[('STAX', slice(None), slice(None))])*3  # number of added parameters
+            num_add = len(N.loc[('STAX', slice(None), slice(None))]) * 3  # number of added parameters
 
             S = np.zeros([num_old, num_add])  # transformation matrix S
             q0 = np.zeros([num_add, 1])  # additional parameters = velocities at t0
@@ -79,12 +79,14 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
             ## x0
             x0_tmp = pd.Series(x0.values, index=N.columns)  # temporary matrix with old values but adjusted indices
             x0_extended = pd.concat([x0_tmp, q0], axis=0)  # extended matrix
-            indices_extended = pd.MultiIndex.from_tuples(x0_extended.index.to_list(), names=["Type", "Code", "Ref_Epoch"])  # extract new indices (old + additional)
+            indices_extended = pd.MultiIndex.from_tuples(x0_extended.index.to_list(), names=["Type", "Code",
+                                                                                             "Ref_Epoch"])  # extract new indices (old + additional)
             Sq0 = S.dot(q0)
             x0_tilde = x0_extended.subtract(Sq0, fill_value=0).squeeze()
 
             ## N
-            N_tilde = pd.DataFrame(np.block([[N, N.dot(S)], [np.transpose(S).dot(N), np.transpose(S).dot(N).dot(S)]]), index=indices_extended, columns=indices_extended)
+            N_tilde = pd.DataFrame(np.block([[N, N.dot(S)], [np.transpose(S).dot(N), np.transpose(S).dot(N).dot(S)]]),
+                                   index=indices_extended, columns=indices_extended)
 
             ## b
             Stb = np.transpose(S).dot(b)

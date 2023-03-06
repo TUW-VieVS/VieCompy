@@ -1,13 +1,9 @@
-import math
 import os.path
+
 import pandas as pd
-import numpy as np
-from decimal import Decimal, getcontext
-from yydoysssss2datetime import yydoysssss2datetime
-from datetime2mjd import datetime2mjd
 
+from transform import *
 
-# include <npy_config.h>
 
 class SINEX:
     """ Class with infomation from SINEX file
@@ -198,8 +194,6 @@ def readSNX(filepath, filename):
     # defines output color for warnings/ errors
     warning = ['\33[93m', '\33[0m']
     error = ['\33[91m', '\33[0m']
-
-    getcontext().prec = 35
 
     try:
         rawfile = open(os.path.join(filepath, filename), 'r')

@@ -1,5 +1,5 @@
-import pandas as pd
 import numpy as np
+import pandas as pd
 
 
 def solveGLOBS(N_global, b_global, x0_global):
@@ -29,7 +29,8 @@ def solveGLOBS(N_global, b_global, x0_global):
 
     try:
         # calculate global estimates by inverting the stacked normal equation system
-        Q_global = pd.DataFrame(np.linalg.inv(N_global.values), N_global.columns, N_global.index).sort_index(level=['Code', 'Type'])  # cofactor matrix
+        Q_global = pd.DataFrame(np.linalg.inv(N_global.values), N_global.columns, N_global.index).sort_index(
+            level=['Code', 'Type'])  # cofactor matrix
 
         dx_global = Q_global.dot(b_global).sort_index(level=['Code', 'Type'])
         x_global = x0_global.add(dx_global).dropna().sort_index(level=['Code', 'Type'])  # drop non global parameters
@@ -76,11 +77,14 @@ def solveBWS(GLOB_sessions, dx_global, Q_global):
 
     try:
         # calculate estimates of session-wise reduced parameters per session
-        trafo_param = ['T_x', 'T_y', 'T_z', 'm', 'R_x', 'R_y', 'R_z', 'T_x_rate', 'T_y_rate', 'T_z_rate', 'm_rate', 'R_x_rate', 'R_y_rate', 'R_z_rate']  # remove transformation parameter
-        Q11 = Q_global.loc[~Q_global.index.isin(trafo_param, level='Type'), ~Q_global.columns.isin(trafo_param, level='Type')]
+        trafo_param = ['T_x', 'T_y', 'T_z', 'm', 'R_x', 'R_y', 'R_z', 'T_x_rate', 'T_y_rate', 'T_z_rate', 'm_rate',
+                       'R_x_rate', 'R_y_rate', 'R_z_rate']  # remove transformation parameter
+        Q11 = Q_global.loc[
+            ~Q_global.index.isin(trafo_param, level='Type'), ~Q_global.columns.isin(trafo_param, level='Type')]
 
         for sess in GLOB_sessions:
-            N22, invN22, N21, N12, b2 = GLOB_sessions[sess].BWS.N22, GLOB_sessions[sess].BWS.invN22, GLOB_sessions[sess].BWS.N21, GLOB_sessions[sess].BWS.N12, GLOB_sessions[sess].BWS.b2
+            N22, invN22, N21, N12, b2 = GLOB_sessions[sess].BWS.N22, GLOB_sessions[sess].BWS.invN22, GLOB_sessions[
+                sess].BWS.N21, GLOB_sessions[sess].BWS.N12, GLOB_sessions[sess].BWS.b2
 
             # session-wise reduced estimates
             dx_global = dx_global[dx_global.index.isin(N12.index)]  # drop non transformation parameters
@@ -136,7 +140,8 @@ def solveCOVAR(b_global, dx_global, Q_global, lTPl_global, GLOB_sessions, num_co
 
     try:
         # get total number of observations, unknowns and constraints to calculate variance factor a posteriori
-        num_obs_all, num_unk_all, num_cons_all = 0, len(b_global), sum(num_cond_soft)+num_cond_datum  # TODO number of cons
+        num_obs_all, num_unk_all, num_cons_all = 0, len(b_global), sum(
+            num_cond_soft) + num_cond_datum  # TODO number of cons
         for sess in GLOB_sessions:
             num_obs_all = num_obs_all + GLOB_sessions[sess].info.number_of_observations
             num_unk_all = num_unk_all + len(GLOB_sessions[sess].BWS.b2)
@@ -149,8 +154,9 @@ def solveCOVAR(b_global, dx_global, Q_global, lTPl_global, GLOB_sessions, num_co
                 invN22 = GLOB_sessions[sess].BWS.invN22
 
                 dof = 1  # degree of freedom
-                vTPv = (lTPl_global - b2t.dot(invN22).dot(b2)) - dx_global.transpose().dot(b_global)  # vTPv of session-wise solution
-                sigma0_2 = vTPv/dof  # variance of unit weight a posteriori
+                vTPv = (lTPl_global - b2t.dot(invN22).dot(b2)) - dx_global.transpose().dot(
+                    b_global)  # vTPv of session-wise solution
+                sigma0_2 = vTPv / dof  # variance of unit weight a posteriori
 
                 C = sigma0_2 * np.zeros([2, 2])
                 std = np.sqrt(np.diag(C))
@@ -159,11 +165,11 @@ def solveCOVAR(b_global, dx_global, Q_global, lTPl_global, GLOB_sessions, num_co
         # calculate variance factor a posteriori
         dof = num_obs_all - num_unk_all + num_cons_all  # degree of freedom
         vTPv = lTPl_global - dx_global.transpose().dot(b_global)  # vTPv of global solution
-        sigma0_2 = vTPv/dof  # variance of unit weight a posteriori
+        sigma0_2 = vTPv / dof  # variance of unit weight a posteriori
         sigma0 = np.sqrt(sigma0_2)
 
         # derive covariance matrices and extract variances/ standard deviations for global parameters
-        C_global = sigma0_2*Q_global
+        C_global = sigma0_2 * Q_global
         std_global = pd.Series(np.sqrt(np.diag(C_global)), index=C_global.index)
 
     except Exception:

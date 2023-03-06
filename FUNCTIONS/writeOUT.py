@@ -42,14 +42,18 @@ def writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, Pat
 
         # parameterization of common adjustment
         block_parameterizationTRF_start = '+TRF/PARAMETERIZATION\n'
-        block_parameterizationTRF_line1 = ' datum stations:\t\t\t ' + ', '.join(sorted(GLOB_info['stations']['datum'])) + '\n'
-        block_parameterizationTRF_line2 = ' reduced stations:\t\t\t ' + ', '.join(sorted(GLOB_info['stations']['reduced'])) + '\n'
-        block_parameterizationTRF_line3 = ' constant velocity:\t\t\t ' + ', '.join(sorted(GLOB_info['stations']['velconst'])) + '\n'
-        block_parameterizationTRF_line4 = ' velocity ties:\t\t\t ' + ', '.join(sorted(GLOB_info['stations']['velties'])) + '\n'
+        block_parameterizationTRF_line1 = ' datum stations:\t\t\t ' + ', '.join(
+            sorted(GLOB_info['stations']['datum'])) + '\n'
+        block_parameterizationTRF_line2 = ' reduced stations:\t\t\t ' + ', '.join(
+            sorted(GLOB_info['stations']['reduced'])) + '\n'
+        block_parameterizationTRF_line3 = ' constant velocity:\t\t\t ' + ', '.join(
+            sorted(GLOB_info['stations']['velconst'])) + '\n'
+        block_parameterizationTRF_line4 = ' velocity ties:\t\t\t ' + ', '.join(
+            sorted(GLOB_info['stations']['velties'])) + '\n'
         block_parameterizationTRF_end = '-TRF/PARAMETERIZATION\n'
-        file.writelines([block_parameterizationTRF_start, block_parameterizationTRF_line1,
-                         block_parameterizationTRF_line2, block_parameterizationTRF_line3,
-                         block_parameterizationTRF_line4, block_parameterizationTRF_end])
+        file.writelines(
+            [block_parameterizationTRF_start, block_parameterizationTRF_line1, block_parameterizationTRF_line2,
+             block_parameterizationTRF_line3, block_parameterizationTRF_line4, block_parameterizationTRF_end])
         file.write(block_separator)
 
         block_parameterizationCRF_start = '+CRF/PARAMETERIZATION\n'
@@ -57,9 +61,9 @@ def writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, Pat
         block_parameterizationCRF_line2 = ' reduced sources:\t\t\t ' + ', '.join(GLOB_info['sources']['reduced']) + '\n'
         block_parameterizationCRF_line3 = ' constant velocity:\t\t\t ' + ', '.join(GLOB_info['sources']['fixed']) + '\n'
         block_parameterizationCRF_end = '-CRF/PARAMETERIZATION\n'
-        file.writelines([block_parameterizationCRF_start, block_parameterizationCRF_line1,
-                         block_parameterizationCRF_line2, block_parameterizationCRF_line3,
-                         block_parameterizationCRF_end])
+        file.writelines(
+            [block_parameterizationCRF_start, block_parameterizationCRF_line1, block_parameterizationCRF_line2,
+             block_parameterizationCRF_line3, block_parameterizationCRF_end])
         file.write(block_separator)
 
         block_parameterizationEOP_start = '+EOP/PARAMETERIZATION (0 = fixed,  1 = estimated,  2 = reduced)\n'
@@ -69,10 +73,10 @@ def writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, Pat
         block_parameterizationEOP_line4 = ' NUT_X:\t ' + str(ParamGS['NUT_X']) + '\n'
         block_parameterizationEOP_line5 = ' NUT_Y:\t ' + str(ParamGS['NUT_Y']) + '\n'
         block_parameterizationEOP_end = '-EOP/PARAMETERIZATION\n'
-        file.writelines([block_parameterizationEOP_start, block_parameterizationEOP_line1,
-                         block_parameterizationEOP_line2, block_parameterizationEOP_line3,
-                         block_parameterizationEOP_line4, block_parameterizationEOP_line5,
-                         block_parameterizationEOP_end])
+        file.writelines(
+            [block_parameterizationEOP_start, block_parameterizationEOP_line1, block_parameterizationEOP_line2,
+             block_parameterizationEOP_line3, block_parameterizationEOP_line4, block_parameterizationEOP_line5,
+             block_parameterizationEOP_end])
         file.write(block_separator)
 
         # sessions in common adjustment
@@ -138,13 +142,13 @@ def writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, Pat
             block_RSRADE_end = '-CRF/COORDINATES\n'
             file.write(block_RSRADE_end)
             file.write(block_separator)
-            
+
         # axis offsets - TODO
         # amplitudes of seasonal variations in station position - TODO
         # pole tide Love number - TODO
         # pole tide Shida number - TODO
         # APL regression coefficients - TODO
-            
+
         file.close()
 
     except:

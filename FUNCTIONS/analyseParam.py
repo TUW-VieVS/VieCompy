@@ -79,8 +79,8 @@ def analyseParam(ParamGS, GLOB_info, GLOB_sessions):
         ### seasonal variations of station positions
         nest['Ar'], nest['Ae'], nest['An'] = 0, 0, 0
         for line in GLOB_info['stations']['stseason']:
-            if ParamGS['ACR'] == 1:
-                nest['Ar'] = GLOB_info['stations']['seasonalVar']['amplitude_cs']['Ar'].count(1) * 2  # amplitudes (semi-annual, annual)
+            if ParamGS['ACR'] == 1:  # amplitudes (semi-annual, annual)
+                nest['Ar'] = GLOB_info['stations']['seasonalVar']['amplitude_cs']['Ar'].count(1) * 2
                 index_est = [*index_est, ('ACR_ssa', line), ('ASR_ssa', line), ('ACR_a', line), ('ACR_a', line)]
             if ParamGS['ACE'] == 1:
                 nest['Ae'] = GLOB_info['stations']['seasonalVar']['amplitude_cs']['Ae'].count(1) * 2
@@ -212,9 +212,9 @@ def analyseParam(ParamGS, GLOB_info, GLOB_sessions):
             index_est = [*index_est, ('GAMMA', None, None)]  # TODO: what about refep?
 
         ## calculate dimensions for new N-matrix = number of estimated global parameters
-        number_est = nest['STA'] + nest['VEL'] + nest['seasA'] + nest['APLRG'] + nest['AO'] + nest['RS'] + \
-                     nest['RS_V'] + nest['EOP'] + nest['LPOLE'] + nest['HPOLE'] + nest['TIDPM'] + nest['TIDUT'] + \
-                     nest['LOVE'] + nest['SHIDA'] + nest['FCNset'] + nest['accSSB'] + nest['GAMMA']
+        number_est = nest['STA'] + nest['VEL'] + nest['seasA'] + nest['APLRG'] + nest['AO'] + nest['RS'] + nest[
+            'RS_V'] + nest['EOP'] + nest['LPOLE'] + nest['HPOLE'] + nest['TIDPM'] + nest['TIDUT'] + nest['LOVE'] + nest[
+                         'SHIDA'] + nest['FCNset'] + nest['accSSB'] + nest['GAMMA']
 
         number_red = nred['STA'] + nred['RS'] + nred['EOP'] + nred['TGENTOT'] + nred['TROTOT']
 
@@ -230,9 +230,9 @@ def analyseParam(ParamGS, GLOB_info, GLOB_sessions):
         print('\t| Source coordinates:\t\t\t   %6d |' % nest['RS'])
         print('\t| Source velocities:\t\t\t   %6d |' % nest['RS_V'])
         print('\t| EOP:\t\t\t\t\t\t\t   %6d |' % nest['EOP'])
-        print('\t| others:\t\t\t\t\t\t   %6d |' % (nest['LPOLE'] + nest['HPOLE'] + nest['TIDPM'] + nest['TIDUT'] +
-                                                     nest['LOVE'] + nest['SHIDA'] + nest['FCNset'] + nest['accSSB'] +
-                                                     nest['GAMMA']))
+        print('\t| others:\t\t\t\t\t\t   %6d |' % (
+                nest['LPOLE'] + nest['HPOLE'] + nest['TIDPM'] + nest['TIDUT'] + nest['LOVE'] + nest['SHIDA'] + nest[
+            'FCNset'] + nest['accSSB'] + nest['GAMMA']))
         print('\t-------------------------------------------')
         print('\t| Number of estimated parameters: %6d  |' % number_est)
         print('\t-------------------------------------------')

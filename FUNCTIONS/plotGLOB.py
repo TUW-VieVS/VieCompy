@@ -1,13 +1,12 @@
 import os
-import numpy as np
-import matplotlib.pyplot as plt
-import matplotlib.ticker as mticker
-import matplotlib.patches as mpatches
+
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
-import sys
-sys.path.insert(0, 'TRANSFORMATIONS/')
-from TRANSFORMATIONS import *
+import matplotlib.patches as mpatches
+import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
+
+from transform import *
 
 
 def plotactivity(acitivity_mask, list_of_sessions, list_of_names, datum, reduced, fixed, out_path, out_filename):
@@ -163,4 +162,3 @@ def plotnetwork(GLOB_sessions, list_of_names, datum_sta, reduced_sta, out_path, 
     except Exception:
         print(error[0] + 'plotGLOB.py - plotnetwork: an error occured!' + error[1])
         exit()
-

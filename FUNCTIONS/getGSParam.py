@@ -49,6 +49,7 @@ def getGSparameter(filepath):
         print(error[0] + 'getGSparam.py: an error occured!' + error[1])
         exit()
 
+
 def getGSpath(filepath):
     """ This function reads the preliminary parameter file and creates a dictionary PathGS.
     Input: - filepath ... path to input text file with paths

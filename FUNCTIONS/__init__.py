@@ -9,11 +9,9 @@ import checkNetwork
 from getgpt3_5 import getgpt3_5
 import getGSParam
 import plotGLOB
-from plotsolution import plotsolution
-from readCRF import readCRF
-from readSNX import readSNX
 from readInputFiles import readInputFiles
-from readTRF import readTRF
+import readRF
+from readSNX import readSNX
 from reduceNEQs import reduceNEQs
 from SINEX2Session import SINEX2Session
 import solve

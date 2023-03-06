@@ -1,7 +1,7 @@
-import pandas as pd
-import numpy as np
 import math
-from decimal import Decimal
+
+import numpy as np
+import pandas as pd
 from scipy.linalg import block_diag
 
 
@@ -53,7 +53,8 @@ def formHPh(parameter, constraint, N_index, sorting_order, type_constraint):
             diag_mat = np.diag(np.diag(np.ones([num_param_per_stat - 1, num_param_per_stat])))
             diag_mat = np.append(diag_mat, np.zeros([num_param_per_stat - 1, 1]), axis=1)
             if type_constraint == 'rel':
-                offdiag_mat = np.diag(np.diag(np.ones([num_param_per_stat, num_param_per_stat])), 1)[:num_param_per_stat - 1, :num_param_per_stat]
+                offdiag_mat = np.diag(np.diag(np.ones([num_param_per_stat, num_param_per_stat])), 1)[
+                              :num_param_per_stat - 1, :num_param_per_stat]
                 mat = diag_mat - offdiag_mat
                 del offdiag_mat
             elif type_constraint == 'abs':
@@ -103,7 +104,9 @@ def changeUnit(value_in, unit_in, unit_out):
         elif unit_in == 'mas' and unit_out == 'rad':  # mas -> rad
             value_out = value_in / 1e3 / 3600 * ((2 * math.pi) / 360)
         else:
-            print(error[0] + 'applyCONS.py - changeUnit: Transformation from ' + unit_in + ' to ' + unit_out + ' has not been implemented yet!' + error[1])
+            print(error[
+                      0] + 'applyCONS.py - changeUnit: Transformation from ' + unit_in + ' to ' + unit_out + ' has not been implemented yet!' +
+                  error[1])
             exit()
 
         return value_out
@@ -111,7 +114,6 @@ def changeUnit(value_in, unit_in, unit_out):
     except Exception:
         print(error[0] + 'applyCONS.py - changeUnit: an error occured!' + error[1])
         exit()
-
 
 
 def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
@@ -156,11 +158,14 @@ def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
 
                 ## PWCK, RQCK, BDCO (- are usually already reduced in VieVS)
                 if param in ['PWCK', 'RQCK', 'BDCO']:
-                    print(error[0] + 'applyCONS.py: Clock parameters and BDCO are usually excluded/ reduced from SINEX file. The option to include them in the adjustment has not been implemented yet!' + error[1])
+                    print(error[
+                              0] + 'applyCONS.py: Clock parameters and BDCO are usually excluded/ reduced from SINEX file. The option to include them in the adjustment has not been implemented yet!' +
+                          error[1])
                     exit()
 
                 ## check which parameters are in SINEX file
-                if param not in ['TROTOT', 'TGNTOT', 'TGETOT', 'XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y', 'RS_RA', 'RS_DE', 'STAX', 'STAY', 'STAZ', 'VELX', 'VELY', 'VELZ']:
+                if param not in ['TROTOT', 'TGNTOT', 'TGETOT', 'XPO', 'YPO', 'UT', 'NUT_X', 'NUT_Y', 'RS_RA', 'RS_DE',
+                                 'STAX', 'STAY', 'STAZ', 'VELX', 'VELY', 'VELZ']:
                     print(error[0] + 'applyCONS.py: Unknown parameter "' + param + '" in SINEX file!' + error[1])
                     exit()
 
@@ -171,7 +176,8 @@ def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
                     cons_unit = match.split('_')[-1]
 
                     if idx_sess == 0:
-                        print(' - applying rel. constraints of ' + str(ParamGS[match]) + ' ' + cons_unit + ' on ' + param)
+                        print(
+                            ' - applying rel. constraints of ' + str(ParamGS[match]) + ' ' + cons_unit + ' on ' + param)
                         GLOB_info['constraints'][param] = dict()
                         GLOB_info['constraints'][param]['rel'] = str(ParamGS[match]) + ' ' + cons_unit
 
@@ -185,7 +191,9 @@ def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
                     elif param in ['XPO', 'YPO', 'NUT_X', 'NUT_Y'] and cons_unit == 'mas':
                         cons = ParamGS[match]
                     else:
-                        print(error[0] + 'applyCONS.py: Check constraint type or input unit of constraint ' + param + '!' + error[1])
+                        print(error[
+                                  0] + 'applyCONS.py: Check constraint type or input unit of constraint ' + param + '!' +
+                              error[1])
                         exit()
 
                     # form H, Ph for relative constraints
@@ -201,7 +209,8 @@ def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
                     cons_unit = match.split('_')[-1]
 
                     if idx_sess == 0:
-                        print(' - applying abs. constraints of ' + str(ParamGS[match]) + ' ' + cons_unit + ' on ' + param)
+                        print(
+                            ' - applying abs. constraints of ' + str(ParamGS[match]) + ' ' + cons_unit + ' on ' + param)
                         if param not in list(GLOB_info['constraints'].keys()):
                             GLOB_info['constraints'][param] = dict()
                         GLOB_info['constraints'][param]['abs'] = str(ParamGS[match]) + ' ' + cons_unit
@@ -216,7 +225,9 @@ def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
                     elif param in ['XPO', 'YPO', 'NUT_X', 'NUT_Y'] and cons_unit == 'mas':
                         cons = ParamGS[match]
                     else:
-                        print(error[0] + 'applyCONS.py: Check constraint type or input unit of constraint ' + param + '!' + error[1])
+                        print(error[
+                                  0] + 'applyCONS.py: Check constraint type or input unit of constraint ' + param + '!' +
+                              error[1])
                         exit()
 
                     # form H, Ph for absolute constraints
@@ -245,7 +256,8 @@ def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
 
             # calculate complete normal equation system for constrained solution
             if 'H' in locals():
-                num_cond_soft[idx_sess] = H.shape[0]  # TODO: VieVS minus absolute constraints for RS_RA, RS_DE if sources estimated sessionwise(?)
+                num_cond_soft[idx_sess] = H.shape[
+                    0]  # TODO: VieVS minus absolute constraints for RS_RA, RS_DE if sources estimated sessionwise(?)
                 sorting_order = pd.MultiIndex.from_tuples(sorting_order, names=["Type", "Code", "Ref_Epoch"])
                 H = pd.DataFrame(H, columns=sorting_order)
                 Ht = H.transpose()
@@ -262,7 +274,7 @@ def applyCONS(glob_N, glob_b, ParamGS, GLOB_info):
                 Ntotal = N.add(Nc_full, fill_value=0)
                 btotal = b.add(bc_full, fill_value=0)
                 glob_Nc[sess], glob_bc[sess] = Ntotal, btotal
-                #del H, Ph, h, Ht, Nc, bc, Nc_full, bc_full, N_template, Ntotal, btotal, sorting_order
+                # del H, Ph, h, Ht, Nc, bc, Nc_full, bc_full, N_template, Ntotal, btotal, sorting_order
             del parameter_in_SNX
 
         if len(glob_Nc) != 0:

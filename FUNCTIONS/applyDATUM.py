@@ -1,8 +1,9 @@
+import os
+
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
-import matplotlib.pyplot as plt
-import os
 
 
 def changeType(index, param_type):
@@ -72,7 +73,9 @@ def applyTerrestrialDATUM(GLOB_info, GLOB_stations, N_stack, b_stack, method, Pa
         apply_min_cons = ParamGS['cons_apply_min']
 
         if method not in ['Helmert rendering', 'BTPB', 'NNT / NNR']:
-            print(error[0] + 'applyDATUM.py - applyDATUM_stations: selected method "' + method + '" is not implemented! Please select "Helmert rendering" or "NNT / NNR" for the application of datum constraints!' + error[1])
+            print(error[
+                      0] + 'applyDATUM.py - applyDATUM_stations: selected method "' + method + '" is not implemented! Please select "Helmert rendering" or "NNT / NNR" for the application of datum constraints!' +
+                  error[1])
             exit()
 
         # print summary
@@ -83,17 +86,22 @@ def applyTerrestrialDATUM(GLOB_info, GLOB_stations, N_stack, b_stack, method, Pa
         if est_vel:
             print('and velocities', end=' ')
             if apply_min_cons:
-                print('(NNT; 6-parameter-transformation)') if not est_scale else print('(NNT+NNS; 8-parameter-transformation)')
+                print('(NNT; 6-parameter-transformation)') if not est_scale else print(
+                    '(NNT+NNS; 8-parameter-transformation)')
             else:
-                print('(NNT+NNR; 12-parameter-transformation)') if not est_scale else print('(NNT+NNR+NNS; 14-parameter-transformation)')
+                print('(NNT+NNR; 12-parameter-transformation)') if not est_scale else print(
+                    '(NNT+NNR+NNS; 14-parameter-transformation)')
         else:
             if apply_min_cons:
-                print('(NNT; 3-parameter-transformation)') if not est_scale else print('(NNT+NNS; 4-parameter-transformation)')
+                print('(NNT; 3-parameter-transformation)') if not est_scale else print(
+                    '(NNT+NNS; 4-parameter-transformation)')
             else:
-                print('(NNT+NNR; 6-parameter-transformation)') if not est_scale else print('(NNT+NNR+NNS; 7-parameter-transformation)')
+                print('(NNT+NNR; 6-parameter-transformation)') if not est_scale else print(
+                    '(NNT+NNR+NNS; 7-parameter-transformation)')
 
         # prepare indices for condition matrix
-        trafo_param = ['T_x', 'T_y', 'T_z', 'm', 'R_x', 'R_y', 'R_z', 'T_x_rate', 'T_y_rate', 'T_z_rate', 'm_rate', 'R_x_rate', 'R_y_rate', 'R_z_rate']
+        trafo_param = ['T_x', 'T_y', 'T_z', 'm', 'R_x', 'R_y', 'R_z', 'T_x_rate', 'T_y_rate', 'T_z_rate', 'm_rate',
+                       'R_x_rate', 'R_y_rate', 'R_z_rate']
         B_column = []
         for line in trafo_param:
             B_column.append((line, '----', 99999))
@@ -103,24 +111,33 @@ def applyTerrestrialDATUM(GLOB_info, GLOB_stations, N_stack, b_stack, method, Pa
         B = pd.DataFrame(np.zeros([len(N_stack.index), len(B_column)]), index=N_stack.index, columns=B_column)
         stax_refep = [t[:] for t in N_index if t[0] == "STAX"]
 
-        sta_refep = [t[:] for t in N_index if t[0] == "STAX" or t[0] == "STAY" or t[0] == "STAZ" or t[0] == "VELX" or t[0] == "VELY" or t[0] == "VELZ"]
-        XYZ0 = pd.Series(np.zeros(len(sta_refep)), index=pd.MultiIndex.from_tuples(sta_refep, names=["Type", "Code", "Ref_Epoch"]))
+        sta_refep = [t[:] for t in N_index if
+                     t[0] == "STAX" or t[0] == "STAY" or t[0] == "STAZ" or t[0] == "VELX" or t[0] == "VELY" or t[
+                         0] == "VELZ"]
+        XYZ0 = pd.Series(np.zeros(len(sta_refep)),
+                         index=pd.MultiIndex.from_tuples(sta_refep, names=["Type", "Code", "Ref_Epoch"]))
 
         for line in stax_refep:
             code, refep = line[1], line[2]
             sta = GLOB_info['stations']['codes'][code]
             # check if current station is a datum station (partial-trace-minimum)
             if sta in GLOB_info['stations']['datum']:
-                x0, y0, z0 = GLOB_stations['all']['stations'][code][refep].ref_x, GLOB_stations['all']['stations'][code][refep].ref_y, GLOB_stations['all']['stations'][code][refep].ref_z
-                vx0, vy0, vz0 = GLOB_stations['all']['stations'][code][refep].ref_vx, GLOB_stations['all']['stations'][code][refep].ref_vy, GLOB_stations['all']['stations'][code][refep].ref_vz
+                x0, y0, z0 = GLOB_stations['all']['stations'][code][refep].ref_x, \
+                             GLOB_stations['all']['stations'][code][refep].ref_y, \
+                             GLOB_stations['all']['stations'][code][refep].ref_z
+                vx0, vy0, vz0 = GLOB_stations['all']['stations'][code][refep].ref_vx, \
+                                GLOB_stations['all']['stations'][code][refep].ref_vy, \
+                                GLOB_stations['all']['stations'][code][refep].ref_vz
 
-                XYZ0.loc[[line]], XYZ0.loc[[changeType(line, 'STAY')]], XYZ0.loc[[changeType(line, 'STAZ')]] = x0, y0, z0
+                XYZ0.loc[[line]], XYZ0.loc[[changeType(line, 'STAY')]], XYZ0.loc[
+                    [changeType(line, 'STAZ')]] = x0, y0, z0
                 B.loc[[line]] = np.array([1, 0, 0, x0, 0, z0, -y0, 0, 0, 0, 0, 0, 0, 0])
                 B.loc[[changeType(line, 'STAY')]] = np.array([0, 1, 0, y0, -z0, 0, x0, 0, 0, 0, 0, 0, 0, 0])
                 B.loc[[changeType(line, 'STAZ')]] = np.array([0, 0, 1, z0, y0, -x0, 0, 0, 0, 0, 0, 0, 0, 0])
 
                 if est_vel:
-                    XYZ0.loc[[changeType(line, 'VELX')]], XYZ0.loc[[changeType(line, 'VELY')]], XYZ0.loc[[changeType(line, 'VELZ')]] = vx0, vy0, vz0
+                    XYZ0.loc[[changeType(line, 'VELX')]], XYZ0.loc[[changeType(line, 'VELY')]], XYZ0.loc[
+                        [changeType(line, 'VELZ')]] = vx0, vy0, vz0
                     B.loc[[changeType(line, 'VX')]] = np.array([0, 0, 0, vx0, 0, vz0, -vy0, 1, 0, 0, x0, 0, z0, -y0])
                     B.loc[[changeType(line, 'VY')]] = np.array([0, 0, 0, vy0, -vz0, 0, vx0, 0, 1, 0, y0, -z0, 0, x0])
                     B.loc[[changeType(line, 'VZ')]] = np.array([0, 0, 0, vz0, vy0, -vx0, 0, 0, 0, 1, z0, y0, -x0, 0])
@@ -143,13 +160,21 @@ def applyTerrestrialDATUM(GLOB_info, GLOB_stations, N_stack, b_stack, method, Pa
         if scaling:
             if method == 'Helmert rendering' or method == 'BTPB':
                 # scale_c = 6378000
-                scale_c = np.sqrt(np.sum(np.power(XYZ0.loc[['STAX']], 2).values + np.power(XYZ0.loc[['STAY']], 2).values + np.power(XYZ0.loc[['STAZ']], 2).values))  # used to scale a priori coordinates
+                scale_c = np.sqrt(np.sum(
+                    np.power(XYZ0.loc[['STAX']], 2).values + np.power(XYZ0.loc[['STAY']], 2).values + np.power(
+                        XYZ0.loc[['STAZ']], 2).values))  # used to scale a priori coordinates
                 scale_1 = np.sqrt(N)  # used to scale "ones"
                 scale_1 = 1
                 if est_vel:
-                    B.loc[:, ['T_x', 'T_y', 'T_z', 'T_x_rate', 'T_y_rate', 'T_z_rate']] = B.loc[:, ['T_x', 'T_y', 'T_z', 'T_x_rate', 'T_y_rate', 'T_z_rate']] / scale_1
+                    B.loc[:, ['T_x', 'T_y', 'T_z', 'T_x_rate', 'T_y_rate', 'T_z_rate']] = B.loc[:, ['T_x', 'T_y', 'T_z',
+                                                                                                    'T_x_rate',
+                                                                                                    'T_y_rate',
+                                                                                                    'T_z_rate']] / scale_1
                     if not apply_min_cons:
-                        B.loc[:, ['R_x', 'R_y', 'R_z', 'R_x_rate', 'R_y_rate', 'R_z_rate']] = B.loc[:, ['R_x', 'R_y', 'R_z', 'R_x_rate', 'R_y_rate', 'R_z_rate']] / scale_c
+                        B.loc[:, ['R_x', 'R_y', 'R_z', 'R_x_rate', 'R_y_rate', 'R_z_rate']] = B.loc[:,
+                                                                                              ['R_x', 'R_y', 'R_z',
+                                                                                               'R_x_rate', 'R_y_rate',
+                                                                                               'R_z_rate']] / scale_c
                 else:
                     B.loc[:, ['T_x', 'T_y', 'T_z']] = B.loc[:, ['T_x', 'T_y', 'T_z']] / scale_1
                     if not apply_min_cons:
@@ -212,7 +237,8 @@ def applyTerrestrialDATUM(GLOB_info, GLOB_stations, N_stack, b_stack, method, Pa
 
             method = 'HR_scaled'
             plot_format = '.jpg'
-            fig_names = ['datum_heatmap_BT_' + method + plot_format, 'datum_heatmap_N_' + method + plot_format, 'datum_heatmap_invNd_' + method + plot_format]
+            fig_names = ['datum_heatmap_BT_' + method + plot_format, 'datum_heatmap_N_' + method + plot_format,
+                         'datum_heatmap_invNd_' + method + plot_format]
 
             fig, ax = plt.subplots(1, 1, figsize=(14, 8))
             if B.max().max() < 1:
@@ -485,10 +511,15 @@ def checkTerrestrialDATUM(dx_global, XYZ0):
     STAX = list(set([t for t in dx_global.index if t[0] == 'STAX']))
     NNR = np.zeros(3)
     for idx, stax in enumerate(STAX):
-        NNR = NNR + np.cross([XYZ0[stax], XYZ0['STAY', stax[1], stax[2]], XYZ0['STAZ', stax[1], stax[2]]], [dx_global[stax], dx_global['STAY', stax[1], stax[2]], dx_global['STAZ', stax[1], stax[2]]])
+        NNR = NNR + np.cross([XYZ0[stax], XYZ0['STAY', stax[1], stax[2]], XYZ0['STAZ', stax[1], stax[2]]],
+                             [dx_global[stax], dx_global['STAY', stax[1], stax[2]],
+                              dx_global['STAZ', stax[1], stax[2]]])
 
-    NNTNNR_Index = pd.MultiIndex.from_tuples([('T_x', '----', 99999), ('T_y', '----', 99999), ('T_z', '----', 99999), ('R_x', '----', 99999), ('R_y', '----', 99999), ('R_z', '----', 99999)], names=["Type", "Code", "Ref_Epoch"])
-    NNTNNR = pd.Series([sum(dx_global['STAX']), sum(dx_global['STAY']), sum(dx_global['STAZ']), NNR[0], NNR[1], NNR[2]], index=NNTNNR_Index)
+    NNTNNR_Index = pd.MultiIndex.from_tuples(
+        [('T_x', '----', 99999), ('T_y', '----', 99999), ('T_z', '----', 99999), ('R_x', '----', 99999),
+         ('R_y', '----', 99999), ('R_z', '----', 99999)], names=["Type", "Code", "Ref_Epoch"])
+    NNTNNR = pd.Series([sum(dx_global['STAX']), sum(dx_global['STAY']), sum(dx_global['STAZ']), NNR[0], NNR[1], NNR[2]],
+                       index=NNTNNR_Index)
 
     if any(abs(NNTNNR) > 1e-9):
         print(error[0] + 'NNT/ NNR conditions are not fullfilled (>1e-9)!' + error[1])
@@ -497,4 +528,3 @@ def checkTerrestrialDATUM(dx_global, XYZ0):
     else:
         print('NNT/ NNR conditions are fullfilled!')
     del STAX, NNR, idx, stax, NNTNNR_Index
-

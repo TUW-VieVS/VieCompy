@@ -34,7 +34,8 @@ def checkStations(GLOB_sessions, GLOB_info_stations):
         stations_sess1_cdps = [t for t in stations_sess1]
         stations_sess1_refepochs = [[stations_sess1[t].ref_epoch] for t in stations_sess1]
         stations_combined_names = stations_sess1_names
-        GLOB_info_stations['all'] = dict(zip(stations_sess1_names, stations_sess1_refepochs))  # stations of first session in list
+        GLOB_info_stations['all'] = dict(
+            zip(stations_sess1_names, stations_sess1_refepochs))  # stations of first session in list
         GLOB_info_stations['acitivity'] = np.concatenate((np.ones([len(GLOB_sessions[iter_sessions[0]].stations), 1]),
                                                           np.zeros([len(GLOB_sessions[iter_sessions[0]].stations),
                                                                     len(GLOB_sessions) - 1])), axis=1)
@@ -48,7 +49,8 @@ def checkStations(GLOB_sessions, GLOB_info_stations):
                 refepoch = GLOB_sessions[sess].stations[code].ref_epoch
                 if sta in GLOB_info_stations['all']:
                     GLOB_info_stations['acitivity'][stations_combined_names.index(sta)][i] = 1
-                    if refepoch not in list(GLOB_info_stations['all'][sta]):  # check if reference epoch is already in dict
+                    if refepoch not in list(
+                            GLOB_info_stations['all'][sta]):  # check if reference epoch is already in dict
                         GLOB_info_stations['all'][sta].append(refepoch)  # dictionary per station and reference epoch
                 else:
                     stations_combined_names.append(sta)
