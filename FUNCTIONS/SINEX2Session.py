@@ -198,12 +198,14 @@ class Session:
         self.BWS = BWS_class
 
 
-def SINEX2Session(list_of_sinex_files, PathGS, glob_info):
+def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
     """ This function is used to transform objects of class SINEX to Session objects containing session-wise information 
     on session, stations, sources, parameter (EOP, atmosphere, ...) and NEQ
 
     :param list_of_sinex_files: list of SINEX files
     :type list_of_sinex_files: list of strings
+    :param ParamGS: parameter of global solution
+    :type ParamGS: dictionary
     :param PathGS: paths of global solution
     :type PathGS: dictionary
     :param glob_info: information from input files
@@ -238,7 +240,7 @@ def SINEX2Session(list_of_sinex_files, PathGS, glob_info):
                 ## skip sessions with big a posteriori sigma
                 sigma0_2 = float(SNX.statistics['VARIANCE_FACTOR'])  # variance factor/ variance of unit weight a posteriori
                 sigma0 = np.sqrt(sigma0_2)  # skip sessions with mo > maxRMS
-                if sigma0 > float(PathGS['maxRMS']):
+                if sigma0 > float(ParamGS['maxRMS']):
                     GLOB_sessions['removed'].append(current_snx)  # save removed sessions
                     continue  # skip session with high RMS
                 del sigma0_2, sigma0

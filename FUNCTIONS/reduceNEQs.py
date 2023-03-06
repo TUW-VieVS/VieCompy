@@ -58,7 +58,7 @@ class BACKWARD:
         self.std = std
 
 
-def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, PathGS):
+def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS, PathGS):
     """ This function is used to split the NEQs in two parts: (1) the global parameters and (2) the session-wise
     reduced parameter and form the reduced normal equation system for stacking. If necessary, N21, N22 and b2
     are saved for the calculation of the backward solution.
@@ -75,6 +75,8 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
     :type index_red: list of tuples
     :param index_fix: indices of parameters which are fixed
     :type index_fix: list of tuples
+    :param ParamGS: parameter of global solution
+    :type ParamGS: dictionary
     :param PathGS: paths of global solution
     :type PathGS: dictionary
 
@@ -125,7 +127,7 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
             b_red[sess] = b1.subtract(N12.dot(invN22).dot(b2))
             lTPl_red[sess] = GLOB_sessions[sess].lTPl - b2.dot(invN22).dot(b2)
 
-            if PathGS['bckwrdsol']:  # save session-wise N22, N21 and b2 for backward solution in Session class
+            if ParamGS['est_BWS']:  # save session-wise N22, N21 and b2 for backward solution in Session class
                 GLOB_sessions[sess].add_BWS(BACKWARD(N12, N21, N22, invN22, b2, lTPl_red[sess]))
 
             del N11, N12, N21, N22, invN22

@@ -28,7 +28,7 @@ def changeType(index, param_type):
     return index_tuple
 
 
-def applyTerrestrialDATUM(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale, method, out_path):
+def applyTerrestrialDATUM(GLOB_info, GLOB_stations, N_stack, b_stack, method, ParamGS, out_path):
     """ This function is used to form the constraint matrix for the application of the no-net-translation
     (NNT) and no-net-rotation (NNR) conditions on station coordinates and velocities and perform a Helmert similarity
     transformation.
@@ -41,10 +41,10 @@ def applyTerrestrialDATUM(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale,
     :type N_stack: DataFrame
     :param b_stack: stacked right hand side vectors
     :type b_stack: DataFrame
-    :param est_scale: flag for calculation of scale [0,1] 
-    :type est_scale: int
     :param method: method of datum constraint application
     :type method: string
+    :param ParamGS: parameter of global solution
+    :type ParamGS: dictionary
     :param out_path: path to output folder
     :type out_path: string
 
@@ -65,31 +65,38 @@ def applyTerrestrialDATUM(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale,
     error = ['\33[91m', '\33[0m']
 
     try:
-        # check input and print summary
+        # check input
         N_index = N_stack.columns.to_list()
-        est_vel = 'VELX' in {item[0] for item in N_index}  # check if velocities are to be estimated
-
-        trafo_param = ['T_x', 'T_y', 'T_z', 'm', 'R_x', 'R_y', 'R_z', 'T_x_rate', 'T_y_rate', 'T_z_rate', 'm_rate', 'R_x_rate', 'R_y_rate', 'R_z_rate']
-        B_column = []
-        for line in trafo_param:
-            B_column.append((line, '----', 99999))
-        print('- station coordinates', end='')
-        if est_vel:
-            print(' and velocities', end='')
-            if est_scale:
-                print(' (14-parameter-transformation)')
-            else:
-                print(' (12-parameter-transformation)')
-        else:
-            if est_scale:
-                print(' (7-parameter-transformation)')
-            else:
-                print(' (6-parameter-transformation)')
+        est_vel = ParamGS['VELX']  # check if velocities are to be estimated
+        est_scale = ParamGS['est_scale']
+        apply_min_cons = ParamGS['cons_apply_min']
 
         if method not in ['Helmert rendering', 'BTPB', 'NNT / NNR']:
             print(error[0] + 'applyDATUM.py - applyDATUM_stations: selected method "' + method + '" is not implemented! Please select "Helmert rendering" or "NNT / NNR" for the application of datum constraints!' + error[1])
             exit()
-        print('- method: ' + method)
+
+        # print summary
+        print('method: ' + method)
+        print('applying minimum constraints: ', end='')
+        print('True') if apply_min_cons else print('False')
+        print(' - station coordinates', end=' ')
+        if est_vel:
+            print('and velocities', end=' ')
+            if apply_min_cons:
+                print('(NNT; 6-parameter-transformation)') if not est_scale else print('(NNT+NNS; 8-parameter-transformation)')
+            else:
+                print('(NNT+NNR; 12-parameter-transformation)') if not est_scale else print('(NNT+NNR+NNS; 14-parameter-transformation)')
+        else:
+            if apply_min_cons:
+                print('(NNT; 3-parameter-transformation)') if not est_scale else print('(NNT+NNS; 4-parameter-transformation)')
+            else:
+                print('(NNT+NNR; 6-parameter-transformation)') if not est_scale else print('(NNT+NNR+NNS; 7-parameter-transformation)')
+
+        # prepare indices for condition matrix
+        trafo_param = ['T_x', 'T_y', 'T_z', 'm', 'R_x', 'R_y', 'R_z', 'T_x_rate', 'T_y_rate', 'T_z_rate', 'm_rate', 'R_x_rate', 'R_y_rate', 'R_z_rate']
+        B_column = []
+        for line in trafo_param:
+            B_column.append((line, '----', 99999))
 
         # form B matrix for datum conditions (station coordinates (and velocities))
         B_column = pd.MultiIndex.from_tuples(B_column, names=["Type", "Code", "Ref_Epoch"])
@@ -103,45 +110,50 @@ def applyTerrestrialDATUM(GLOB_info, GLOB_stations, N_stack, b_stack, est_scale,
             code, refep = line[1], line[2]
             sta = GLOB_info['stations']['codes'][code]
             # check if current station is a datum station (partial-trace-minimum)
-            print(error[0] + 'ATTENTION ALL STATIONS ARE USED FOR DATUM DEFINITION!' + error[1])
-            # if sta in GLOB_info['stations']['datum']:
-            x0, y0, z0 = GLOB_stations[code][refep].ref_x, GLOB_stations[code][refep].ref_y, GLOB_stations[code][refep].ref_z
-            vx0, vy0, vz0 = GLOB_stations[code][refep].ref_vx, GLOB_stations[code][refep].ref_vy, GLOB_stations[code][refep].ref_vz
+            if sta in GLOB_info['stations']['datum']:
+                x0, y0, z0 = GLOB_stations['all']['stations'][code][refep].ref_x, GLOB_stations['all']['stations'][code][refep].ref_y, GLOB_stations['all']['stations'][code][refep].ref_z
+                vx0, vy0, vz0 = GLOB_stations['all']['stations'][code][refep].ref_vx, GLOB_stations['all']['stations'][code][refep].ref_vy, GLOB_stations['all']['stations'][code][refep].ref_vz
 
-            XYZ0.loc[[line]], XYZ0.loc[[changeType(line, 'STAY')]], XYZ0.loc[[changeType(line, 'STAZ')]] = x0, y0, z0
-            B.loc[[line]] = np.array([1, 0, 0, x0, 0, z0, -y0, 0, 0, 0, 0, 0, 0, 0])
-            B.loc[[changeType(line, 'STAY')]] = np.array([0, 1, 0, y0, -z0, 0, x0, 0, 0, 0, 0, 0, 0, 0])
-            B.loc[[changeType(line, 'STAZ')]] = np.array([0, 0, 1, z0, y0, -x0, 0, 0, 0, 0, 0, 0, 0, 0])
+                XYZ0.loc[[line]], XYZ0.loc[[changeType(line, 'STAY')]], XYZ0.loc[[changeType(line, 'STAZ')]] = x0, y0, z0
+                B.loc[[line]] = np.array([1, 0, 0, x0, 0, z0, -y0, 0, 0, 0, 0, 0, 0, 0])
+                B.loc[[changeType(line, 'STAY')]] = np.array([0, 1, 0, y0, -z0, 0, x0, 0, 0, 0, 0, 0, 0, 0])
+                B.loc[[changeType(line, 'STAZ')]] = np.array([0, 0, 1, z0, y0, -x0, 0, 0, 0, 0, 0, 0, 0, 0])
 
-            if est_vel:
-                XYZ0.loc[[changeType(line, 'VELX')]], XYZ0.loc[[changeType(line, 'VELY')]], XYZ0.loc[[changeType(line, 'VELZ')]] = vx0, vy0, vz0
-                B.loc[[changeType(line, 'VX')]] = np.array([0, 0, 0, vx0, 0, vz0, -vy0, 1, 0, 0, x0, 0, z0, -y0])
-                B.loc[[changeType(line, 'VY')]] = np.array([0, 0, 0, vy0, -vz0, 0, vx0, 0, 1, 0, y0, -z0, 0, x0])
-                B.loc[[changeType(line, 'VZ')]] = np.array([0, 0, 0, vz0, vy0, -vx0, 0, 0, 0, 1, z0, y0, -x0, 0])
+                if est_vel:
+                    XYZ0.loc[[changeType(line, 'VELX')]], XYZ0.loc[[changeType(line, 'VELY')]], XYZ0.loc[[changeType(line, 'VELZ')]] = vx0, vy0, vz0
+                    B.loc[[changeType(line, 'VX')]] = np.array([0, 0, 0, vx0, 0, vz0, -vy0, 1, 0, 0, x0, 0, z0, -y0])
+                    B.loc[[changeType(line, 'VY')]] = np.array([0, 0, 0, vy0, -vz0, 0, vx0, 0, 1, 0, y0, -z0, 0, x0])
+                    B.loc[[changeType(line, 'VZ')]] = np.array([0, 0, 0, vz0, vy0, -vx0, 0, 0, 0, 1, z0, y0, -x0, 0])
 
+        # drop columns
+        drop_col = []
         if not est_scale:
-            B = B.drop([('m', '----', 99999), ('m_rate', '----', 99999)], axis=1)
+            drop_col.extend(['m', 'm_rate'])
         if not est_vel:
             if 'VELX' in [t[0] for t in list(B.index)]:
                 B = B.drop(['VELX', 'VELY', 'VELZ'], axis=0, level='Type')
-            B = B.drop(['T_x_rate', 'T_y_rate', 'T_z_rate', 'm_rate', 'R_x_rate', 'R_y_rate', 'R_z_rate'], axis=1, level='Type')
+            drop_col.extend(['T_x_rate', 'T_y_rate', 'T_z_rate', 'm_rate', 'R_x_rate', 'R_y_rate', 'R_z_rate'])
+        if apply_min_cons:
+            drop_col.extend(['R_x', 'R_y', 'R_z'])
+        B = B.drop(drop_col, axis=1, level='Type')
 
         # scale B (in case of Helmert rendering or BTPB)
         N = len(GLOB_info['stations']['datum'])
-        N = len(B.index)/3
-        print(error[0] + 'ATTENTION ALL STATIONS ARE USED FOR DATUM DEFINITION!' + error[1])
-        scaling = 0
+        scaling = 1
         if scaling:
             if method == 'Helmert rendering' or method == 'BTPB':
+                # scale_c = 6378000
                 scale_c = np.sqrt(np.sum(np.power(XYZ0.loc[['STAX']], 2).values + np.power(XYZ0.loc[['STAY']], 2).values + np.power(XYZ0.loc[['STAZ']], 2).values))  # used to scale a priori coordinates
                 scale_1 = np.sqrt(N)  # used to scale "ones"
-                scale_c = 6378000
+                scale_1 = 1
                 if est_vel:
                     B.loc[:, ['T_x', 'T_y', 'T_z', 'T_x_rate', 'T_y_rate', 'T_z_rate']] = B.loc[:, ['T_x', 'T_y', 'T_z', 'T_x_rate', 'T_y_rate', 'T_z_rate']] / scale_1
-                    B.loc[:, ['R_x', 'R_y', 'R_z', 'R_x_rate', 'R_y_rate', 'R_z_rate']] = B.loc[:, ['R_x', 'R_y', 'R_z', 'R_x_rate', 'R_y_rate', 'R_z_rate']] / scale_c
+                    if not apply_min_cons:
+                        B.loc[:, ['R_x', 'R_y', 'R_z', 'R_x_rate', 'R_y_rate', 'R_z_rate']] = B.loc[:, ['R_x', 'R_y', 'R_z', 'R_x_rate', 'R_y_rate', 'R_z_rate']] / scale_c
                 else:
                     B.loc[:, ['T_x', 'T_y', 'T_z']] = B.loc[:, ['T_x', 'T_y', 'T_z']] / scale_1
-                    B.loc[:, ['R_x', 'R_y', 'R_z']] = B.loc[:, ['R_x', 'R_y', 'R_z']] / scale_c
+                    if not apply_min_cons:
+                        B.loc[:, ['R_x', 'R_y', 'R_z']] = B.loc[:, ['R_x', 'R_y', 'R_z']] / scale_c
 
                 # check column length
                 col_len = np.zeros(len(B.columns))

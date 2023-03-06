@@ -1,4 +1,4 @@
-in=DATA/SNX/GLOB_21FEB10XA
+in=DATA/SNX/21FEB10XA_Pnormal
 out=glob_21FEB10XA
 sta_ao=test_ao.txt
 sta_stseason=test_stseason.txt
@@ -12,10 +12,3 @@ sta_velties=test_velties.txt
 sou_datum=test_datum.txt
 sou_fixed=test_fixed.txt
 sou_reduced=test_reduced.txt
-# others
-bckwrdsol = 1
-sta_datum_scale = 0
-sou_datum_dz = 1
-maxRMS = 2
-
-
