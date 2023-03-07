@@ -10,7 +10,7 @@ Updates: """
 
 import sys
 
-sys.path.insert(0, "FUNCTIONS/")
+sys.path.insert(0, "vie_glob/FUNCTIONS/")
 from FUNCTIONS import *
 import numpy as np
 import pandas as pd

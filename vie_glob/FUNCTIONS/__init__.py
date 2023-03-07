@@ -15,5 +15,4 @@ from readSNX import readSNX
 from reduceNEQs import reduceNEQs
 from SINEX2Session import SINEX2Session
 import solve
-from spec_tiderp import spec_tiderp
 import writeOUT
