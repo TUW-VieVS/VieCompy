@@ -58,7 +58,7 @@ class BACKWARD:
 
 
 def reduceNEQs(
-    glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS, PathGS
+    glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS
 ):
     """This function is used to split the NEQs in two parts: (1) the global parameters and (2) the session-wise
     reduced parameter and form the reduced normal equation system for stacking. If necessary, N21, N22 and b2
@@ -78,8 +78,6 @@ def reduceNEQs(
     :type index_fix: list of tuples
     :param ParamGS: parameter of global solution
     :type ParamGS: dictionary
-    :param PathGS: paths of global solution
-    :type PathGS: dictionary
 
     :return: reduced normal equation matrices, right hand side vectors and lTPl values
     :rtype: dictionary

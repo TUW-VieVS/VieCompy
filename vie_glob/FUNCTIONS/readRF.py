@@ -40,7 +40,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
         else:
             print(
                 error[0]
-                + "readTRF.py: The selected TRF file "
+                + "readRF.py - readTRF: The selected TRF file "
                 + trf_file
                 + " has not been implemented yet! Please use ITRF2014, ITRF2020 or vievsTRF!"
                 + error[1]
@@ -48,7 +48,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
             exit()
 
         # open file
-        path = os.path.join("DATA/GLOB/TRF", trffile)
+        path = os.path.join("vie_glob/DATA/GLOB/TRF", trffile)
         file = open(path, "r")
         sta = dict()
         missing_stations, missing_cdp = [], []
@@ -178,7 +178,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                 )
 
                 # open file
-                path = "DATA/GLOB/TRF/vievsTrf.txt"
+                path = "vie_glob/DATA/GLOB/TRF/vievsTrf.txt"
                 file = open(path, "r")
                 data_vievsTrf = file.readlines()[1:]
                 file.close()
@@ -386,14 +386,14 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
     except FileNotFoundError:
         print(
             error[0]
-            + "readTRF.py: File "
+            + "readRF.py - readTRF: File "
             + trffile
             + " could not be found in the DATA/GLOB/TRF/ directory!"
             + error[1]
         )
         exit()
     except Exception:
-        print(error[0] + "readTRF.py: an error occured!" + error[1])
+        print(error[0] + "readRF.py - readTRF: an error occured!" + error[1])
         exit()
 
 
@@ -427,7 +427,7 @@ def readCRF(crf_file, source_in_SNX_IERS):
         else:
             print(
                 error[0]
-                + "readCRF.py: The selected CRF file "
+                + "readRF.py - readCRF: The selected CRF file "
                 + crf_file
                 + " has not been implemented yet! Please use ICRF3SX or vievsCrf!"
                 + error[1]
@@ -435,7 +435,7 @@ def readCRF(crf_file, source_in_SNX_IERS):
             exit()
 
         # open file
-        path = os.path.join("DATA/GLOB/CRF", crffile)
+        path = os.path.join("vie_glob/DATA/GLOB/CRF", crffile)
         file = open(path, "r")
         sou = dict()
         missing_sources = []
@@ -571,7 +571,7 @@ def readCRF(crf_file, source_in_SNX_IERS):
             )
 
             # open file
-            path = "DATA/GLOB/CRF/IVS_SrcNamesTable.txt"
+            path = "vie_glob/DATA/GLOB/CRF/IVS_SrcNamesTable.txt"
             file = open(path, "r")
             data = file.readlines()
             file.close()
@@ -633,12 +633,12 @@ def readCRF(crf_file, source_in_SNX_IERS):
     except FileNotFoundError:
         print(
             error[0]
-            + "readCRF.py: File "
+            + "readRF.py - readCRF: File "
             + crffile
             + " could not be found in the DATA/GLOB/CRF/ directory!"
             + error[1]
         )
         exit()
     except Exception:
-        print(error[0] + "readCRF.py: an error occured!" + error[1])
+        print(error[0] + "readRF.py - readCRF: an error occured!" + error[1])
         exit()

@@ -34,7 +34,7 @@ def writeResults(
         estimated_parameter = list(set([line[0] for line in x_global.index]))
 
         # open file
-        file = open(os.path.join("DATA/OUT", PathGS["out"], "glob_result.txt"), "w")
+        file = open(os.path.join("vie_glob/DATA/OUT", PathGS["out"], "glob_result.txt"), "w")
 
         # write information to file
         block_separator = "* -----------------------------------------------------------------------------\n"
@@ -266,7 +266,7 @@ def writedx(dx_global, GLOB_stations, PathGS, out_name):
         estimated_parameter = list(set([line[0] for line in dx_global.index]))
 
         # open file
-        file = open(os.path.join("DATA/OUT", PathGS["out"], out_name), "w")
+        file = open(os.path.join("vie_glob/DATA/OUT", PathGS["out"], out_name), "w")
 
         # write information to file
         block_separator = "* -----------------------------------------------------------------------------\n"

@@ -39,7 +39,7 @@ def checkStations(GLOB_sessions, GLOB_info_stations):
         GLOB_info_stations["all"] = dict(
             zip(stations_sess1_names, stations_sess1_refepochs)
         )  # stations of first session in list
-        GLOB_info_stations["acitivity"] = np.concatenate(
+        GLOB_info_stations["activity"] = np.concatenate(
             (
                 np.ones([len(GLOB_sessions[iter_sessions[0]].stations), 1]),
                 np.zeros(

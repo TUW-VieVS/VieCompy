@@ -1,4 +1,4 @@
-in=DATA/SNX/21FEB10XA_Pnormal
+in=21FEB10XA_Pnormal
 out=glob_21FEB10XA
 sta_ao=test_ao.txt
 sta_stseason=test_stseason.txt

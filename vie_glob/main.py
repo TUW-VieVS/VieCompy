@@ -47,9 +47,9 @@ del filepath_parameter, filepath_path
 ParamGS = checkInput(ParamGS)
 
 ## save final parameterization of global solution
-if not os.path.exists(os.path.join("DATA/OUT", PathGS["out"])):
-    os.makedirs(os.path.join("DATA/OUT", PathGS["out"]))
-with open(os.path.join("DATA/OUT", PathGS["out"], "paramGS.txt"), "w") as file:
+if not os.path.exists(os.path.join("vie_glob/DATA/OUT", PathGS["out"])):
+    os.makedirs(os.path.join("vie_glob/DATA/OUT", PathGS["out"]))
+with open(os.path.join("vie_glob/DATA/OUT", PathGS["out"], "paramGS.txt"), "w") as file:
     for i, line in enumerate(list(ParamGS.keys())):
         file.write(line + " = " + str(list(ParamGS.values())[i]) + "\n")
 print(
@@ -62,10 +62,10 @@ file.close()
 ## create output folder for backward solution of session-wise reduced parameters
 if int(ParamGS["est_BWS"]) == 1:
     if not os.path.exists(
-        os.path.join("DATA/OUT/" + PathGS["out"] + "/BACKWARD_DATA/")
+        os.path.join("vie_glob/DATA/OUT/" + PathGS["out"] + "/BACKWARD_DATA/")
     ):
         os.makedirs(
-            os.path.join("DATA/OUT/" + PathGS["out"] + "/BACKWARD_DATA/")
+            os.path.join("vie_glob/DATA/OUT/" + PathGS["out"] + "/BACKWARD_DATA/")
         )  # make new directory
     print(
         "Data for backward solution will be saved to DATA/OUT/"
@@ -130,7 +130,7 @@ print("----------------------------------------------------------------")
 ####################### reading SINEX files and extracting information for global solution ############################
 print("A ... Reading session-wise SINEX files")
 list_of_sinex_files = glob.glob(
-    os.path.join(PathGS["in"], "*.snx")
+    os.path.join("vie_glob/DATA/SNX/", PathGS["in"], "*.snx")
 )  # list of SINEX files in input folder
 list_of_sinex_files = [
     os.path.basename(file).split()[-1] for file in list_of_sinex_files
@@ -416,7 +416,7 @@ glob_N, glob_b, GLOB_info, num_cond_soft, Nc_full = applyCONS(
 ##################################### reduction of normal equation systems ############################################
 print("\nD ... Session-wise reduction of NEQs")
 N_red, b_red, lTPl_red, GLOB_sessions = reduceNEQs(
-    glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS, PathGS
+    glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS
 )
 
 #################################### stacking of normal equation systems ##############################################

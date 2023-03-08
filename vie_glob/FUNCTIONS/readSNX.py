@@ -239,7 +239,7 @@ def readSNX(filepath, filename):
     error = ["\33[91m", "\33[0m"]
 
     try:
-        rawfile = open(os.path.join(filepath, filename), "r")
+        rawfile = open(os.path.join("vie_glob/DATA/SNX/", filepath, filename), "r")
         data = rawfile.readlines()  # open SINEX file
         rawfile.close()
 
