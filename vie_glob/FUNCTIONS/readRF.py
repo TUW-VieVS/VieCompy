@@ -1,7 +1,7 @@
 import os
 import re
 
-from transform import *
+import transform
 
 
 def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
@@ -94,16 +94,20 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                             epn
                         ):  # if there is only one epoch, set start_mjd to 0
                             start_mjd = 0
-                            end_mjd = datetime2mjd(yydoysssss2datetime(current_line[5]))
+                            end_mjd = transform.datetime2mjd(
+                                transform.yydoysssss2datetime(current_line[5])
+                            )
                             if (
                                 num_epochs == 1
                             ):  # if there is only one epoch, set end_mjd to 99999
                                 end_mjd = 99999
                         else:
-                            start_mjd = datetime2mjd(
-                                yydoysssss2datetime(current_line[4])
+                            start_mjd = transform.datetime2mjd(
+                                transform.yydoysssss2datetime(current_line[4])
                             )
-                            end_mjd = datetime2mjd(yydoysssss2datetime(current_line[5]))
+                            end_mjd = transform.datetime2mjd(
+                                transform.yydoysssss2datetime(current_line[5])
+                            )
                             if ep == max(
                                 epn
                             ):  # if last epoch is reached, set end_mjd to 99999
@@ -130,8 +134,8 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                     sta[cdp] = dict()
                     sta[cdp]["ref_frame"] = trf_file.lower()
                     sta[cdp]["start_epoch"], sta[cdp]["end_epoch"] = start_mjd, end_mjd
-                    sta[cdp]["ref_epoch"] = datetime2mjd(
-                        yydoysssss2datetime(coord_vel_at_ep[0].split()[5])
+                    sta[cdp]["ref_epoch"] = transform.datetime2mjd(
+                        transform.yydoysssss2datetime(coord_vel_at_ep[0].split()[5])
                     )
                     sta[cdp]["ref_STAX"], sta[cdp]["ref_STAY"], sta[cdp]["ref_STAZ"] = (
                         float(coord_vel_at_ep[0].split()[8]),
@@ -476,14 +480,18 @@ def readCRF(crf_file, source_in_SNX_IERS):
                             sou[source]["ICRF_designation"],
                             sou[source]["defining_source"],
                         ) = (line[1], 1)
-                        sou[source]["ref_RA"] = hms2rad(
+                        sou[source]["ref_RA"] = transform.hms2rad(
                             int(line[4]), int(line[5]), float(line[6])
                         )
-                        sou[source]["ref_DE"] = deg2rad(
+                        sou[source]["ref_DE"] = transform.deg2rad(
                             int(line[7]), int(line[8]), float(line[9])
                         )
-                        sou[source]["ref_RA_unc"] = hms2rad(0, 0, float(line[10]))
-                        sou[source]["ref_DE_unc"] = deg2rad(0, 0, float(line[11]))
+                        sou[source]["ref_RA_unc"] = transform.hms2rad(
+                            0, 0, float(line[10])
+                        )
+                        sou[source]["ref_DE_unc"] = transform.deg2rad(
+                            0, 0, float(line[11])
+                        )
                         sou[source]["RA_DE_corr"] = line[12]
                         sou[source]["mean_epoch"] = line[13]
                         sou[source]["start_epoch"], sou[source]["end_epoch"] = (
@@ -498,14 +506,18 @@ def readCRF(crf_file, source_in_SNX_IERS):
                             sou[source]["ICRF_designation"],
                             sou[source]["defining_source"],
                         ) = (line[1], 0)
-                        sou[source]["ref_RA"] = hms2rad(
+                        sou[source]["ref_RA"] = transform.hms2rad(
                             int(line[3]), int(line[4]), float(line[5])
                         )
-                        sou[source]["ref_DE"] = deg2rad(
+                        sou[source]["ref_DE"] = transform.deg2rad(
                             int(line[6]), int(line[7]), float(line[8])
                         )
-                        sou[source]["ref_RA_unc"] = hms2rad(0, 0, float(line[9]))
-                        sou[source]["ref_DE_unc"] = deg2rad(0, 0, float(line[10]))
+                        sou[source]["ref_RA_unc"] = transform.hms2rad(
+                            0, 0, float(line[9])
+                        )
+                        sou[source]["ref_DE_unc"] = transform.deg2rad(
+                            0, 0, float(line[10])
+                        )
                         sou[source]["RA_DE_corr"] = line[11]
                         sou[source]["mean_epoch"] = line[12]
                         sou[source]["start_epoch"], sou[source]["end_epoch"] = (
@@ -548,10 +560,10 @@ def readCRF(crf_file, source_in_SNX_IERS):
                             sou[source]["ICRF_designation"],
                             sou[source]["defining_source"],
                         ) = ("", 0)
-                        sou[source]["ref_RA"] = hms2rad(
+                        sou[source]["ref_RA"] = transform.hms2rad(
                             int(entry[1]), int(entry[2]), float(entry[3])
                         )
-                        sou[source]["ref_DE"] = deg2rad(
+                        sou[source]["ref_DE"] = transform.deg2rad(
                             int(entry[4]), int(entry[5]), float(entry[6])
                         )
                         sou[source]["ref_RA_unc"], sou[source]["ref_DE_unc"] = 0, 0
@@ -599,10 +611,10 @@ def readCRF(crf_file, source_in_SNX_IERS):
                         sou[source]["ref_frame"] = line[98:120].strip()
                         sou[source]["epoch"] = 0
                         sou[source]["ICRF_designation"] = line[10:27].strip()
-                        sou[source]["ref_RA"] = hms2rad(
+                        sou[source]["ref_RA"] = transform.hms2rad(
                             int(line[64:66]), int(line[67:69]), float(line[70:79])
                         )
-                        sou[source]["ref_DE"] = deg2rad(
+                        sou[source]["ref_DE"] = transform.deg2rad(
                             int(line[81:84]), int(line[85:87]), float(line[88:96])
                         )
                         sou[source]["ref_RA_unc"], sou[source]["ref_DE_unc"] = 0, 0

@@ -1,6 +1,6 @@
 import pandas as pd
 
-from readRF import *
+import readRF
 from readSNX import readSNX
 
 
@@ -348,7 +348,7 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
 
                 ######################################### Station object ##################################################
                 dict_stations = dict()
-                aprioriTRF = readTRF(
+                aprioriTRF = readRF.readTRF(
                     SNX.Parametrization.TRF,
                     station_names,
                     station_CDP,
@@ -436,7 +436,7 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                 source_names = [SNX.sources[sou][0] for sou in SNX.sources]
                 dict_sources = dict()
                 if len(source_names) != 0:
-                    aprioriCRF = readCRF(SNX.Parametrization.CRF, source_names)
+                    aprioriCRF = readRF.readCRF(SNX.Parametrization.CRF, source_names)
                     for sou in SNX.sources:
                         source = Source(
                             SNX.sources[sou][0],

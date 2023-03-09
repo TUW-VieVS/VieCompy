@@ -338,7 +338,9 @@ def applyTerrestrialDATUM(
         # Plot
         generate_plots = 0
         if generate_plots:
-            out_path_datum = os.path.realpath("vie_glob/DATA/OUT/" + out_path + "/DATUM/")
+            out_path_datum = os.path.realpath(
+                "vie_glob/DATA/OUT/" + out_path + "/DATUM/"
+            )
             if not os.path.exists(out_path_datum):
                 os.makedirs(out_path_datum)
             BT_sorted = B.transpose().sort_index(level=["Code", "Type"], axis=1)

@@ -11,7 +11,18 @@ Updates: """
 import sys
 
 sys.path.insert(0, "vie_glob/FUNCTIONS/")
-from FUNCTIONS import *
+from FUNCTIONS import addVEL
+from FUNCTIONS import analyseParam
+from FUNCTIONS import applyCONS
+from FUNCTIONS import applyDATUM
+from FUNCTIONS import checkInput
+from FUNCTIONS import checkNetwork
+from FUNCTIONS import getGSParam
+from FUNCTIONS import readInputFiles
+from FUNCTIONS import reduceNEQs
+from FUNCTIONS import SINEX2Session
+from FUNCTIONS import solve
+from FUNCTIONS import writeOUT
 import numpy as np
 import pandas as pd
 import scipy.io as sio
@@ -77,7 +88,7 @@ del i, line, file
 ############################################### read input files ######################################################
 print("\nB ... Reading input files")
 ## get information on stations and sources of global solution
-GLOB_info = readInputFiles(
+GLOB_info = readInputFiles.readInputFiles(
     ParamGS, PathGS
 )  # TODO: reference pressure? if APL_VIENNA in SNX use vie_aplrg? don't return both...
 
@@ -136,7 +147,9 @@ list_of_sinex_files = [
     os.path.basename(file).split()[-1] for file in list_of_sinex_files
 ]
 
-GLOB_sessions = SINEX2Session(list_of_sinex_files, ParamGS, PathGS, GLOB_info)
+GLOB_sessions = SINEX2Session.SINEX2Session(
+    list_of_sinex_files, ParamGS, PathGS, GLOB_info
+)
 
 ########################################### checking stations and sources #############################################
 print("\nB ... Checking stations and sources")
@@ -206,7 +219,7 @@ for sess in session_list:
 del sess, N_type, param, est_param_missing_in_N, red_param_missing_in_N
 
 ## analyse parameters to be estimated/ reduced/ fixed
-index_est, index_red, index_fix = analyseParam(
+index_est, index_red, index_fix = analyseParam.analyseParam(
     ParamGS, GLOB_info, GLOB_sessions
 )  # TODO: in function
 
@@ -403,19 +416,19 @@ print("----------------------------------------------------------------")
 print("\nB ... Expansion of NEQs")
 if ParamGS["VELX"]:
     print("adding station velocity information ...")
-    glob_N, glob_b, glob_x0 = addVEL(
+    glob_N, glob_b, glob_x0 = addVEL.addVEL(
         glob_N, glob_b, glob_x0, GLOB_sessions, GLOB_info["stations"]["codes"]
     )
 
 ################################ applying parameter constraints (absolute + relative) #################################
 print("\nC ... Applying soft constraints")
-glob_N, glob_b, GLOB_info, num_cond_soft, Nc_full = applyCONS(
+glob_N, glob_b, GLOB_info, num_cond_soft, Nc_full = applyCONS.applyCONS(
     glob_N, glob_b, ParamGS, GLOB_info
 )  # TODO: number of conditions
 
 ##################################### reduction of normal equation systems ############################################
 print("\nD ... Session-wise reduction of NEQs")
-N_red, b_red, lTPl_red, GLOB_sessions = reduceNEQs(
+N_red, b_red, lTPl_red, GLOB_sessions = reduceNEQs.reduceNEQs(
     glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS
 )
 

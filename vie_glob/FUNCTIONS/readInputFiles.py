@@ -1,6 +1,6 @@
 import os
 
-from transform import *
+import transform
 
 
 def readFiles(filepath):
@@ -97,7 +97,9 @@ def readVLBIDiscontFile(filepath):
                         breaks[idx].append(99999)  # set to 99999
                     else:
                         breaks[idx].append(
-                            datetime2mjd(yydoysssss2datetime(item[5]))
+                            transform.datetime2mjd(
+                                transform.yydoysssss2datetime(item[5])
+                            )
                         )  # add next break end
                 else:
                     cdp.append(item[0])
@@ -108,13 +110,22 @@ def readVLBIDiscontFile(filepath):
                     else:
                         if item[4] == "00:000:00000":  # if first item is 0 - set to 0
                             breaks.append(
-                                [0, datetime2mjd(yydoysssss2datetime(item[5]))]
+                                [
+                                    0,
+                                    transform.datetime2mjd(
+                                        transform.yydoysssss2datetime(item[5])
+                                    ),
+                                ]
                             )
                         else:
                             breaks.append(
                                 [
-                                    datetime2mjd(yydoysssss2datetime(item[4])),
-                                    datetime2mjd(yydoysssss2datetime(item[5])),
+                                    transform.datetime2mjd(
+                                        transform.yydoysssss2datetime(item[4])
+                                    ),
+                                    transform.datetime2mjd(
+                                        transform.yydoysssss2datetime(item[5])
+                                    ),
                                 ]
                             )
 
@@ -197,7 +208,9 @@ def readInputFiles(ParamGS, PathGS):
 
         # position discontinuities/ breaks ('VLBI-DISCONT.txt', file provided by IVS analysis coordinator A. Nothnagel, Bonn)
         GLOB_info["stations"]["discontinuities"] = dict()
-        path2discont = os.path.join("vie_glob/DATA/GLOB/TRF/DISCONT", PathGS["sta_discont"])
+        path2discont = os.path.join(
+            "vie_glob/DATA/GLOB/TRF/DISCONT", PathGS["sta_discont"]
+        )
         if os.path.exists(path2discont):
             print(", VLBI-DISCONT.txt", end="")
             GLOB_info["stations"]["discontinuities"] = readVLBIDiscontFile(path2discont)
@@ -222,7 +235,9 @@ def readInputFiles(ParamGS, PathGS):
         ) = ([], [], [])
         if ParamGS["STAX"] == 1:
             # path to file with station names for NNT/NNR condition
-            path2datumsta = os.path.join("vie_glob/DATA/GLOB/TRF/DATUM", PathGS["sta_datum"])
+            path2datumsta = os.path.join(
+                "vie_glob/DATA/GLOB/TRF/DATUM", PathGS["sta_datum"]
+            )
             if os.path.exists(path2datumsta):
                 print(", " + PathGS["sta_datum"], end="")
                 GLOB_info["stations"]["datum"] = readFiles(path2datumsta)
@@ -239,13 +254,17 @@ def readInputFiles(ParamGS, PathGS):
                 exit()
 
             # session-wise reduced stations
-            path2redsta = os.path.join("vie_glob/DATA/GLOB/TRF/REDUCE", PathGS["sta_reduced"])
+            path2redsta = os.path.join(
+                "vie_glob/DATA/GLOB/TRF/REDUCE", PathGS["sta_reduced"]
+            )
             if os.path.exists(path2redsta):
                 print(", " + PathGS["sta_reduced"], end="")
                 GLOB_info["stations"]["reduced"] = readFiles(path2redsta)
 
             # fixed stations
-            path2fixsta = os.path.join("vie_glob/DATA/GLOB/TRF/FIXED", PathGS["sta_fixed"])
+            path2fixsta = os.path.join(
+                "vie_glob/DATA/GLOB/TRF/FIXED", PathGS["sta_fixed"]
+            )
             if os.path.exists(path2fixsta):
                 print(", " + PathGS["sta_fixed"], end="")
                 GLOB_info["stations"]["fixed"] = readFiles(path2fixsta)
@@ -258,7 +277,9 @@ def readInputFiles(ParamGS, PathGS):
         )  # dictionary with station names and intervals - TODO: intervals?
         if ParamGS["VELX"] == 1:  # if station velocities are estimated ...
             # ... check for which stations constant velocities should be estimated
-            path2velconst = os.path.join("vie_glob/DATA/GLOB/TRF/VELOC", PathGS["sta_velconst"])
+            path2velconst = os.path.join(
+                "vie_glob/DATA/GLOB/TRF/VELOC", PathGS["sta_velconst"]
+            )
             if os.path.exists(path2velconst):  # check if file exists
                 print(", " + PathGS["sta_velconst"], end="")
                 file = open(path2velconst, "r")
@@ -345,7 +366,9 @@ def readInputFiles(ParamGS, PathGS):
         # stations where APL regression need to be estimated
         GLOB_info["stations"]["aplrg"] = []
         if ParamGS["APLRG"] == 1:
-            path2aplrg = os.path.join("vie_glob/DATA/GLOB/TRF/APLRG", PathGS["sta_aplrg"])
+            path2aplrg = os.path.join(
+                "vie_glob/DATA/GLOB/TRF/APLRG", PathGS["sta_aplrg"]
+            )
             if os.path.exists(path2aplrg):
                 print(", " + PathGS["sta_aplrg"], end="")
                 GLOB_info["stations"]["aplrg"] = readFiles(path2aplrg)
@@ -427,7 +450,9 @@ def readInputFiles(ParamGS, PathGS):
         if ParamGS["RS_RA"] == 1:
             # path to file with source names for NNT/NNR condition
             GLOB_info["sources"]["datum"] = []
-            path2datumsou = os.path.join("vie_glob/DATA/GLOB/CRF/DATUM", PathGS["sou_datum"])
+            path2datumsou = os.path.join(
+                "vie_glob/DATA/GLOB/CRF/DATUM", PathGS["sou_datum"]
+            )
             if os.path.exists(path2datumsou):
                 print("Reading " + PathGS["sou_datum"] + " ...")
                 GLOB_info["sources"]["datum"] = readFiles(path2datumsou)
@@ -445,14 +470,18 @@ def readInputFiles(ParamGS, PathGS):
 
             # path to file with sources that will be fixed to apriori values
             GLOB_info["sources"]["fixed"] = []
-            path2fixedsou = os.path.join("vie_glob/DATA/GLOB/CRF/FIXED", PathGS["sou_fixed"])
+            path2fixedsou = os.path.join(
+                "vie_glob/DATA/GLOB/CRF/FIXED", PathGS["sou_fixed"]
+            )
             if os.path.exists(path2fixedsou):
                 print("Reading " + PathGS["sou_fixed"] + " ...")
                 GLOB_info["sources"]["fixed"] = readFiles(path2fixedsou)
 
             # path to file with sources that will be session-wise reduced
             GLOB_info["sources"]["reduced"] = []
-            path2redsou = os.path.join("vie_glob/DATA/GLOB/CRF/REDUCE", PathGS["sou_reduced"])
+            path2redsou = os.path.join(
+                "vie_glob/DATA/GLOB/CRF/REDUCE", PathGS["sou_reduced"]
+            )
             if os.path.exists(path2redsou):
                 print("Reading " + PathGS["sou_reduced"] + " ...")
                 GLOB_info["sources"]["reduced"] = readFiles(path2redsou)
