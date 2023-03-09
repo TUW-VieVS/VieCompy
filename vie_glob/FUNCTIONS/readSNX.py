@@ -2,7 +2,7 @@ import os.path
 
 import pandas as pd
 
-from transform import *
+import transform
 
 
 class SINEX:
@@ -250,13 +250,13 @@ def readSNX(filepath, filename):
             filename,
             header[1],
             header[2],
-            yydoysssss2datetime(header[3]),
-            datetime2mjd(yydoysssss2datetime(header[3])),
+            transform.yydoysssss2datetime(header[3]),
+            transform.datetime2mjd(transform.yydoysssss2datetime(header[3])),
             header[4],
-            yydoysssss2datetime(header[5]),
-            datetime2mjd(yydoysssss2datetime(header[5])),
-            yydoysssss2datetime(header[6]),
-            datetime2mjd(yydoysssss2datetime(header[6])),
+            transform.yydoysssss2datetime(header[5]),
+            transform.datetime2mjd(transform.yydoysssss2datetime(header[5])),
+            transform.yydoysssss2datetime(header[6]),
+            transform.datetime2mjd(transform.yydoysssss2datetime(header[6])),
             header[7],
             header[8].replace(",", ""),
             header[9].replace(",", ""),
@@ -530,14 +530,14 @@ def readSNX(filepath, filename):
                     for row in block:
                         row = row.split()
                         cdp = row[0]
-                        sites[cdp]["first_obs"] = datetime2mjd(
-                            yydoysssss2datetime(row[4])
+                        sites[cdp]["first_obs"] = transform.datetime2mjd(
+                            transform.yydoysssss2datetime(row[4])
                         )
-                        sites[cdp]["last_obs"] = datetime2mjd(
-                            yydoysssss2datetime(row[5])
+                        sites[cdp]["last_obs"] = transform.datetime2mjd(
+                            transform.yydoysssss2datetime(row[5])
                         )
-                        sites[cdp]["mean_obs"] = datetime2mjd(
-                            yydoysssss2datetime(row[6])
+                        sites[cdp]["mean_obs"] = transform.datetime2mjd(
+                            transform.yydoysssss2datetime(row[6])
                         )
 
                 ####################################### +SOLUTION/STATISTICS ##########################################
@@ -552,7 +552,9 @@ def readSNX(filepath, filename):
                     for row in block:
                         entry = row.split()
                         entry[5], entry[8], entry[9] = (
-                            datetime2mjd(yydoysssss2datetime(entry[5])),
+                            transform.datetime2mjd(
+                                transform.yydoysssss2datetime(entry[5])
+                            ),
                             float(entry[8]),
                             float(entry[9]),
                         )
@@ -578,7 +580,9 @@ def readSNX(filepath, filename):
                     for row in block:
                         entry = row.split()
                         entry[5], entry[8], entry[9] = (
-                            datetime2mjd(yydoysssss2datetime(entry[5])),
+                            transform.datetime2mjd(
+                                transform.yydoysssss2datetime(entry[5])
+                            ),
                             float(entry[8]),
                             float(entry[9]),
                         )
@@ -603,8 +607,8 @@ def readSNX(filepath, filename):
                 if blockNames[11] in file[start]:
                     for row in block:
                         entry = row.split()
-                        entry[5], entry[8] = datetime2mjd(
-                            yydoysssss2datetime(entry[5])
+                        entry[5], entry[8] = transform.datetime2mjd(
+                            transform.yydoysssss2datetime(entry[5])
                         ), float(entry[8])
                         b.append(entry)
                         if entry[1] == "TROTOT":

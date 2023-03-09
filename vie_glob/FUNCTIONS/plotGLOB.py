@@ -2,12 +2,15 @@ import os
 
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
+
 # import pygmt
 import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
+import numpy as np
+import pygmt
 
-from transform import *
+from transform import xyz2ell
 
 
 def plotactivity(
@@ -111,7 +114,9 @@ def plotactivity(
         plt.subplots_adjust(bottom=0.15, top=0.95, right=0.95, left=0.13)
         fig = plt.gcf()
         fig.savefig(
-            os.path.join(os.path.realpath("vie_glob/DATA/OUT/" + out_path), out_filename)
+            os.path.join(
+                os.path.realpath("vie_glob/DATA/OUT/" + out_path), out_filename
+            )
         )
         plt.close()
 
@@ -153,7 +158,6 @@ def plotnetwork(
         fig.basemap(region="g", projection="W15c", frame=True)
         fig.coast(shorelines=True)
         fig.show()
-
 
         fig = plt.figure(figsize=(14, 8))
         ax = fig.add_subplot(1, 1, 1, projection=ccrs.PlateCarree())
@@ -215,7 +219,9 @@ def plotnetwork(
         gl.ylocator = mticker.FixedLocator([60, 30, 0, -30, -60])
         ax.set_global()
         fig.savefig(
-            os.path.join(os.path.realpath("vie_glob/DATA/OUT/" + out_path), out_filename)
+            os.path.join(
+                os.path.realpath("vie_glob/DATA/OUT/" + out_path), out_filename
+            )
         )
         plt.close()
 

@@ -34,7 +34,9 @@ def writeResults(
         estimated_parameter = list(set([line[0] for line in x_global.index]))
 
         # open file
-        file = open(os.path.join("vie_glob/DATA/OUT", PathGS["out"], "glob_result.txt"), "w")
+        file = open(
+            os.path.join("vie_glob/DATA/OUT", PathGS["out"], "glob_result.txt"), "w"
+        )
 
         # write information to file
         block_separator = "* -----------------------------------------------------------------------------\n"

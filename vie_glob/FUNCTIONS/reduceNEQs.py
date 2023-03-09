@@ -57,9 +57,7 @@ class BACKWARD:
         self.std = std
 
 
-def reduceNEQs(
-    glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS
-):
+def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS):
     """This function is used to split the NEQs in two parts: (1) the global parameters and (2) the session-wise
     reduced parameter and form the reduced normal equation system for stacking. If necessary, N21, N22 and b2
     are saved for the calculation of the backward solution.

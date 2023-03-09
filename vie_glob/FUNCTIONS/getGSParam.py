@@ -1,3 +1,6 @@
+import toml
+
+
 def getGSparameter(filepath):
     """This function reads the preliminary parameter file and creates a dictionary ParamGS.
 
@@ -17,21 +20,7 @@ def getGSparameter(filepath):
     error = ["\33[91m", "\33[0m"]
 
     try:
-        parameterFile = open(filepath, "r")
-        parameterGS = dict()
-        for line in parameterFile:
-            if not line.startswith("#"):
-                entry = line.split("=")
-                if (
-                    len(entry) < 2
-                ):  # for the case that there is one empty line in the file
-                    continue
-                if float(entry[1]).is_integer():
-                    parameterGS[entry[0].strip()] = int(entry[1])
-                else:
-                    parameterGS[entry[0].strip()] = float(entry[1])
-
-        parameterFile.close()
+        parameterGS = toml.load(filepath)
 
         # add parameters which are not specified by user yet
         parameterGS["LOVE"] = 0
@@ -69,18 +58,7 @@ def getGSpath(filepath):
     error = ["\33[91m", "\33[0m"]
 
     try:
-        pathFile = open(filepath, "r")
-        pathGS = dict()
-        for line in pathFile:
-            if not line.startswith("#"):
-                entry = line.split("=")
-                if (
-                    len(entry) < 2
-                ):  # for the case that there is one empty line in the file
-                    continue
-                pathGS[entry[0].strip()] = entry[1].strip()
-        pathFile.close()
-        return pathGS
+        return toml.load(filepath)
     except FileNotFoundError:
         print(
             error[0]
