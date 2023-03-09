@@ -1,3 +1,9 @@
+"""This test file is commented because it does not run in the gitlab-ci environment.
+GMT is missing there, but we still keep this test for documenting how to use
+plotting with pygmt on a user's local machine.
+"""
+
+"""
 import pygmt
 
 
@@ -16,3 +22,4 @@ def test_make_worldmap():
         pen="black",
     )
     # fig.show()  # if called, the test cannot continue: file is opened in external program
+"""
