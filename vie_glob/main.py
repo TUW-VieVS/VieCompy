@@ -11,18 +11,15 @@ Updates: """
 import sys
 
 sys.path.insert(0, "vie_glob/FUNCTIONS/")
-from FUNCTIONS import addVEL
-from FUNCTIONS import analyseParam
+from FUNCTIONS import adaptNEQ
 from FUNCTIONS import applyCONS
-from FUNCTIONS import applyDATUM
-from FUNCTIONS import checkInput
-from FUNCTIONS import checkNetwork
+from FUNCTIONS import check
 from FUNCTIONS import getGSParam
-from FUNCTIONS import readInputFiles
-from FUNCTIONS import reduceNEQs
+from FUNCTIONS import plot
+from FUNCTIONS import read
 from FUNCTIONS import SINEX2Session
 from FUNCTIONS import solve
-from FUNCTIONS import writeOUT
+from FUNCTIONS import write
 import numpy as np
 import pandas as pd
 import scipy.io as sio
@@ -55,7 +52,7 @@ PathGS = getGSParam.getGSpath(filepath_path)
 del filepath_parameter, filepath_path
 
 ## check parameterization for global solution
-ParamGS = checkInput(ParamGS)
+ParamGS = check.checkInputParameter(ParamGS)
 
 ## save final parameterization of global solution
 if not os.path.exists(os.path.join("vie_glob/DATA/OUT", PathGS["out"])):
@@ -88,7 +85,7 @@ del i, line, file
 ############################################### read input files ######################################################
 print("\nB ... Reading input files")
 ## get information on stations and sources of global solution
-GLOB_info = readInputFiles.readInputFiles(
+GLOB_info = read.readGSParam(
     ParamGS, PathGS
 )  # TODO: reference pressure? if APL_VIENNA in SNX use vie_aplrg? don't return both...
 
@@ -154,19 +151,19 @@ GLOB_sessions = SINEX2Session.SINEX2Session(
 ########################################### checking stations and sources #############################################
 print("\nB ... Checking stations and sources")
 ## Sources: get source participation in global adjustment
-GLOB_info["sources"] = checkNetwork.checkSources(GLOB_sessions, GLOB_info["sources"])
+GLOB_info["sources"] = check.checkSourceNetwork(GLOB_sessions, GLOB_info["sources"])
 
 ## Stations: get station participation in global adjustment and check for estimation of seasonal variations, axis offsets, APL regression coefficient, ...
-GLOB_info["stations"] = checkNetwork.checkStations(GLOB_sessions, GLOB_info["stations"])
+GLOB_info["stations"] = check.checkStationNetwork(GLOB_sessions, GLOB_info["stations"])
 
 # plotting station + source activity and station network
 print("\n\nPlotting source and station activity and network of global solution ...")
 session_list = list(GLOB_sessions.keys())
 session_list.remove("all")
 session_list.remove("removed")
-# plotGLOB.plotactivity(GLOB_info['sources']['activity'], session_list, GLOB_info['sources']['all'], GLOB_info['sources']['datum'], GLOB_info['sources']['reduced'], GLOB_info['sources']['fixed'], PathGS['out'], 'source_activity.pdf')
-# plotGLOB.plotactivity(GLOB_info['stations']['activity'], session_list, list(GLOB_info['stations']['all'].keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], 0, PathGS['out'], 'station_activity.pdf')
-# plotGLOB.plotnetwork(GLOB_sessions, list(GLOB_info['stations']['all'].keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], PathGS['out'], 'station_network.pdf')
+# plot.plotActivity(GLOB_info['sources']['activity'], session_list, GLOB_info['sources']['all'], GLOB_info['sources']['datum'], GLOB_info['sources']['reduced'], GLOB_info['sources']['fixed'], PathGS['out'], 'source_activity.pdf')
+# plot.plotActivity(GLOB_info['stations']['activity'], session_list, list(GLOB_info['stations']['all'].keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], 0, PathGS['out'], 'station_activity.pdf')
+# plot.plotNetwork(GLOB_sessions, list(GLOB_info['stations']['all'].keys()), GLOB_info['stations']['datum'], GLOB_info['stations']['reduced'], PathGS['out'], 'station_network.pdf')
 # print('Plots are saved to DATA/OUT/' + PathGS['out'] + '!')
 
 ############################################# analyse parameters ######################################################
@@ -219,7 +216,7 @@ for sess in session_list:
 del sess, N_type, param, est_param_missing_in_N, red_param_missing_in_N
 
 ## analyse parameters to be estimated/ reduced/ fixed
-index_est, index_red, index_fix = analyseParam.analyseParam(
+index_est, index_red, index_fix = check.checkParameterization(
     ParamGS, GLOB_info, GLOB_sessions
 )  # TODO: in function
 
@@ -416,19 +413,19 @@ print("----------------------------------------------------------------")
 print("\nB ... Expansion of NEQs")
 if ParamGS["VELX"]:
     print("adding station velocity information ...")
-    glob_N, glob_b, glob_x0 = addVEL.addVEL(
+    glob_N, glob_b, glob_x0 = adaptNEQ.addVEL(
         glob_N, glob_b, glob_x0, GLOB_sessions, GLOB_info["stations"]["codes"]
     )
 
 ################################ applying parameter constraints (absolute + relative) #################################
 print("\nC ... Applying soft constraints")
-glob_N, glob_b, GLOB_info, num_cond_soft, Nc_full = applyCONS.applyCONS(
+glob_N, glob_b, GLOB_info, num_cond_soft, Nc_full = applyCONS.applySOFT(
     glob_N, glob_b, ParamGS, GLOB_info
 )  # TODO: number of conditions
 
 ##################################### reduction of normal equation systems ############################################
 print("\nD ... Session-wise reduction of NEQs")
-N_red, b_red, lTPl_red, GLOB_sessions = reduceNEQs.reduceNEQs(
+N_red, b_red, lTPl_red, GLOB_sessions = adaptNEQ.reduceNEQs(
     glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS
 )
 
@@ -458,12 +455,12 @@ if ParamGS["STAX"] == 1:
     method = "Helmert rendering"
     # method = 'NNT / NNR'
     # method = 'BTPB'
-    N_datum, b_datum, XYZ0, num_cond_datum = applyDATUM.applyTerrestrialDATUM(
+    N_datum, b_datum, XYZ0, num_cond_datum = applyCONS.applyTerrestrialDATUM(
         GLOB_info, GLOB_sessions, N_stack, b_stack, method, ParamGS, PathGS["out"]
     )
 
 if ParamGS["RS_RA"] == 1:
-    N_datum = applyDATUM.applyCelestialDATUM(
+    N_datum = applyCONS.applyCelestialDATUM(
         GLOB_info, GLOB_sessions, N_stack, b_stack, ParamGS, PathGS["out"]
     )  # TODO
 
@@ -489,9 +486,9 @@ x_global, dx_global, Q_global = solve.solveGLOBS(N_global, b_global, x0_global)
 
 # check NNT/ NNR condition
 if ParamGS["STAX"] == 1:
-    applyDATUM.checkTerrestrialDATUM(dx_global, XYZ0)
+    applyCONS.checkTerrestrialDATUM(dx_global, XYZ0)
 if ParamGS["RS_RA"] == 1:  # TODO
-    applyDATUM.checkTerrestrialDATUM(0, 0)
+    applyCONS.checkTerrestrialDATUM(0, 0)
 
 ########################## backward solution - estimate session-wise reduced paramater ################################
 print("\nB ... Backward solution: Estimating session-wise reduced parameters")
@@ -526,5 +523,5 @@ print("----------------------------------------------------------------")
 
 ########################################### generate output ########################################################### - TODO
 # writeOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions)
-writeOUT.writedx(dx_global, GLOB_stations, PathGS, "Nmat_onlyNNT_HR.txt")
+write.writedx(dx_global, GLOB_stations, PathGS, "Nmat_onlyNNT_HR.txt")
 x = 0

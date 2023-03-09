@@ -239,7 +239,7 @@ def writeResults(
         file.close()
 
     except:
-        print(error[0] + "writeOUT.py - writeResults: an error occured!" + error[1])
+        print(error[0] + "write.py - writeResults: an error occured!" + error[1])
         exit()
 
 
@@ -299,6 +299,6 @@ def writedx(dx_global, GLOB_stations, PathGS, out_name):
         file.close()
 
     except:
-        print(error[0] + "writeOUT.py - writedx: an error occured!" + error[1])
+        print(error[0] + "write.py - writedx: an error occured!" + error[1])
         exit()
     x = 0
