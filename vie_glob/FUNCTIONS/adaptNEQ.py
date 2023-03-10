@@ -570,5 +570,3 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
     except Exception:
         print(error[0] + "adaptNEQ.py - reduceNEQs: an error occured!" + error[1])
         exit()
-
-

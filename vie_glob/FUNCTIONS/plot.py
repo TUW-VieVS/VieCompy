@@ -55,13 +55,17 @@ def plotActivity(
         num_sess = len(list_of_sessions)
         num = len(list_of_names)
         fig = pygmt.Figure()
-        fig.basemap(region=[0, num+1, 0, num_sess+1], projection="X10c/10c", frame=["xa0.2fg", "ya0.2fg", "WSrt"])
+        fig.basemap(
+            region=[0, num + 1, 0, num_sess + 1],
+            projection="X10c/10c",
+            frame=["xa0.2fg", "ya0.2fg", "WSrt"],
+        )
 
         for i_s, s in enumerate(list_of_sessions):
             activity = acitivity_mask[:, i_s]
             x_index = np.where(activity == 1)
 
-            fig.plot(x=x_index, y=[1,1,1,1], style="c", size=5, fill="black")
+            fig.plot(x=x_index, y=[1, 1, 1, 1], style="c", size=5, fill="black")
 
         fig.show()
 
@@ -76,7 +80,6 @@ def plotActivity(
             fontsize=10,
         )
         plt.xlim([0, len(list_of_names) + 1])
-
 
         # check wether sources or stations and print title and legend entries accordingly
         if flag_sta:
@@ -101,8 +104,6 @@ def plotActivity(
             )
         )
         plt.close()
-
-
 
     except Exception:
         print(error[0] + "plot.py - plotActivity: an error occured!" + error[1])
@@ -136,7 +137,6 @@ def plotNetwork(
     error = ["\33[91m", "\33[0m"]
 
     try:
-
         region = [-180, 180, -90, 90]
         fig = pygmt.Figure()
         fig.basemap(region=region, projection="Q15c", frame=True)
@@ -163,20 +163,34 @@ def plotNetwork(
                     lat, lon = np.degrees(ell[0]), np.degrees(ell[1])
                     if sta in datum_sta:
                         c = "red"
-                        fig.plot(x=lon, y=lat, style="c0.1c", fill=c, pen="black", label="datum station")
+                        fig.plot(
+                            x=lon,
+                            y=lat,
+                            style="c0.1c",
+                            fill=c,
+                            pen="black",
+                            label="datum station",
+                        )
                     elif sta in reduced_sta:
                         c = "blue"
-                        fig.plot(x=lon, y=lat, style="c0.1c", fill=c, pen="black", label="session-wise reduced station")
+                        fig.plot(
+                            x=lon,
+                            y=lat,
+                            style="c0.1c",
+                            fill=c,
+                            pen="black",
+                            label="session-wise reduced station",
+                        )
                     else:
                         c = "black"
                         fig.plot(x=lon, y=lat, style="c0.1c", fill=c, pen="black")
 
-                    fig.text(text=sta, x=lon+13, y=lat, font="5p")
+                    fig.text(text=sta, x=lon + 13, y=lat, font="5p")
                     fig.legend()
                     break
                 else:
                     continue
-        #fig.savefig(
+        # fig.savefig(
         #    os.path.join(
         #        os.path.realpath("vie_glob/DATA/OUT/" + out_path), out_filename
         #    )

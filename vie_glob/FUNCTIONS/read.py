@@ -364,11 +364,7 @@ def readVLBIDiscontFile(filepath):
         )
         exit()
     except Exception:
-        print(
-            error[0]
-            + "read.py - readVLBIDiscont: an error occured!"
-            + error[1]
-        )
+        print(error[0] + "read.py - readVLBIDiscont: an error occured!" + error[1])
         exit()
 
 
