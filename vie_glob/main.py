@@ -73,7 +73,7 @@ def main(args):
     LOG.debug(f"Parameters used in the global solution are saved in {out_file_params}!")
 
     ## create output folder for backward solution of session-wise reduced parameters
-    if int(ParamGS["est_BWS"]) == 1:
+    if ParamGS["est_BWS"] == 1:
         backward_out_folder = OUT_PATH / PathGS["out"] / "BACKWARD_DATA"
         os.makedirs(backward_out_folder, exist_ok=True)
         LOG.debug(f"Data for backward solution will be saved to {backward_out_folder}!")
@@ -86,10 +86,9 @@ def main(args):
     )  # TODO: reference pressure? if APL_VIENNA in SNX use vie_aplrg? don't return both...
 
     ### seasonal variations in station position
-    GLOB_info["stations"]["seasonalVar"] = {}
-    GLOB_info["stations"]["seasonalVar"]["frequency_cpsd"] = np.array(
-        [0.005461, 0.002730375267416]
-    )  # semi-annual (ssa), annual (365.25 solar days)
+    GLOB_info["stations"]["seasonalVar"] = {
+        "frequency_cpsd": np.array([0.005461, 0.002730375267416]),
+    }  # semi-annual (ssa), annual (365.25 solar days)
     sol2sid = 366.2422 / 365.2422  # ratio between solar and sideral day
     GLOB_info["stations"]["seasonalVar"]["period_sid"] = (
         1 / GLOB_info["stations"]["seasonalVar"]["frequency_cpsd"]
@@ -188,8 +187,8 @@ def main(args):
             )
         if red_param_missing_in_N:
             LOG.warning(
-                "Warning: The following to be session-wise reduced parameters are not "
-                f"included in the N-matrix of session {sess}: "
+                "The following to be session-wise reduced parameters are not included "
+                f"in the N-matrix of session {sess}: ",
                 f"{', '.join(red_param_missing_in_N)}",
             )
 
@@ -221,6 +220,11 @@ def main(args):
     glob_N = {sess: glob_N[sess]}
     N_py_ = glob_N[sess]
 
+    sort_code_sta = list(GLOB_sessions[sess].stations.keys())
+    sort_code_ra = list(GLOB_sessions[sess].sources.keys())
+    new_sort = []
+    N_index = N_py_.index
+
     sort_sinex = 0
     if not sort_sinex:
         sort_type = [
@@ -238,11 +242,7 @@ def main(args):
             "NUT_X",
             "NUT_Y",
         ]
-        sort_code_sta = list(GLOB_sessions[sess].stations.keys())
-        sort_code_ra = list(GLOB_sessions[sess].sources.keys())
 
-        new_sort = []
-        N_index = N_py_.index
         for t in sort_type:
             if t in ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]:
                 ep = [e[2] for e in N_index if e[0] == t]
@@ -258,17 +258,6 @@ def main(args):
                     ep.sort()
                     for e in ep:
                         new_sort.append((t, c, e))
-        new_sort_MI = pd.MultiIndex.from_tuples(
-            new_sort, names=["Type", "Code", "Ref_Epoch"]
-        )
-        new_df = pd.DataFrame(
-            np.zeros([len(N_index), len(N_index)]),
-            index=new_sort_MI,
-            columns=new_sort_MI,
-        )
-        l, r = new_df.align(N_py_, join="inner", axis=0)
-        ll, rr = new_df.align(r, join="inner", axis=1)
-        N_py = rr
     else:
         sort_type = [
             "STAX",
@@ -281,11 +270,7 @@ def main(args):
             "TROTOT",
             "TGNTOT",
         ]
-        sort_code_sta = list(GLOB_sessions[sess].stations.keys())
-        sort_code_ra = list(GLOB_sessions[sess].sources.keys())
 
-        new_sort = []
-        N_index = N_py_.index
         for t in sort_type:
             if t == "STAX":
                 for c in sort_code_sta:
@@ -316,17 +301,17 @@ def main(args):
                     for e in ep:
                         new_sort.append((t, c, e))
                         new_sort.append(("TGETOT", c, e))
-        new_sort_MI = pd.MultiIndex.from_tuples(
-            new_sort, names=["Type", "Code", "Ref_Epoch"]
-        )
-        new_df = pd.DataFrame(
-            np.zeros([len(N_index), len(N_index)]),
-            index=new_sort_MI,
-            columns=new_sort_MI,
-        )
-        l, r = new_df.align(N_py_, join="inner", axis=0)
-        ll, rr = new_df.align(r, join="inner", axis=1)
-        N_py = rr
+    new_sort_MI = pd.MultiIndex.from_tuples(
+        new_sort, names=["Type", "Code", "Ref_Epoch"]
+    )
+    new_df = pd.DataFrame(
+        np.zeros([len(N_index), len(N_index)]),
+        index=new_sort_MI,
+        columns=new_sort_MI,
+    )
+    l, r = new_df.align(N_py_, join="inner", axis=0)
+    ll, rr = new_df.align(r, join="inner", axis=1)
+    N_py = rr
 
     # read vievs matrix
     N_mat = sio.loadmat(r"H:\05_Exchange\GLOB\pyVSmat\21FEB10XA\N_vievs_Pnormal.mat")
@@ -467,7 +452,7 @@ def main(args):
 
     ########################## backward solution - estimate session-wise reduced paramater ################################
     LOG.info("B ... Backward solution: Estimating session-wise reduced parameters")
-    if ParamGS["est_BWS"] == "1":
+    if ParamGS["est_BWS"] == 1:
         GLOB_sessions = solve.solveBWS(GLOB_sessions, dx_global, Q_global)
 
     #################### derivation of covariance information for global and session-wise parameter #######################
