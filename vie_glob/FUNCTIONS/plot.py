@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pygmt
 
-from transform import xyz2ell
+from .transform import xyz2ell
 
 
 def plotActivity(

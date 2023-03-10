@@ -31,5 +31,8 @@ case, try following:
 * (In any case, 'gmt --version' must be callable from command prompt, ie on Windows the bin folder must be on PATH)
 
 ## Run
-To be done
-    
+vie_glob/main.py is an argparse script: If in the (most upper) project path, do
+following to get the script's documentation.
+
+    python vie_glob/main.py --help
+ 
