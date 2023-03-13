@@ -132,7 +132,9 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
                 axis=1,
             )
         else:
-            GLOB_info_stations["activity"] = np.ones([len(GLOB_sessions[iter_sessions[0]].stations), 1])
+            GLOB_info_stations["activity"] = np.ones(
+                [len(GLOB_sessions[iter_sessions[0]].stations), 1]
+            )
         GLOB_info_stations["codes"] = dict(
             zip(stations_sess1_cdps, stations_sess1_names)
         )  # generate conversion dict
@@ -260,9 +262,7 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
 
         return GLOB_info_stations
     except Exception:
-        print(
-            error[0] + "check.py - checkStationNetwork: an error occured!" + error[1]
-        )
+        print(error[0] + "check.py - checkStationNetwork: an error occured!" + error[1])
         exit()
 
 
@@ -309,7 +309,9 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
                 axis=1,
             )
         else:
-            GLOB_info_sources["activity"] = np.ones([len(GLOB_sessions[iter_sessions[0]].sources), 1])
+            GLOB_info_sources["activity"] = np.ones(
+                [len(GLOB_sessions[iter_sessions[0]].sources), 1]
+            )
 
         for i, sess in enumerate(iter_sessions):
             if i == 0:  # skip first iteration
@@ -747,5 +749,7 @@ def checkParameterization(ParamGS, GLOB_info, GLOB_sessions):
 
         return list(set(index_est)), list(set(index_red)), list(set(index_fix))
     except Exception:
-        print(error[0] + "check.py - checkParameterization: an error occured!" + error[1])
+        print(
+            error[0] + "check.py - checkParameterization: an error occured!" + error[1]
+        )
         exit()

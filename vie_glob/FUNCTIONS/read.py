@@ -4,7 +4,7 @@ import math
 import re
 import numpy as np
 import pandas as pd
-import transform
+from . import transform
 
 
 class SINEX:
@@ -364,11 +364,7 @@ def readVLBIDiscontFile(filepath):
         )
         exit()
     except Exception:
-        print(
-            error[0]
-            + "read.py - readVLBIDiscont: an error occured!"
-            + error[1]
-        )
+        print(error[0] + "read.py - readVLBIDiscont: an error occured!" + error[1])
         exit()
 
 
