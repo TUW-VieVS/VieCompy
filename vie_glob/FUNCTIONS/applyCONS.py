@@ -29,6 +29,7 @@ KNOWN_PARAMETERS = (
 
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
+WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 
 def formHPh(parameter, constraint, N_index, sorting_order, type_constraint):

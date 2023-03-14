@@ -1,11 +1,9 @@
 import numpy as np
 import pandas as pd
-import os
-import logging.config
 
-logging.config.fileConfig(os.path.join("vie_glob", "logging.conf"))
-
-LOG = logging.getLogger(__name__)
+# defines output color for warnings/ errors
+ERROR_COLOR = ["\33[91m", "\33[0m"]
+WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 
 def solveGLOBS(N_global, b_global, x0_global):
@@ -50,17 +48,17 @@ def solveGLOBS(N_global, b_global, x0_global):
                 + str(cond_N)
                 + "!"
             )
-            LOG.warning(tmp)
+            print(WARNING_COLOR[0] + tmp + WARNING_COLOR[1])
             del tmp
 
         return x_global, dx_global, Q_global
 
     except np.linalg.LinAlgError as e:
         if "Singular matrix" in str(e):
-            LOG.error("solve.py - solveGLOBS: N-matrix is singular!")
+            print(ERROR_COLOR[0] + "solve.py - solveGLOBS: N-matrix is singular!" + ERROR_COLOR[1])
             exit()
     except Exception:
-        LOG.error("solve.py - solveGLOBS: an error occured!")
+        print(ERROR_COLOR[0] + "solve.py - solveGLOBS: an error occured!" + ERROR_COLOR[1])
         exit()
 
 
@@ -136,7 +134,7 @@ def solveBWS(GLOB_sessions, dx_global, Q_global):
 
         return GLOB_sessions
     except Exception:
-        LOG.error("solve.py - solveBWS: an error occured!")
+        print(ERROR_COLOR[0] + "solve.py - solveBWS: an error occured!" + ERROR_COLOR[1])
         exit()
 
 
@@ -217,5 +215,5 @@ def solveCOVAR(
         std_global = pd.Series(np.sqrt(np.diag(C_global)), index=C_global.index)
 
     except Exception:
-        LOG.error("solve.py - solveCOVAR: an error occured!")
+        print(ERROR_COLOR[0] + "solve.py - solveCOVAR: an error occured!" + ERROR_COLOR[1])
         exit()

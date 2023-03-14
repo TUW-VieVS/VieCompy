@@ -4,6 +4,10 @@ import os
 import numpy as np
 import pandas as pd
 
+# defines output color for warnings/ errors
+ERROR_COLOR = ["\33[91m", "\33[0m"]
+WARNING_COLOR = ["\33[93m", "\33[0m"]
+
 
 class BACKWARD:
     """Class with infomation on backward solution
@@ -95,9 +99,9 @@ def adaptEOP(x0_used, x0_eop_wanted_file, x0_wanted):
         == list(nut_y_ep)
     ):
         print(
-            error[0]
+            ERROR_COLOR[0]
             + "Error: Reference epochs of a priori values of EOPs are not consistent!"
-            + error[1]
+            + ERROR_COLOR[1]
         )
         exit()
 
@@ -239,7 +243,6 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
 
         ########################################### check a priori values ############################################# - TODO
         # generate empty x0 dataframe, which will be filled with values of desired a priori system for transformation
-        x0
         x0_ = copy.deepcopy(x0)
         x0_.loc[:, :] = 0
         C = pd.DataFrame(np.eye(len(x0)), index=x0.index, columns=x0.index)
@@ -267,11 +270,11 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
                     # x0_ = adaptCRF(x0, default_aprModels['CRF'], x0_)
                 else:
                     print(
-                        error[0]
+                        ERROR_COLOR[0]
                         + "The used a priori model for "
                         + aprModel
                         + " differs from the desired a priori system!"
-                        + error[1]
+                        + ERROR_COLOR[1]
                     )
                     exit()
 
@@ -306,7 +309,7 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
     )
 
     # except Exception:
-    #    print(error[0] + 'adaptAPR.py: an error occured!' + error[1])
+    #    print(ERROR_COLOR[0] + 'adaptAPR.py: an error occured!' + ERROR_COLOR[1])
     #    exit()
 
 
@@ -456,7 +459,7 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
         return glob_N_tilde, glob_b_tilde, glob_x0_tilde
 
     except Exception:
-        print(error[0] + "adaptNEQ.py - addVEL: an error occured!" + error[1])
+        print(ERROR_COLOR[0] + "adaptNEQ.py - addVEL: an error occured!" + ERROR_COLOR[1])
         exit()
 
 
@@ -534,11 +537,11 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
                 np.linalg.cond(N22) > 1e16
             ):  # TODO: threshold from Angermann et al 2004 page 21
                 print(
-                    warning[0]
+                    WARNING_COLOR[0]
                     + "Warning: N22 of session "
                     + sess
                     + " is close to singular or badly scaled for session!"
-                    + warning[1]
+                    + WARNING_COLOR[1]
                 )
 
             invN22 = pd.DataFrame(np.linalg.inv(N22.values), N22.columns, N22.index)
@@ -560,13 +563,13 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
     except np.linalg.LinAlgError as err:
         if "Singular matrix" in str(err):
             print(
-                error[0]
+                ERROR_COLOR[0]
                 + "adaptNEQ.py - reducedNEQs: N22 is singular for session "
                 + sess
                 + " and can not be inverted!"
-                + error[1]
+                + ERROR_COLOR[1]
             )
             exit()
     except Exception:
-        print(error[0] + "adaptNEQ.py - reduceNEQs: an error occured!" + error[1])
+        print(ERROR_COLOR[0] + "adaptNEQ.py - reduceNEQs: an error occured!" + ERROR_COLOR[1])
         exit()

@@ -1,5 +1,4 @@
 import os
-import logging.config
 import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import numpy as np
@@ -7,9 +6,9 @@ import pygmt
 
 from .transform import xyz2ell
 
-logging.config.fileConfig(os.path.join("vie_glob", "logging.conf"))
-
-LOG = logging.getLogger(__name__)
+# defines output color for warnings/ errors
+ERROR_COLOR = ["\33[91m", "\33[0m"]
+WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 
 def plotActivity(
@@ -99,7 +98,7 @@ def plotActivity(
         plt.close()
 
     except Exception:
-        LOG.error("plot.py - plotActivity: an error occured!")
+        print(ERROR_COLOR[0] + "plot.py - plotActivity: an error occured!" + ERROR_COLOR[1])
         exit()
 
 
@@ -182,5 +181,5 @@ def plotNetwork(
         fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
 
     except Exception:
-        LOG.error("plot.py - plotNetwork: an error occured!")
+        print(ERROR_COLOR[0] + "plot.py - plotNetwork: an error occured!" + ERROR_COLOR[1])
         exit()

@@ -1,11 +1,9 @@
 import math
-import logging.config
-import os
 import numpy as np
 
-logging.config.fileConfig(os.path.join("vie_glob", "logging.conf"))
-
-LOG = logging.getLogger(__name__)
+# defines output color for warnings/ errors
+ERROR_COLOR = ["\33[91m", "\33[0m"]
+WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 
 def getgpt3_5(firstObs, lat, lon, h, bool_ampl, gpt3):
@@ -212,4 +210,4 @@ def getgpt3_5(firstObs, lat, lon, h, bool_ampl, gpt3):
 
         return p
     except Exception:
-        LOG.error("getgpt3_5.py: an error occured!")
+        print(ERROR_COLOR[0] + "getgpt3_5.py: an error occured!" + ERROR_COLOR[1])
