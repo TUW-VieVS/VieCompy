@@ -55,10 +55,16 @@ def solveGLOBS(N_global, b_global, x0_global):
 
     except np.linalg.LinAlgError as e:
         if "Singular matrix" in str(e):
-            print(ERROR_COLOR[0] + "solve.py - solveGLOBS: N-matrix is singular!" + ERROR_COLOR[1])
+            print(
+                ERROR_COLOR[0]
+                + "solve.py - solveGLOBS: N-matrix is singular!"
+                + ERROR_COLOR[1]
+            )
             exit()
     except Exception:
-        print(ERROR_COLOR[0] + "solve.py - solveGLOBS: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0] + "solve.py - solveGLOBS: an error occured!" + ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -134,7 +140,9 @@ def solveBWS(GLOB_sessions, dx_global, Q_global):
 
         return GLOB_sessions
     except Exception:
-        print(ERROR_COLOR[0] + "solve.py - solveBWS: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0] + "solve.py - solveBWS: an error occured!" + ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -215,5 +223,7 @@ def solveCOVAR(
         std_global = pd.Series(np.sqrt(np.diag(C_global)), index=C_global.index)
 
     except Exception:
-        print(ERROR_COLOR[0] + "solve.py - solveCOVAR: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0] + "solve.py - solveCOVAR: an error occured!" + ERROR_COLOR[1]
+        )
         exit()

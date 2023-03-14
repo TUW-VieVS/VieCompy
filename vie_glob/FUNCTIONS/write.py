@@ -239,7 +239,11 @@ def writeResults(
         file.close()
 
     except:
-        print(ERROR_COLOR[0] + "write.py - writeResults: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "write.py - writeResults: an error occured!"
+            + ERROR_COLOR[1]
+        )
         exit()
 
 

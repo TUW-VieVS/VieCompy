@@ -43,10 +43,18 @@ def datetime2mjd(dt):
             mjd = day + dayFraction
             return mjd
     except AttributeError:
-        print(ERROR_COLOR[0] + "transfo.py - datetime2mjd: requires datetime object as input!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "transfo.py - datetime2mjd: requires datetime object as input!"
+            + ERROR_COLOR[1]
+        )
         exit()
     except Exception:
-        print(ERROR_COLOR[0] + "transfo.py - datetime2mjd: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "transfo.py - datetime2mjd: an error occured!"
+            + ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -66,10 +74,16 @@ def deg2rad(d, m, s):
         rad = rad * sign
         return rad
     except AttributeError:
-        print(ERROR_COLOR[0] + "transfo.py - hms2rad: requires integer or float input values!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "transfo.py - hms2rad: requires integer or float input values!"
+            + ERROR_COLOR[1]
+        )
         exit()
     except Exception:
-        print(ERROR_COLOR[0] + "transfo.py - hms2rad: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0] + "transfo.py - hms2rad: an error occured!" + ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -102,7 +116,11 @@ def dms2d(d, m, s):
             return [d_int * sign, m_int, s_float]
 
         elif not d.is_integer() and m != 0 and s != 0:
-            print(ERROR_COLOR[0] + "transfo.py - dms2d: Wrong input format!" + ERROR_COLOR[1])
+            print(
+                ERROR_COLOR[0]
+                + "transfo.py - dms2d: Wrong input format!"
+                + ERROR_COLOR[1]
+            )
 
         # convert degrees, minutes, seconds to decimal degrees
         else:
@@ -146,10 +164,16 @@ def ell2xyz(coord_ell):
         coord_xyz = [x, y, z]
         return coord_xyz
     except TypeError:
-        print(ERROR_COLOR[0] + "transfo.py - ell2xyz: requires float/ int values as input!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "transfo.py - ell2xyz: requires float/ int values as input!"
+            + ERROR_COLOR[1]
+        )
         exit()
     except Exception:
-        print(ERROR_COLOR[0] + "transfo.py - ell2xyz: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0] + "transfo.py - ell2xyz: an error occured!" + ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -174,10 +198,16 @@ def hms2days(h, m, s):
         days = (h + m / 60 + s / (60 * 60)) / 24
         return days
     except AttributeError:
-        print(ERROR_COLOR[0] + "transfo.py - hms2days: requires integer of float values as input!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "transfo.py - hms2days: requires integer of float values as input!"
+            + ERROR_COLOR[1]
+        )
         exit()
     except Exception:
-        print(ERROR_COLOR[0] + "transfo.py - hms2days: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0] + "transfo.py - hms2days: an error occured!" + ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -204,10 +234,16 @@ def hms2rad(h, m, s):
         rad = rad % (2 * math.pi)
         return rad
     except AttributeError:
-        print(ERROR_COLOR[0] + "transfo.py - hms2rad: requires integer or float input values!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "transfo.py - hms2rad: requires integer or float input values!"
+            + ERROR_COLOR[1]
+        )
         exit()
     except Exception:
-        print(ERROR_COLOR[0] + "transfo.py - hms2rad: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0] + "transfo.py - hms2rad: an error occured!" + ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -254,10 +290,16 @@ def xyz2ell(coord_xyz):
 
         return coord_ell
     except TypeError:
-        print(ERROR_COLOR[0] + "transfo.py - xyz2ell: requires float/ int values as input!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "transfo.py - xyz2ell: requires float/ int values as input!"
+            + ERROR_COLOR[1]
+        )
         exit()
     except Exception:
-        print(ERROR_COLOR[0] + "transfo.py - xyz2ell: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0] + "transfo.py - xyz2ell: an error occured!" + ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -287,10 +329,16 @@ def yydoysssss2datetime(yydoysssss):
 
         return dt
     except AttributeError:
-        print(ERROR_COLOR[0] + 
-            "transfo.py - yydoysssss2datetime: requires input with the following format: yy:doy:sssss!" + ERROR_COLOR[1]
+        print(
+            ERROR_COLOR[0]
+            + "transfo.py - yydoysssss2datetime: requires input with the following format: yy:doy:sssss!"
+            + ERROR_COLOR[1]
         )
         exit()
     except Exception:
-        print(ERROR_COLOR[0] + "transfo.py - yydoysssss2datetime: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "transfo.py - yydoysssss2datetime: an error occured!"
+            + ERROR_COLOR[1]
+        )
         exit()

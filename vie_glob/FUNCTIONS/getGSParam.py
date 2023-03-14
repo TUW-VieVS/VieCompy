@@ -34,7 +34,11 @@ def getGSparameter(filepath):
 
         return parameterGS
     except FileNotFoundError:
-        print(ERROR_COLOR[0] + "getGSparam.py: File with parameters for global solution not found!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "getGSparam.py: File with parameters for global solution not found!"
+            + ERROR_COLOR[1]
+        )
         exit()
     except Exception:
         print(ERROR_COLOR[0] + "getGSparam.py: an error occured!" + ERROR_COLOR[1])
@@ -56,7 +60,11 @@ def getGSpath(filepath):
     try:
         return toml.load(filepath)
     except FileNotFoundError:
-        print(ERROR_COLOR[0] + "getGSpath.py: File with paths for global solution not found!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "getGSpath.py: File with paths for global solution not found!"
+            + ERROR_COLOR[1]
+        )
         exit()
     except Exception:
         print(ERROR_COLOR[0] + "getGSpath.py: an error occured!" + ERROR_COLOR[1])

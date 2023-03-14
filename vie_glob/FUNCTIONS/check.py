@@ -23,8 +23,9 @@ def checkInputParameter(ParamGS):
     # check if station velocities AND coordinates are estimated (otherwise velocities are fixed)
     if (ParamGS["STAX"] == 0) and (ParamGS["VX"] == 1):
         ParamGS["VX"], ParamGS["VY"], ParamGS["VZ"] = 0, 0, 0
-        print(WARNING_COLOR[0] +
-            "Station velocities cannot be estimated without station coordinates! Station "
+        print(
+            WARNING_COLOR[0]
+            + "Station velocities cannot be estimated without station coordinates! Station "
             "velocities will be fixed!" + WARNING_COLOR[1]
         )
 
@@ -40,16 +41,19 @@ def checkInputParameter(ParamGS):
         ParamGS["ACR"], ParamGS["ASR"] = 0, 0
         ParamGS["ACE"], ParamGS["ASE"] = 0, 0
         ParamGS["ACN"], ParamGS["ASN"] = 0, 0
-        print(WARNING_COLOR[0] +
-            "Seasonal variations of station position cannot be estimated if the station "
-            "coordinates are fixed! Seasonal variations will be fixed!" + WARNING_COLOR[1]
+        print(
+            WARNING_COLOR[0]
+            + "Seasonal variations of station position cannot be estimated if the station "
+            "coordinates are fixed! Seasonal variations will be fixed!"
+            + WARNING_COLOR[1]
         )
 
     # check if source velocities AND source coordinates are estimated (otherwise velocities are fixed)
     if (ParamGS["RS_RA"] == 0) and (ParamGS["RS_VRA"] == 1):
         ParamGS["RS_VRA"], ParamGS["RS_VDE"] = 0, 0
-        print(WARNING_COLOR[0] +
-            "Source velocities cannot be estimated without source coordinates! Source velocities "
+        print(
+            WARNING_COLOR[0]
+            + "Source velocities cannot be estimated without source coordinates! Source velocities "
             "will be fixed!" + WARNING_COLOR[1]
         )
 
@@ -68,7 +72,11 @@ def checkInputParameter(ParamGS):
             ParamGS["TGNTOT"],
             ParamGS["TGETOT"],
         ) = (2, 2, 2, 2, 2)
-        print(WARNING_COLOR[0] + "Clock parameters, ZWDs and gradients will be reduced!" + WARNING_COLOR[1])
+        print(
+            WARNING_COLOR[0]
+            + "Clock parameters, ZWDs and gradients will be reduced!"
+            + WARNING_COLOR[1]
+        )
 
     return ParamGS
 
@@ -251,7 +259,11 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
 
         return GLOB_info_stations
     except Exception:
-        print(ERROR_COLOR[0] + "check.py - checkStationNetwork: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "check.py - checkStationNetwork: an error occured!"
+            + ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -361,7 +373,11 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
 
         return GLOB_info_sources
     except Exception:
-        print(ERROR_COLOR[0] + "check.py - checkSourceNetwork: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "check.py - checkSourceNetwork: an error occured!"
+            + ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -568,7 +584,11 @@ def checkParameterization(ParamGS, GLOB_info, GLOB_sessions):
                 ]
             ### velocities
             if ParamGS["RS_VRA"] == 1:
-                print(ERROR_COLOR[0] + "Source velocities estimated - not implemented yet!" + ERROR_COLOR[1])
+                print(
+                    ERROR_COLOR[0]
+                    + "Source velocities estimated - not implemented yet!"
+                    + ERROR_COLOR[1]
+                )
 
         ## EOP, ZWD, tropo gradients - time steps
         nest["EOP"], nred["EOP"], nfix["EOP"] = 0, 0, 0
@@ -730,5 +750,9 @@ def checkParameterization(ParamGS, GLOB_info, GLOB_sessions):
 
         return list(set(index_est)), list(set(index_red)), list(set(index_fix))
     except Exception:
-        print(ERROR_COLOR[0] + "check.py - checkParameterization: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "check.py - checkParameterization: an error occured!"
+            + ERROR_COLOR[1]
+        )
         exit()

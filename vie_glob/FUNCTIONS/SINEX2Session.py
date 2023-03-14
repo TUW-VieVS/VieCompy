@@ -420,12 +420,14 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                                 ] = station
                         del cdp_in_SNX, station
                     else:
-                        print(ERROR_COLOR[0] + 
-                            "SINEX2Session.py: No entries for station "
+                        print(
+                            ERROR_COLOR[0]
+                            + "SINEX2Session.py: No entries for station "
                             + glob_info["stations"]["codes"][cdp]
                             + " were found in the SINEX file of session "
                             + current_snx
-                            + "!" + ERROR_COLOR[1]
+                            + "!"
+                            + ERROR_COLOR[1]
                         )
                         exit()
                 del station_names, station_firstObsMJD, station_lastObsMJD
@@ -580,10 +582,12 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                     aprioriTRF,
                 )
         else:  # error message if there are no SINEX files selected
-            print(ERROR_COLOR[0] + 
-                "SINEX2Session.py: There are no files in the given "
+            print(
+                ERROR_COLOR[0]
+                + "SINEX2Session.py: There are no files in the given "
                 + PathGS["in"]
-                + " directory!" + ERROR_COLOR[1]
+                + " directory!"
+                + ERROR_COLOR[1]
             )
             exit()
 
@@ -593,8 +597,10 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
 
         # print skipped/ removed sessions due to high RMS
         if len(GLOB_sessions["removed"]) != 0:
-            print(WARNING_COLOR[0] + 
-                "\nThe following sessions are removed from the global solution due to a high RMS:" + WARNING_COLOR[1]
+            print(
+                WARNING_COLOR[0]
+                + "\nThe following sessions are removed from the global solution due to a high RMS:"
+                + WARNING_COLOR[1]
             )
             for item in GLOB_sessions["removed"]:
                 print(" - " + item)

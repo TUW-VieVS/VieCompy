@@ -459,7 +459,9 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
         return glob_N_tilde, glob_b_tilde, glob_x0_tilde
 
     except Exception:
-        print(ERROR_COLOR[0] + "adaptNEQ.py - addVEL: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0] + "adaptNEQ.py - addVEL: an error occured!" + ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -571,5 +573,9 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
             )
             exit()
     except Exception:
-        print(ERROR_COLOR[0] + "adaptNEQ.py - reduceNEQs: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "adaptNEQ.py - reduceNEQs: an error occured!"
+            + ERROR_COLOR[1]
+        )
         exit()

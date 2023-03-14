@@ -98,7 +98,11 @@ def plotActivity(
         plt.close()
 
     except Exception:
-        print(ERROR_COLOR[0] + "plot.py - plotActivity: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "plot.py - plotActivity: an error occured!"
+            + ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -181,5 +185,7 @@ def plotNetwork(
         fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
 
     except Exception:
-        print(ERROR_COLOR[0] + "plot.py - plotNetwork: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0] + "plot.py - plotNetwork: an error occured!" + ERROR_COLOR[1]
+        )
         exit()

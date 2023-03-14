@@ -252,10 +252,18 @@ def readFiles(filepath):
         file.close()
         return list_of_names
     except FileNotFoundError:
-        print(ERROR_COLOR[0] + "read.py - readFiles: File " + filepath + " not found!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "read.py - readFiles: File "
+            + filepath
+            + " not found!"
+            + ERROR_COLOR[1]
+        )
         exit()
     except Exception:
-        print(ERROR_COLOR[0] + "read.py - readFiles: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0] + "read.py - readFiles: an error occured!" + ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -344,10 +352,20 @@ def readVLBIDiscontFile(filepath):
         return discont_dict
 
     except FileNotFoundError:
-        print(ERROR_COLOR[0] + "read.py - readVLBIDiscont: File " + filepath + " not found!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "read.py - readVLBIDiscont: File "
+            + filepath
+            + " not found!"
+            + ERROR_COLOR[1]
+        )
         exit()
     except Exception:
-        print(ERROR_COLOR[0] + "read.py - readVLBIDiscont: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "read.py - readVLBIDiscont: an error occured!"
+            + ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -390,8 +408,10 @@ def readGSParam(ParamGS, PathGS):
                         )  # dictionary with CDP as key and station name as value
             file.close()
         else:
-            print(ERROR_COLOR[0] +
-                "\nread.py - readGSParam: File ns-codes.txt could not be found in the DATA/GLOB/TRF/ directory!" + ERROR_COLOR[1]
+            print(
+                ERROR_COLOR[0]
+                + "\nread.py - readGSParam: File ns-codes.txt could not be found in the DATA/GLOB/TRF/ directory!"
+                + ERROR_COLOR[1]
             )
             exit()
         del path2ns_codes, cdp, name
@@ -405,12 +425,14 @@ def readGSParam(ParamGS, PathGS):
             print(", VLBI-DISCONT.txt", end="")
             GLOB_info["stations"]["discontinuities"] = readVLBIDiscontFile(path2discont)
         else:
-            print(ERROR_COLOR[0] +
-                "\nread.py - readGSParam:: File "
+            print(
+                ERROR_COLOR[0]
+                + "\nread.py - readGSParam:: File "
                 + PathGS["sta_discont"]
                 + " could not be found in the "
                 + os.path.basename(path2discont)
-                + " directory!" + ERROR_COLOR[1]
+                + " directory!"
+                + ERROR_COLOR[1]
             )
             exit()
         del path2discont
@@ -430,12 +452,14 @@ def readGSParam(ParamGS, PathGS):
                 print(", " + PathGS["sta_datum"], end="")
                 GLOB_info["stations"]["datum"] = readFiles(path2datumsta)
             else:
-                print(ERROR_COLOR[0] +
-                    "\nread.py - readGSParam: File "
+                print(
+                    ERROR_COLOR[0]
+                    + "\nread.py - readGSParam: File "
                     + PathGS["sta_datum"]
                     + " could not be found in the "
                     + os.path.basename(path2datumsta)
-                    + " directory!" + ERROR_COLOR[1]
+                    + " directory!"
+                    + ERROR_COLOR[1]
                 )
                 exit()
 
@@ -477,12 +501,14 @@ def readGSParam(ParamGS, PathGS):
                         GLOB_info["stations"]["velconst"][item[0]] = []
                 file.close()
             else:
-                print(ERROR_COLOR[0] +
-                    "\nread.py - readGSParam: File "
+                print(
+                    ERROR_COLOR[0]
+                    + "\nread.py - readGSParam: File "
                     + PathGS["sta_velconst"]
                     + " could not be found in the "
                     + os.path.basename(path2velconst)
-                    + " directory!" + ERROR_COLOR[1]
+                    + " directory!"
+                    + ERROR_COLOR[1]
                 )
                 exit()
             # ... check for which stations velocity ties exist (velocity should be equal)
@@ -493,12 +519,14 @@ def readGSParam(ParamGS, PathGS):
                 print(", " + PathGS["sta_velties"], end="")
                 GLOB_info["stations"]["velties"] = readFiles(path2velties)
             else:
-                print(ERROR_COLOR[0] +
-                    "\nread.py - readGSParam: File "
+                print(
+                    ERROR_COLOR[0]
+                    + "\nread.py - readGSParam: File "
                     + PathGS["sta_velties"]
                     + " could not be found in the "
                     + os.path.basename(path2velties)
-                    + " directory!" + ERROR_COLOR[1]
+                    + " directory!"
+                    + ERROR_COLOR[1]
                 )
                 exit()
             del path2velconst, path2velties
@@ -511,12 +539,14 @@ def readGSParam(ParamGS, PathGS):
                 print(", " + PathGS["sta_ao"], end="")
                 GLOB_info["stations"]["ao"] = readFiles(path2ao)
             else:
-                print(ERROR_COLOR[0] +
-                    "\nread.py - readGSParam: File "
+                print(
+                    ERROR_COLOR[0]
+                    + "\nread.py - readGSParam: File "
                     + PathGS["sta_ao"]
                     + " could not be found in the "
                     + os.path.basename(path2ao)
-                    + " directory!" + ERROR_COLOR[1]
+                    + " directory!"
+                    + ERROR_COLOR[1]
                 )
                 exit()
             del path2ao
@@ -531,12 +561,14 @@ def readGSParam(ParamGS, PathGS):
                 print(", " + PathGS["sta_stseason"], end="")
                 GLOB_info["stations"]["stseason"] = readFiles(path2stseason)
             else:
-                print(ERROR_COLOR[0] +
-                    "\nread.py - readGSParam: File "
+                print(
+                    ERROR_COLOR[0]
+                    + "\nread.py - readGSParam: File "
                     + PathGS["sta_stseason"]
                     + " could not be found in the "
                     + os.path.basename(path2stseason)
-                    + " directory!" + ERROR_COLOR[1]
+                    + " directory!"
+                    + ERROR_COLOR[1]
                 )
                 exit()
             del path2stseason
@@ -551,12 +583,14 @@ def readGSParam(ParamGS, PathGS):
                 print(", " + PathGS["sta_aplrg"], end="")
                 GLOB_info["stations"]["aplrg"] = readFiles(path2aplrg)
             else:
-                print(ERROR_COLOR[0] +
-                    "\nread.py - readGSParam: File "
+                print(
+                    ERROR_COLOR[0]
+                    + "\nread.py - readGSParam: File "
                     + PathGS["sta_aplrg"]
                     + " could not be found in the "
                     + os.path.basename(path2aplrg)
-                    + " directory!" + ERROR_COLOR[1]
+                    + " directory!"
+                    + ERROR_COLOR[1]
                 )
                 exit()
             del path2aplrg
@@ -575,10 +609,12 @@ def readGSParam(ParamGS, PathGS):
                     ]
             file.close()
         else:
-            print(ERROR_COLOR[0] +
-                "\nread.py - readGSParam: File "
+            print(
+                ERROR_COLOR[0]
+                + "\nread.py - readGSParam: File "
                 + os.path.basename(path2apl)
-                + " could not be found in the DATA/GLOB/TRF/ directory!" + ERROR_COLOR[1]
+                + " could not be found in the DATA/GLOB/TRF/ directory!"
+                + ERROR_COLOR[1]
             )
             exit()
         del path2apl
@@ -595,10 +631,12 @@ def readGSParam(ParamGS, PathGS):
                     GLOB_info["stations"]["gpt3"].append(val)
             GLOB_info["stations"]["gpt3"] = np.array(GLOB_info["stations"]["gpt3"])
         else:
-            print(ERROR_COLOR[0] +
-                "\nread.py - readGSParam: File "
+            print(
+                ERROR_COLOR[0]
+                + "\nread.py - readGSParam: File "
                 + os.path.basename(path2gpt3)
-                + " could not be found in the DATA/GLOB/TRF/ directory!" + ERROR_COLOR[1]
+                + " could not be found in the DATA/GLOB/TRF/ directory!"
+                + ERROR_COLOR[1]
             )
             exit()
         del path2gpt3, item, val, file
@@ -629,12 +667,14 @@ def readGSParam(ParamGS, PathGS):
                 print("Reading " + PathGS["sou_datum"] + " ...")
                 GLOB_info["sources"]["datum"] = readFiles(path2datumsou)
             else:
-                print(ERROR_COLOR[0] +
-                    "File "
+                print(
+                    ERROR_COLOR[0]
+                    + "File "
                     + PathGS["sou_datum"]
                     + " could not be found in the "
                     + os.path.basename(path2datumsou)
-                    + " directory!" + ERROR_COLOR[1]
+                    + " directory!"
+                    + ERROR_COLOR[1]
                 )
                 exit()
 
@@ -669,7 +709,11 @@ def readGSParam(ParamGS, PathGS):
 
         return GLOB_info
     except Exception:
-        print(ERROR_COLOR[0] + "\nread.py - readGSParam: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "\nread.py - readGSParam: an error occured!"
+            + ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -703,10 +747,12 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
         elif trf_file.lower() == "vievstrf":
             trffile = "vievsTrf.txt"
         else:
-            print(ERROR_COLOR[0] +
-                "read.py - readTRF: The selected TRF file "
+            print(
+                ERROR_COLOR[0]
+                + "read.py - readTRF: The selected TRF file "
                 + trf_file
-                + " has not been implemented yet! Please use ITRF2014, ITRF2020 or vievsTRF!" + ERROR_COLOR[1]
+                + " has not been implemented yet! Please use ITRF2014, ITRF2020 or vievsTRF!"
+                + ERROR_COLOR[1]
             )
             exit()
 
@@ -835,11 +881,13 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                     missing_cdp.append(station_CDP[i_sta])
 
             if missing_stations:  # if there are missing stations, check vievsTRF
-                print(WARNING_COLOR[0] + 
-                    "No "
+                print(
+                    WARNING_COLOR[0]
+                    + "No "
                     + trf_file
                     + " coordinates found for the following stations (vievsTRF coordinates are used ...): "
-                    + ", ".join([t for t in missing_stations]) + WARNING_COLOR[1]
+                    + ", ".join([t for t in missing_stations])
+                    + WARNING_COLOR[1]
                 )
 
                 # open file
@@ -875,10 +923,12 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
 
                         ### print warning if coordinates are (0, 0, 0)
                         if float(coord_vel_at_ep[1]) == 0:
-                            print(WARNING_COLOR[0] + 
-                                "The vievsTrf coordinates found for station "
+                            print(
+                                WARNING_COLOR[0]
+                                + "The vievsTrf coordinates found for station "
                                 + station
-                                + " are (0, 0, 0)!" + WARNING_COLOR[1]
+                                + " are (0, 0, 0)!"
+                                + WARNING_COLOR[1]
                             )
 
                         ### extract coordinates and velocities at right epoch
@@ -942,10 +992,12 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                             sta[cdp]["ref_VELY_unc"],
                             sta[cdp]["ref_VELZ_unc"],
                         ) = (0, 0, 0)
-                        print(ERROR_COLOR[0] +
-                            "No coordinates found for station "
+                        print(
+                            ERROR_COLOR[0]
+                            + "No coordinates found for station "
                             + station
-                            + "! Coordinates and velocities are set to zero!" + ERROR_COLOR[1]
+                            + "! Coordinates and velocities are set to zero!"
+                            + ERROR_COLOR[1]
                         )
 
         ################################################ VIEVSTRF #####################################################
@@ -978,10 +1030,12 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
 
                     ### print warning if coordinates are (0, 0, 0)
                     if float(coord_vel_at_ep[1]) == 0:
-                        print(WARNING_COLOR[0] + 
-                            "The vievsTrf coordinates found for station "
+                        print(
+                            WARNING_COLOR[0]
+                            + "The vievsTrf coordinates found for station "
                             + station
-                            + " are (0, 0, 0)!" + WARNING_COLOR[1]
+                            + " are (0, 0, 0)!"
+                            + WARNING_COLOR[1]
                         )
 
                     ### extract coordinates and velocities at right epoch
@@ -1034,17 +1088,21 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                         sta[cdp]["ref_VELY_unc"],
                         sta[cdp]["ref_VELZ_unc"],
                     ) = (0, 0, 0)
-                    print(ERROR_COLOR[0] +
-                        "No vievsTrf coordinates found for station "
+                    print(
+                        ERROR_COLOR[0]
+                        + "No vievsTrf coordinates found for station "
                         + station
-                        + "! Coordinates and velocities are set to zero!" + ERROR_COLOR[1]
+                        + "! Coordinates and velocities are set to zero!"
+                        + ERROR_COLOR[1]
                     )
         return sta
     except FileNotFoundError:
-        print(ERROR_COLOR[0] +
-            "read.py - readTRF: File "
+        print(
+            ERROR_COLOR[0]
+            + "read.py - readTRF: File "
             + trffile
-            + " could not be found in the DATA/GLOB/TRF/ directory!" + ERROR_COLOR[1]
+            + " could not be found in the DATA/GLOB/TRF/ directory!"
+            + ERROR_COLOR[1]
         )
         exit()
     except Exception:
@@ -1076,10 +1134,12 @@ def readCRF(crf_file, source_in_SNX_IERS):
         elif crf_file.lower() == "vievscrf":
             crffile = "vievsCrf.txt"
         else:
-            print(ERROR_COLOR[0] +
-                "read.py - readCRF: The selected CRF file "
+            print(
+                ERROR_COLOR[0]
+                + "read.py - readCRF: The selected CRF file "
                 + crf_file
-                + " has not been implemented yet! Please use ICRF3SX or vievsCrf!" + ERROR_COLOR[1]
+                + " has not been implemented yet! Please use ICRF3SX or vievsCrf!"
+                + ERROR_COLOR[1]
             )
             exit()
 
@@ -1218,11 +1278,13 @@ def readCRF(crf_file, source_in_SNX_IERS):
                         missing_sources.append(source)
 
         if missing_sources:  # if there are missing sources, check IVS_SrcNamesTable.txt
-            print(WARNING_COLOR[0] + 
-                "No "
+            print(
+                WARNING_COLOR[0]
+                + "No "
                 + crf_file
                 + " coordinates found for the following sources (checking IVS_SrcNamesTable.txt ...): "
-                + ", ".join([t for t in missing_sources]) + WARNING_COLOR[1]
+                + ", ".join([t for t in missing_sources])
+                + WARNING_COLOR[1]
             )
 
             # open file
@@ -1276,18 +1338,22 @@ def readCRF(crf_file, source_in_SNX_IERS):
                     sou[source]["mean_epoch"] = 0
                     sou[source]["start_epoch"], sou[source]["end_epoch"] = 0, 99999
 
-                    print(ERROR_COLOR[0] +
-                        "No coordinates found for source "
+                    print(
+                        ERROR_COLOR[0]
+                        + "No coordinates found for source "
                         + source
-                        + "! Coordinates are set to zero!" + ERROR_COLOR[1]
+                        + "! Coordinates are set to zero!"
+                        + ERROR_COLOR[1]
                     )
 
         return sou
     except FileNotFoundError:
-        print(ERROR_COLOR[0] +
-            "read.py - readCRF: File "
+        print(
+            ERROR_COLOR[0]
+            + "read.py - readCRF: File "
             + crffile
-            + " could not be found in the DATA/GLOB/CRF/ directory!" + ERROR_COLOR[1]
+            + " could not be found in the DATA/GLOB/CRF/ directory!"
+            + ERROR_COLOR[1]
         )
         exit()
     except Exception:
@@ -1490,7 +1556,11 @@ def readSNX(filepath, filename):
                                     interval_constraints_clk.index("constraints") + 1
                                 ]
                             else:
-                                print(ERROR_COLOR[0] + "Unknown clock parameterization!" + ERROR_COLOR[1])
+                                print(
+                                    ERROR_COLOR[0]
+                                    + "Unknown clock parameterization!"
+                                    + ERROR_COLOR[1]
+                                )
                                 exit()
 
                         if "baseline dependent clock offsets:" in row:
@@ -1506,7 +1576,11 @@ def readSNX(filepath, filename):
                                     .strip()
                                 )
                             else:
-                                print(ERROR_COLOR[0] + "Unknown atmosphere parameterization!" + ERROR_COLOR[1])
+                                print(
+                                    ERROR_COLOR[0]
+                                    + "Unknown atmosphere parameterization!"
+                                    + ERROR_COLOR[1]
+                                )
                                 exit()
 
                         if "zenith wet delay:" in row:
@@ -1720,10 +1794,12 @@ def readSNX(filepath, filename):
                     N = pd.DataFrame(N_array)
                 del block
             except:  # new/ not implemented block
-                print(WARNING_COLOR[0] + 
-                    "readSNX.py: There is a unknown block in the SINEX file "
+                print(
+                    WARNING_COLOR[0]
+                    + "readSNX.py: There is a unknown block in the SINEX file "
                     + filename
-                    + " available which has not been implemented yet! The information is skipped!" + WARNING_COLOR[1]
+                    + " available which has not been implemented yet! The information is skipped!"
+                    + WARNING_COLOR[1]
                 )
                 continue
 
@@ -1774,12 +1850,14 @@ def readSNX(filepath, filename):
         return SNX
 
     except FileNotFoundError:
-        print(ERROR_COLOR[0] +
-            "read.py - readSNX: SINEX file "
+        print(
+            ERROR_COLOR[0]
+            + "read.py - readSNX: SINEX file "
             + filename
             + " not found in "
             + filepath
-            + "!" + ERROR_COLOR[1]
+            + "!"
+            + ERROR_COLOR[1]
         )
         exit()
     except Exception:
