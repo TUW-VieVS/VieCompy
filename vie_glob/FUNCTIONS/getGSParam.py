@@ -1,4 +1,10 @@
 import toml
+import logging.config
+import os
+
+logging.config.fileConfig(os.path.join("vie_glob", "logging.conf"))
+
+LOG = logging.getLogger(__name__)
 
 
 def getGSparameter(filepath):
@@ -15,10 +21,6 @@ def getGSparameter(filepath):
     Updates:
     """
 
-    # defines output color for warnings/ errors
-    warning = ["\33[93m", "\33[0m"]
-    error = ["\33[91m", "\33[0m"]
-
     try:
         parameterGS = toml.load(filepath)
 
@@ -34,14 +36,10 @@ def getGSparameter(filepath):
 
         return parameterGS
     except FileNotFoundError:
-        print(
-            error[0]
-            + "getGSparam.py: File with parameters for global solution not found!"
-            + error[1]
-        )
+        LOG.error("getGSparam.py: File with parameters for global solution not found!")
         exit()
     except Exception:
-        print(error[0] + "getGSparam.py: an error occured!" + error[1])
+        LOG.error("getGSparam.py: an error occured!")
         exit()
 
 
@@ -60,12 +58,8 @@ def getGSpath(filepath):
     try:
         return toml.load(filepath)
     except FileNotFoundError:
-        print(
-            error[0]
-            + "getGSpath.py: File with paths for global solution not found!"
-            + error[1]
-        )
+        LOG.error("getGSpath.py: File with paths for global solution not found!")
         exit()
     except Exception:
-        print(error[0] + "getGSpath.py: an error occured!" + error[1])
+        LOG.error("getGSpath.py: an error occured!")
         exit()
