@@ -1,3 +1,5 @@
+import os
+
 import pandas as pd
 import numpy as np
 from . import read
@@ -289,7 +291,9 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
             # read session-wise SINEX files and save information in dictionaries
             for idx_sess, current_snx in enumerate(list_of_sinex_files):
                 ## read SINEX files and generate object of class SINEX
-                SNX = read.readSNX(PathGS["in"], current_snx)
+                SNX = read.readSNX(
+                    os.path.join("vie_glob/DATA/SNX/", PathGS["in"]), current_snx
+                )
                 current_sess_name = current_snx.split("_")[0]
                 print(
                     " - "

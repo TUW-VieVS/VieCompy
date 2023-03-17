@@ -1361,7 +1361,7 @@ def readCRF(crf_file, source_in_SNX_IERS):
         exit()
 
 
-def readSNX(filepath, filename):
+def readSNX(filepath, filename) -> SINEX:
     """This function is used to read SINEX files. Works for SINEX file version 2.10.
 
     :param filepath: filepath to SINEX files
@@ -1377,11 +1377,9 @@ def readSNX(filepath, filename):
     Updates:
     """
 
+    with open(os.path.join(filepath, filename), "r") as f:
+        data = f.readlines()
     try:
-        rawfile = open(os.path.join("vie_glob/DATA/SNX/", filepath, filename), "r")
-        data = rawfile.readlines()  # open SINEX file
-        rawfile.close()
-
         # read SINEX file line-wise and search for information
         ## headerline
         header = data[0].split()  # first line = header
@@ -1400,7 +1398,6 @@ def readSNX(filepath, filename):
             header[8].replace(",", ""),
             header[9].replace(",", ""),
         ]
-        del rawfile, header
 
         ## blocks in SINEX file
         blockNames = [
@@ -1431,7 +1428,6 @@ def readSNX(filepath, filename):
                 if line.startswith("-"):  # block ends with "-"
                     end_block_idx.append(idx)  # save indices of block start
                 idx += 1
-        del data
 
         ### get information of individual blocks
         #### defining lists containing the information of the different blocks in the SINEX file
@@ -1849,17 +1845,6 @@ def readSNX(filepath, filename):
         )
         return SNX
 
-    except FileNotFoundError:
-        print(
-            ERROR_COLOR[0]
-            + "read.py - readSNX: SINEX file "
-            + filename
-            + " not found in "
-            + filepath
-            + "!"
-            + ERROR_COLOR[1]
-        )
-        exit()
     except Exception:
         print(ERROR_COLOR[0] + "read.py - readSNX: an error occured!" + ERROR_COLOR[1])
         exit()
