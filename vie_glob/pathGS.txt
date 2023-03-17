@@ -1,5 +1,5 @@
-in="21FEB10XA_Pnormal"
-out="glob_21FEB10XA"
+in="glob_sol_17DEC01XB"
+out="glob_17DEC01XB"
 sta_ao="test_ao.txt"
 sta_stseason="test_stseason.txt"
 sta_aplrg="test_aplrg.txt"

@@ -17,6 +17,7 @@ import toml
 from FUNCTIONS import adaptNEQ
 from FUNCTIONS import applyCONS
 from FUNCTIONS import check
+from FUNCTIONS import compare
 from FUNCTIONS import getGSParam
 from FUNCTIONS import plot
 from FUNCTIONS import read
@@ -71,6 +72,7 @@ def main(args):
         backward_out_folder = OUT_PATH / PathGS["out"] / "BACKWARD_DATA"
         os.makedirs(backward_out_folder, exist_ok=True)
         LOG.debug(f"Data for backward solution will be saved to {backward_out_folder}!")
+    del file, out_file_params
 
     ############################################# read input files ####################################################
     LOG.info("B ... Reading input files")
@@ -95,6 +97,7 @@ def main(args):
         "Ae": [1, 1],
         "An": [1, 1],
     }  # cosine and sine amplitudes are always estimated together for all stations!
+    del sol2sid
 
     ## ERP tidal variations - TODO
     ### initialize special tide parameters for tidal ERP terms from 'tidalERPvar_list.txt'
@@ -215,6 +218,7 @@ def main(args):
                 "The following to be session-wise reduced parameters are not included "
                 f"in the N-matrix of session {sess}: {', '.join(red_param_missing_in_N)}",
             )
+    del N_type, param, est_param_missing_in_N, red_param_missing_in_N
 
     ## analyse parameters to be estimated/ reduced/ fixed
     index_est, index_red, index_fix = check.checkParameterization(
@@ -233,158 +237,19 @@ def main(args):
 
     glob_N, glob_b, glob_x0 = {}, {}, {}
     for sess in session_list:
-        current_Session = GLOB_sessions[sess]
-        glob_N[sess] = current_Session.N
-        glob_b[sess] = current_Session.b
-        glob_x0[sess] = current_Session.x0
+        glob_N[sess] = GLOB_sessions[sess].N
+        glob_b[sess] = GLOB_sessions[sess].b
+        glob_x0[sess] = GLOB_sessions[sess].x0
+    del sess
 
     ###################################################################################################################
-    # sort my matrix
-    sess = "21FEB10XA"
-    glob_N = {sess: glob_N[sess]}
-    N_py_ = glob_N[sess]
+    sess = "17DEC01XB"
+    file = [sess + "_Nb_glob.mat", sess + "_par_glob.mat"]
+    Nb_MAT = sio.loadmat(os.path.join("H:/05_Exchange/GLOB/pyVSmat/", sess, file[0]))
+    par_MAT = sio.loadmat(os.path.join("H:/05_Exchange/GLOB/pyVSmat/", sess, file[1]))
+    N_MAT, b_MAT = compare.struct2MIDF(Nb_MAT, par_MAT, GLOB_info["stations"]["codes"])
+    # compare.MATvsSNX(glob_N[sess], N_MAT, index_est, index_red)
 
-    sort_code_sta = list(GLOB_sessions[sess].stations.keys())
-    sort_code_ra = list(GLOB_sessions[sess].sources.keys())
-    new_sort = []
-    N_index = N_py_.index
-
-    sort_sinex = 1
-    if not sort_sinex:
-        sort_type = [
-            "STAX",
-            "STAY",
-            "STAZ",
-            "TROTOT",
-            "TGNTOT",
-            "TGETOT",
-            "RS_RA",
-            "RS_DE",
-            "XPO",
-            "YPO",
-            "UT",
-            "NUT_X",
-            "NUT_Y",
-        ]
-
-        for t in sort_type:
-            if t in ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]:
-                ep = [e[2] for e in N_index if e[0] == t]
-                ep.sort()
-                for e in ep:
-                    new_sort.append((t, "----", e))
-            if t in ["RS_RA", "RS_DE"]:
-                for c in sort_code_ra:
-                    new_sort.append((t, GLOB_sessions[sess].sources[c].name, 99999.0))
-            else:
-                for c in sort_code_sta:
-                    ep = [e[2] for e in N_index if e[0] == t and e[1] == c]
-                    ep.sort()
-                    for e in ep:
-                        new_sort.append((t, c, e))
-    else:
-        sort_type = [
-            "STAX",
-            "XPO",
-            "YPO",
-            "UT",
-            "NUT_X",
-            "NUT_Y",
-            "RS_RA",
-            "TROTOT",
-            "TGNTOT",
-        ]
-
-        for t in sort_type:
-            if t == "STAX":
-                for c in sort_code_sta:
-                    new_sort.append(("STAX", c, 57023.0))
-                    new_sort.append(("STAY", c, 57023.0))
-                    new_sort.append(("STAZ", c, 57023.0))
-            if t in ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]:
-                ep = [e[2] for e in N_index if e[0] == t]
-                ep.sort()
-                for e in ep:
-                    new_sort.append((t, "----", e))
-            if t in "RS_RA":
-                for c in sort_code_ra:
-                    new_sort.append((t, GLOB_sessions[sess].sources[c].name, 99999.0))
-                    new_sort.append(
-                        ("RS_DE", GLOB_sessions[sess].sources[c].name, 99999.0)
-                    )
-            if t == "TROTOT":
-                for c in sort_code_sta:
-                    ep = [e[2] for e in N_index if e[0] == t and e[1] == c]
-                    ep.sort()
-                    for e in ep:
-                        new_sort.append((t, c, e))
-            if t == "TGNTOT":
-                for c in sort_code_sta:
-                    ep = [e[2] for e in N_index if e[0] == t and e[1] == c]
-                    ep.sort()
-                    for e in ep:
-                        new_sort.append((t, c, e))
-                        new_sort.append(("TGETOT", c, e))
-    new_sort_MI = pd.MultiIndex.from_tuples(
-        new_sort, names=["Type", "Code", "Ref_Epoch"]
-    )
-    new_df = pd.DataFrame(
-        np.zeros([len(N_index), len(N_index)]),
-        index=new_sort_MI,
-        columns=new_sort_MI,
-    )
-    l, r = new_df.align(N_py_, join="inner", axis=0)
-    ll, rr = new_df.align(r, join="inner", axis=1)
-    N_py = rr
-
-    # read vievs matrix
-    N_mat = sio.loadmat(
-        r"H:\05_Exchange\GLOB\pyVSmat\21FEB10XA\N_vievs_Pnormal_last.mat"
-    )
-    N_mat = N_mat["N"]
-
-    diff_N = N_py - N_mat
-    N11_mat = N_mat[0:12, 0:12]
-    N11_py = N_py.iloc[0:12, 0:12]
-    LOG.warning("Rank of N11_mat: " + str(np.linalg.matrix_rank(N11_mat)))
-    LOG.warning("Rank of N11_py: " + str(np.linalg.matrix_rank(N11_py.values)))
-
-    if sort_sinex:
-        diff_N11 = diff_N.iloc[0:12, 0:12]
-        diff_N12 = diff_N.iloc[0:12, 12:122]
-        diff_N21 = diff_N.iloc[12:122, 0:12]
-        diff_N22 = diff_N.iloc[12:122, 12:122]
-        diff_N31 = diff_N.iloc[122:, 0:122]
-        diff_N13 = diff_N.iloc[0:122, 122:]
-        diff_N33 = diff_N.iloc[122:, 122:]
-    else:
-        diff_N11 = diff_N.iloc[0:12, 0:12]
-        diff_N12 = diff_N.iloc[0:12, 12:280]
-        diff_N21 = diff_N.iloc[12:280, 0:12]
-        diff_N22 = diff_N.iloc[12:280, 12:280]
-        diff_N31 = diff_N.iloc[280:, 0:280]
-        diff_N13 = diff_N.iloc[0:280, 280:]
-        diff_N33 = diff_N.iloc[280:, 280:]
-
-    fig, ax = plt.subplots(1, 1, figsize=(14, 8))
-    sns.heatmap(diff_N11, cmap="RdYlGn", linewidths=0, ax=ax, square=True)
-    fig, ax = plt.subplots(1, 1, figsize=(14, 8))
-    sns.heatmap(diff_N12, cmap="RdYlGn", linewidths=0, ax=ax, square=True)
-    fig, ax = plt.subplots(1, 1, figsize=(14, 8))
-    sns.heatmap(diff_N21, cmap="RdYlGn", linewidths=0, ax=ax, square=True)
-    fig, ax = plt.subplots(1, 1, figsize=(14, 8))
-    sns.heatmap(diff_N22, cmap="RdYlGn", linewidths=0, ax=ax, square=True)
-    fig, ax = plt.subplots(1, 1, figsize=(14, 8))
-    sns.heatmap(diff_N31, cmap="RdYlGn", linewidths=0, ax=ax, square=True)
-    fig, ax = plt.subplots(1, 1, figsize=(14, 8))
-    sns.heatmap(diff_N13, cmap="RdYlGn", linewidths=0, ax=ax, square=True)
-    fig, ax = plt.subplots(1, 1, figsize=(14, 8))
-    sns.heatmap(diff_N33, cmap="RdYlGn", linewidths=0, ax=ax, square=True)
-    # plt.show()
-
-    # LOG.error("USING N-MATRIX FROM MAT FILE!")
-    # N_mat_df = pd.DataFrame(N_mat, index=N_py.index, columns=N_py.index)
-    # glob_N = {sess: N_mat_df}
     ###################################################################################################################
 
     LOG.info("----------------------------------------------------------------")
@@ -430,24 +295,37 @@ def main(args):
     LOG.info("F ... Applying datum constraints")
 
     ## check rank defect
-    rankN = np.linalg.matrix_rank(N_stack.values)
-    rank_defect = len(N_stack) - rankN
+    rank_defect = len(N_stack) - np.linalg.matrix_rank(N_stack.values)
 
     num_cond_datum = 0
     # if rank_defect == 0:
     #    LOG.info("... stacked N-matrix is regular - no datum conditions necessary!")
     # else:  # TODO: check for velties
     if ParamGS["STAX"] == 1:
-        method = "Helmert rendering"
-        # method = "NNT / NNR"
-        # method = "BTPB"
-        N_datum, b_datum, XYZ0, num_cond_datum = applyCONS.applyTerrestrialDATUM(
-            GLOB_info, GLOB_sessions, N_stack, b_stack, method, ParamGS, PathGS["out"]
+        method_datum = "Helmert_rendering"  # "Helmert_rendering" OR "NNT_NNR" OR "BTPB"
+        method_scaling = [
+            "None",
+            "RE_const",
+        ]  # "sqrtN" OR "None" AND "RE_const" OR "RE_calc" OR "None"
+        N_datum, b_datum, aprioriCoord, num_cond_datum = applyCONS.applyTerrestrialDATUM(
+            GLOB_info,
+            GLOB_sessions["all"]["stations"],
+            N_stack,
+            b_stack,
+            method_datum,
+            method_scaling,
+            ParamGS,
+            PathGS["out"],
         )
 
     if ParamGS["RS_RA"] == 1:
         N_datum = applyCONS.applyCelestialDATUM(
-            GLOB_info, GLOB_sessions, N_stack, b_stack, ParamGS, PathGS["out"]
+            GLOB_info,
+            GLOB_sessions["all"]["sources"],
+            N_stack,
+            b_stack,
+            ParamGS,
+            PathGS["out"],
         )  # TODO
 
     ###################################################################################################################
@@ -462,36 +340,52 @@ def main(args):
     LOG.info("|                      4. GLOBAL SOLUTION                      |")
     LOG.info("----------------------------------------------------------------")
 
-    N_global = N_datum if "N_datum" in locals() else N_stack
-    b_global = b_datum if "b_datum" in locals() else b_stack
-    lTPl_global = lTPl_stack
+    GLOB_solution = dict()
+    GLOB_solution["N"] = N_datum if "N_datum" in locals() else N_stack
+    GLOB_solution["b"] = b_datum if "b_datum" in locals() else b_stack
+    GLOB_solution["lTPl"] = lTPl_stack
+    GLOB_solution["x0"] = x0_global
+    del N_datum, b_datum, lTPl_stack, x0_global
 
     ############################## global solution - estimate global parameter ########################################
     LOG.info("A ... Global solution: Estimating global parameters")
-    x_global, dx_global, Q_global = solve.solveGLOBS(N_global, b_global, x0_global)
+    GLOB_solution["dx"], GLOB_solution["x"], GLOB_solution["Q"] = solve.solveGLOBS(
+        GLOB_solution["N"], GLOB_solution["b"], GLOB_solution["x0"]
+    )
 
     # check NNT/ NNR condition
     if ParamGS["STAX"] == 1:
-        applyCONS.checkTerrestrialDATUM(dx_global, XYZ0)
+        applyCONS.checkTerrestrialDATUM(GLOB_solution["dx"], aprioriCoord)
     if ParamGS["RS_RA"] == 1:  # TODO
         applyCONS.checkTerrestrialDATUM(0, 0)
 
     ######################## backward solution - estimate session-wise reduced paramater ##############################
     LOG.info("B ... Backward solution: Estimating session-wise reduced parameters")
     if ParamGS["est_BWS"] == 1:
-        GLOB_sessions = solve.solveBWS(GLOB_sessions, dx_global, Q_global)
+        GLOB_sessions = solve.solveBWS(
+            GLOB_sessions, GLOB_solution["dx"], GLOB_solution["Q"]
+        )
 
     ################## derivation of covariance information for global and session-wise parameter #####################
     LOG.info("C ... Derivation of covariance information")
-    x = solve.solveCOVAR(
-        b_global,
-        dx_global,
-        Q_global,
-        lTPl_global,
+    (
+        GLOB_sessions,
+        GLOB_solution["number_of_observations"],
+        GLOB_solution["number_of_unknowns"],
+        GLOB_solution["number_of_constraints"],
+        GLOB_solution["vTPv"],
+        GLOB_solution["variance_factor"],
+        GLOB_solution["C"],
+        GLOB_solution["standard_deviation"],
+    ) = solve.solveCOVAR(
+        GLOB_solution["b"],
+        GLOB_solution["dx"],
+        GLOB_solution["Q"],
+        GLOB_solution["lTPl"],
         GLOB_sessions,
         num_cond_soft,
         num_cond_datum,
-    )  # TODO
+    )
 
     ###################################################################################################################
     #                                              5. ANALYSE RESULTS                                                 #
@@ -509,10 +403,7 @@ def main(args):
 
     ######################################### generate output ######################################################### - TODO
     # writeOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions)
-    write.writedx(
-        dx_global, GLOB_sessions["all"]["stations"], PathGS, "Nmat_onlyNNT_HR.txt"
-    )
-    x = 0
+    # write.writedx(GLOB_solution["dx"],GLOB_solution["standard_deviation"],GLOB_sessions["all"]["stations"],PathGS,"Nmat_onlyNNT_HR")
 
 
 def file_path(path):
