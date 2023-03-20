@@ -35,4 +35,8 @@ viecompyne/main.py is an argparse script: If in the (most upper) project path, d
 following to get the script's documentation.
 
     python viecompyne/main.py --help
+
+### Run GUI
+
+    python viecompyne/start_gui.py
  
