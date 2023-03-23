@@ -247,11 +247,13 @@ def writeResults(
         exit()
 
 
-def writedx(GLOB_solution, GLOB_stations, PathGS, out_name):
+def writedx(dx, mx_dx, GLOB_stations, PathGS, out_name):
     """This function is used to write results of global solution/ backward solution to a file.
 
-    :param GLOB_solution: dictionary with matrices/ values for global solution (N, b, x0, lTPl, dx, x, Q)
-    :type GLOB_solution: dictionary of MultiIndex DataFrames
+    :param dx: corrections
+    :type dx: MultiIndex DataFrame
+    :param mx_dx: standard deviation of estimates
+    :type mx_dx: MultiIndex DataFrame
     :param GLOB_stations: objects of class Station
     :type GLOB_stations: dictionary of objects
     :param PathGS: paths of global solution
@@ -280,16 +282,16 @@ def writedx(GLOB_solution, GLOB_stations, PathGS, out_name):
     block_STAXYZ_line1 = "* station\t\t\tx [m]\t\t\ty [m]\t\t\tz [m]\t\t\tmx [m]\t\t\tmy [m]\t\t\tmz [m]\t\tepoch\t\tstart\t\tend\n"
     file.writelines([block_STAXYZ_start, block_STAXYZ_line1])
     for cdp in GLOB_stations.keys():
-        for ref_epoch in GLOB_solution["dx"].loc["STAX", cdp].keys():
-            # line = "{:8s}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n".format(
-            line = "{:8s}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n".format(
+        for ref_epoch in dx.loc["STAX", cdp].keys():
+            line = "{:8s}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n".format(
+            # line = "{:8s}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n".format(
                 GLOB_stations[cdp][ref_epoch].name,
-                round(GLOB_solution["dx"].loc["STAX", cdp, ref_epoch], 7),
-                round(GLOB_solution["dx"].loc["STAY", cdp, ref_epoch], 7),
-                round(GLOB_solution["dx"].loc["STAZ", cdp, ref_epoch], 7),
-                # round(GLOB_solution["standard_deviation"].loc["STAX", cdp, ref_epoch], 7),
-                # round(GLOB_solution["standard_deviation"].loc["STAY", cdp, ref_epoch], 7),
-                # round(GLOB_solution["standard_deviation"].loc["STAZ", cdp, ref_epoch], 7),
+                round(dx.loc["STAX", cdp, ref_epoch], 7),
+                round(dx.loc["STAY", cdp, ref_epoch], 7),
+                round(dx.loc["STAZ", cdp, ref_epoch], 7),
+                round(mx_dx.loc["STAX", cdp, ref_epoch], 7),
+                round(mx_dx.loc["STAY", cdp, ref_epoch], 7),
+                round(mx_dx.loc["STAZ", cdp, ref_epoch], 7),
                 ref_epoch,
                 GLOB_stations[cdp][ref_epoch].start_epoch,
                 GLOB_stations[cdp][ref_epoch].end_epoch,

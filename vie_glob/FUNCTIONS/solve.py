@@ -75,9 +75,9 @@ def solveGLOBS(N_global, b_global, x0_global):
         ).sort_index(level=["Code", "Type"])
 
         ## remove transformation parameters
-        Q_global = Q_global.drop(transfo_param, axis=0, level="Type", errors="ignore")
-        Q_global = Q_global.drop(transfo_param, axis=1, level="Type", errors="ignore")
-        b_global = b_global.drop(transfo_param, level="Type", errors="ignore")
+        # Q_global = Q_global.drop(transfo_param, axis=0, level="Type", errors="ignore")
+        # Q_global = Q_global.drop(transfo_param, axis=1, level="Type", errors="ignore")
+        # b_global = b_global.drop(transfo_param, level="Type", errors="ignore")
 
         # caclulate estimates and total estimates
         dx_global = Q_global.dot(b_global).sort_index(level=["Code", "Type"])
@@ -180,6 +180,7 @@ def solveCOVAR(
     GLOB_sessions,
     num_cond_soft,
     num_cond_datum,
+    num_red_param,
 ):
     """This function is used to derivate the covariance information of the global estimates and session-wise
     reduced estimates.
@@ -198,6 +199,8 @@ def solveCOVAR(
     :type num_cond_soft: list of integer
     :param num_cond_datum: number of applied datum conditions
     :type num_cond_datum: integer
+    :param num_red_param: number of reduced parameters
+    :type num_red_param: integer
 
     :return: standard deviation of estimates of global solution and updated GLOB_session (results of backward solution added)
     :rtype: MultiIndex DataFrame
@@ -210,12 +213,11 @@ def solveCOVAR(
         # get total number of observations, unknowns and constraints to calculate variance factor a posteriori
         num_obs_all, num_unk_all, num_cons_all = (
             0,
-            len(b_global),
-            sum(num_cond_soft) + num_cond_datum,
+            len(b_global) + num_red_param,
+            # sum(num_cond_soft) + num_cond_datum,
+            num_cond_soft + num_cond_datum,
         )
-
-        # remove transformation parameters
-        b_global = b_global.drop(transfo_param, level="Type", errors="ignore")
+        print(ERROR_COLOR[0] + "Warning! constant number of cons used" + ERROR_COLOR[1])
 
         # caclulate covariance matrix / standard deviation of global / session-wise parameter
         iter_sessions = list(GLOB_sessions.keys())
@@ -235,7 +237,7 @@ def solveCOVAR(
 
                 # calculate variance factor a posteriori
                 dof_BWS = 1  # degree of freedom
-                vTPv_BWS = (lTPl_global - b2.transpose().dot(invN22).dot(b2)) - dxGbr # vTPv of session-wise solution
+                vTPv_BWS = (lTPl_global - b2.transpose().dot(invN22).dot(b2)) - dxGbr  # vTPv of session-wise solution
                 sigma0_2_BWS = vTPv_BWS / dof_BWS  # variance of unit weight a posteriori
 
                 # derive covariance matrices and extract variances/ standard deviations for sessionwise parameters
