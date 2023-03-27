@@ -502,10 +502,10 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
             N, b = N.fillna(0), b.fillna(0)
 
             # remove fixed parameters
-            # N = N.drop(index_fix, axis=1, errors='ignore').drop(index_fix, axis=0, errors='ignore')
-            # b = b.drop(index_fix, axis=0, errors='ignore')
+            N = N.drop(index_fix, axis=1, errors='ignore').drop(index_fix, axis=0, errors='ignore')
+            b = b.drop(index_fix, axis=0, errors='ignore')
 
-            # check if there are CLK or BDCO parameter and add them to reduced parameters
+            # check if there are CLK or BDCO parameter and add them to reduced parameters VIEVS
             index_red = list(index_red)
             types_N = set([l[0] for l in N.index])
             if "BDCO" in types_N:

@@ -38,17 +38,16 @@ def getSTD(Covar):
 
     if isinstance(Covar, pd.DataFrame):
         var = [Covar.loc[p, p] for p in Covar.index]
+        var = pd.Series(var, index=Covar.index)
+        var = var.drop(transfo_param, errors='ignore')
     else:
         raise TypeError("Input matrix must be a pandas DataFrame!")
 
-    try:
-        std = np.sqrt(var)
-        std = pd.Series(std, index=Covar.index)
-    except RuntimeError:
-        print("There are negative variances - standard deviation can not be calculated!")
-
+    if all(var.values > 0):
+        std = pd.Series(np.sqrt(var.values), var.index)
+    else:
+        raise ValueError("The covariance matrix C contains negative variances - standard deviations can not be calculated!")
     return std
-
 
 
 def solveGLOBS(N_global, b_global, x0_global):
@@ -73,11 +72,6 @@ def solveGLOBS(N_global, b_global, x0_global):
         Q_global = pd.DataFrame(
             np.linalg.inv(N_global.values), N_global.columns, N_global.index
         ).sort_index(level=["Code", "Type"])
-
-        ## remove transformation parameters
-        # Q_global = Q_global.drop(transfo_param, axis=0, level="Type", errors="ignore")
-        # Q_global = Q_global.drop(transfo_param, axis=1, level="Type", errors="ignore")
-        # b_global = b_global.drop(transfo_param, level="Type", errors="ignore")
 
         # caclulate estimates and total estimates
         dx_global = Q_global.dot(b_global).sort_index(level=["Code", "Type"])
@@ -178,7 +172,7 @@ def solveCOVAR(
     Q_global,
     lTPl_global,
     GLOB_sessions,
-    num_cond_soft,
+    num_cons_soft,
     num_cond_datum,
     num_red_param,
 ):
@@ -195,8 +189,8 @@ def solveCOVAR(
     :type lTPl_global: float
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
-    :param num_cond_soft: number of applied parameter conditions per session
-    :type num_cond_soft: list of integer
+    :param num_cons_soft: number of applied parameter conditions per session
+    :type num_cons_soft: list of integer
     :param num_cond_datum: number of applied datum conditions
     :type num_cond_datum: integer
     :param num_red_param: number of reduced parameters
@@ -214,10 +208,10 @@ def solveCOVAR(
         num_obs_all, num_unk_all, num_cons_all = (
             0,
             len(b_global) + num_red_param,
-            # sum(num_cond_soft) + num_cond_datum,
-            num_cond_soft + num_cond_datum,
+            # sum(num_cons_soft) + num_cond_datum,
+            num_cons_soft + num_cond_datum,
         )
-        print(ERROR_COLOR[0] + "Warning! constant number of cons used" + ERROR_COLOR[1])
+        print(ERROR_COLOR[0] + "Use sum of all applied soft constraints!" + ERROR_COLOR[1])
 
         # caclulate covariance matrix / standard deviation of global / session-wise parameter
         iter_sessions = list(GLOB_sessions.keys())

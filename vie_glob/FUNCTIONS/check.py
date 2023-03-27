@@ -381,7 +381,7 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
         exit()
 
 
-def checkParameterization(ParamGS, GLOB_info, GLOB_sessions):
+def checkParameterization(ParamGS, GLOB_info, global_parameters):
     """This function determines the number of estimated and reduced parameters, writes them to console and checks
     which parameters need to be in new N-matrix (global parameters, e.g. love, shida numbers, ...)(=N11) and which need
     to be reduced (=N22).
@@ -392,8 +392,8 @@ def checkParameterization(ParamGS, GLOB_info, GLOB_sessions):
     :type GLOB_info: dictionary
     :param GLOB_info: information on global solution regarding stations and sources
     :type GLOB_info: dictionary
-    :param GLOB_sessions: objects of class Session
-    :type GLOB_sessions: dictionary of objects
+    :param global_parameters: objects of class Parameter
+    :type global_parameters: dictionary of objects
 
     :return: indices of parameters which are estimated (= N11) and reduced (= N22) and fixed
     :rtype: list of tuples
@@ -420,10 +420,6 @@ def checkParameterization(ParamGS, GLOB_info, GLOB_sessions):
                 GLOB_info["stations"]["codes"].keys(),
             )
         )
-
-        iter_sessions = list(GLOB_sessions.keys())
-        iter_sessions.remove("all")
-        iter_sessions.remove("removed")
 
         ## Station
         ### coordinates and velocities
@@ -593,45 +589,44 @@ def checkParameterization(ParamGS, GLOB_info, GLOB_sessions):
         ## EOP, ZWD, tropo gradients - time steps
         nest["EOP"], nred["EOP"], nfix["EOP"] = 0, 0, 0
         nred["TGENTOT"], nred["TROTOT"] = 0, 0
-        for sess in iter_sessions:
-            for param in GLOB_sessions[sess].parameter.keys():
-                if param in {"XPO", "YPO", "UT", "NUT_X", "NUT_Y"}:  # EOP
-                    ### EOPs are fixed
-                    if ParamGS[param] == 0:
-                        nfix["EOP"] = nfix["EOP"] + len(
-                            GLOB_sessions[sess].parameter[param].epochs
-                        )
-                        for mjd in GLOB_sessions[sess].parameter[param].epochs:
-                            index_fix = [*index_fix, (param, "----", mjd)]
-                    ### EOPs are estimated
-                    if ParamGS[param] == 1:
-                        nest["EOP"] = nest["EOP"] + len(
-                            GLOB_sessions[sess].parameter[param].epochs
-                        )
-                        for mjd in GLOB_sessions[sess].parameter[param].epochs:
-                            index_est = [*index_est, (param, "----", mjd)]
-                    # EOPs are reduced
-                    elif ParamGS[param] == 2:
-                        nred["EOP"] = nred["EOP"] + len(
-                            GLOB_sessions[sess].parameter[param].epochs
-                        )
-                        for mjd in GLOB_sessions[sess].parameter[param].epochs:
-                            index_red = [*index_red, (param, "----", mjd)]
-                ### Trosospheric parameters are always reduced
-                elif param in {"TGETOT", "TGNTOT"}:
-                    for cdp in GLOB_sessions[sess].parameter[param].epochs:
-                        nred["TGENTOT"] = nred["TGENTOT"] + len(
-                            GLOB_sessions[sess].parameter[param].epochs[cdp]
-                        )
-                        for mjd in GLOB_sessions[sess].parameter[param].epochs[cdp]:
-                            index_red = [*index_red, (param, cdp, mjd)]
-                elif param == "TROTOT":
-                    for cdp in GLOB_sessions[sess].parameter[param].epochs:
-                        nred["TROTOT"] = nred["TROTOT"] + len(
-                            GLOB_sessions[sess].parameter[param].epochs[cdp]
-                        )
-                        for mjd in GLOB_sessions[sess].parameter[param].epochs[cdp]:
-                            index_red = [*index_red, (param, cdp, mjd)]
+        for param in global_parameters.keys():
+            if param in {"XPO", "YPO", "UT", "NUT_X", "NUT_Y"}:  # EOP
+                ### EOPs are fixed
+                if ParamGS[param] == 0:
+                    nfix["EOP"] = nfix["EOP"] + len(
+                        global_parameters[param].epochs
+                    )
+                    for mjd in global_parameters[param].epochs:
+                        index_fix = [*index_fix, (param, "----", mjd)]
+                ### EOPs are estimated
+                if ParamGS[param] == 1:
+                    nest["EOP"] = nest["EOP"] + len(
+                        global_parameters[param].epochs
+                    )
+                    for mjd in global_parameters[param].epochs:
+                        index_est = [*index_est, (param, "----", mjd)]
+                # EOPs are reduced
+                elif ParamGS[param] == 2:
+                    nred["EOP"] = nred["EOP"] + len(
+                        global_parameters[param].epochs
+                    )
+                    for mjd in global_parameters[param].epochs:
+                        index_red = [*index_red, (param, "----", mjd)]
+            ### Tropospheric parameters are always reduced
+            elif param in {"TGETOT", "TGNTOT"}:
+                for cdp in global_parameters[param].epochs:
+                    nred["TGENTOT"] = nred["TGENTOT"] + len(
+                        global_parameters[param].epochs[cdp]
+                    )
+                    for mjd in global_parameters[param].epochs[cdp]:
+                        index_red = [*index_red, (param, cdp, mjd)]
+            elif param == "TROTOT":
+                for cdp in global_parameters[param].epochs:
+                    nred["TROTOT"] = nred["TROTOT"] + len(
+                        global_parameters[param].epochs[cdp]
+                    )
+                    for mjd in global_parameters[param].epochs[cdp]:
+                        index_red = [*index_red, (param, cdp, mjd)]
 
         ## tidal ERP variations TODO: implement numpar_next.m line 113
         nest["TIDPM"], nest["TIDUT"] = 0, 0

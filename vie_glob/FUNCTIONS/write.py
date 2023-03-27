@@ -266,43 +266,42 @@ def writedx(dx, mx_dx, GLOB_stations, PathGS, out_name):
     Updates:
     """
 
-    # try:
-    # open file
-    full_out_name = "dx_" + out_name + ".txt"
-    file = open(os.path.join("vie_glob/DATA/OUT", PathGS["out"], full_out_name), "w")
+    try:
+        # open file
+        full_out_name = "dx_" + out_name + ".txt"
+        file = open(os.path.join("vie_glob/DATA/OUT", PathGS["out"], full_out_name), "w")
 
-    # write information to file
-    block_separator = "* -----------------------------------------------------------------------------\n"
-    file.write(block_separator)
-    file.write("* RESULTS OF GLOBAL SOLUTION\n")
-    file.write(block_separator)
+        # write information to file
+        block_separator = "* -----------------------------------------------------------------------------\n"
+        file.write(block_separator)
+        file.write("* RESULTS OF GLOBAL SOLUTION\n")
+        file.write(block_separator)
 
-    # station coordinates
-    block_STAXYZ_start = "+TRF/COORDINATES\n"
-    block_STAXYZ_line1 = "* station\t\t\tx [m]\t\t\ty [m]\t\t\tz [m]\t\t\tmx [m]\t\t\tmy [m]\t\t\tmz [m]\t\tepoch\t\tstart\t\tend\n"
-    file.writelines([block_STAXYZ_start, block_STAXYZ_line1])
-    for cdp in GLOB_stations.keys():
-        for ref_epoch in dx.loc["STAX", cdp].keys():
-            line = "{:8s}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n".format(
-            # line = "{:8s}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n".format(
-                GLOB_stations[cdp][ref_epoch].name,
-                round(dx.loc["STAX", cdp, ref_epoch], 7),
-                round(dx.loc["STAY", cdp, ref_epoch], 7),
-                round(dx.loc["STAZ", cdp, ref_epoch], 7),
-                round(mx_dx.loc["STAX", cdp, ref_epoch], 7),
-                round(mx_dx.loc["STAY", cdp, ref_epoch], 7),
-                round(mx_dx.loc["STAZ", cdp, ref_epoch], 7),
-                ref_epoch,
-                GLOB_stations[cdp][ref_epoch].start_epoch,
-                GLOB_stations[cdp][ref_epoch].end_epoch,
-            )
-            file.write(line)
-    block_STAXYZ_end = "-TRF/COORDINATES\n"
-    file.write(block_STAXYZ_end)
-    file.write(block_separator)
+        # station coordinates
+        block_STAXYZ_start = "+TRF/COORDINATES\n"
+        block_STAXYZ_line1 = "* station\t\tx [cm]\t\t\ty [cm]\t\t\tz [cm]\t\t\tmx [cm]\t\t\tmy [cm]\t\t\tmz [cm]\t\tepoch\t\tstart\t\tend\n"
+        file.writelines([block_STAXYZ_start, block_STAXYZ_line1])
+        for cdp in GLOB_stations.keys():
+            for ref_epoch in dx.loc["STAX", cdp].keys():
+                line = "{:8s}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n".format(
+                    GLOB_stations[cdp][ref_epoch].name,
+                    round(dx.loc["STAX", cdp, ref_epoch]*100, 7),
+                    round(dx.loc["STAY", cdp, ref_epoch]*100, 7),
+                    round(dx.loc["STAZ", cdp, ref_epoch]*100, 7),
+                    round(mx_dx.loc["STAX", cdp, ref_epoch]*100, 7),
+                    round(mx_dx.loc["STAY", cdp, ref_epoch]*100, 7),
+                    round(mx_dx.loc["STAZ", cdp, ref_epoch]*100, 7),
+                    ref_epoch,
+                    GLOB_stations[cdp][ref_epoch].start_epoch,
+                    GLOB_stations[cdp][ref_epoch].end_epoch,
+                )
+                file.write(line)
+        block_STAXYZ_end = "-TRF/COORDINATES\n"
+        file.write(block_STAXYZ_end)
+        file.write(block_separator)
 
-    file.close()
+        file.close()
 
-    # except:
-    #    print(ERROR_COLOR[0] + "write.py - writedx: an error occured!" + ERROR_COLOR[1])
-    #    exit()
+    except:
+       print(ERROR_COLOR[0] + "write.py - writedx: an error occured!" + ERROR_COLOR[1])
+       exit()
