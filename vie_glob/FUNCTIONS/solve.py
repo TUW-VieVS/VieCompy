@@ -82,9 +82,9 @@ def solveGLOBS(N_global, b_global, x0_global):
 
         # check condition number of N
         cond_N = np.linalg.cond(N_global)
-        if cond_N > 1e5:
+        if cond_N > 1e5:  # TODO threshold?
             out = (
-                "N is bady scaled! The condition number of the normal equation matrix is: "
+                "N is badly scaled! The condition number of the normal equation matrix is: "
                 + str(cond_N)
                 + "!"
             )
@@ -129,7 +129,11 @@ def solveBWS(GLOB_sessions, dx_global, Q_global):
         # calculate estimates of session-wise reduced parameters per session
         Q11 = Q_global
 
-        for sess in GLOB_sessions:
+        iter_sessions = list(GLOB_sessions.keys())
+        iter_sessions.remove("all")
+        iter_sessions.remove("removed")
+
+        for sess in iter_sessions:
             N22, invN22, N21, N12, b2 = (
                 GLOB_sessions[sess].BWS.N22,
                 GLOB_sessions[sess].BWS.invN22,
@@ -204,27 +208,33 @@ def solveCOVAR(
     Updates:"""
 
     try:
+        dxGbr = dx_global.transpose().dot(b_global)  # for lTPl calculation
+
         # get total number of observations, unknowns and constraints to calculate variance factor a posteriori
         num_obs_all, num_unk_all, num_cons_all = (
             0,
             len(b_global) + num_red_param,
-            # sum(num_cons_soft) + num_cond_datum,
             num_cons_soft + num_cond_datum,
         )
-        print(ERROR_COLOR[0] + "Use sum of all applied soft constraints!" + ERROR_COLOR[1])
 
-        # caclulate covariance matrix / standard deviation of global / session-wise parameter
         iter_sessions = list(GLOB_sessions.keys())
         iter_sessions.remove("all")
         iter_sessions.remove("removed")
 
-        dxGbr = dx_global.transpose().dot(b_global)  # for lTPl calculation
-
         for sess in iter_sessions:
-            num_obs_all = num_obs_all + GLOB_sessions[sess].info.number_of_observations
+            dof_sess = GLOB_sessions[sess].info.number_of_degrees_of_freedom
+            num_obs_sess = GLOB_sessions[sess].info.number_of_observations
+            num_unk_sess = GLOB_sessions[sess].info.number_of_unkowns
+            num_of_prev_cons_sess = dof_sess - num_obs_sess + num_unk_sess  # number of previously applied constraints
 
-            ## session-wise reduced parameters
-            if len(GLOB_sessions[sess].BWS) != 0:
+            num_obs_all = num_obs_all + num_obs_sess
+            num_unk_all = num_unk_all + (num_unk_sess - len(GLOB_sessions[sess].N))
+            num_cons_all = num_cons_all + num_of_prev_cons_sess
+
+        # caclulate covariance matrix / standard deviation of session-wise parameters
+        if len(GLOB_sessions[sess].BWS) != 0:
+            for sess in iter_sessions:
+                print(ERROR_COLOR[0] + "CHECK COVAR 4 BWS!" + ERROR_COLOR[1])
                 num_unk_all = num_unk_all + len(GLOB_sessions[sess].BWS.b2)
                 b2 = GLOB_sessions[sess].BWS.b2
                 invN22 = GLOB_sessions[sess].BWS.invN22
@@ -239,6 +249,7 @@ def solveCOVAR(
                 std_BWS = getSTD(C_BWS)
                 GLOB_sessions[sess].BWS.add_CovarianceInfo(C_BWS, std_BWS)
 
+        # caclulate covariance matrix / standard deviation of global parameters
         # calculate variance factor a posteriori
         dof_global = num_obs_all - num_unk_all + num_cons_all  # degree of freedom
         vTPv_global = lTPl_global - dxGbr  # vTPv of global solution

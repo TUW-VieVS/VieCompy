@@ -34,7 +34,6 @@ logging.config.fileConfig(os.path.join("vie_glob", "logging.conf"))
 LOG = logging.getLogger(__name__)
 
 OUT_PATH = pathlib.Path("vie_glob/DATA/OUT")
-pltAct, pltNetw = 0, 0
 
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
@@ -108,7 +107,7 @@ def main(args):
     ## Love and Shida numbers (solid Earth tides) - TODO
     if ParamGS["LOVE"] == 1 or ParamGS["SHIDA"] == 1:
         raise NotImplementedError("extra GUI (Line 196)  # hl = ...")
-    LOG.debug("Initialization successfully completed!")
+    LOG.debug("\nInitialization successfully completed!")
 
     ###################################################################################################################
     #                                       2. Processing of SINEX files                                              #
@@ -152,7 +151,7 @@ def main(args):
     session_list.remove("all")
     session_list.remove("removed")
 
-    if pltAct:
+    if ParamGS["plot"]:
         plot.plotActivity(
             GLOB_info["sources"]["activity"],
             session_list,
@@ -173,7 +172,6 @@ def main(args):
             os.path.join(OUT_PATH, PathGS["out"]),
             "station_activity.pdf",
         )
-    if pltNetw:
         plot.plotNetwork(
             GLOB_sessions,
             list(GLOB_info["stations"]["all"].keys()),
@@ -182,7 +180,7 @@ def main(args):
             os.path.join(OUT_PATH, PathGS["out"]),
             "station_network.pdf",
         )
-    if pltAct or pltNetw:
+    if ParamGS["plot"]:
         LOG.info("\nPlots are saved to DATA/OUT/" + PathGS["out"] + "!")
 
     ########################################### analyse parameters ####################################################
@@ -195,7 +193,7 @@ def main(args):
         paramGS = [
             x
             for x in list(ParamGS.keys())
-            if not x.startswith(("cons_", "est_", "maxRMS"))
+            if not x.startswith(("cons_", "est_", "maxRMS", "plot"))
         ]
 
         # check if to be estimated/ reduced parameters are in N
@@ -219,11 +217,11 @@ def main(args):
                 "The following to be session-wise reduced parameters are not included "
                 f"in the N-matrix of session {sess}: {', '.join(red_param_missing_in_N)}",
             )
-    del N_type, param, est_param_missing_in_N, red_param_missing_in_N
+    del N_type, param, paramGS, est_param_missing_in_N, red_param_missing_in_N
 
     ## analyse parameters to be estimated/ reduced/ fixed
-    GLOB_solution = {}
-    GLOB_solution["parameter_estimated"], GLOB_solution["parameter_reduced"], GLOB_solution["parameter_fixed"] = check.checkParameterization(
+    GLOB_solution = {"estimate": {}, "reduce": {}, "fix": {}}
+    GLOB_solution["estimate"]["index"], GLOB_solution["reduce"]["index"], GLOB_solution["fix"]["index"] = check.checkParameterization(
         ParamGS, GLOB_info, GLOB_sessions["all"]["parameter"]
     )
 
@@ -251,12 +249,12 @@ def main(args):
     ###################################################################################################################
     # TEST: take input N-matrix from vie_glob
     sess = "17DEC01XB"
-    file = [sess + "_Nb_woH_glob.mat", sess + "_par_glob.mat", "globsol_glob_sol_" + sess + ".mat"]
-    path2Nb_globMAT = os.path.join("H:/05_Exchange/GLOB/pyVSmat/", sess, file[0])
-    path2par_globMAT = os.path.join("H:/05_Exchange/GLOB/pyVSmat/", sess, file[1])
-    path2globsolMAT = os.path.join("H:/05_Exchange/GLOB/pyVSmat/", sess, file[2])
+    # file = [sess + "_Nb_woH_glob.mat", sess + "_par_glob.mat", "globsol_glob_sol_" + sess + ".mat"]
+    # path2Nb_globMAT = os.path.join("H:/05_Exchange/GLOB/pyVSmat/", sess, file[0])
+    # path2par_globMAT = os.path.join("H:/05_Exchange/GLOB/pyVSmat/", sess, file[1])
+    # path2globsolMAT = os.path.join("H:/05_Exchange/GLOB/pyVSmat/", sess, file[2])
 
-    N_MAT, b_MAT = compare.globMAT2DF(path2Nb_globMAT, path2par_globMAT, GLOB_info["stations"]["codes"])
+    # N_MAT, b_MAT = compare.globMAT2DF(path2Nb_globMAT, path2par_globMAT, GLOB_info["stations"]["codes"])
 
     # print(ERROR_COLOR[0] + "Using NEQ from VieVS! - without constraints" + ERROR_COLOR[1])
     # glob_N[sess] = N_MAT
@@ -266,7 +264,8 @@ def main(args):
 
     ################################ adapting a priori values/ parametertization ######################################
     # LOG.info("\nA ... Adapting a priori values and parameterization - not fully implemented yet")
-    # glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = adaptAPR(index_est, glob_x0, glob_N, glob_b)
+    # glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = adaptNEQ.adaptAPR(GLOB_solution["estimate"]["index"], glob_x0, glob_N, glob_b, [], [])
+    GLOB_solution["x0"] = glob_x0[session_list[0]]
 
     ################################### expansion of normal equation system ###########################################
     LOG.info("B ... Expansion of NEQs")
@@ -278,68 +277,67 @@ def main(args):
 
     ############################## applying parameter constraints (absolute + relative) ###############################
     LOG.info("C ... Applying soft constraints")
-    GLOB_solution["constraints_applied"] = {}
-    glob_N, glob_b, GLOB_solution["constraints_applied"]["soft"], GLOB_solution["constraints_applied"]["total_number_of_soft_constraints"] = applyCONS.applySOFT(
+    GLOB_solution["constraints"] = {}
+    glob_N, glob_b, GLOB_solution["constraints"]["soft"], GLOB_solution["constraints"]["total_number_of_soft_constraints"] = applyCONS.applySOFT(
        glob_N, glob_b, ParamGS, GLOB_info
     )
 
     ################################### reduction of normal equation systems ##########################################
     LOG.info("D ... Session-wise reduction of NEQs")
-    print(ERROR_COLOR[0] + "num_red_param only necessary due to extra reduction of CLK and BDCO" + ERROR_COLOR[1])
-    N_red, b_red, lTPl_red, GLOB_sessions, num_red_param = adaptNEQ.reduceNEQs(
-        glob_N, glob_b, GLOB_sessions, GLOB_solution["parameter_estimated"], GLOB_solution["parameter_reduced"], GLOB_solution["parameter_fixed"], ParamGS
+    N_red, b_red, lTPl_red, GLOB_sessions, GLOB_solution["reduce"][
+        "total_number_of_reduced_parameters"] = adaptNEQ.reduceNEQs(
+        glob_N, glob_b, GLOB_sessions, GLOB_solution["estimate"]["index"], GLOB_solution["reduce"]["index"],
+        GLOB_solution["fix"]["index"], ParamGS
     )
 
     ################################## stacking of normal equation systems ############################################
     LOG.info("E ... Stacking of NEQs")
-    # for sess in N_red:
-    #     N_stack = N_red[sess] if "N_stack" not in locals() else N_stack.add(N_red[sess])
-    #     b_stack = b_stack.add(b_red[sess]) if "b_stack" in locals() else b_red[sess]
-    #     lTPl_stack = lTPl_stack + lTPl_red[sess] if "lTPl_stack" in locals() else lTPl_red[sess]
-    # del glob_N, glob_b, N_red, b_red, index_est, index_red, sess
-
-    N_stack, b_stack, lTPl_stack = N_red[sess], b_red[sess], lTPl_red[sess]
-    x0_global = glob_x0[sess]
+    for sess in N_red:
+        GLOB_solution["N"] = GLOB_solution["N"].add(N_red[sess]) if "N" in GLOB_solution else N_red[sess]
+        GLOB_solution["b"] = GLOB_solution["b"].add(b_red[sess]) if "b" in GLOB_solution else b_red[sess]
+        GLOB_solution["lTPl"] = GLOB_solution["lTPl"] + lTPl_red[sess] if "lTPl" in GLOB_solution else lTPl_red[sess]
+    del glob_N, glob_b, N_red, b_red, lTPl_red, sess
 
     ##################################### applying datum conditions ###################################################
     LOG.info("F ... Applying datum constraints")
-    GLOB_solution["constraints_applied"]["datum"], GLOB_solution["constraints_applied"]["datum"]["TRF"] = {}, {}
+    GLOB_solution["constraints"]["datum"], GLOB_solution["constraints"]["datum"]["TRF"] = {}, {}
 
     ## check rank defect
-    rank_defect = len(N_stack) - np.linalg.matrix_rank(N_stack.values)
+    rank_defect = len(GLOB_solution["N"]) - np.linalg.matrix_rank(GLOB_solution["N"].values)
 
     # if rank_defect == 0:
     #    LOG.info("... stacked N-matrix is regular - no datum conditions necessary!")
     # else:  # TODO: check for velties
     if ParamGS["STAX"] == 1:
-        GLOB_solution["constraints_applied"]["datum"]["TRF"].update(
+        GLOB_solution["constraints"]["datum"]["TRF"].update(
             {"method": ParamGS["cons_datum_TRF_method"], "scaling_translation": ParamGS[
                 "cons_datum_TRF_scaling_translation"], "scaling_rotation": ParamGS[
                 "cons_datum_TRF_scaling_rotation"], "minimum_constraints": ParamGS["cons_datum_apply_min"]})
 
-        N_datum, b_datum, aprioriCoord, GLOB_solution["constraints_applied"][
+        GLOB_solution["N"], GLOB_solution["b"], GLOB_solution["apriori_coord"], GLOB_solution["constraints"][
             "total_number_of_datum_constraints"] = applyCONS.applyTerrestrialDATUM(
             GLOB_info["stations"]["codes"],
             GLOB_info["stations"]["datum"],
             GLOB_sessions["all"]["stations"],
-            N_stack,
-            b_stack,
-            GLOB_solution["constraints_applied"]["datum"]["TRF"]["method"],
-            [GLOB_solution["constraints_applied"]["datum"]["TRF"]["scaling_translation"],
-             GLOB_solution["constraints_applied"]["datum"]["TRF"]["scaling_rotation"]],
+            GLOB_solution["N"],
+            GLOB_solution["b"],
+            GLOB_solution["constraints"]["datum"]["TRF"]["method"],
+            [GLOB_solution["constraints"]["datum"]["TRF"]["scaling_translation"],
+             GLOB_solution["constraints"]["datum"]["TRF"]["scaling_rotation"]],
             ParamGS,
             PathGS["out"],
         )
 
     if ParamGS["RS_RA"] == 1:
-        N_datum = applyCONS.applyCelestialDATUM(
+        GLOB_solution["N"] = applyCONS.applyCelestialDATUM(
             GLOB_info,
             GLOB_sessions["all"]["sources"],
-            N_stack,
-            b_stack,
+            GLOB_solution["N"],
+            GLOB_solution["b"],
             ParamGS,
             PathGS["out"],
         )  # TODO
+    del rank_defect
 
     ###################################################################################################################
     #                                             4. GLOBAL SOLUTION                                                  #
@@ -353,12 +351,6 @@ def main(args):
     LOG.info("|                      4. GLOBAL SOLUTION                      |")
     LOG.info("----------------------------------------------------------------")
 
-    GLOB_solution["N"] = N_datum if "N_datum" in locals() else N_stack
-    GLOB_solution["b"] = b_datum if "b_datum" in locals() else b_stack
-    GLOB_solution["lTPl"] = lTPl_stack
-    GLOB_solution["x0"] = x0_global
-    del N_datum, b_datum, lTPl_stack, x0_global
-
     ############################## global solution - estimate global parameter ########################################
     LOG.info("A ... Global solution: Estimating global parameters")
     GLOB_solution["dx"], GLOB_solution["x"], GLOB_solution["Q"] = solve.solveGLOBS(
@@ -367,7 +359,7 @@ def main(args):
 
     # check NNT/ NNR condition
     if ParamGS["STAX"] == 1:
-        applyCONS.checkTerrestrialDATUM(GLOB_solution["dx"], aprioriCoord)
+        applyCONS.checkTerrestrialDATUM(GLOB_solution["dx"], GLOB_solution["apriori_coord"])
     if ParamGS["RS_RA"] == 1:  # TODO
         applyCONS.checkTerrestrialDATUM(0, 0)
 
@@ -395,9 +387,9 @@ def main(args):
         GLOB_solution["Q"],
         GLOB_solution["lTPl"],
         GLOB_sessions,
-        GLOB_solution["constraints_applied"]["total_number_of_soft_constraints"],
-        GLOB_solution["constraints_applied"]["total_number_of_datum_constraints"],
-        num_red_param,
+        GLOB_solution["constraints"]["total_number_of_soft_constraints"],
+        GLOB_solution["constraints"]["total_number_of_datum_constraints"],
+        GLOB_solution["reduce"]["total_number_of_reduced_parameters"],
     )
 
     ###################################################################################################################
@@ -416,7 +408,7 @@ def main(args):
 
     ######################################### generate output ######################################################### - TODO
     # writeOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions)
-    write.writedx(GLOB_solution["dx"], GLOB_solution["standard_deviation"], GLOB_sessions["all"]["stations"], PathGS, "usingSINEXwUnitChange")
+    write.writedx(GLOB_solution["dx"], GLOB_solution["standard_deviation"], GLOB_sessions["all"]["stations"], PathGS, "final")
 
 
 def file_path(path):

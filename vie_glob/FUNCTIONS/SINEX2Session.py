@@ -40,6 +40,7 @@ class SessionInfo:
         CRF,
         num_obs,
         num_unk,
+        num_dof,
         vTPv,
         lTPl,
         variance_factor,
@@ -50,6 +51,7 @@ class SessionInfo:
         self.CRF = CRF  # a priori CRF
         self.number_of_observations = num_obs  # number of observations in session
         self.number_of_unkowns = num_unk  # number of unknown parameters in session
+        self.number_of_degrees_of_freedom = num_dof  # number of degrees of freedom
         self.vTPv = vTPv  # square sum of residuals (vTPv)
         self.lTPl = lTPl  # weighted square sum of observed-computed (lTPl)
         self.variance_factor = variance_factor  # variance factor
@@ -342,6 +344,7 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                     SNX.Parametrization.CRF,
                     int(SNX.statistics["NUMBER_OF_OBSERVATIONS"]),
                     int(SNX.statistics["NUMBER_OF_UNKNOWNS"]),
+                    int(SNX.statistics["NUMBER_OF_DEGREES_OF_FREEDOM"]),
                     SNX.statistics["SQUARE_SUM_OF_RESIDUALS_(VTPV)"],
                     SNX.statistics["WEIGHTED_SQUARE_SUM_OF_O-C"],
                     SNX.statistics["VARIANCE_FACTOR"],

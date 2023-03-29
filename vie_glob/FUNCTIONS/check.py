@@ -122,7 +122,7 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
                     np.zeros(
                         [
                             len(GLOB_sessions[iter_sessions[0]].stations),
-                            len(GLOB_sessions[iter_sessions]) - 1,
+                            len(iter_sessions) - 1,
                         ]
                     ),
                 ),
@@ -143,7 +143,7 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
                 sta = GLOB_sessions[sess].stations[code].name
                 refepoch = GLOB_sessions[sess].stations[code].ref_epoch
                 if sta in GLOB_info_stations["all"]:
-                    GLOB_info_stations["acitivity"][stations_combined_names.index(sta)][
+                    GLOB_info_stations["activity"][stations_combined_names.index(sta)][
                         i
                     ] = 1
                     if refepoch not in list(
@@ -162,7 +162,7 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
                     if len(stations_combined_names) >= len(
                         GLOB_info_stations["acitivity"]
                     ):
-                        new_ant = np.zeros(len(GLOB_sessions))
+                        new_ant = np.zeros(len(iter_sessions))
                         new_ant[i] = 1
                         GLOB_info_stations["acitivity"] = np.row_stack(
                             [GLOB_info_stations["acitivity"], new_ant]
@@ -299,7 +299,7 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
                     np.zeros(
                         [
                             len(GLOB_sessions[iter_sessions[0]].sources),
-                            len(GLOB_sessions[iter_sessions]) - 1,
+                            len(iter_sessions) - 1,
                         ]
                     ),
                 ),
@@ -318,7 +318,7 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
                 if sou not in GLOB_info_sources["all"]:
                     GLOB_info_sources["all"].append(sou)
                     if len(GLOB_info_sources["all"]) > len(sources_sess1):
-                        new_sou = np.zeros(len(GLOB_sessions))
+                        new_sou = np.zeros(len(iter_sessions))
                         new_sou[i] = 1
                         GLOB_info_sources["activity"] = np.row_stack(
                             [GLOB_info_sources["activity"], new_sou]
