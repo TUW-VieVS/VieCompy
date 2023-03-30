@@ -50,7 +50,7 @@ cons_datum_TRF_method = "Helmert_rendering"  # ["Helmert_rendering", "NNT_NNR", 
 cons_datum_TRF_scaling_translation = "None"  # ["None", "sqrtN"]
 cons_datum_TRF_scaling_rotation = "RE_const"  # ["RE_const", "RE_calc", "None"]
 # others
-est_BWS = 1
+est_BWS = 0
 est_scale = 0
 est_dz = 1
 maxRMS = 2

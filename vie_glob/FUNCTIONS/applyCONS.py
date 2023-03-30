@@ -639,10 +639,6 @@ def applySOFT(glob_N, glob_b, ParamGS, GLOB_info):
 
             # number of applied constraints
             num_cons_soft = num_cons_soft + H.shape[0]
-            if "RS_RA" in parameter_in_SNX:
-                num_cons_soft = (
-                    num_cons_soft - len(N.loc["RS_RA"]) - len(N.loc["RS_DE"])
-                )
             del H, Ht, N, N_template, Nc, Nc_full, Ntotal, Ph, b, bc, bc_full, btotal, h
 
     if len(glob_Nc) != 0:

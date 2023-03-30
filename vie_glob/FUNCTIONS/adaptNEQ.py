@@ -162,7 +162,7 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
 
     # flag parameters of which a priori values need to be adapted - if necessary
     glob_parameter = {t[0] for t in index_est}
-    est_EOP = dict()
+    est_EOP = {}
     est_EOP["UT"] = 1 if "UT" in glob_parameter else 0
     est_EOP["XPO"] = 1 if "XPO" in glob_parameter else 0
     est_EOP["YPO"] = 1 if "YPO" in glob_parameter else 0
@@ -172,12 +172,12 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
     est_RS = 1 if "RS_RA" in glob_parameter else 0
 
     # define default a priori system (parameterization and values/ models)
-    default_aprParameterization = dict()
+    default_aprParameterization = {}
     default_aprParameterization["EOP"] = "piece-wise linear offsets"
     default_aprParameterization["ATM"] = "piece-wise linear function"
     default_aprParameterization["CLK"] = "piece-wise linear offsets"  # usually reduced
 
-    default_aprModels = dict()
+    default_aprModels = {}
     default_aprModels["EOP"] = "finals_all_IAU2000.txt"
     default_aprModels["EOP_interpolation"] = "linear"
     default_aprModels["NutationModel"] = "IAU_2006/2000A"
@@ -200,10 +200,10 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
     default_aprModels["WMF"] = "vmf1"
 
     glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = (
-        dict(),
-        dict(),
-        dict(),
-        dict(),
+        {},
+        {},
+        {},
+        {},
     )
 
     # try:
@@ -320,7 +320,7 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
     """
 
     try:
-        glob_N_tilde, glob_b_tilde, glob_x0_tilde = dict(), dict(), dict()
+        glob_N_tilde, glob_b_tilde, glob_x0_tilde = {}, {}, {}
         for sess in glob_N:
             N, b, x0 = glob_N[sess], glob_b[sess], glob_x0[sess]
             stations_in_sess = list(GLOB_sessions[sess].stations.keys())
@@ -489,8 +489,8 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
         )
         b1_template = N11_template[N11_template.index[0]].squeeze()
 
-        N_red, b_red, lTPl_red = dict(), dict(), dict()
-        num_red_param = 0
+        N_red, b_red, lTPl_red = {}, {}, {}
+        number_parameter_all = {"estimate": len(index_est), "reduce": 0, "fix": 0}
 
         # session-wise reduction of N, b and lTPl
         for sess in glob_N:
@@ -502,32 +502,6 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
             b = b.add(b1_template, fill_value=0)
             N, b = N.fillna(0), b.fillna(0)
 
-            # remove fixed parameters - redundant
-            N = N.drop(index_fix, axis=1, errors="ignore").drop(
-                index_fix, axis=0, errors="ignore"
-            )
-            b = b.drop(index_fix, axis=0, errors="ignore")
-
-            # check if there are CLK or BDCO parameter and add them to reduced parameters VIEVS
-            index_red = list(index_red)
-            types_N = set([l[0] for l in N.index])
-            if "BDCO" in types_N:
-                index_bdco = list(N.loc["BDCO"].index)
-                index_bdco = [("BDCO", t[0], t[1]) for t in index_bdco]
-                index_red = index_red + index_bdco
-            if "PWCLK" in types_N:
-                index_pwclk = list(N.loc["PWCLK"].index)
-                index_pwclk = [("PWCLK", t[0], t[1]) for t in index_pwclk]
-                index_red = index_red + index_pwclk
-            if "RQCLK" in types_N:
-                index_rqclk = list(N.loc["RQCLK"].index)
-                index_rqclk = [("RQCLK", t[0], t[1]) for t in index_rqclk]
-                index_red = index_red + index_rqclk
-
-            index_red = pd.MultiIndex.from_tuples(
-                index_red, names=["Type", "Code", "Ref_Epoch"]
-            )
-
             # splitting matrices for reduction
             N11, N12, N22 = (
                 N.filter(index_est, axis=0).filter(index_est, axis=1),
@@ -535,7 +509,10 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
                 N.filter(index_red, axis=0).filter(index_red, axis=1),
             )
             b1, b2 = b.filter(index_est, axis=0), b.filter(index_red, axis=0)
-            num_red_param = num_red_param + len(N22)
+            number_parameter_all["reduce"] = number_parameter_all["reduce"] + len(N22)
+            number_parameter_all["fix"] = number_parameter_all["fix"] + len(
+                b.filter(index_fix, axis=0)
+            )
 
             # reduction
             ## check condition number of N22
@@ -562,7 +539,15 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
                 )
 
             del N11, N12, N21, N22, invN22
-        return N_red, b_red, lTPl_red, GLOB_sessions, num_red_param
+        return (
+            N_red,
+            b_red,
+            lTPl_red,
+            GLOB_sessions,
+            number_parameter_all["estimate"],
+            number_parameter_all["reduce"],
+            number_parameter_all["fix"],
+        )
 
     except np.linalg.LinAlgError as err:
         if "Singular matrix" in str(err):

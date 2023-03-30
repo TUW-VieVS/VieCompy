@@ -186,6 +186,7 @@ def solveCOVAR(
     num_cons_soft,
     num_cond_datum,
     num_red_param,
+    num_fix_param,
 ):
     """This function is used to derivate the covariance information of the global estimates and session-wise
     reduced estimates.
@@ -206,6 +207,8 @@ def solveCOVAR(
     :type num_cond_datum: integer
     :param num_red_param: number of reduced parameters
     :type num_red_param: integer
+    :param num_fix_param: number of fixed parameters
+    :type num_fix_param: integer
 
     :return: standard deviation of estimates of global solution and updated GLOB_session (results of backward solution added)
     :rtype: MultiIndex DataFrame
@@ -218,9 +221,10 @@ def solveCOVAR(
         dxGbr = dx_global.transpose().dot(b_global)  # for lTPl calculation
 
         # get total number of observations, unknowns and constraints to calculate variance factor a posteriori
+        num_unk_glob = len(b_global)
         num_obs_all, num_unk_all, num_cons_all = (
             0,
-            len(b_global) + num_red_param,
+            num_unk_glob + num_red_param + num_fix_param,
             num_cons_soft + num_cond_datum,
         )
 
@@ -235,9 +239,10 @@ def solveCOVAR(
             num_of_prev_cons_sess = (
                 dof_sess - num_obs_sess + num_unk_sess
             )  # number of previously applied constraints
+            num_of_prev_red_sess = num_unk_sess - len(GLOB_sessions[sess].N)
 
             num_obs_all = num_obs_all + num_obs_sess
-            num_unk_all = num_unk_all + (num_unk_sess - len(GLOB_sessions[sess].N))
+            num_unk_all = num_unk_all + num_of_prev_red_sess
             num_cons_all = num_cons_all + num_of_prev_cons_sess
 
         # caclulate covariance matrix / standard deviation of session-wise parameters
@@ -262,15 +267,15 @@ def solveCOVAR(
                 std_BWS = getSTD(C_BWS)
                 GLOB_sessions[sess].BWS.add_CovarianceInfo(C_BWS, std_BWS)
 
-        # caclulate covariance matrix / standard deviation of global parameters
-        # calculate variance factor a posteriori
+        # calculate covariance matrix / standard deviation of global parameters
+        ## calculate variance factor a posteriori
         dof_global = num_obs_all - num_unk_all + num_cons_all  # degree of freedom
         vTPv_global = lTPl_global - dxGbr  # vTPv of global solution
         sigma0_2_global = (
             vTPv_global / dof_global
         )  # variance of unit weight a posteriori
 
-        # derive covariance matrices and extract variances/ standard deviations for global parameters
+        ## derive covariance matrices and extract variances/ standard deviations for global parameters
         C_global = sigma0_2_global * Q_global
         std_global = getSTD(C_global)
 

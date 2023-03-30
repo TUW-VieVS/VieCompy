@@ -15,6 +15,7 @@ import warnings
 
 warnings.simplefilter(action="ignore", category=FutureWarning)
 import toml
+import time
 
 from FUNCTIONS import adaptNEQ
 from FUNCTIONS import applyCONS
@@ -39,6 +40,8 @@ OUT_PATH = pathlib.Path("vie_glob/DATA/OUT")
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
+
+start_time_main = time.time()
 
 
 def main(args):
@@ -223,9 +226,9 @@ def main(args):
     ## analyse parameters to be estimated/ reduced/ fixed
     GLOB_solution = {"estimate": {}, "reduce": {}, "fix": {}}
     (
-        GLOB_solution["estimate"]["index"],
-        GLOB_solution["reduce"]["index"],
-        GLOB_solution["fix"]["index"],
+        GLOB_solution["estimate"]["parameter"],
+        GLOB_solution["reduce"]["parameter"],
+        GLOB_solution["fix"]["parameter"],
     ) = check.checkParameterization(
         ParamGS, GLOB_info, GLOB_sessions["all"]["parameter"]
     )
@@ -283,11 +286,12 @@ def main(args):
     ############################## applying parameter constraints (absolute + relative) ###############################
     LOG.info("C ... Applying soft constraints")
     GLOB_solution["constraints"] = {}
+    GLOB_solution["constraints"]["soft"] = {}
     (
         glob_N,
         glob_b,
-        GLOB_solution["constraints"]["soft"],
-        GLOB_solution["constraints"]["total_number_of_soft_constraints"],
+        GLOB_solution["constraints"]["soft"]["parameter"],
+        GLOB_solution["constraints"]["soft"]["total_number_of_constraints"],
     ) = applyCONS.applySOFT(glob_N, glob_b, ParamGS, GLOB_info)
 
     ################################### reduction of normal equation systems ##########################################
@@ -297,14 +301,16 @@ def main(args):
         b_red,
         lTPl_red,
         GLOB_sessions,
-        GLOB_solution["reduce"]["total_number_of_reduced_parameters"],
+        GLOB_solution["estimate"]["total_number_of_parameters"],
+        GLOB_solution["reduce"]["total_number_of_parameters"],
+        GLOB_solution["fix"]["total_number_of_parameters"],
     ) = adaptNEQ.reduceNEQs(
         glob_N,
         glob_b,
         GLOB_sessions,
-        GLOB_solution["estimate"]["index"],
-        GLOB_solution["reduce"]["index"],
-        GLOB_solution["fix"]["index"],
+        GLOB_solution["estimate"]["parameter"],
+        GLOB_solution["reduce"]["parameter"],
+        GLOB_solution["fix"]["parameter"],
         ParamGS,
     )
 
@@ -353,7 +359,7 @@ def main(args):
             GLOB_solution["N"],
             GLOB_solution["b"],
             GLOB_solution["apriori_coord"],
-            GLOB_solution["constraints"]["total_number_of_datum_constraints"],
+            GLOB_solution["constraints"]["datum"]["total_number_of_constraints"],
         ) = applyCONS.applyTerrestrialDATUM(
             GLOB_info["stations"]["codes"],
             GLOB_info["stations"]["datum"],
@@ -430,9 +436,10 @@ def main(args):
         GLOB_solution["Q"],
         GLOB_solution["lTPl"],
         GLOB_sessions,
-        GLOB_solution["constraints"]["total_number_of_soft_constraints"],
-        GLOB_solution["constraints"]["total_number_of_datum_constraints"],
-        GLOB_solution["reduce"]["total_number_of_reduced_parameters"],
+        GLOB_solution["constraints"]["soft"]["total_number_of_constraints"],
+        GLOB_solution["constraints"]["datum"]["total_number_of_constraints"],
+        GLOB_solution["reduce"]["total_number_of_parameters"],
+        GLOB_solution["fix"]["total_number_of_parameters"],
     )
 
     ###################################################################################################################
@@ -458,6 +465,10 @@ def main(args):
         PathGS,
         "final",
     )
+
+
+print("--- %s seconds for main.py---" % (time.time() - start_time_main))
+x = 0
 
 
 def file_path(path):
