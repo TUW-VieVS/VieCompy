@@ -12,7 +12,8 @@ import argparse
 import logging.config
 import pathlib
 import warnings
-warnings.simplefilter(action='ignore', category=FutureWarning)
+
+warnings.simplefilter(action="ignore", category=FutureWarning)
 import toml
 
 from FUNCTIONS import adaptNEQ
@@ -221,7 +222,11 @@ def main(args):
 
     ## analyse parameters to be estimated/ reduced/ fixed
     GLOB_solution = {"estimate": {}, "reduce": {}, "fix": {}}
-    GLOB_solution["estimate"]["index"], GLOB_solution["reduce"]["index"], GLOB_solution["fix"]["index"] = check.checkParameterization(
+    (
+        GLOB_solution["estimate"]["index"],
+        GLOB_solution["reduce"]["index"],
+        GLOB_solution["fix"]["index"],
+    ) = check.checkParameterization(
         ParamGS, GLOB_info, GLOB_sessions["all"]["parameter"]
     )
 
@@ -278,52 +283,88 @@ def main(args):
     ############################## applying parameter constraints (absolute + relative) ###############################
     LOG.info("C ... Applying soft constraints")
     GLOB_solution["constraints"] = {}
-    glob_N, glob_b, GLOB_solution["constraints"]["soft"], GLOB_solution["constraints"]["total_number_of_soft_constraints"] = applyCONS.applySOFT(
-       glob_N, glob_b, ParamGS, GLOB_info
-    )
+    (
+        glob_N,
+        glob_b,
+        GLOB_solution["constraints"]["soft"],
+        GLOB_solution["constraints"]["total_number_of_soft_constraints"],
+    ) = applyCONS.applySOFT(glob_N, glob_b, ParamGS, GLOB_info)
 
     ################################### reduction of normal equation systems ##########################################
     LOG.info("D ... Session-wise reduction of NEQs")
-    N_red, b_red, lTPl_red, GLOB_sessions, GLOB_solution["reduce"][
-        "total_number_of_reduced_parameters"] = adaptNEQ.reduceNEQs(
-        glob_N, glob_b, GLOB_sessions, GLOB_solution["estimate"]["index"], GLOB_solution["reduce"]["index"],
-        GLOB_solution["fix"]["index"], ParamGS
+    (
+        N_red,
+        b_red,
+        lTPl_red,
+        GLOB_sessions,
+        GLOB_solution["reduce"]["total_number_of_reduced_parameters"],
+    ) = adaptNEQ.reduceNEQs(
+        glob_N,
+        glob_b,
+        GLOB_sessions,
+        GLOB_solution["estimate"]["index"],
+        GLOB_solution["reduce"]["index"],
+        GLOB_solution["fix"]["index"],
+        ParamGS,
     )
 
     ################################## stacking of normal equation systems ############################################
     LOG.info("E ... Stacking of NEQs")
     for sess in N_red:
-        GLOB_solution["N"] = GLOB_solution["N"].add(N_red[sess]) if "N" in GLOB_solution else N_red[sess]
-        GLOB_solution["b"] = GLOB_solution["b"].add(b_red[sess]) if "b" in GLOB_solution else b_red[sess]
-        GLOB_solution["lTPl"] = GLOB_solution["lTPl"] + lTPl_red[sess] if "lTPl" in GLOB_solution else lTPl_red[sess]
+        GLOB_solution["N"] = (
+            GLOB_solution["N"].add(N_red[sess]) if "N" in GLOB_solution else N_red[sess]
+        )
+        GLOB_solution["b"] = (
+            GLOB_solution["b"].add(b_red[sess]) if "b" in GLOB_solution else b_red[sess]
+        )
+        GLOB_solution["lTPl"] = (
+            GLOB_solution["lTPl"] + lTPl_red[sess]
+            if "lTPl" in GLOB_solution
+            else lTPl_red[sess]
+        )
     del glob_N, glob_b, N_red, b_red, lTPl_red, sess
 
     ##################################### applying datum conditions ###################################################
     LOG.info("F ... Applying datum constraints")
-    GLOB_solution["constraints"]["datum"], GLOB_solution["constraints"]["datum"]["TRF"] = {}, {}
+    (
+        GLOB_solution["constraints"]["datum"],
+        GLOB_solution["constraints"]["datum"]["TRF"],
+    ) = ({}, {})
 
     ## check rank defect
-    rank_defect = len(GLOB_solution["N"]) - np.linalg.matrix_rank(GLOB_solution["N"].values)
+    rank_defect = len(GLOB_solution["N"]) - np.linalg.matrix_rank(
+        GLOB_solution["N"].values
+    )
 
     # if rank_defect == 0:
     #    LOG.info("... stacked N-matrix is regular - no datum conditions necessary!")
     # else:  # TODO: check for velties
     if ParamGS["STAX"] == 1:
         GLOB_solution["constraints"]["datum"]["TRF"].update(
-            {"method": ParamGS["cons_datum_TRF_method"], "scaling_translation": ParamGS[
-                "cons_datum_TRF_scaling_translation"], "scaling_rotation": ParamGS[
-                "cons_datum_TRF_scaling_rotation"], "minimum_constraints": ParamGS["cons_datum_apply_min"]})
+            {
+                "method": ParamGS["cons_datum_TRF_method"],
+                "scaling_translation": ParamGS["cons_datum_TRF_scaling_translation"],
+                "scaling_rotation": ParamGS["cons_datum_TRF_scaling_rotation"],
+                "minimum_constraints": ParamGS["cons_datum_apply_min"],
+            }
+        )
 
-        GLOB_solution["N"], GLOB_solution["b"], GLOB_solution["apriori_coord"], GLOB_solution["constraints"][
-            "total_number_of_datum_constraints"] = applyCONS.applyTerrestrialDATUM(
+        (
+            GLOB_solution["N"],
+            GLOB_solution["b"],
+            GLOB_solution["apriori_coord"],
+            GLOB_solution["constraints"]["total_number_of_datum_constraints"],
+        ) = applyCONS.applyTerrestrialDATUM(
             GLOB_info["stations"]["codes"],
             GLOB_info["stations"]["datum"],
             GLOB_sessions["all"]["stations"],
             GLOB_solution["N"],
             GLOB_solution["b"],
             GLOB_solution["constraints"]["datum"]["TRF"]["method"],
-            [GLOB_solution["constraints"]["datum"]["TRF"]["scaling_translation"],
-             GLOB_solution["constraints"]["datum"]["TRF"]["scaling_rotation"]],
+            [
+                GLOB_solution["constraints"]["datum"]["TRF"]["scaling_translation"],
+                GLOB_solution["constraints"]["datum"]["TRF"]["scaling_rotation"],
+            ],
             ParamGS,
             PathGS["out"],
         )
@@ -359,7 +400,9 @@ def main(args):
 
     # check NNT/ NNR condition
     if ParamGS["STAX"] == 1:
-        applyCONS.checkTerrestrialDATUM(GLOB_solution["dx"], GLOB_solution["apriori_coord"])
+        applyCONS.checkTerrestrialDATUM(
+            GLOB_solution["dx"], GLOB_solution["apriori_coord"]
+        )
     if ParamGS["RS_RA"] == 1:  # TODO
         applyCONS.checkTerrestrialDATUM(0, 0)
 
@@ -408,7 +451,13 @@ def main(args):
 
     ######################################### generate output ######################################################### - TODO
     # writeOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions)
-    write.writedx(GLOB_solution["dx"], GLOB_solution["standard_deviation"], GLOB_sessions["all"]["stations"], PathGS, "final")
+    write.writedx(
+        GLOB_solution["dx"],
+        GLOB_solution["standard_deviation"],
+        GLOB_sessions["all"]["stations"],
+        PathGS,
+        "final",
+    )
 
 
 def file_path(path):

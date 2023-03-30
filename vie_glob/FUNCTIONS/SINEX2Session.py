@@ -3,6 +3,7 @@ import os
 import pandas as pd
 import numpy as np
 from . import read
+import time
 
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
@@ -277,6 +278,8 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
     Updates:
     """
 
+    start_time_SINEX2Session = time.time()
+
     try:
         if not len(list_of_sinex_files) == 0:
             GLOB_sessions = dict()  # dictionary with session-wise information
@@ -292,9 +295,15 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
             dict_parameter_combined = dict()
             # read session-wise SINEX files and save information in dictionaries
             for idx_sess, current_snx in enumerate(list_of_sinex_files):
+                start_time_SINEX2Session_loop = time.time()
                 ## read SINEX files and generate object of class SINEX
+                start_time_readSNX = time.time()
                 SNX = read.readSNX(
                     os.path.join("vie_glob/DATA/SNX/", PathGS["in"]), current_snx
+                )
+                print(
+                    "--- %s seconds for readSNX.py ---"
+                    % (time.time() - start_time_readSNX)
                 )
                 current_sess_name = current_snx.split("_")[0]
                 print(
@@ -588,6 +597,11 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                     session,
                     aprioriTRF,
                 )
+
+                print(
+                    "--- %s seconds for one loop in SINEX2Session.py---"
+                    % (time.time() - start_time_SINEX2Session_loop)
+                )
         else:  # error message if there are no SINEX files selected
             print(
                 ERROR_COLOR[0]
@@ -612,7 +626,10 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
             for item in GLOB_sessions["removed"]:
                 print(" - " + item)
         print("Finished reading SINEX files!")
-
+        print(
+            "--- %s seconds for whole SINEX2Session.py---"
+            % (time.time() - start_time_SINEX2Session)
+        )
         return GLOB_sessions
 
     except Exception:

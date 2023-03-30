@@ -593,23 +593,17 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
             if param in {"XPO", "YPO", "UT", "NUT_X", "NUT_Y"}:  # EOP
                 ### EOPs are fixed
                 if ParamGS[param] == 0:
-                    nfix["EOP"] = nfix["EOP"] + len(
-                        global_parameters[param].epochs
-                    )
+                    nfix["EOP"] = nfix["EOP"] + len(global_parameters[param].epochs)
                     for mjd in global_parameters[param].epochs:
                         index_fix = [*index_fix, (param, "----", mjd)]
                 ### EOPs are estimated
                 if ParamGS[param] == 1:
-                    nest["EOP"] = nest["EOP"] + len(
-                        global_parameters[param].epochs
-                    )
+                    nest["EOP"] = nest["EOP"] + len(global_parameters[param].epochs)
                     for mjd in global_parameters[param].epochs:
                         index_est = [*index_est, (param, "----", mjd)]
                 # EOPs are reduced
                 elif ParamGS[param] == 2:
-                    nred["EOP"] = nred["EOP"] + len(
-                        global_parameters[param].epochs
-                    )
+                    nred["EOP"] = nred["EOP"] + len(global_parameters[param].epochs)
                     for mjd in global_parameters[param].epochs:
                         index_red = [*index_red, (param, "----", mjd)]
             ### Tropospheric parameters are always reduced

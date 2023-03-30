@@ -503,8 +503,10 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
             N, b = N.fillna(0), b.fillna(0)
 
             # remove fixed parameters - redundant
-            N = N.drop(index_fix, axis=1, errors='ignore').drop(index_fix, axis=0, errors='ignore')
-            b = b.drop(index_fix, axis=0, errors='ignore')
+            N = N.drop(index_fix, axis=1, errors="ignore").drop(
+                index_fix, axis=0, errors="ignore"
+            )
+            b = b.drop(index_fix, axis=0, errors="ignore")
 
             # check if there are CLK or BDCO parameter and add them to reduced parameters VIEVS
             index_red = list(index_red)
@@ -522,7 +524,9 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
                 index_rqclk = [("RQCLK", t[0], t[1]) for t in index_rqclk]
                 index_red = index_red + index_rqclk
 
-            index_red = pd.MultiIndex.from_tuples(index_red, names=["Type", "Code", "Ref_Epoch"])
+            index_red = pd.MultiIndex.from_tuples(
+                index_red, names=["Type", "Code", "Ref_Epoch"]
+            )
 
             # splitting matrices for reduction
             N11, N12, N22 = (
@@ -535,9 +539,7 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
 
             # reduction
             ## check condition number of N22
-            if (
-                np.linalg.cond(N22) > 1e16
-            ):  # threshold [Angermann et al. (2004)]
+            if np.linalg.cond(N22) > 1e16:  # threshold [Angermann et al. (2004)]
                 print(
                     WARNING_COLOR[0]
                     + "Warning: N22 of session "

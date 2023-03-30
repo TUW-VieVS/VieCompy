@@ -39,14 +39,16 @@ def getSTD(Covar):
     if isinstance(Covar, pd.DataFrame):
         var = [Covar.loc[p, p] for p in Covar.index]
         var = pd.Series(var, index=Covar.index)
-        var = var.drop(transfo_param, errors='ignore')
+        var = var.drop(transfo_param, errors="ignore")
     else:
         raise TypeError("Input matrix must be a pandas DataFrame!")
 
     if all(var.values > 0):
         std = pd.Series(np.sqrt(var.values), var.index)
     else:
-        raise ValueError("The covariance matrix C contains negative variances - standard deviations can not be calculated!")
+        raise ValueError(
+            "The covariance matrix C contains negative variances - standard deviations can not be calculated!"
+        )
     return std
 
 
@@ -128,10 +130,16 @@ def solveBWS(GLOB_sessions, dx_global, Q_global):
     try:
         # calculate estimates of session-wise reduced parameters per session
         Q11 = Q_global
+        dx_global = dx_global.drop(
+            transfo_param, errors="ignore"
+        )  # drop non transformation parameters
+        index_global = dx_global.index
 
         iter_sessions = list(GLOB_sessions.keys())
         iter_sessions.remove("all")
         iter_sessions.remove("removed")
+
+        # TODO: constrain reduced station/ source coordinates
 
         for sess in iter_sessions:
             N22, invN22, N21, N12, b2 = (
@@ -143,21 +151,20 @@ def solveBWS(GLOB_sessions, dx_global, Q_global):
             )
 
             # session-wise reduced estimates
-            dx_global = dx_global[
-                dx_global.index.isin(N12.index)
-            ]  # drop non transformation parameters
             minuend = invN22.dot(b2)
             subtrahend = invN22.dot(N21).dot(dx_global)
-            dx_sess = minuend.subtract(subtrahend)
+            dx_bws = minuend.subtract(subtrahend)
 
             x0_sess = GLOB_sessions[sess].x0
             x_sess = (
-                x0_sess.add(dx_sess).dropna().sort_index(level=["Code", "Type"])
-            )  # drop global parameters
-            GLOB_sessions[sess].BWS.add_Results(dx_sess, x_sess)
+                x0_sess.add(dx_bws)
+                .sort_index(level=["Code", "Type"])
+                .drop(index_global, errors="ignore")
+            )
+            GLOB_sessions[sess].BWS.add_Results(dx_bws, x_sess)
 
-            # cofactor-matrix and standard deviations
-            Q22 = invN22.dot(N21).dot(Q11).dot(N12).dot(invN22)
+            # cofaktormatrix Q
+            Q22 = invN22.add(invN22.dot(N21).dot(Q11).dot(N12).dot(invN22))
             GLOB_sessions[sess].BWS.add_CofactorMatrix(Q22)
 
             del N22, invN22, N21, N12, b2, minuend, subtrahend, Q22
@@ -225,7 +232,9 @@ def solveCOVAR(
             dof_sess = GLOB_sessions[sess].info.number_of_degrees_of_freedom
             num_obs_sess = GLOB_sessions[sess].info.number_of_observations
             num_unk_sess = GLOB_sessions[sess].info.number_of_unkowns
-            num_of_prev_cons_sess = dof_sess - num_obs_sess + num_unk_sess  # number of previously applied constraints
+            num_of_prev_cons_sess = (
+                dof_sess - num_obs_sess + num_unk_sess
+            )  # number of previously applied constraints
 
             num_obs_all = num_obs_all + num_obs_sess
             num_unk_all = num_unk_all + (num_unk_sess - len(GLOB_sessions[sess].N))
@@ -241,8 +250,12 @@ def solveCOVAR(
 
                 # calculate variance factor a posteriori
                 dof_BWS = 1  # degree of freedom
-                vTPv_BWS = (lTPl_global - b2.transpose().dot(invN22).dot(b2)) - dxGbr  # vTPv of session-wise solution
-                sigma0_2_BWS = vTPv_BWS / dof_BWS  # variance of unit weight a posteriori
+                vTPv_BWS = (
+                    lTPl_global - b2.transpose().dot(invN22).dot(b2)
+                ) - dxGbr  # vTPv of session-wise solution
+                sigma0_2_BWS = (
+                    vTPv_BWS / dof_BWS
+                )  # variance of unit weight a posteriori
 
                 # derive covariance matrices and extract variances/ standard deviations for sessionwise parameters
                 C_BWS = sigma0_2_BWS * np.zeros([2, 2])
@@ -253,7 +266,9 @@ def solveCOVAR(
         # calculate variance factor a posteriori
         dof_global = num_obs_all - num_unk_all + num_cons_all  # degree of freedom
         vTPv_global = lTPl_global - dxGbr  # vTPv of global solution
-        sigma0_2_global = vTPv_global / dof_global  # variance of unit weight a posteriori
+        sigma0_2_global = (
+            vTPv_global / dof_global
+        )  # variance of unit weight a posteriori
 
         # derive covariance matrices and extract variances/ standard deviations for global parameters
         C_global = sigma0_2_global * Q_global

@@ -269,7 +269,9 @@ def writedx(dx, mx_dx, GLOB_stations, PathGS, out_name):
     try:
         # open file
         full_out_name = "dx_" + out_name + ".txt"
-        file = open(os.path.join("vie_glob/DATA/OUT", PathGS["out"], full_out_name), "w")
+        file = open(
+            os.path.join("vie_glob/DATA/OUT", PathGS["out"], full_out_name), "w"
+        )
 
         # write information to file
         block_separator = "* -----------------------------------------------------------------------------\n"
@@ -285,12 +287,12 @@ def writedx(dx, mx_dx, GLOB_stations, PathGS, out_name):
             for ref_epoch in dx.loc["STAX", cdp].keys():
                 line = "{:8s}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n".format(
                     GLOB_stations[cdp][ref_epoch].name,
-                    round(dx.loc["STAX", cdp, ref_epoch]*100, 7),
-                    round(dx.loc["STAY", cdp, ref_epoch]*100, 7),
-                    round(dx.loc["STAZ", cdp, ref_epoch]*100, 7),
-                    round(mx_dx.loc["STAX", cdp, ref_epoch]*100, 7),
-                    round(mx_dx.loc["STAY", cdp, ref_epoch]*100, 7),
-                    round(mx_dx.loc["STAZ", cdp, ref_epoch]*100, 7),
+                    round(dx.loc["STAX", cdp, ref_epoch] * 100, 7),
+                    round(dx.loc["STAY", cdp, ref_epoch] * 100, 7),
+                    round(dx.loc["STAZ", cdp, ref_epoch] * 100, 7),
+                    round(mx_dx.loc["STAX", cdp, ref_epoch] * 100, 7),
+                    round(mx_dx.loc["STAY", cdp, ref_epoch] * 100, 7),
+                    round(mx_dx.loc["STAZ", cdp, ref_epoch] * 100, 7),
                     ref_epoch,
                     GLOB_stations[cdp][ref_epoch].start_epoch,
                     GLOB_stations[cdp][ref_epoch].end_epoch,
@@ -303,5 +305,5 @@ def writedx(dx, mx_dx, GLOB_stations, PathGS, out_name):
         file.close()
 
     except:
-       print(ERROR_COLOR[0] + "write.py - writedx: an error occured!" + ERROR_COLOR[1])
-       exit()
+        print(ERROR_COLOR[0] + "write.py - writedx: an error occured!" + ERROR_COLOR[1])
+        exit()

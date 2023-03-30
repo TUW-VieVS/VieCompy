@@ -10,7 +10,7 @@ WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 
 def globMAT2DF(path2Nb_globMAT, path2par_globMAT, CDP2name):
-    """ This function is used to transform the VieVS MATLAB structs to MultiIndex DataFrames which can then be
+    """This function is used to transform the VieVS MATLAB structs to MultiIndex DataFrames which can then be
     processed in Python.
 
     :param path2Nb_globMAT: path to MATLAB struct with N-matrix and b-vector
@@ -62,9 +62,15 @@ def globMAT2DF(path2Nb_globMAT, path2par_globMAT, CDP2name):
     # index_MAT[min(index_cy) - 1:max(index_cy)] = [("STAY", cdp[i], float(mjd_sta[i])) for i, mjd in enumerate(mjd_sta)]
     # index_MAT[min(index_cz) - 1:max(index_cz)] = [("STAZ", cdp[i], float(mjd_sta[i])) for i, mjd in enumerate(mjd_sta)]
 
-    index_MAT[min(index_cx) - 1:max(index_cx)] = [("STAX", cdp[i], 57023.0) for i, mjd in enumerate(mjd_sta)]
-    index_MAT[min(index_cy) - 1:max(index_cy)] = [("STAY", cdp[i], 57023.0) for i, mjd in enumerate(mjd_sta)]
-    index_MAT[min(index_cz) - 1:max(index_cz)] = [("STAZ", cdp[i], 57023.0) for i, mjd in enumerate(mjd_sta)]
+    index_MAT[min(index_cx) - 1 : max(index_cx)] = [
+        ("STAX", cdp[i], 57023.0) for i, mjd in enumerate(mjd_sta)
+    ]
+    index_MAT[min(index_cy) - 1 : max(index_cy)] = [
+        ("STAY", cdp[i], 57023.0) for i, mjd in enumerate(mjd_sta)
+    ]
+    index_MAT[min(index_cz) - 1 : max(index_cz)] = [
+        ("STAZ", cdp[i], 57023.0) for i, mjd in enumerate(mjd_sta)
+    ]
     del index_cx, index_cy, index_cz, mjd_sta
 
     ## sources
@@ -76,8 +82,8 @@ def globMAT2DF(path2Nb_globMAT, path2par_globMAT, CDP2name):
     index_de = [v[0][0] for v in index_de]
 
     mjd_sou = 99999.0
-    index_MAT[min(index_ra) - 1:max(index_ra)] = [("RS_RA", s, mjd_sou) for s in sou]
-    index_MAT[min(index_de) - 1:max(index_de)] = [("RS_DE", s, mjd_sou) for s in sou]
+    index_MAT[min(index_ra) - 1 : max(index_ra)] = [("RS_RA", s, mjd_sou) for s in sou]
+    index_MAT[min(index_de) - 1 : max(index_de)] = [("RS_DE", s, mjd_sou) for s in sou]
     del index_ra, index_de, mjd_sou
 
     ## EOP
@@ -92,12 +98,33 @@ def globMAT2DF(path2Nb_globMAT, path2par_globMAT, CDP2name):
     index_nutdy = par_MAT["nutdy"][0][0][0]["col"][0][0]
     mjd_nutdy = par_MAT["nutdy"][0][0][0]["mjd"][0][0]
 
-    index_MAT[min(index_xpo) - 1:max(index_xpo)] = [("XPO", "----", mjd) for mjd in mjd_xpo]
-    index_MAT[min(index_ypo) - 1:max(index_ypo)] = [("YPO", "----", mjd) for mjd in mjd_ypo]
-    index_MAT[min(index_ut) - 1:max(index_ut)] = [("UT", "----", mjd) for mjd in mjd_ut]
-    index_MAT[min(index_nutdx) - 1:max(index_nutdx)] = [("NUT_X", "----", mjd) for mjd in mjd_nutdx]
-    index_MAT[min(index_nutdy) - 1:max(index_nutdy)] = [("NUT_Y", "----", mjd) for mjd in mjd_nutdy]
-    del index_xpo, index_ypo, index_ut, index_nutdx, index_nutdy, mjd_xpo, mjd_ypo, mjd_ut, mjd_nutdx, mjd_nutdy
+    index_MAT[min(index_xpo) - 1 : max(index_xpo)] = [
+        ("XPO", "----", mjd) for mjd in mjd_xpo
+    ]
+    index_MAT[min(index_ypo) - 1 : max(index_ypo)] = [
+        ("YPO", "----", mjd) for mjd in mjd_ypo
+    ]
+    index_MAT[min(index_ut) - 1 : max(index_ut)] = [
+        ("UT", "----", mjd) for mjd in mjd_ut
+    ]
+    index_MAT[min(index_nutdx) - 1 : max(index_nutdx)] = [
+        ("NUT_X", "----", mjd) for mjd in mjd_nutdx
+    ]
+    index_MAT[min(index_nutdy) - 1 : max(index_nutdy)] = [
+        ("NUT_Y", "----", mjd) for mjd in mjd_nutdy
+    ]
+    del (
+        index_xpo,
+        index_ypo,
+        index_ut,
+        index_nutdx,
+        index_nutdy,
+        mjd_xpo,
+        mjd_ypo,
+        mjd_ut,
+        mjd_nutdx,
+        mjd_nutdy,
+    )
 
     ## ZWD + NGR/ EGR
     for i, c in enumerate(cdp):
@@ -108,9 +135,15 @@ def globMAT2DF(path2Nb_globMAT, path2par_globMAT, CDP2name):
         index_egr = par_MAT["egr"][0][0][0]["col"][i][0]
         mjd_egr = par_MAT["egr"][0][0][0]["mjd"][i][0]
 
-        index_MAT[min(index_zwd) - 1:max(index_zwd)] = [("TROTOT", c, mjd) for mjd in mjd_zwd]
-        index_MAT[min(index_ngr) - 1:max(index_ngr)] = [("TGNTOT", c, mjd) for mjd in mjd_ngr]
-        index_MAT[min(index_egr) - 1:max(index_egr)] = [("TGETOT", c, mjd) for mjd in mjd_egr]
+        index_MAT[min(index_zwd) - 1 : max(index_zwd)] = [
+            ("TROTOT", c, mjd) for mjd in mjd_zwd
+        ]
+        index_MAT[min(index_ngr) - 1 : max(index_ngr)] = [
+            ("TGNTOT", c, mjd) for mjd in mjd_ngr
+        ]
+        index_MAT[min(index_egr) - 1 : max(index_egr)] = [
+            ("TGETOT", c, mjd) for mjd in mjd_egr
+        ]
         del index_zwd, index_ngr, index_egr, mjd_zwd, mjd_ngr, mjd_egr
 
     ## clock
@@ -123,8 +156,12 @@ def globMAT2DF(path2Nb_globMAT, path2par_globMAT, CDP2name):
         mjd_rqclk = par_MAT["rclk"][0][0][0]["first_mjd"][i]
         mjd_rqclk = [v[0] for v in mjd_rqclk]
 
-        index_MAT[min(index_pwclk) - 1:max(index_pwclk)] = [("PWCLK", c, mjd) for mjd in mjd_pwclk]
-        index_MAT[min(index_rqclk) - 1:max(index_rqclk)] = [("RQCLK", c, mjd) for mjd in mjd_rqclk]
+        index_MAT[min(index_pwclk) - 1 : max(index_pwclk)] = [
+            ("PWCLK", c, mjd) for mjd in mjd_pwclk
+        ]
+        index_MAT[min(index_rqclk) - 1 : max(index_rqclk)] = [
+            ("RQCLK", c, mjd) for mjd in mjd_rqclk
+        ]
         del index_pwclk, index_rqclk, mjd_pwclk, mjd_rqclk
 
     ## BDCO
@@ -134,10 +171,13 @@ def globMAT2DF(path2Nb_globMAT, path2par_globMAT, CDP2name):
     mjd_bdco = [v[0][0] for v in mjd_bdco]
     sta1 = par_MAT["bdclko"][0][0][0]["namest1"]
     sta2 = par_MAT["bdclko"][0][0][0]["namest2"]
-    
-    index_MAT[min(index_bdco) - 1:max(index_bdco)+1] = [("BDCO", sta1[i][0].strip() + "_" + sta2[i][0].strip(), mjd) for i, mjd in enumerate(mjd_bdco)]
+
+    index_MAT[min(index_bdco) - 1 : max(index_bdco) + 1] = [
+        ("BDCO", sta1[i][0].strip() + "_" + sta2[i][0].strip(), mjd)
+        for i, mjd in enumerate(mjd_bdco)
+    ]
     del index_bdco, mjd_bdco
-    
+
     # generate dataframe
     MI_MAT = pd.MultiIndex.from_tuples(index_MAT, names=["Type", "Code", "Ref_Epoch"])
     N_MAT = pd.DataFrame(N_MAT, index=MI_MAT, columns=MI_MAT)
@@ -147,7 +187,7 @@ def globMAT2DF(path2Nb_globMAT, path2par_globMAT, CDP2name):
 
 
 def MATvsSNX(N_SNX, N_MAT, index_est, index_red):
-    """ This function can be used to compare matrices - plots heatmaps.
+    """This function can be used to compare matrices - plots heatmaps.
 
     :param N_SNX: N-matrix from Sinex file
     :type N_SNX: MultiIndex DataFrame
@@ -168,13 +208,21 @@ def MATvsSNX(N_SNX, N_MAT, index_est, index_red):
     N11_MAT = N_MAT.filter(index_est, axis=0).filter(index_est, axis=1)
 
     # check rank
-    print(WARNING_COLOR[0] + "Rank defect of N11_SNX: " + str(len(N11_SNX) - np.linalg.matrix_rank(N11_SNX.values)) + WARNING_COLOR[1])
-    print(WARNING_COLOR[0] + "Rank defect of N11_MAT: " + str(len(N11_MAT) - np.linalg.matrix_rank(N11_MAT.values)) + WARNING_COLOR[1])
+    print(
+        WARNING_COLOR[0]
+        + "Rank defect of N11_SNX: "
+        + str(len(N11_SNX) - np.linalg.matrix_rank(N11_SNX.values))
+        + WARNING_COLOR[1]
+    )
+    print(
+        WARNING_COLOR[0]
+        + "Rank defect of N11_MAT: "
+        + str(len(N11_MAT) - np.linalg.matrix_rank(N11_MAT.values))
+        + WARNING_COLOR[1]
+    )
 
     diff_N11 = N11_SNX.subtract(N_MAT)
 
     fig, ax = plt.subplots(1, 1, figsize=(14, 8))
     sns.heatmap(diff_N11, cmap="RdYlGn", linewidths=0, ax=ax, square=True)
     plt.show()
-
-
