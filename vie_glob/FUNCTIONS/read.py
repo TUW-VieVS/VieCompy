@@ -1,13 +1,36 @@
-import os
+import concurrent.futures
 import math
+import os
 import re
+from typing import List
+
 import numpy as np
 import pandas as pd
+
 from . import transform
+
 
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
+
+
+# blocks in SINEX file
+BLOCK_NAMES = [
+    "+FILE/REFERENCE",
+    "+FILE/COMMENT",
+    "+NUTATION/DATA",
+    "+PRECESSION/DATA",
+    "+SOURCE/ID",
+    "+SITE/ID",
+    "+SITE/ECCENTRICITY",
+    "+SOLUTION/EPOCHS",
+    "+SOLUTION/STATISTICS",
+    "+SOLUTION/ESTIMATES",
+    "+SOLUTION/APRIORI",
+    "+SOLUTION/NORMAL_EQUATION_VECTOR",
+    "+SOLUTION/NORMAL_EQUATION_MATRIX L",
+]
 
 
 class SINEX:
@@ -1399,23 +1422,6 @@ def readSNX(filepath, filename) -> SINEX:
             header[9].replace(",", ""),
         ]
 
-        ## blocks in SINEX file
-        blockNames = [
-            "+FILE/REFERENCE",
-            "+FILE/COMMENT",
-            "+NUTATION/DATA",
-            "+PRECESSION/DATA",
-            "+SOURCE/ID",
-            "+SITE/ID",
-            "+SITE/ECCENTRICITY",
-            "+SOLUTION/EPOCHS",
-            "+SOLUTION/STATISTICS",
-            "+SOLUTION/ESTIMATES",
-            "+SOLUTION/APRIORI",
-            "+SOLUTION/NORMAL_EQUATION_VECTOR",
-            "+SOLUTION/NORMAL_EQUATION_MATRIX L",
-        ]
-
         ### get location of blocks in file and remove comment lines
         idx = 0
         start_block_idx, end_block_idx = [], []
@@ -1451,13 +1457,13 @@ def readSNX(filepath, filename) -> SINEX:
                 end = end_block_idx[i_block]
                 block = file[start + 1 : end]
                 ###################################### +FILE/REFERENCE ################################################
-                if blockNames[0] in file[start]:
+                if BLOCK_NAMES[0] in file[start]:
                     for row in block:
                         row = row.split()
                         reference[row[0]] = " ".join(row[1:end])
 
                 ######################################## +FILE/COMMENT ################################################
-                if blockNames[1] in file[start]:
+                if BLOCK_NAMES[1] in file[start]:
                     for i, row in enumerate(block):
                         # A priori EOP models
                         if "A priori precession/nutation model" in row:
@@ -1616,22 +1622,22 @@ def readSNX(filepath, filename) -> SINEX:
                                 )
 
                 ######################################## +NUTATION/DATA ###############################################
-                if blockNames[2] in file[start]:
+                if BLOCK_NAMES[2] in file[start]:
                     nutation = block[0].strip()
 
                 ####################################### +PRECESSION/DATA ##############################################
-                if blockNames[3] in file[start]:
+                if BLOCK_NAMES[3] in file[start]:
                     precession = block[0].strip()
 
                 ########################################## +SOURCE/ID #################################################
-                if blockNames[4] in file[start]:
+                if BLOCK_NAMES[4] in file[start]:
                     sources = dict()
                     for row in block:
                         row = row.split()
                         sources[row[0]] = [row[1], row[2], int(row[3])]
 
                 ########################################### +SITE/ID ##################################################
-                if blockNames[5] in file[start]:
+                if BLOCK_NAMES[5] in file[start]:
                     for row in block:
                         cdp = row[1:5]
                         sites[cdp] = dict()
@@ -1651,7 +1657,7 @@ def readSNX(filepath, filename) -> SINEX:
                         sites[cdp]["approx_h"] = float(row[68:75])
 
                 ###################################### +SITE/ECCENTRICITY #############################################
-                if blockNames[6] in file[start]:
+                if BLOCK_NAMES[6] in file[start]:
                     for row in block:
                         row = row.split()
                         cdp = row[0]
@@ -1661,7 +1667,7 @@ def readSNX(filepath, filename) -> SINEX:
                         sites[cdp]["ecc_East/Z"] = float(row[9])
 
                 ######################################## +SOLUTION/EPOCHS #############################################
-                if blockNames[7] in file[start]:
+                if BLOCK_NAMES[7] in file[start]:
                     for row in block:
                         row = row.split()
                         cdp = row[0]
@@ -1676,14 +1682,14 @@ def readSNX(filepath, filename) -> SINEX:
                         )
 
                 ####################################### +SOLUTION/STATISTICS ##########################################
-                if blockNames[8] in file[start]:
+                if BLOCK_NAMES[8] in file[start]:
                     statistics = dict()
                     for row in block:
                         row = row.split()
                         statistics["_".join(row[0:-1])] = float(row[-1])
 
                 ######################################## +SOLUTION/ESTIMATES ##########################################
-                if blockNames[9] in file[start]:
+                if BLOCK_NAMES[9] in file[start]:
                     for row in block:
                         entry = row.split()
                         entry[5], entry[8], entry[9] = (
@@ -1711,7 +1717,7 @@ def readSNX(filepath, filename) -> SINEX:
                     )
 
                 ######################################## +SOLUTION/APRIORI ############################################
-                if blockNames[10] in file[start]:
+                if BLOCK_NAMES[10] in file[start]:
                     for row in block:
                         entry = row.split()
                         entry[5], entry[8], entry[9] = (
@@ -1739,7 +1745,7 @@ def readSNX(filepath, filename) -> SINEX:
                     )
 
                 ################################## +SOLUTION/NORMAL_EQUATION_VECTOR ###################################
-                if blockNames[11] in file[start]:
+                if BLOCK_NAMES[11] in file[start]:
                     for row in block:
                         entry = row.split()
                         entry[5], entry[8] = transform.datetime2mjd(
@@ -1764,7 +1770,7 @@ def readSNX(filepath, filename) -> SINEX:
                     )
 
                 ################################## +SOLUTION/NORMAL_EQUATION_MATRIX ###################################
-                if blockNames[12] in file[start]:
+                if BLOCK_NAMES[12] in file[start]:
                     N_array = np.zeros([len(b), len(b)])
                     for row in block:
                         if "e+19" in row:
