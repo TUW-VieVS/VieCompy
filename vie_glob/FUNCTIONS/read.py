@@ -316,7 +316,7 @@ def readVLBIDiscontFile(filepath):
         for line in data:
             if line.startswith("+SOLUTION/DISCONTINUITY"):
                 start = data.index(line) + 1
-            if line.startswith("-SOLUTION/DISCONTINUITY"):
+            elif line.startswith("-SOLUTION/DISCONTINUITY"):
                 end = data.index(line) - 1
 
         block_discont = data[start:end]
@@ -1431,7 +1431,7 @@ def readSNX(filepath, filename) -> SINEX:
             file.append(line)
             if line.startswith("+"):  # block starts with "+"
                 start_block_idx.append(idx)  # save indices of block start
-            if line.startswith("-"):  # block ends with "-"
+            elif line.startswith("-"):  # block ends with "-"
                 end_block_idx.append(idx)  # save indices of block start
             idx += 1
 
@@ -1463,84 +1463,84 @@ def readSNX(filepath, filename) -> SINEX:
                     reference[row[0]] = " ".join(row[1:end])
 
             ######################################## +FILE/COMMENT ################################################
-            if BLOCK_NAMES[1] in file[start]:
+            elif BLOCK_NAMES[1] in file[start]:
                 for i, row in enumerate(block):
                     # A priori EOP models
                     if "A priori precession/nutation model" in row:
                         combl["NutationModel"] = (
                             row.split(":")[-1].replace(" ", "").replace("\n", "")
                         )
-                    if "A priori EOP" in row:
+                    elif "A priori EOP" in row:
                         combl["EOP"] = (
                             row.split(":")[-1].replace(" ", "").replace("\n", "")
                         )
-                    if "ocean tides" in row:
+                    elif "ocean tides" in row:
                         info = row.split(":")[1].replace("\n", "").split(",")
                         combl["OceanTides"] = [t.strip() for t in info]
-                    if "EOP interpolation" in row:
+                    elif "EOP interpolation" in row:
                         combl["EOP_interpolation"] = (
                             row.split(":")[-1].replace(" ", "").replace("\n", "")
                         )
-                    if "Tidal UT variations (rg_zont2)" in row:
+                    elif "Tidal UT variations (rg_zont2)" in row:
                         combl["TidalUTVariations"] = (
                             row.split(":")[-1].strip().replace("\n", "")
                         )
 
                     # A priori geophysical models
-                    if "Solid Earth tides" in row:
+                    elif "Solid Earth tides" in row:
                         combl["SolidEarthTides"] = (
                             row.split(":")[-1].strip().replace("\n", "")
                         )
-                    if "Tidal ocean loading" in row:
+                    elif "Tidal ocean loading" in row:
                         combl["TidalOceanLoading"] = (
                             row.split(":")[-1].strip().replace("\n", "")
                         )
-                    if "Tidal atmosphere loading" in row:
+                    elif "Tidal atmosphere loading" in row:
                         combl["TidalAtmosphereLoading"] = (
                             row.split(":")[-1].strip().replace("\n", "")
                         )
-                    if "Non-tidal atmosphere loading" in row:
+                    elif "Non-tidal atmosphere loading" in row:
                         combl["NonTidalAtmosphereLoading"] = (
                             row.split(":")[-1].strip().replace("\n", "")
                         )
-                    if "Pole tide" in row:
+                    elif "Pole tide" in row:
                         combl["PoleTide"] = (
                             row.split(":")[-1].strip().replace("\n", "").split(" ")
                         )
-                    if "Hydrology loading" in row:
+                    elif "Hydrology loading" in row:
                         combl["HydrologyLoading"] = (
                             row.split(":")[-1].strip().replace("\n", "")
                         )
-                    if "Antenna thermal deformation" in row:
+                    elif "Antenna thermal deformation" in row:
                         combl["AntennaThermalDeformation"] = (
                             row.split(":")[-1].strip().replace("\n", "")
                         )
-                    if "Axis offsets" in row:
+                    elif "Axis offsets" in row:
                         combl["AxisOffsets"] = (
                             row.split(":")[-1].strip().replace("\n", "")
                         )
 
                     # Others
-                    if "A priori TRF" in row:
+                    elif "A priori TRF" in row:
                         combl["TRF"] = row.split(":")[-1].strip().replace("\n", "")
-                    if "A priori CRF" in row:
+                    elif "A priori CRF" in row:
                         combl["CRF"] = row.split(":")[-1].strip().replace("\n", "")
-                    if "A priori hydrostatic troposphere gradients" in row:
+                    elif "A priori hydrostatic troposphere gradients" in row:
                         combl["AprHydroTropoGrad"] = (
                             row.split(":")[-1].strip().replace("\n", "")
                         )
-                    if "A priori wet troposphere gradients" in row:
+                    elif "A priori wet troposphere gradients" in row:
                         combl["AprWetTropoGrad"] = (
                             row.split(":")[-1].strip().replace("\n", "")
                         )
-                    if "Hydrostatic mapping functions" in row:
+                    elif "Hydrostatic mapping functions" in row:
                         combl["HMF"] = row.split(":")[-1].strip().replace("\n", "")
-                    if "Wet mapping functions" in row:
+                    elif "Wet mapping functions" in row:
                         combl["WMF"] = row.split(":")[-1].strip().replace("\n", "")
 
                     # Parameterization
                     ## Clock
-                    if "9.1 Clocks" in row:
+                    elif "9.1 Clocks" in row:
                         parameterization = block[i + 1].strip().replace("\n", "")
                         if parameterization.startswith("b) other"):
                             parameterization_clk = parameterization.split("(")[
@@ -1565,11 +1565,11 @@ def readSNX(filepath, filename) -> SINEX:
                             )
                             exit()
 
-                    if "baseline dependent clock offsets:" in row:
+                    elif "baseline dependent clock offsets:" in row:
                         combl["BDCO"] = row.split(":")[1].strip()
 
                     ## Atmosphere
-                    if "9.2 Atmospheres" in row:
+                    elif "9.2 Atmospheres" in row:
                         parameterization = block[i + 1].strip().replace("\n", "")
                         if parameterization.startswith("b) other"):
                             combl["ATM_parameterization"] = (
@@ -1583,7 +1583,7 @@ def readSNX(filepath, filename) -> SINEX:
                             )
                             exit()
 
-                    if "zenith wet delay:" in row:
+                    elif "zenith wet delay:" in row:
                         info = row.split(" ")
                         if "offsets" in info:
                             combl["ZWD_int_min"] = float(
@@ -1598,7 +1598,7 @@ def readSNX(filepath, filename) -> SINEX:
                                 info[info.index("abs.") + 2]
                             )  # absolute constraint [cm]
 
-                    if "troposphere horizontal gradients:" in row:
+                    elif "troposphere horizontal gradients:" in row:
                         info = block[i + 1].split(" ")
                         if "offsets" in info:
                             combl["GR_int_min"] = float(
@@ -1620,22 +1620,22 @@ def readSNX(filepath, filename) -> SINEX:
                             )
 
             ######################################## +NUTATION/DATA ###############################################
-            if BLOCK_NAMES[2] in file[start]:
+            elif BLOCK_NAMES[2] in file[start]:
                 nutation = block[0].strip()
 
             ####################################### +PRECESSION/DATA ##############################################
-            if BLOCK_NAMES[3] in file[start]:
+            elif BLOCK_NAMES[3] in file[start]:
                 precession = block[0].strip()
 
             ########################################## +SOURCE/ID #################################################
-            if BLOCK_NAMES[4] in file[start]:
+            elif BLOCK_NAMES[4] in file[start]:
                 sources = dict()
                 for row in block:
                     row = row.split()
                     sources[row[0]] = [row[1], row[2], int(row[3])]
 
             ########################################### +SITE/ID ##################################################
-            if BLOCK_NAMES[5] in file[start]:
+            elif BLOCK_NAMES[5] in file[start]:
                 for row in block:
                     cdp = row[1:5]
                     sites[cdp] = dict()
@@ -1655,7 +1655,7 @@ def readSNX(filepath, filename) -> SINEX:
                     sites[cdp]["approx_h"] = float(row[68:75])
 
             ###################################### +SITE/ECCENTRICITY #############################################
-            if BLOCK_NAMES[6] in file[start]:
+            elif BLOCK_NAMES[6] in file[start]:
                 for row in block:
                     row = row.split()
                     cdp = row[0]
@@ -1665,7 +1665,7 @@ def readSNX(filepath, filename) -> SINEX:
                     sites[cdp]["ecc_East/Z"] = float(row[9])
 
             ######################################## +SOLUTION/EPOCHS #############################################
-            if BLOCK_NAMES[7] in file[start]:
+            elif BLOCK_NAMES[7] in file[start]:
                 for row in block:
                     row = row.split()
                     cdp = row[0]
@@ -1680,14 +1680,14 @@ def readSNX(filepath, filename) -> SINEX:
                     )
 
             ####################################### +SOLUTION/STATISTICS ##########################################
-            if BLOCK_NAMES[8] in file[start]:
+            elif BLOCK_NAMES[8] in file[start]:
                 statistics = dict()
                 for row in block:
                     row = row.split()
                     statistics["_".join(row[0:-1])] = float(row[-1])
 
             ######################################## +SOLUTION/ESTIMATES ##########################################
-            if BLOCK_NAMES[9] in file[start]:
+            elif BLOCK_NAMES[9] in file[start]:
                 for row in block:
                     entry = row.split()
                     entry[5], entry[8], entry[9] = (
@@ -1713,7 +1713,7 @@ def readSNX(filepath, filename) -> SINEX:
                 )
 
             ######################################## +SOLUTION/APRIORI ############################################
-            if BLOCK_NAMES[10] in file[start]:
+            elif BLOCK_NAMES[10] in file[start]:
                 for row in block:
                     entry = row.split()
                     entry[5], entry[8], entry[9] = (
@@ -1739,7 +1739,7 @@ def readSNX(filepath, filename) -> SINEX:
                 )
 
             ################################## +SOLUTION/NORMAL_EQUATION_VECTOR ###################################
-            if BLOCK_NAMES[11] in file[start]:
+            elif BLOCK_NAMES[11] in file[start]:
                 for row in block:
                     entry = row.split()
                     entry[5], entry[8] = transform.datetime2mjd(
@@ -1764,7 +1764,7 @@ def readSNX(filepath, filename) -> SINEX:
                 )
 
             ################################## +SOLUTION/NORMAL_EQUATION_MATRIX ###################################
-            if BLOCK_NAMES[12] in file[start]:
+            elif BLOCK_NAMES[12] in file[start]:
                 N_array = np.zeros([len(b), len(b)])
                 for row in block:
                     if "e+19" in row:
@@ -1788,7 +1788,6 @@ def readSNX(filepath, filename) -> SINEX:
                             float(entry[4]),
                         ]
                 N = pd.DataFrame(N_array)
-            del block
         except:  # new/ not implemented block
             print(
                 WARNING_COLOR[0]
