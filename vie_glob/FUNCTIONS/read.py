@@ -1384,6 +1384,13 @@ def readCRF(crf_file, source_in_SNX_IERS):
         exit()
 
 
+def readSNX_parallel(filepath, filenames: list) -> List[SINEX]:
+    filepaths = [filepath for f in filenames]
+    with concurrent.futures.ProcessPoolExecutor() as executor:
+        result = executor.map(readSNX, filepaths, filenames)
+    return list(result)
+
+
 def readSNX(filepath, filename) -> SINEX:
     """This function is used to read SINEX files. Works for SINEX file version 2.10.
 
