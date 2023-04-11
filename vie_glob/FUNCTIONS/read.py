@@ -441,24 +441,22 @@ def readGSParam(ParamGS, PathGS):
 
         # position discontinuities/ breaks ('VLBI-DISCONT.txt', file provided by IVS analysis coordinator A. Nothnagel, Bonn)
         GLOB_info["stations"]["discontinuities"] = dict()
-        path2discont = os.path.join(
-            "vie_glob/DATA/GLOB/TRF/DISCONT", PathGS["sta_discont"]
-        )
-        if os.path.exists(path2discont):
+        if os.path.exists(PathGS["sta_discont"]):
             print(", VLBI-DISCONT.txt", end="")
-            GLOB_info["stations"]["discontinuities"] = readVLBIDiscontFile(path2discont)
+            GLOB_info["stations"]["discontinuities"] = readVLBIDiscontFile(
+                PathGS["sta_discont"]
+            )
         else:
             print(
                 ERROR_COLOR[0]
                 + "\nread.py - readGSParam:: File "
                 + PathGS["sta_discont"]
                 + " could not be found in the "
-                + os.path.basename(path2discont)
+                + os.path.basename(PathGS["sta_discont"])
                 + " directory!"
                 + ERROR_COLOR[1]
             )
             exit()
-        del path2discont
 
         # datum, session-wise reduced and fixed stations
         (
@@ -468,40 +466,30 @@ def readGSParam(ParamGS, PathGS):
         ) = ([], [], [])
         if ParamGS["STAX"] == 1:
             # path to file with station names for NNT/NNR condition
-            path2datumsta = os.path.join(
-                "vie_glob/DATA/GLOB/TRF/DATUM", PathGS["sta_datum"]
-            )
-            if os.path.exists(path2datumsta):
+            if os.path.exists(PathGS["sta_datum"]):
                 print(", " + PathGS["sta_datum"], end="")
-                GLOB_info["stations"]["datum"] = readFiles(path2datumsta)
+                GLOB_info["stations"]["datum"] = readFiles(PathGS["sta_datum"])
             else:
                 print(
                     ERROR_COLOR[0]
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_datum"]
                     + " could not be found in the "
-                    + os.path.basename(path2datumsta)
+                    + os.path.basename(PathGS["sta_datum"])
                     + " directory!"
                     + ERROR_COLOR[1]
                 )
                 exit()
 
             # session-wise reduced stations
-            path2redsta = os.path.join(
-                "vie_glob/DATA/GLOB/TRF/REDUCE", PathGS["sta_reduced"]
-            )
-            if os.path.exists(path2redsta):
+            if os.path.exists(PathGS["sta_reduced"]):
                 print(", " + PathGS["sta_reduced"], end="")
-                GLOB_info["stations"]["reduced"] = readFiles(path2redsta)
+                GLOB_info["stations"]["reduced"] = readFiles(PathGS["sta_reduced"])
 
             # fixed stations
-            path2fixsta = os.path.join(
-                "vie_glob/DATA/GLOB/TRF/FIXED", PathGS["sta_fixed"]
-            )
-            if os.path.exists(path2fixsta):
+            if os.path.exists(PathGS["sta_fixed"]):
                 print(", " + PathGS["sta_fixed"], end="")
-                GLOB_info["stations"]["fixed"] = readFiles(path2fixsta)
-            del path2datumsta, path2redsta, path2fixsta
+                GLOB_info["stations"]["fixed"] = readFiles(PathGS["sta_fixed"])
 
         # constant velocities and velocity ties
         GLOB_info["stations"]["velconst"], GLOB_info["stations"]["velties"] = (
@@ -510,12 +498,9 @@ def readGSParam(ParamGS, PathGS):
         )  # dictionary with station names and intervals - TODO: intervals?
         if ParamGS["VELX"] == 1:  # if station velocities are estimated ...
             # ... check for which stations constant velocities should be estimated
-            path2velconst = os.path.join(
-                "vie_glob/DATA/GLOB/TRF/VELOC", PathGS["sta_velconst"]
-            )
-            if os.path.exists(path2velconst):  # check if file exists
+            if os.path.exists(PathGS["sta_velconst"]):  # check if file exists
                 print(", " + PathGS["sta_velconst"], end="")
-                file = open(path2velconst, "r")
+                file = open(PathGS["sta_velconst"], "r")
                 for line in file:
                     item = line.split()
                     if len(item) == 2:
@@ -529,94 +514,80 @@ def readGSParam(ParamGS, PathGS):
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_velconst"]
                     + " could not be found in the "
-                    + os.path.basename(path2velconst)
+                    + os.path.basename(PathGS["sta_velconst"])
                     + " directory!"
                     + ERROR_COLOR[1]
                 )
                 exit()
             # ... check for which stations velocity ties exist (velocity should be equal)
-            path2velties = os.path.join(
-                "vie_glob/DATA/GLOB/TRF/VELOC/TIES", PathGS["sta_velties"]
-            )
-            if os.path.exists(path2velties):
+            if os.path.exists(PathGS["sta_velties"]):
                 print(", " + PathGS["sta_velties"], end="")
-                GLOB_info["stations"]["velties"] = readFiles(path2velties)
+                GLOB_info["stations"]["velties"] = readFiles(PathGS["sta_velties"])
             else:
                 print(
                     ERROR_COLOR[0]
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_velties"]
                     + " could not be found in the "
-                    + os.path.basename(path2velties)
+                    + os.path.basename(PathGS["sta_velties"])
                     + " directory!"
                     + ERROR_COLOR[1]
                 )
                 exit()
-            del path2velconst, path2velties
 
         # stations where axis offset needs to be estimated
         GLOB_info["stations"]["ao"] = []
         if ParamGS["AO"] == 1:
-            path2ao = os.path.join("vie_glob/DATA/GLOB/TRF/AO", PathGS["sta_ao"])
-            if os.path.exists(path2ao):
+            if os.path.exists(PathGS["sta_ao"]):
                 print(", " + PathGS["sta_ao"], end="")
-                GLOB_info["stations"]["ao"] = readFiles(path2ao)
+                GLOB_info["stations"]["ao"] = readFiles(PathGS["sta_ao"])
             else:
                 print(
                     ERROR_COLOR[0]
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_ao"]
                     + " could not be found in the "
-                    + os.path.basename(path2ao)
+                    + os.path.basename(PathGS["sta_ao"])
                     + " directory!"
                     + ERROR_COLOR[1]
                 )
                 exit()
-            del path2ao
 
         # stations where seasonal harmonics of station positions need to be estimated
         GLOB_info["stations"]["stseason"] = []
         if ParamGS["ACR"] == 1 or ParamGS["ACE"] == 1 or ParamGS["ACN"] == 1:
-            path2stseason = os.path.join(
-                "vie_glob/DATA/GLOB/TRF/STSEASON", PathGS["sta_stseason"]
-            )
-            if os.path.exists(path2stseason):
+            if os.path.exists(PathGS["sta_stseason"]):
                 print(", " + PathGS["sta_stseason"], end="")
-                GLOB_info["stations"]["stseason"] = readFiles(path2stseason)
+                GLOB_info["stations"]["stseason"] = readFiles(PathGS["sta_stseason"])
             else:
                 print(
                     ERROR_COLOR[0]
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_stseason"]
                     + " could not be found in the "
-                    + os.path.basename(path2stseason)
+                    + os.path.basename(PathGS["sta_stseason"])
                     + " directory!"
                     + ERROR_COLOR[1]
                 )
                 exit()
-            del path2stseason
 
         # stations where APL regression need to be estimated
         GLOB_info["stations"]["aplrg"] = []
         if ParamGS["APLRG"] == 1:
-            path2aplrg = os.path.join(
-                "vie_glob/DATA/GLOB/TRF/APLRG", PathGS["sta_aplrg"]
-            )
-            if os.path.exists(path2aplrg):
+            if os.path.exists(PathGS["sta_aplrg"]):
                 print(", " + PathGS["sta_aplrg"], end="")
-                GLOB_info["stations"]["aplrg"] = readFiles(path2aplrg)
+                GLOB_info["stations"]["aplrg"] = readFiles(PathGS["sta_aplrg"])
             else:
                 print(
                     ERROR_COLOR[0]
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_aplrg"]
                     + " could not be found in the "
-                    + os.path.basename(path2aplrg)
+                    + os.path.basename(PathGS["sta_aplrg"])
                     + " directory!"
                     + ERROR_COLOR[1]
                 )
                 exit()
-            del path2aplrg
 
         # get reference pressure and APL regression coefficient
         ## APL_RC_vievs1.txt
@@ -683,19 +654,16 @@ def readGSParam(ParamGS, PathGS):
         if ParamGS["RS_RA"] == 1:
             # path to file with source names for NNT/NNR condition
             GLOB_info["sources"]["datum"] = []
-            path2datumsou = os.path.join(
-                "vie_glob/DATA/GLOB/CRF/DATUM", PathGS["sou_datum"]
-            )
-            if os.path.exists(path2datumsou):
+            if os.path.exists(PathGS["sou_datum"]):
                 print("Reading " + PathGS["sou_datum"] + " ...")
-                GLOB_info["sources"]["datum"] = readFiles(path2datumsou)
+                GLOB_info["sources"]["datum"] = readFiles(PathGS["sou_datum"])
             else:
                 print(
                     ERROR_COLOR[0]
                     + "File "
                     + PathGS["sou_datum"]
                     + " could not be found in the "
-                    + os.path.basename(path2datumsou)
+                    + os.path.basename(PathGS["sou_datum"])
                     + " directory!"
                     + ERROR_COLOR[1]
                 )
@@ -703,22 +671,15 @@ def readGSParam(ParamGS, PathGS):
 
             # path to file with sources that will be fixed to apriori values
             GLOB_info["sources"]["fixed"] = []
-            path2fixedsou = os.path.join(
-                "vie_glob/DATA/GLOB/CRF/FIXED", PathGS["sou_fixed"]
-            )
-            if os.path.exists(path2fixedsou):
+            if os.path.exists(PathGS["sou_fixed"]):
                 print("Reading " + PathGS["sou_fixed"] + " ...")
-                GLOB_info["sources"]["fixed"] = readFiles(path2fixedsou)
+                GLOB_info["sources"]["fixed"] = readFiles(PathGS["sou_fixed"])
 
             # path to file with sources that will be session-wise reduced
             GLOB_info["sources"]["reduced"] = []
-            path2redsou = os.path.join(
-                "vie_glob/DATA/GLOB/CRF/REDUCE", PathGS["sou_reduced"]
-            )
-            if os.path.exists(path2redsou):
+            if os.path.exists(PathGS["sou_reduced"]):
                 print("Reading " + PathGS["sou_reduced"] + " ...")
-                GLOB_info["sources"]["reduced"] = readFiles(path2redsou)
-            del path2datumsou, path2fixedsou, path2redsou
+                GLOB_info["sources"]["reduced"] = readFiles(PathGS["sou_reduced"])
         else:
             (
                 GLOB_info["sources"]["datum"],
