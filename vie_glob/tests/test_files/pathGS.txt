@@ -1,4 +1,4 @@
-in="21FEB10XA_Pnormal"
+in="vie_glob/DATA/SNX/21FEB10XA_Pnormal"
 out="glob_21FEB10XA"
 sta_ao="vie_glob/DATA/GLOB/TRF/AO/test_ao.txt"
 sta_stseason="vie_glob/DATA/GLOB/TRF/STSEASON/test_stseason.txt"
