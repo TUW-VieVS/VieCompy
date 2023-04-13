@@ -416,12 +416,9 @@ def readGSParam(ParamGS, PathGS):
         ########################################### STATION INFORMATION ###############################################
         # CDP of stations ('ns-codes.txt')
         GLOB_info["stations"]["codes"] = dict()
-        path2ns_codes = os.path.join(
-            "vie_glob/DATA/GLOB/TRF/ns-codes.txt"
-        )  # path to file with station codes and names
-        if os.path.exists(path2ns_codes):  # check if file exists
-            print("Reading ns-codes.txt", end="")
-            file = open(path2ns_codes, "r")
+        if os.path.exists(PathGS["ns_codes"]):  # check if file exists
+            print(f"Reading {PathGS['ns_codes']}", end="")
+            file = open(PathGS["ns_codes"], "r")
             for line in file:
                 if not line.startswith("*"):
                     cdp, name = line[23:27], line[4:12]
@@ -433,11 +430,11 @@ def readGSParam(ParamGS, PathGS):
         else:
             print(
                 ERROR_COLOR[0]
-                + "\nread.py - readGSParam: File ns-codes.txt could not be found in the DATA/GLOB/TRF/ directory!"
+                + f"\nread.py - readGSParam: File {PathGS['ns_codes']} could not be found!"
                 + ERROR_COLOR[1]
             )
             exit()
-        del path2ns_codes, cdp, name
+        del cdp, name
 
         # position discontinuities/ breaks ('VLBI-DISCONT.txt', file provided by IVS analysis coordinator A. Nothnagel, Bonn)
         GLOB_info["stations"]["discontinuities"] = dict()
