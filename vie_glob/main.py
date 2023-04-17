@@ -463,7 +463,7 @@ def main(args):
         GLOB_solution["standard_deviation"],
         GLOB_sessions["all"]["stations"],
         PathGS,
-        "final",
+        "GLOB_NNTNNR_1e6",
     )
 
 

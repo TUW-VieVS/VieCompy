@@ -882,9 +882,8 @@ def applyTerrestrialDATUM(
         B = B.drop(drop_col, axis=1, level="Type")
 
         # scale B (in case of Helmert_rendering or BTPB)
-        if method_datum == "Helmert_rendering" or method_datum == "BTPB":
-            if method_scaling[0] != "None" or method_scaling != "None":
-                B = scaleB(B, aprioriCoord, method_scaling)
+        if method_scaling[0] != "None" or method_scaling[1] != "None":
+            B = scaleB(B, aprioriCoord, method_scaling)
 
         ncond = len(B.columns)  # number of applied conditions
 
@@ -910,9 +909,10 @@ def applyTerrestrialDATUM(
             H = np.linalg.inv(B.transpose().dot(B)).dot(
                 B.transpose()
             )  # B is left invertible
+            # H = B.transpose()
             H = pd.DataFrame(H, B.columns, B.index)
 
-            P_H = pd.DataFrame(np.eye(len(B_column)) * 1e15, B.columns, B.columns)
+            P_H = pd.DataFrame(np.eye(len(B.columns)) * 1e6, B.columns, B.columns)
             HTPH = H.transpose().dot(P_H).dot(H)
 
             N_datum = N_stack.add(HTPH)
@@ -924,7 +924,7 @@ def applyTerrestrialDATUM(
             except Exception:
                 print("HTPH is singular!")
 
-        ## form BTPB and perform matrix addition
+        ## form BTPB and perform matrix addition (see Angermann et al. 2004)
         elif method_datum == "BTPB":
             P_B = pd.DataFrame(np.eye(len(B.columns)), B.columns, B.columns)
             BTPB = B.dot(P_B).dot(B.transpose())
