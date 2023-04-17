@@ -298,9 +298,7 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                 start_time_SINEX2Session_loop = time.time()
                 ## read SINEX files and generate object of class SINEX
                 start_time_readSNX = time.time()
-                SNX = read.readSNX(
-                    os.path.join("vie_glob/DATA/SNX/", PathGS["in"]), current_snx
-                )
+                SNX = read.readSNX(PathGS["in"], current_snx)
                 print(
                     "--- %s seconds for readSNX.py ---"
                     % (time.time() - start_time_readSNX)

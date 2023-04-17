@@ -1,13 +1,36 @@
-import os
+import concurrent.futures
 import math
+import os
 import re
+from typing import List
+
 import numpy as np
 import pandas as pd
+
 from . import transform
+
 
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
+
+
+# blocks in SINEX file
+BLOCK_NAMES = [
+    "+FILE/REFERENCE",
+    "+FILE/COMMENT",
+    "+NUTATION/DATA",
+    "+PRECESSION/DATA",
+    "+SOURCE/ID",
+    "+SITE/ID",
+    "+SITE/ECCENTRICITY",
+    "+SOLUTION/EPOCHS",
+    "+SOLUTION/STATISTICS",
+    "+SOLUTION/ESTIMATES",
+    "+SOLUTION/APRIORI",
+    "+SOLUTION/NORMAL_EQUATION_VECTOR",
+    "+SOLUTION/NORMAL_EQUATION_MATRIX L",
+]
 
 
 class SINEX:
@@ -293,7 +316,7 @@ def readVLBIDiscontFile(filepath):
         for line in data:
             if line.startswith("+SOLUTION/DISCONTINUITY"):
                 start = data.index(line) + 1
-            if line.startswith("-SOLUTION/DISCONTINUITY"):
+            elif line.startswith("-SOLUTION/DISCONTINUITY"):
                 end = data.index(line) - 1
 
         block_discont = data[start:end]
@@ -393,12 +416,9 @@ def readGSParam(ParamGS, PathGS):
         ########################################### STATION INFORMATION ###############################################
         # CDP of stations ('ns-codes.txt')
         GLOB_info["stations"]["codes"] = dict()
-        path2ns_codes = os.path.join(
-            "vie_glob/DATA/GLOB/TRF/ns-codes.txt"
-        )  # path to file with station codes and names
-        if os.path.exists(path2ns_codes):  # check if file exists
-            print("Reading ns-codes.txt", end="")
-            file = open(path2ns_codes, "r")
+        if os.path.exists(PathGS["ns_codes"]):  # check if file exists
+            print(f"Reading {PathGS['ns_codes']}", end="")
+            file = open(PathGS["ns_codes"], "r")
             for line in file:
                 if not line.startswith("*"):
                     cdp, name = line[23:27], line[4:12]
@@ -410,32 +430,30 @@ def readGSParam(ParamGS, PathGS):
         else:
             print(
                 ERROR_COLOR[0]
-                + "\nread.py - readGSParam: File ns-codes.txt could not be found in the DATA/GLOB/TRF/ directory!"
+                + f"\nread.py - readGSParam: File {PathGS['ns_codes']} could not be found!"
                 + ERROR_COLOR[1]
             )
             exit()
-        del path2ns_codes, cdp, name
+        del cdp, name
 
         # position discontinuities/ breaks ('VLBI-DISCONT.txt', file provided by IVS analysis coordinator A. Nothnagel, Bonn)
         GLOB_info["stations"]["discontinuities"] = dict()
-        path2discont = os.path.join(
-            "vie_glob/DATA/GLOB/TRF/DISCONT", PathGS["sta_discont"]
-        )
-        if os.path.exists(path2discont):
+        if os.path.exists(PathGS["sta_discont"]):
             print(", VLBI-DISCONT.txt", end="")
-            GLOB_info["stations"]["discontinuities"] = readVLBIDiscontFile(path2discont)
+            GLOB_info["stations"]["discontinuities"] = readVLBIDiscontFile(
+                PathGS["sta_discont"]
+            )
         else:
             print(
                 ERROR_COLOR[0]
                 + "\nread.py - readGSParam:: File "
                 + PathGS["sta_discont"]
                 + " could not be found in the "
-                + os.path.basename(path2discont)
+                + os.path.basename(PathGS["sta_discont"])
                 + " directory!"
                 + ERROR_COLOR[1]
             )
             exit()
-        del path2discont
 
         # datum, session-wise reduced and fixed stations
         (
@@ -445,40 +463,30 @@ def readGSParam(ParamGS, PathGS):
         ) = ([], [], [])
         if ParamGS["STAX"] == 1:
             # path to file with station names for NNT/NNR condition
-            path2datumsta = os.path.join(
-                "vie_glob/DATA/GLOB/TRF/DATUM", PathGS["sta_datum"]
-            )
-            if os.path.exists(path2datumsta):
+            if os.path.exists(PathGS["sta_datum"]):
                 print(", " + PathGS["sta_datum"], end="")
-                GLOB_info["stations"]["datum"] = readFiles(path2datumsta)
+                GLOB_info["stations"]["datum"] = readFiles(PathGS["sta_datum"])
             else:
                 print(
                     ERROR_COLOR[0]
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_datum"]
                     + " could not be found in the "
-                    + os.path.basename(path2datumsta)
+                    + os.path.basename(PathGS["sta_datum"])
                     + " directory!"
                     + ERROR_COLOR[1]
                 )
                 exit()
 
             # session-wise reduced stations
-            path2redsta = os.path.join(
-                "vie_glob/DATA/GLOB/TRF/REDUCE", PathGS["sta_reduced"]
-            )
-            if os.path.exists(path2redsta):
+            if os.path.exists(PathGS["sta_reduced"]):
                 print(", " + PathGS["sta_reduced"], end="")
-                GLOB_info["stations"]["reduced"] = readFiles(path2redsta)
+                GLOB_info["stations"]["reduced"] = readFiles(PathGS["sta_reduced"])
 
             # fixed stations
-            path2fixsta = os.path.join(
-                "vie_glob/DATA/GLOB/TRF/FIXED", PathGS["sta_fixed"]
-            )
-            if os.path.exists(path2fixsta):
+            if os.path.exists(PathGS["sta_fixed"]):
                 print(", " + PathGS["sta_fixed"], end="")
-                GLOB_info["stations"]["fixed"] = readFiles(path2fixsta)
-            del path2datumsta, path2redsta, path2fixsta
+                GLOB_info["stations"]["fixed"] = readFiles(PathGS["sta_fixed"])
 
         # constant velocities and velocity ties
         GLOB_info["stations"]["velconst"], GLOB_info["stations"]["velties"] = (
@@ -487,12 +495,9 @@ def readGSParam(ParamGS, PathGS):
         )  # dictionary with station names and intervals - TODO: intervals?
         if ParamGS["VELX"] == 1:  # if station velocities are estimated ...
             # ... check for which stations constant velocities should be estimated
-            path2velconst = os.path.join(
-                "vie_glob/DATA/GLOB/TRF/VELOC", PathGS["sta_velconst"]
-            )
-            if os.path.exists(path2velconst):  # check if file exists
+            if os.path.exists(PathGS["sta_velconst"]):  # check if file exists
                 print(", " + PathGS["sta_velconst"], end="")
-                file = open(path2velconst, "r")
+                file = open(PathGS["sta_velconst"], "r")
                 for line in file:
                     item = line.split()
                     if len(item) == 2:
@@ -506,94 +511,80 @@ def readGSParam(ParamGS, PathGS):
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_velconst"]
                     + " could not be found in the "
-                    + os.path.basename(path2velconst)
+                    + os.path.basename(PathGS["sta_velconst"])
                     + " directory!"
                     + ERROR_COLOR[1]
                 )
                 exit()
             # ... check for which stations velocity ties exist (velocity should be equal)
-            path2velties = os.path.join(
-                "vie_glob/DATA/GLOB/TRF/VELOC/TIES", PathGS["sta_velties"]
-            )
-            if os.path.exists(path2velties):
+            if os.path.exists(PathGS["sta_velties"]):
                 print(", " + PathGS["sta_velties"], end="")
-                GLOB_info["stations"]["velties"] = readFiles(path2velties)
+                GLOB_info["stations"]["velties"] = readFiles(PathGS["sta_velties"])
             else:
                 print(
                     ERROR_COLOR[0]
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_velties"]
                     + " could not be found in the "
-                    + os.path.basename(path2velties)
+                    + os.path.basename(PathGS["sta_velties"])
                     + " directory!"
                     + ERROR_COLOR[1]
                 )
                 exit()
-            del path2velconst, path2velties
 
         # stations where axis offset needs to be estimated
         GLOB_info["stations"]["ao"] = []
         if ParamGS["AO"] == 1:
-            path2ao = os.path.join("vie_glob/DATA/GLOB/TRF/AO", PathGS["sta_ao"])
-            if os.path.exists(path2ao):
+            if os.path.exists(PathGS["sta_ao"]):
                 print(", " + PathGS["sta_ao"], end="")
-                GLOB_info["stations"]["ao"] = readFiles(path2ao)
+                GLOB_info["stations"]["ao"] = readFiles(PathGS["sta_ao"])
             else:
                 print(
                     ERROR_COLOR[0]
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_ao"]
                     + " could not be found in the "
-                    + os.path.basename(path2ao)
+                    + os.path.basename(PathGS["sta_ao"])
                     + " directory!"
                     + ERROR_COLOR[1]
                 )
                 exit()
-            del path2ao
 
         # stations where seasonal harmonics of station positions need to be estimated
         GLOB_info["stations"]["stseason"] = []
         if ParamGS["ACR"] == 1 or ParamGS["ACE"] == 1 or ParamGS["ACN"] == 1:
-            path2stseason = os.path.join(
-                "vie_glob/DATA/GLOB/TRF/STSEASON", PathGS["sta_stseason"]
-            )
-            if os.path.exists(path2stseason):
+            if os.path.exists(PathGS["sta_stseason"]):
                 print(", " + PathGS["sta_stseason"], end="")
-                GLOB_info["stations"]["stseason"] = readFiles(path2stseason)
+                GLOB_info["stations"]["stseason"] = readFiles(PathGS["sta_stseason"])
             else:
                 print(
                     ERROR_COLOR[0]
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_stseason"]
                     + " could not be found in the "
-                    + os.path.basename(path2stseason)
+                    + os.path.basename(PathGS["sta_stseason"])
                     + " directory!"
                     + ERROR_COLOR[1]
                 )
                 exit()
-            del path2stseason
 
         # stations where APL regression need to be estimated
         GLOB_info["stations"]["aplrg"] = []
         if ParamGS["APLRG"] == 1:
-            path2aplrg = os.path.join(
-                "vie_glob/DATA/GLOB/TRF/APLRG", PathGS["sta_aplrg"]
-            )
-            if os.path.exists(path2aplrg):
+            if os.path.exists(PathGS["sta_aplrg"]):
                 print(", " + PathGS["sta_aplrg"], end="")
-                GLOB_info["stations"]["aplrg"] = readFiles(path2aplrg)
+                GLOB_info["stations"]["aplrg"] = readFiles(PathGS["sta_aplrg"])
             else:
                 print(
                     ERROR_COLOR[0]
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_aplrg"]
                     + " could not be found in the "
-                    + os.path.basename(path2aplrg)
+                    + os.path.basename(PathGS["sta_aplrg"])
                     + " directory!"
                     + ERROR_COLOR[1]
                 )
                 exit()
-            del path2aplrg
 
         # get reference pressure and APL regression coefficient
         ## APL_RC_vievs1.txt
@@ -660,19 +651,16 @@ def readGSParam(ParamGS, PathGS):
         if ParamGS["RS_RA"] == 1:
             # path to file with source names for NNT/NNR condition
             GLOB_info["sources"]["datum"] = []
-            path2datumsou = os.path.join(
-                "vie_glob/DATA/GLOB/CRF/DATUM", PathGS["sou_datum"]
-            )
-            if os.path.exists(path2datumsou):
+            if os.path.exists(PathGS["sou_datum"]):
                 print("Reading " + PathGS["sou_datum"] + " ...")
-                GLOB_info["sources"]["datum"] = readFiles(path2datumsou)
+                GLOB_info["sources"]["datum"] = readFiles(PathGS["sou_datum"])
             else:
                 print(
                     ERROR_COLOR[0]
                     + "File "
                     + PathGS["sou_datum"]
                     + " could not be found in the "
-                    + os.path.basename(path2datumsou)
+                    + os.path.basename(PathGS["sou_datum"])
                     + " directory!"
                     + ERROR_COLOR[1]
                 )
@@ -680,22 +668,15 @@ def readGSParam(ParamGS, PathGS):
 
             # path to file with sources that will be fixed to apriori values
             GLOB_info["sources"]["fixed"] = []
-            path2fixedsou = os.path.join(
-                "vie_glob/DATA/GLOB/CRF/FIXED", PathGS["sou_fixed"]
-            )
-            if os.path.exists(path2fixedsou):
+            if os.path.exists(PathGS["sou_fixed"]):
                 print("Reading " + PathGS["sou_fixed"] + " ...")
-                GLOB_info["sources"]["fixed"] = readFiles(path2fixedsou)
+                GLOB_info["sources"]["fixed"] = readFiles(PathGS["sou_fixed"])
 
             # path to file with sources that will be session-wise reduced
             GLOB_info["sources"]["reduced"] = []
-            path2redsou = os.path.join(
-                "vie_glob/DATA/GLOB/CRF/REDUCE", PathGS["sou_reduced"]
-            )
-            if os.path.exists(path2redsou):
+            if os.path.exists(PathGS["sou_reduced"]):
                 print("Reading " + PathGS["sou_reduced"] + " ...")
-                GLOB_info["sources"]["reduced"] = readFiles(path2redsou)
-            del path2datumsou, path2fixedsou, path2redsou
+                GLOB_info["sources"]["reduced"] = readFiles(PathGS["sou_reduced"])
         else:
             (
                 GLOB_info["sources"]["datum"],
@@ -1361,6 +1342,13 @@ def readCRF(crf_file, source_in_SNX_IERS):
         exit()
 
 
+def readSNX_parallel(filepath, filenames: list) -> List[SINEX]:
+    filepaths = [filepath for f in filenames]
+    with concurrent.futures.ProcessPoolExecutor() as executor:
+        result = executor.map(readSNX, filepaths, filenames)
+    return list(result)
+
+
 def readSNX(filepath, filename) -> SINEX:
     """This function is used to read SINEX files. Works for SINEX file version 2.10.
 
@@ -1379,472 +1367,444 @@ def readSNX(filepath, filename) -> SINEX:
 
     with open(os.path.join(filepath, filename), "r") as f:
         data = f.readlines()
-    try:
-        # read SINEX file line-wise and search for information
-        ## headerline
-        header = data[0].split()  # first line = header
-        headerINFO = [
-            filename,
-            header[1],
-            header[2],
-            transform.yydoysssss2datetime(header[3]),
-            transform.datetime2mjd(transform.yydoysssss2datetime(header[3])),
-            header[4],
-            transform.yydoysssss2datetime(header[5]),
-            transform.datetime2mjd(transform.yydoysssss2datetime(header[5])),
-            transform.yydoysssss2datetime(header[6]),
-            transform.datetime2mjd(transform.yydoysssss2datetime(header[6])),
-            header[7],
-            header[8].replace(",", ""),
-            header[9].replace(",", ""),
-        ]
 
-        ## blocks in SINEX file
-        blockNames = [
-            "+FILE/REFERENCE",
-            "+FILE/COMMENT",
-            "+NUTATION/DATA",
-            "+PRECESSION/DATA",
-            "+SOURCE/ID",
-            "+SITE/ID",
-            "+SITE/ECCENTRICITY",
-            "+SOLUTION/EPOCHS",
-            "+SOLUTION/STATISTICS",
-            "+SOLUTION/ESTIMATES",
-            "+SOLUTION/APRIORI",
-            "+SOLUTION/NORMAL_EQUATION_VECTOR",
-            "+SOLUTION/NORMAL_EQUATION_MATRIX L",
-        ]
+    # read SINEX file line-wise and search for information
+    ## headerline
+    header = data[0].split()  # first line = header
+    headerINFO = [
+        filename,
+        header[1],
+        header[2],
+        transform.yydoysssss2datetime(header[3]),
+        transform.datetime2mjd(transform.yydoysssss2datetime(header[3])),
+        header[4],
+        transform.yydoysssss2datetime(header[5]),
+        transform.datetime2mjd(transform.yydoysssss2datetime(header[5])),
+        transform.yydoysssss2datetime(header[6]),
+        transform.datetime2mjd(transform.yydoysssss2datetime(header[6])),
+        header[7],
+        header[8].replace(",", ""),
+        header[9].replace(",", ""),
+    ]
 
-        ### get location of blocks in file and remove comment lines
-        idx = 0
-        start_block_idx, end_block_idx = [], []
-        file = []
-        for line in data:
-            if not line.startswith("*"):
-                file.append(line)
-                if line.startswith("+"):  # block starts with "+"
-                    start_block_idx.append(idx)  # save indices of block start
-                if line.startswith("-"):  # block ends with "-"
-                    end_block_idx.append(idx)  # save indices of block start
-                idx += 1
+    ### get location of blocks in file and remove comment lines
+    idx = 0
+    start_block_idx, end_block_idx = [], []
+    file = []
+    for line in data:
+        if not line.startswith("*"):
+            file.append(line)
+            if line.startswith("+"):  # block starts with "+"
+                start_block_idx.append(idx)  # save indices of block start
+            elif line.startswith("-"):  # block ends with "-"
+                end_block_idx.append(idx)  # save indices of block start
+            idx += 1
 
-        ### get information of individual blocks
-        #### defining lists containing the information of the different blocks in the SINEX file
-        (
-            reference,
-            combl,
-            nutation,
-            precession,
-            sources,
-            sites,
-            statistics,
-            estimates,
-            apriori,
-            b,
-            N,
-        ) = (dict(), dict(), [], [], [], dict(), [], [], [], [], [])
+    ### get information of individual blocks
+    #### defining lists containing the information of the different blocks in the SINEX file
+    (
+        reference,
+        combl,
+        nutation,
+        precession,
+        sources,
+        sites,
+        statistics,
+        estimates,
+        apriori,
+        b,
+        N,
+    ) = (dict(), dict(), [], [], [], dict(), [], [], [], [], [])
 
-        for i_block, line in enumerate(start_block_idx):
-            start = line
-            try:
-                end = end_block_idx[i_block]
-                block = file[start + 1 : end]
-                ###################################### +FILE/REFERENCE ################################################
-                if blockNames[0] in file[start]:
-                    for row in block:
-                        row = row.split()
-                        reference[row[0]] = " ".join(row[1:end])
+    for i_block, line in enumerate(start_block_idx):
+        start = line
+        try:
+            end = end_block_idx[i_block]
+            block = file[start + 1 : end]
+            ###################################### +FILE/REFERENCE ################################################
+            if BLOCK_NAMES[0] in file[start]:
+                for row in block:
+                    row = row.split()
+                    reference[row[0]] = " ".join(row[1:end])
 
-                ######################################## +FILE/COMMENT ################################################
-                if blockNames[1] in file[start]:
-                    for i, row in enumerate(block):
-                        # A priori EOP models
-                        if "A priori precession/nutation model" in row:
-                            combl["NutationModel"] = (
-                                row.split(":")[-1].replace(" ", "").replace("\n", "")
-                            )
-                        if "A priori EOP" in row:
-                            combl["EOP"] = (
-                                row.split(":")[-1].replace(" ", "").replace("\n", "")
-                            )
-                        if "ocean tides" in row:
-                            info = row.split(":")[1].replace("\n", "").split(",")
-                            combl["OceanTides"] = [t.strip() for t in info]
-                        if "EOP interpolation" in row:
-                            combl["EOP_interpolation"] = (
-                                row.split(":")[-1].replace(" ", "").replace("\n", "")
-                            )
-                        if "Tidal UT variations (rg_zont2)" in row:
-                            combl["TidalUTVariations"] = (
-                                row.split(":")[-1].strip().replace("\n", "")
-                            )
-
-                        # A priori geophysical models
-                        if "Solid Earth tides" in row:
-                            combl["SolidEarthTides"] = (
-                                row.split(":")[-1].strip().replace("\n", "")
-                            )
-                        if "Tidal ocean loading" in row:
-                            combl["TidalOceanLoading"] = (
-                                row.split(":")[-1].strip().replace("\n", "")
-                            )
-                        if "Tidal atmosphere loading" in row:
-                            combl["TidalAtmosphereLoading"] = (
-                                row.split(":")[-1].strip().replace("\n", "")
-                            )
-                        if "Non-tidal atmosphere loading" in row:
-                            combl["NonTidalAtmosphereLoading"] = (
-                                row.split(":")[-1].strip().replace("\n", "")
-                            )
-                        if "Pole tide" in row:
-                            combl["PoleTide"] = (
-                                row.split(":")[-1].strip().replace("\n", "").split(" ")
-                            )
-                        if "Hydrology loading" in row:
-                            combl["HydrologyLoading"] = (
-                                row.split(":")[-1].strip().replace("\n", "")
-                            )
-                        if "Antenna thermal deformation" in row:
-                            combl["AntennaThermalDeformation"] = (
-                                row.split(":")[-1].strip().replace("\n", "")
-                            )
-                        if "Axis offsets" in row:
-                            combl["AxisOffsets"] = (
-                                row.split(":")[-1].strip().replace("\n", "")
-                            )
-
-                        # Others
-                        if "A priori TRF" in row:
-                            combl["TRF"] = row.split(":")[-1].strip().replace("\n", "")
-                        if "A priori CRF" in row:
-                            combl["CRF"] = row.split(":")[-1].strip().replace("\n", "")
-                        if "A priori hydrostatic troposphere gradients" in row:
-                            combl["AprHydroTropoGrad"] = (
-                                row.split(":")[-1].strip().replace("\n", "")
-                            )
-                        if "A priori wet troposphere gradients" in row:
-                            combl["AprWetTropoGrad"] = (
-                                row.split(":")[-1].strip().replace("\n", "")
-                            )
-                        if "Hydrostatic mapping functions" in row:
-                            combl["HMF"] = row.split(":")[-1].strip().replace("\n", "")
-                        if "Wet mapping functions" in row:
-                            combl["WMF"] = row.split(":")[-1].strip().replace("\n", "")
-
-                        # Parameterization
-                        ## Clock
-                        if "9.1 Clocks" in row:
-                            parameterization = block[i + 1].strip().replace("\n", "")
-                            if parameterization.startswith("b) other"):
-                                parameterization_clk = parameterization.split("(")[
-                                    -1
-                                ].split("+")
-                                combl["CLK_parameterization"] = [
-                                    t.strip() for t in parameterization_clk
-                                ]
-
-                                interval_constraints_clk = block[i + 2].split(" ")
-                                combl["CLK_int_min"] = interval_constraints_clk[
-                                    interval_constraints_clk.index("interval") - 2
-                                ]
-                                combl["CLK_cons_cm"] = interval_constraints_clk[
-                                    interval_constraints_clk.index("constraints") + 1
-                                ]
-                            else:
-                                print(
-                                    ERROR_COLOR[0]
-                                    + "Unknown clock parameterization!"
-                                    + ERROR_COLOR[1]
-                                )
-                                exit()
-
-                        if "baseline dependent clock offsets:" in row:
-                            combl["BDCO"] = row.split(":")[1].strip()
-
-                        ## Atmosphere
-                        if "9.2 Atmospheres" in row:
-                            parameterization = block[i + 1].strip().replace("\n", "")
-                            if parameterization.startswith("b) other"):
-                                combl["ATM_parameterization"] = (
-                                    parameterization.split(":")[1]
-                                    .replace(":", "")
-                                    .strip()
-                                )
-                            else:
-                                print(
-                                    ERROR_COLOR[0]
-                                    + "Unknown atmosphere parameterization!"
-                                    + ERROR_COLOR[1]
-                                )
-                                exit()
-
-                        if "zenith wet delay:" in row:
-                            info = row.split(" ")
-                            if "offsets" in info:
-                                combl["ZWD_int_min"] = float(
-                                    info[info.index("offsets") - 2]
-                                )  # estimation interval [min]
-                            if "rel." in info:
-                                combl["ZWD_rel_cons_cm"] = float(
-                                    info[info.index("rel.") + 2]
-                                )  # relative constraint [cm]
-                            if "abs." in info:
-                                combl["ZWD_rel_cons_cm"] = float(
-                                    info[info.index("abs.") + 2]
-                                )  # absolute constraint [cm]
-
-                        if "troposphere horizontal gradients:" in row:
-                            info = block[i + 1].split(" ")
-                            if "offsets" in info:
-                                combl["GR_int_min"] = float(
-                                    info[info.index("offsets") - 2]
-                                )  # estimation interval [min]
-                            if "rel." in info:
-                                combl["GR_rel_cons_cm"] = float(
-                                    info[info.index("rel.") + 2]
-                                )  # relative constraint [cm]
-                            if "abs." in info:
-                                combl["GR_abs_cons_cm"] = float(
-                                    info[info.index("abs.") + 2]
-                                )  # absolute constraint [cm]
-
-                            ## Outlier elimination
-                            if "10. Outlier elimination" in row:
-                                combl["outlier"] = (
-                                    block[i + 1].split("(:)")[-1].replace("\n", "")
-                                )
-
-                ######################################## +NUTATION/DATA ###############################################
-                if blockNames[2] in file[start]:
-                    nutation = block[0].strip()
-
-                ####################################### +PRECESSION/DATA ##############################################
-                if blockNames[3] in file[start]:
-                    precession = block[0].strip()
-
-                ########################################## +SOURCE/ID #################################################
-                if blockNames[4] in file[start]:
-                    sources = dict()
-                    for row in block:
-                        row = row.split()
-                        sources[row[0]] = [row[1], row[2], int(row[3])]
-
-                ########################################### +SITE/ID ##################################################
-                if blockNames[5] in file[start]:
-                    for row in block:
-                        cdp = row[1:5]
-                        sites[cdp] = dict()
-                        sites[cdp]["DOMES"] = row[9:18]
-                        sites[cdp]["Description"] = row[21:43].strip()
-                        sites[cdp]["approx_lon"] = (
-                            float(row[44:47])
-                            + float(row[48:50]) / 60
-                            + float(row[51:55]) / 3600
+            ######################################## +FILE/COMMENT ################################################
+            elif BLOCK_NAMES[1] in file[start]:
+                for i, row in enumerate(block):
+                    # A priori EOP models
+                    if "A priori precession/nutation model" in row:
+                        combl["NutationModel"] = (
+                            row.split(":")[-1].replace(" ", "").replace("\n", "")
                         )
-                        sites[cdp]["approx_lat"] = math.copysign(
-                            abs(float(row[56:59]))
-                            + float(row[60:62]) / 60
-                            + float(row[63:67]) / 3600,
-                            float(row[56:59]),
+                    elif "A priori EOP" in row:
+                        combl["EOP"] = (
+                            row.split(":")[-1].replace(" ", "").replace("\n", "")
                         )
-                        sites[cdp]["approx_h"] = float(row[68:75])
-
-                ###################################### +SITE/ECCENTRICITY #############################################
-                if blockNames[6] in file[start]:
-                    for row in block:
-                        row = row.split()
-                        cdp = row[0]
-                        sites[cdp]["ecc_type"] = row[6]
-                        sites[cdp]["ecc_Up/X"] = float(row[7])
-                        sites[cdp]["ecc_North/Y"] = float(row[8])
-                        sites[cdp]["ecc_East/Z"] = float(row[9])
-
-                ######################################## +SOLUTION/EPOCHS #############################################
-                if blockNames[7] in file[start]:
-                    for row in block:
-                        row = row.split()
-                        cdp = row[0]
-                        sites[cdp]["first_obs"] = transform.datetime2mjd(
-                            transform.yydoysssss2datetime(row[4])
+                    elif "ocean tides" in row:
+                        info = row.split(":")[1].replace("\n", "").split(",")
+                        combl["OceanTides"] = [t.strip() for t in info]
+                    elif "EOP interpolation" in row:
+                        combl["EOP_interpolation"] = (
+                            row.split(":")[-1].replace(" ", "").replace("\n", "")
                         )
-                        sites[cdp]["last_obs"] = transform.datetime2mjd(
-                            transform.yydoysssss2datetime(row[5])
-                        )
-                        sites[cdp]["mean_obs"] = transform.datetime2mjd(
-                            transform.yydoysssss2datetime(row[6])
+                    elif "Tidal UT variations (rg_zont2)" in row:
+                        combl["TidalUTVariations"] = (
+                            row.split(":")[-1].strip().replace("\n", "")
                         )
 
-                ####################################### +SOLUTION/STATISTICS ##########################################
-                if blockNames[8] in file[start]:
-                    statistics = dict()
-                    for row in block:
-                        row = row.split()
-                        statistics["_".join(row[0:-1])] = float(row[-1])
-
-                ######################################## +SOLUTION/ESTIMATES ##########################################
-                if blockNames[9] in file[start]:
-                    for row in block:
-                        entry = row.split()
-                        entry[5], entry[8], entry[9] = (
-                            transform.datetime2mjd(
-                                transform.yydoysssss2datetime(entry[5])
-                            ),
-                            float(entry[8]),
-                            float(entry[9]),
+                    # A priori geophysical models
+                    elif "Solid Earth tides" in row:
+                        combl["SolidEarthTides"] = (
+                            row.split(":")[-1].strip().replace("\n", "")
                         )
-                        estimates.append(entry)
-                    estimates = pd.DataFrame(
-                        estimates,
-                        columns=[
-                            "Index",
-                            "Type",
-                            "Code",
-                            "Pt",
-                            "Soln",
-                            "Ref_Epoch",
-                            "Unit",
-                            "S",
-                            "Estimated_value",
-                            "Std_Dev",
-                        ],
-                    )
-
-                ######################################## +SOLUTION/APRIORI ############################################
-                if blockNames[10] in file[start]:
-                    for row in block:
-                        entry = row.split()
-                        entry[5], entry[8], entry[9] = (
-                            transform.datetime2mjd(
-                                transform.yydoysssss2datetime(entry[5])
-                            ),
-                            float(entry[8]),
-                            float(entry[9]),
+                    elif "Tidal ocean loading" in row:
+                        combl["TidalOceanLoading"] = (
+                            row.split(":")[-1].strip().replace("\n", "")
                         )
-                        apriori.append(entry)
-                    apriori = pd.DataFrame(
-                        apriori,
-                        columns=[
-                            "Index",
-                            "Type",
-                            "Code",
-                            "Pt",
-                            "Soln",
-                            "Ref_Epoch",
-                            "Unit",
-                            "S",
-                            "Apriori_value",
-                            "Std_Dev",
-                        ],
-                    )
+                    elif "Tidal atmosphere loading" in row:
+                        combl["TidalAtmosphereLoading"] = (
+                            row.split(":")[-1].strip().replace("\n", "")
+                        )
+                    elif "Non-tidal atmosphere loading" in row:
+                        combl["NonTidalAtmosphereLoading"] = (
+                            row.split(":")[-1].strip().replace("\n", "")
+                        )
+                    elif "Pole tide" in row:
+                        combl["PoleTide"] = (
+                            row.split(":")[-1].strip().replace("\n", "").split(" ")
+                        )
+                    elif "Hydrology loading" in row:
+                        combl["HydrologyLoading"] = (
+                            row.split(":")[-1].strip().replace("\n", "")
+                        )
+                    elif "Antenna thermal deformation" in row:
+                        combl["AntennaThermalDeformation"] = (
+                            row.split(":")[-1].strip().replace("\n", "")
+                        )
+                    elif "Axis offsets" in row:
+                        combl["AxisOffsets"] = (
+                            row.split(":")[-1].strip().replace("\n", "")
+                        )
 
-                ################################## +SOLUTION/NORMAL_EQUATION_VECTOR ###################################
-                if blockNames[11] in file[start]:
-                    for row in block:
-                        entry = row.split()
-                        entry[5], entry[8] = transform.datetime2mjd(
-                            transform.yydoysssss2datetime(entry[5])
-                        ), float(entry[8])
-                        b.append(entry)
-                        if entry[1] == "TROTOT":
-                            x = 0
-                    b = pd.DataFrame(
-                        b,
-                        columns=[
-                            "Index",
-                            "Type",
-                            "Code",
-                            "Pt",
-                            "Soln",
-                            "Ref_Epoch",
-                            "Unit",
-                            "S",
-                            "RightHandSideVector_b",
-                        ],
-                    )
+                    # Others
+                    elif "A priori TRF" in row:
+                        combl["TRF"] = row.split(":")[-1].strip().replace("\n", "")
+                    elif "A priori CRF" in row:
+                        combl["CRF"] = row.split(":")[-1].strip().replace("\n", "")
+                    elif "A priori hydrostatic troposphere gradients" in row:
+                        combl["AprHydroTropoGrad"] = (
+                            row.split(":")[-1].strip().replace("\n", "")
+                        )
+                    elif "A priori wet troposphere gradients" in row:
+                        combl["AprWetTropoGrad"] = (
+                            row.split(":")[-1].strip().replace("\n", "")
+                        )
+                    elif "Hydrostatic mapping functions" in row:
+                        combl["HMF"] = row.split(":")[-1].strip().replace("\n", "")
+                    elif "Wet mapping functions" in row:
+                        combl["WMF"] = row.split(":")[-1].strip().replace("\n", "")
 
-                ################################## +SOLUTION/NORMAL_EQUATION_MATRIX ###################################
-                if blockNames[12] in file[start]:
-                    N_array = np.zeros([len(b), len(b)])
-                    for row in block:
-                        if "e+19" in row:
-                            x = 0
-                        entry = row.split()
-                        r, c = int(entry[0]) - 1, int(entry[1]) - 1  # row and column
-                        if len(entry) == 3:
-                            N_array[r, c] = float(entry[2])
-                        elif len(entry) == 4:
-                            N_array[r, c : c + 2] = [float(entry[2]), float(entry[3])]
-                            N_array[c : c + 2, r] = [float(entry[2]), float(entry[3])]
+                    # Parameterization
+                    ## Clock
+                    elif "9.1 Clocks" in row:
+                        parameterization = block[i + 1].strip().replace("\n", "")
+                        if parameterization.startswith("b) other"):
+                            parameterization_clk = parameterization.split("(")[
+                                -1
+                            ].split("+")
+                            combl["CLK_parameterization"] = [
+                                t.strip() for t in parameterization_clk
+                            ]
+
+                            interval_constraints_clk = block[i + 2].split(" ")
+                            combl["CLK_int_min"] = interval_constraints_clk[
+                                interval_constraints_clk.index("interval") - 2
+                            ]
+                            combl["CLK_cons_cm"] = interval_constraints_clk[
+                                interval_constraints_clk.index("constraints") + 1
+                            ]
                         else:
-                            N_array[r, c : c + 3] = [
-                                float(entry[2]),
-                                float(entry[3]),
-                                float(entry[4]),
-                            ]
-                            N_array[c : c + 3, r] = [
-                                float(entry[2]),
-                                float(entry[3]),
-                                float(entry[4]),
-                            ]
-                    N = pd.DataFrame(N_array)
-                del block
-            except:  # new/ not implemented block
-                print(
-                    WARNING_COLOR[0]
-                    + "readSNX.py: There is a unknown block in the SINEX file "
-                    + filename
-                    + " available which has not been implemented yet! The information is skipped!"
-                    + WARNING_COLOR[1]
+                            print(
+                                ERROR_COLOR[0]
+                                + "Unknown clock parameterization!"
+                                + ERROR_COLOR[1]
+                            )
+                            exit()
+
+                    elif "baseline dependent clock offsets:" in row:
+                        combl["BDCO"] = row.split(":")[1].strip()
+
+                    ## Atmosphere
+                    elif "9.2 Atmospheres" in row:
+                        parameterization = block[i + 1].strip().replace("\n", "")
+                        if parameterization.startswith("b) other"):
+                            combl["ATM_parameterization"] = (
+                                parameterization.split(":")[1].replace(":", "").strip()
+                            )
+                        else:
+                            print(
+                                ERROR_COLOR[0]
+                                + "Unknown atmosphere parameterization!"
+                                + ERROR_COLOR[1]
+                            )
+                            exit()
+
+                    elif "zenith wet delay:" in row:
+                        info = row.split(" ")
+                        if "offsets" in info:
+                            combl["ZWD_int_min"] = float(
+                                info[info.index("offsets") - 2]
+                            )  # estimation interval [min]
+                        if "rel." in info:
+                            combl["ZWD_rel_cons_cm"] = float(
+                                info[info.index("rel.") + 2]
+                            )  # relative constraint [cm]
+                        if "abs." in info:
+                            combl["ZWD_rel_cons_cm"] = float(
+                                info[info.index("abs.") + 2]
+                            )  # absolute constraint [cm]
+
+                    elif "troposphere horizontal gradients:" in row:
+                        info = block[i + 1].split(" ")
+                        if "offsets" in info:
+                            combl["GR_int_min"] = float(
+                                info[info.index("offsets") - 2]
+                            )  # estimation interval [min]
+                        if "rel." in info:
+                            combl["GR_rel_cons_cm"] = float(
+                                info[info.index("rel.") + 2]
+                            )  # relative constraint [cm]
+                        if "abs." in info:
+                            combl["GR_abs_cons_cm"] = float(
+                                info[info.index("abs.") + 2]
+                            )  # absolute constraint [cm]
+
+                        ## Outlier elimination
+                        if "10. Outlier elimination" in row:
+                            combl["outlier"] = (
+                                block[i + 1].split("(:)")[-1].replace("\n", "")
+                            )
+
+            ######################################## +NUTATION/DATA ###############################################
+            elif BLOCK_NAMES[2] in file[start]:
+                nutation = block[0].strip()
+
+            ####################################### +PRECESSION/DATA ##############################################
+            elif BLOCK_NAMES[3] in file[start]:
+                precession = block[0].strip()
+
+            ########################################## +SOURCE/ID #################################################
+            elif BLOCK_NAMES[4] in file[start]:
+                sources = dict()
+                for row in block:
+                    row = row.split()
+                    sources[row[0]] = [row[1], row[2], int(row[3])]
+
+            ########################################### +SITE/ID ##################################################
+            elif BLOCK_NAMES[5] in file[start]:
+                for row in block:
+                    cdp = row[1:5]
+                    sites[cdp] = dict()
+                    sites[cdp]["DOMES"] = row[9:18]
+                    sites[cdp]["Description"] = row[21:43].strip()
+                    sites[cdp]["approx_lon"] = (
+                        float(row[44:47])
+                        + float(row[48:50]) / 60
+                        + float(row[51:55]) / 3600
+                    )
+                    sites[cdp]["approx_lat"] = math.copysign(
+                        abs(float(row[56:59]))
+                        + float(row[60:62]) / 60
+                        + float(row[63:67]) / 3600,
+                        float(row[56:59]),
+                    )
+                    sites[cdp]["approx_h"] = float(row[68:75])
+
+            ###################################### +SITE/ECCENTRICITY #############################################
+            elif BLOCK_NAMES[6] in file[start]:
+                for row in block:
+                    row = row.split()
+                    cdp = row[0]
+                    sites[cdp]["ecc_type"] = row[6]
+                    sites[cdp]["ecc_Up/X"] = float(row[7])
+                    sites[cdp]["ecc_North/Y"] = float(row[8])
+                    sites[cdp]["ecc_East/Z"] = float(row[9])
+
+            ######################################## +SOLUTION/EPOCHS #############################################
+            elif BLOCK_NAMES[7] in file[start]:
+                for row in block:
+                    row = row.split()
+                    cdp = row[0]
+                    sites[cdp]["first_obs"] = transform.datetime2mjd(
+                        transform.yydoysssss2datetime(row[4])
+                    )
+                    sites[cdp]["last_obs"] = transform.datetime2mjd(
+                        transform.yydoysssss2datetime(row[5])
+                    )
+                    sites[cdp]["mean_obs"] = transform.datetime2mjd(
+                        transform.yydoysssss2datetime(row[6])
+                    )
+
+            ####################################### +SOLUTION/STATISTICS ##########################################
+            elif BLOCK_NAMES[8] in file[start]:
+                statistics = dict()
+                for row in block:
+                    row = row.split()
+                    statistics["_".join(row[0:-1])] = float(row[-1])
+
+            ######################################## +SOLUTION/ESTIMATES ##########################################
+            elif BLOCK_NAMES[9] in file[start]:
+                for row in block:
+                    entry = row.split()
+                    entry[5], entry[8], entry[9] = (
+                        transform.datetime2mjd(transform.yydoysssss2datetime(entry[5])),
+                        float(entry[8]),
+                        float(entry[9]),
+                    )
+                    estimates.append(entry)
+                estimates = pd.DataFrame(
+                    estimates,
+                    columns=[
+                        "Index",
+                        "Type",
+                        "Code",
+                        "Pt",
+                        "Soln",
+                        "Ref_Epoch",
+                        "Unit",
+                        "S",
+                        "Estimated_value",
+                        "Std_Dev",
+                    ],
                 )
-                continue
 
-        apr_param = Parametrization(
-            combl["NutationModel"],
-            combl["EOP"],
-            combl["OceanTides"],
-            combl["EOP_interpolation"],
-            combl["TidalUTVariations"],
-            combl["SolidEarthTides"],
-            combl["TidalOceanLoading"],
-            combl["TidalAtmosphereLoading"],
-            combl["NonTidalAtmosphereLoading"],
-            combl["PoleTide"],
-            combl["HydrologyLoading"],
-            combl["AntennaThermalDeformation"],
-            combl["AxisOffsets"],
-            combl["TRF"],
-            combl["CRF"],
-            combl["AprHydroTropoGrad"],
-            combl["AprWetTropoGrad"],
-            combl["HMF"],
-            combl["WMF"],
-            combl["CLK_parameterization"],
-            int(combl["CLK_int_min"]),
-            float(combl["CLK_cons_cm"]),
-            combl["BDCO"],
-            combl["ATM_parameterization"],
-            int(combl["ZWD_int_min"]),
-            float(combl["ZWD_rel_cons_cm"]),
-            int(combl["GR_int_min"]),
-            float(combl["GR_rel_cons_cm"]),
-        )
-        SNX = SINEX(
-            headerINFO,
-            reference,
-            apr_param,
-            nutation,
-            precession,
-            sources,
-            sites,
-            statistics,
-            estimates,
-            apriori,
-            b,
-            N,
-        )
-        return SNX
+            ######################################## +SOLUTION/APRIORI ############################################
+            elif BLOCK_NAMES[10] in file[start]:
+                for row in block:
+                    entry = row.split()
+                    entry[5], entry[8], entry[9] = (
+                        transform.datetime2mjd(transform.yydoysssss2datetime(entry[5])),
+                        float(entry[8]),
+                        float(entry[9]),
+                    )
+                    apriori.append(entry)
+                apriori = pd.DataFrame(
+                    apriori,
+                    columns=[
+                        "Index",
+                        "Type",
+                        "Code",
+                        "Pt",
+                        "Soln",
+                        "Ref_Epoch",
+                        "Unit",
+                        "S",
+                        "Apriori_value",
+                        "Std_Dev",
+                    ],
+                )
 
-    except Exception:
-        print(ERROR_COLOR[0] + "read.py - readSNX: an error occured!" + ERROR_COLOR[1])
-        exit()
+            ################################## +SOLUTION/NORMAL_EQUATION_VECTOR ###################################
+            elif BLOCK_NAMES[11] in file[start]:
+                for row in block:
+                    entry = row.split()
+                    entry[5], entry[8] = transform.datetime2mjd(
+                        transform.yydoysssss2datetime(entry[5])
+                    ), float(entry[8])
+                    b.append(entry)
+                    if entry[1] == "TROTOT":
+                        x = 0
+                b = pd.DataFrame(
+                    b,
+                    columns=[
+                        "Index",
+                        "Type",
+                        "Code",
+                        "Pt",
+                        "Soln",
+                        "Ref_Epoch",
+                        "Unit",
+                        "S",
+                        "RightHandSideVector_b",
+                    ],
+                )
+
+            ################################## +SOLUTION/NORMAL_EQUATION_MATRIX ###################################
+            elif BLOCK_NAMES[12] in file[start]:
+                N_array = np.zeros([len(b), len(b)])
+                for row in block:
+                    if "e+19" in row:
+                        x = 0
+                    entry = row.split()
+                    r, c = int(entry[0]) - 1, int(entry[1]) - 1  # row and column
+                    if len(entry) == 3:
+                        N_array[r, c] = float(entry[2])
+                    elif len(entry) == 4:
+                        N_array[r, c : c + 2] = [float(entry[2]), float(entry[3])]
+                        N_array[c : c + 2, r] = [float(entry[2]), float(entry[3])]
+                    else:
+                        N_array[r, c : c + 3] = [
+                            float(entry[2]),
+                            float(entry[3]),
+                            float(entry[4]),
+                        ]
+                        N_array[c : c + 3, r] = [
+                            float(entry[2]),
+                            float(entry[3]),
+                            float(entry[4]),
+                        ]
+                N = pd.DataFrame(N_array)
+        except:  # new/ not implemented block
+            print(
+                WARNING_COLOR[0]
+                + "readSNX.py: There is a unknown block in the SINEX file "
+                + filename
+                + " available which has not been implemented yet! The information is skipped!"
+                + WARNING_COLOR[1]
+            )
+            continue
+
+    apr_param = Parametrization(
+        combl["NutationModel"],
+        combl["EOP"],
+        combl["OceanTides"],
+        combl["EOP_interpolation"],
+        combl["TidalUTVariations"],
+        combl["SolidEarthTides"],
+        combl["TidalOceanLoading"],
+        combl["TidalAtmosphereLoading"],
+        combl["NonTidalAtmosphereLoading"],
+        combl["PoleTide"],
+        combl["HydrologyLoading"],
+        combl["AntennaThermalDeformation"],
+        combl["AxisOffsets"],
+        combl["TRF"],
+        combl["CRF"],
+        combl["AprHydroTropoGrad"],
+        combl["AprWetTropoGrad"],
+        combl["HMF"],
+        combl["WMF"],
+        combl["CLK_parameterization"],
+        int(combl["CLK_int_min"]),
+        float(combl["CLK_cons_cm"]),
+        combl["BDCO"],
+        combl["ATM_parameterization"],
+        int(combl["ZWD_int_min"]),
+        float(combl["ZWD_rel_cons_cm"]),
+        int(combl["GR_int_min"]),
+        float(combl["GR_rel_cons_cm"]),
+    )
+    SNX = SINEX(
+        headerINFO,
+        reference,
+        apr_param,
+        nutation,
+        precession,
+        sources,
+        sites,
+        statistics,
+        estimates,
+        apriori,
+        b,
+        N,
+    )
+    return SNX

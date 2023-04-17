@@ -127,7 +127,7 @@ def main(args):
     ##################### reading SINEX files and extracting information for global solution ##########################
     LOG.info("A ... Reading session-wise SINEX files")
     list_of_sinex_files = glob.glob(
-        os.path.join("vie_glob/DATA/SNX/", PathGS["in"], "*.snx")
+        os.path.join(PathGS["in"], "*.snx")
     )  # list of SINEX files in input folder
     list_of_sinex_files = [
         os.path.basename(file).split()[-1] for file in list_of_sinex_files
