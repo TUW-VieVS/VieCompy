@@ -248,7 +248,7 @@ def writeResults(
 
 
 def writedx(dx, mx_dx, GLOB_stations, PathGS, out_name):
-    """This function is used to write results of global solution/ backward solution to a file.
+    """This function is used to write results of global solution to a file.
 
     :param dx: corrections
     :type dx: MultiIndex DataFrame

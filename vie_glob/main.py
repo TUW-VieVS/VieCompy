@@ -43,6 +43,17 @@ WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 start_time_main = time.time()
 
+#######################################################################################################################
+# compare solutions
+if 0:
+    folder = "CONT17XB"
+    path2dx = [
+        "vie_glob/DATA/OUT/CONT17XB/dx_GLOB_HR_None_Rcons_estSTA_fixEOP_fixSOU_onlyNNT.txt",
+        "vie_glob/DATA/OUT/CONT17XB/dx_GLOB_HR_None_Rcons_estSTA_fixEOP_fixSOU_NNRNNT.txt",
+    ]
+    compare.comparedx(path2dx)
+    exit()
+#######################################################################################################################
 
 def main(args):
     ###################################################################################################################
@@ -254,22 +265,6 @@ def main(args):
         glob_x0[sess] = GLOB_sessions[sess].x0
     del sess
 
-    ###################################################################################################################
-    # TEST: take input N-matrix from vie_glob
-    sess = "17DEC01XB"
-    # file = [sess + "_Nb_woH_glob.mat", sess + "_par_glob.mat", "globsol_glob_sol_" + sess + ".mat"]
-    # path2Nb_globMAT = os.path.join("H:/05_Exchange/GLOB/pyVSmat/", sess, file[0])
-    # path2par_globMAT = os.path.join("H:/05_Exchange/GLOB/pyVSmat/", sess, file[1])
-    # path2globsolMAT = os.path.join("H:/05_Exchange/GLOB/pyVSmat/", sess, file[2])
-
-    # N_MAT, b_MAT = compare.globMAT2DF(path2Nb_globMAT, path2par_globMAT, GLOB_info["stations"]["codes"])
-
-    # print(ERROR_COLOR[0] + "Using NEQ from VieVS! - without constraints" + ERROR_COLOR[1])
-    # glob_N[sess] = N_MAT
-    # glob_b[sess] = b_MAT
-
-    ###################################################################################################################
-
     ################################ adapting a priori values/ parametertization ######################################
     # LOG.info("\nA ... Adapting a priori values and parameterization - not fully implemented yet")
     # glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = adaptNEQ.adaptAPR(GLOB_solution["estimate"]["index"], glob_x0, glob_N, glob_b, [], [])
@@ -338,22 +333,42 @@ def main(args):
     ) = ({}, {})
 
     ## check rank defect
-    rank_defect = len(GLOB_solution["N"]) - np.linalg.matrix_rank(
-        GLOB_solution["N"].values
-    )
+    N_eigenvalues = np.linalg.eig(GLOB_solution["N"].values)[0]
+    rank_defect = np.count_nonzero(
+        abs(N_eigenvalues) < 9e-5
+    )  # eigenvalues are not exactly zero
 
-    # if rank_defect == 0:
-    #    LOG.info("... stacked N-matrix is regular - no datum conditions necessary!")
-    # else:  # TODO: check for velties
-    if ParamGS["STAX"] == 1:
+    if rank_defect == 0:
+        raise RuntimeError(
+            "... stacked N-matrix is regular (no rank defect) - check NEQ!"
+        )
+
+    ## apply datum conditions
+    if ParamGS["STAX"] == 1:  # TODO: check for velties
+        ### check for minimum constraints
+        ParamGS_EOP = (
+            int(ParamGS["XPO"])
+            + int(ParamGS["YPO"])
+            + int(ParamGS["UT"])
+            + int(ParamGS["NUT_X"])
+            + int(ParamGS["NUT_Y"])
+        )
+        apply_datum_cond = check.checkMinCONS(
+            ParamGS["cons_datum_apply_MC"], ParamGS["est_scale"], ParamGS_EOP
+        )
+
         GLOB_solution["constraints"]["datum"]["TRF"].update(
             {
                 "method": ParamGS["cons_datum_TRF_method"],
                 "scaling_translation": ParamGS["cons_datum_TRF_scaling_translation"],
                 "scaling_rotation": ParamGS["cons_datum_TRF_scaling_rotation"],
-                "minimum_constraints": ParamGS["cons_datum_apply_min"],
+                "apply_minimum_constraints": ParamGS["cons_datum_apply_MC"],
+                "apply_conditions": apply_datum_cond,
+                "estimate_scale": ParamGS["est_scale"],
+                "estimate_velocities": 1 if ParamGS["VELX"] == 1 else 0,
             }
         )
+        del apply_datum_cond
 
         (
             GLOB_solution["N"],
@@ -371,20 +386,29 @@ def main(args):
                 GLOB_solution["constraints"]["datum"]["TRF"]["scaling_translation"],
                 GLOB_solution["constraints"]["datum"]["TRF"]["scaling_rotation"],
             ],
-            ParamGS,
-            PathGS["out"],
+            GLOB_solution["constraints"]["datum"]["TRF"]["apply_conditions"],
+            GLOB_solution["constraints"]["datum"]["TRF"]["apply_minimum_constraints"],
         )
 
     if ParamGS["RS_RA"] == 1:
+        GLOB_solution["constraints"]["datum"]["CRF"].update(
+            {
+                "method": ParamGS["cons_datum_CRF_method"],
+                "scaling_rotation": ParamGS["cons_datum_CRF_scaling_rotation"],
+                "apply_conditions": "NNR",
+                "estimate_dz": ParamGS["est_dz"],
+            }
+        )
         GLOB_solution["N"] = applyCONS.applyCelestialDATUM(
-            GLOB_info,
+            GLOB_info["sources"]["datum"],
             GLOB_sessions["all"]["sources"],
             GLOB_solution["N"],
             GLOB_solution["b"],
-            ParamGS,
-            PathGS["out"],
-        )  # TODO
-    del rank_defect
+            GLOB_solution["constraints"]["datum"]["CRF"]["method"],
+            GLOB_solution["constraints"]["datum"]["CRF"]["scaling_rotation"],
+            GLOB_solution["constraints"]["datum"]["CRF"]["apply_conditions"],
+            GLOB_solution["constraints"]["datum"]["CRF"]["estimate_dz"],
+        )
 
     ###################################################################################################################
     #                                             4. GLOBAL SOLUTION                                                  #
@@ -463,7 +487,7 @@ def main(args):
         GLOB_solution["standard_deviation"],
         GLOB_sessions["all"]["stations"],
         PathGS,
-        "GLOB_NNTNNR_1e6",
+        "GLOB_HR_None_Rcons_estSTA_fixEOP_fixSOU_NNRNNT",
     )
 
 

@@ -1,5 +1,5 @@
-in="vie_glob/DATA/SNX/glob_sol_17DEC01XB"
-out="glob_sol_17DEC01XB"
+in="vie_glob/DATA/SNX/CONT17XB"
+out="CONT17XB"
 sta_ao="vie_glob/DATA/GLOB/TRF/AO/test_ao.txt"
 sta_stseason="vie_glob/DATA/GLOB/TRF/STSEASON/test_stseason.txt"
 sta_aplrg="vie_glob/DATA/GLOB/TRF/APLRG/test_aplrg.txt"
