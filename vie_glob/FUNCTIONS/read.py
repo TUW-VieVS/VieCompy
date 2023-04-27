@@ -417,7 +417,6 @@ def readGSParam(ParamGS, PathGS):
         # CDP of stations ('ns-codes.txt')
         GLOB_info["stations"]["codes"] = dict()
         if os.path.exists(PathGS["ns_codes"]):  # check if file exists
-            print(f"Reading {PathGS['ns_codes']}", end="")
             file = open(PathGS["ns_codes"], "r")
             for line in file:
                 if not line.startswith("*"):
@@ -439,7 +438,6 @@ def readGSParam(ParamGS, PathGS):
         # position discontinuities/ breaks ('VLBI-DISCONT.txt', file provided by IVS analysis coordinator A. Nothnagel, Bonn)
         GLOB_info["stations"]["discontinuities"] = dict()
         if os.path.exists(PathGS["sta_discont"]):
-            print(", VLBI-DISCONT.txt", end="")
             GLOB_info["stations"]["discontinuities"] = readVLBIDiscontFile(
                 PathGS["sta_discont"]
             )
@@ -464,7 +462,6 @@ def readGSParam(ParamGS, PathGS):
         if ParamGS["STAX"] == 1:
             # path to file with station names for NNT/NNR condition
             if os.path.exists(PathGS["sta_datum"]):
-                print(", " + PathGS["sta_datum"], end="")
                 GLOB_info["stations"]["datum"] = readFiles(PathGS["sta_datum"])
             else:
                 print(
@@ -480,12 +477,10 @@ def readGSParam(ParamGS, PathGS):
 
             # session-wise reduced stations
             if os.path.exists(PathGS["sta_reduced"]):
-                print(", " + PathGS["sta_reduced"], end="")
                 GLOB_info["stations"]["reduced"] = readFiles(PathGS["sta_reduced"])
 
             # fixed stations
             if os.path.exists(PathGS["sta_fixed"]):
-                print(", " + PathGS["sta_fixed"], end="")
                 GLOB_info["stations"]["fixed"] = readFiles(PathGS["sta_fixed"])
 
         # constant velocities and velocity ties
@@ -496,7 +491,6 @@ def readGSParam(ParamGS, PathGS):
         if ParamGS["VELX"] == 1:  # if station velocities are estimated ...
             # ... check for which stations constant velocities should be estimated
             if os.path.exists(PathGS["sta_velconst"]):  # check if file exists
-                print(", " + PathGS["sta_velconst"], end="")
                 file = open(PathGS["sta_velconst"], "r")
                 for line in file:
                     item = line.split()
@@ -518,7 +512,6 @@ def readGSParam(ParamGS, PathGS):
                 exit()
             # ... check for which stations velocity ties exist (velocity should be equal)
             if os.path.exists(PathGS["sta_velties"]):
-                print(", " + PathGS["sta_velties"], end="")
                 GLOB_info["stations"]["velties"] = readFiles(PathGS["sta_velties"])
             else:
                 print(
@@ -536,7 +529,6 @@ def readGSParam(ParamGS, PathGS):
         GLOB_info["stations"]["ao"] = []
         if ParamGS["AO"] == 1:
             if os.path.exists(PathGS["sta_ao"]):
-                print(", " + PathGS["sta_ao"], end="")
                 GLOB_info["stations"]["ao"] = readFiles(PathGS["sta_ao"])
             else:
                 print(
@@ -554,7 +546,6 @@ def readGSParam(ParamGS, PathGS):
         GLOB_info["stations"]["stseason"] = []
         if ParamGS["ACR"] == 1 or ParamGS["ACE"] == 1 or ParamGS["ACN"] == 1:
             if os.path.exists(PathGS["sta_stseason"]):
-                print(", " + PathGS["sta_stseason"], end="")
                 GLOB_info["stations"]["stseason"] = readFiles(PathGS["sta_stseason"])
             else:
                 print(
@@ -572,7 +563,6 @@ def readGSParam(ParamGS, PathGS):
         GLOB_info["stations"]["aplrg"] = []
         if ParamGS["APLRG"] == 1:
             if os.path.exists(PathGS["sta_aplrg"]):
-                print(", " + PathGS["sta_aplrg"], end="")
                 GLOB_info["stations"]["aplrg"] = readFiles(PathGS["sta_aplrg"])
             else:
                 print(
@@ -652,12 +642,11 @@ def readGSParam(ParamGS, PathGS):
             # path to file with source names for NNT/NNR condition
             GLOB_info["sources"]["datum"] = []
             if os.path.exists(PathGS["sou_datum"]):
-                print("Reading " + PathGS["sou_datum"] + " ...")
                 GLOB_info["sources"]["datum"] = readFiles(PathGS["sou_datum"])
             else:
                 print(
                     ERROR_COLOR[0]
-                    + "File "
+                    + "\nFile "
                     + PathGS["sou_datum"]
                     + " could not be found in the "
                     + os.path.basename(PathGS["sou_datum"])
@@ -669,13 +658,11 @@ def readGSParam(ParamGS, PathGS):
             # path to file with sources that will be fixed to apriori values
             GLOB_info["sources"]["fixed"] = []
             if os.path.exists(PathGS["sou_fixed"]):
-                print("Reading " + PathGS["sou_fixed"] + " ...")
                 GLOB_info["sources"]["fixed"] = readFiles(PathGS["sou_fixed"])
 
             # path to file with sources that will be session-wise reduced
             GLOB_info["sources"]["reduced"] = []
             if os.path.exists(PathGS["sou_reduced"]):
-                print("Reading " + PathGS["sou_reduced"] + " ...")
                 GLOB_info["sources"]["reduced"] = readFiles(PathGS["sou_reduced"])
         else:
             (
@@ -1080,7 +1067,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
     except FileNotFoundError:
         print(
             ERROR_COLOR[0]
-            + "read.py - readTRF: File "
+            + "\nread.py - readTRF: File "
             + trffile
             + " could not be found in the DATA/GLOB/TRF/ directory!"
             + ERROR_COLOR[1]
@@ -1178,11 +1165,11 @@ def readCRF(crf_file, source_in_SNX_IERS):
                         sou[source]["ref_DE_unc"] = transform.deg2rad(
                             0, 0, float(line[11])
                         )
-                        sou[source]["RA_DE_corr"] = line[12]
-                        sou[source]["mean_epoch"] = line[13]
+                        sou[source]["RA_DE_corr"] = float(line[12])
+                        sou[source]["mean_epoch"] = float(line[13])
                         sou[source]["start_epoch"], sou[source]["end_epoch"] = (
-                            line[14],
-                            line[15],
+                            float(line[14]),
+                            float(line[15]),
                         )
 
                     else:  # non defining source
@@ -1204,11 +1191,11 @@ def readCRF(crf_file, source_in_SNX_IERS):
                         sou[source]["ref_DE_unc"] = transform.deg2rad(
                             0, 0, float(line[10])
                         )
-                        sou[source]["RA_DE_corr"] = line[11]
-                        sou[source]["mean_epoch"] = line[12]
+                        sou[source]["RA_DE_corr"] = float(line[11])
+                        sou[source]["mean_epoch"] = float(line[12])
                         sou[source]["start_epoch"], sou[source]["end_epoch"] = (
-                            line[13],
-                            line[14],
+                            float(line[13]),
+                            float(line[14]),
                         )
 
                 else:  # if coordinates are missing, collect them and afterwards search for them in IVS_SrcNamesTable.txt
@@ -1331,7 +1318,7 @@ def readCRF(crf_file, source_in_SNX_IERS):
     except FileNotFoundError:
         print(
             ERROR_COLOR[0]
-            + "read.py - readCRF: File "
+            + "\nread.py - readCRF: File "
             + crffile
             + " could not be found in the DATA/GLOB/CRF/ directory!"
             + ERROR_COLOR[1]

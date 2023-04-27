@@ -46,27 +46,76 @@ def comparedx(path2dx):
 
     # plot corrections of solutions
     num_sta = len(sta_list)
-    x = np.arange(0, num_sta, 1)
+    x_y = np.arange(0, num_sta, 1)
+    x_x, x_z = x_y-0.2, x_y+0.2
     plt.figure()
-    for sol in dx:
-        plt.errorbar(x, dx[sol]["x_cm"].values, yerr=dx[sol]["mx_cm"])
-        plt.plot(x, np.mean(dx[sol]["x_cm"].values) * np.ones(num_sta))
-    plt.title("X")
+    c = ["b", "orange"]
+    for i, sol in enumerate(dx):
+        plt.errorbar(x_x, dx[sol]["x_cm"].values, yerr=dx[sol]["mx_cm"], marker="o", capsize=3, linestyle="None", color=c[i], ecolor=c[i], label=sol)
+        plt.errorbar(x_y, dx[sol]["y_cm"].values, yerr=dx[sol]["my_cm"], marker="o", capsize=3, linestyle="None", color=c[i], ecolor=c[i])
+        plt.errorbar(x_z, dx[sol]["z_cm"].values, yerr=dx[sol]["mz_cm"], marker="o", capsize=3, linestyle="None", color=c[i], ecolor=c[i])
+    plt.title("Comparison of Global solutions")
+    plt.ylabel("corrections w.r.t. a priori reference frame [cm]")
+    plt.xticks(x_y, sta_list, rotation=90)
+    plt.legend()
+    plt.grid()
+    plt.subplots_adjust(bottom=0.22)
     plt.show()
 
     plt.figure()
-    for sol in dx:
-        plt.errorbar(x, dx[sol]["y_cm"].values, yerr=dx[sol]["my_cm"])
-        plt.plot(x, np.mean(dx[sol]["y_cm"].values) * np.ones(num_sta))
-    plt.title("Y")
+    x_all = np.sort(np.hstack([x_x, x_y, x_z]))
+    c = ["b", "orange"]
+    for i, sol in enumerate(dx):
+        y1, y2 = [], []
+        plt.errorbar(x_x, dx[sol]["x_cm"].values, yerr=dx[sol]["mx_cm"], alpha=.75, capsize=3, linestyle="None",
+                     color=c[i], ecolor=c[i], label=sol)
+        plt.errorbar(x_y, dx[sol]["y_cm"].values, yerr=dx[sol]["my_cm"], alpha=.75, capsize=3, linestyle="None",
+                     color=c[i], ecolor=c[i])
+        plt.errorbar(x_z, dx[sol]["z_cm"].values, yerr=dx[sol]["mz_cm"], alpha=.75, capsize=3, linestyle="None",
+                     color=c[i], ecolor=c[i])
+        for j in range(num_sta):
+            y1.append(dx[sol]["x_cm"].values[j] + dx[sol]["mx_cm"].values[j])
+            y1.append(dx[sol]["y_cm"].values[j] + dx[sol]["my_cm"].values[j])
+            y1.append(dx[sol]["z_cm"].values[j] + dx[sol]["mz_cm"].values[j])
+            y2.append(dx[sol]["x_cm"].values[j] - dx[sol]["mx_cm"].values[j])
+            y2.append(dx[sol]["y_cm"].values[j] - dx[sol]["my_cm"].values[j])
+            y2.append(dx[sol]["z_cm"].values[j] - dx[sol]["mz_cm"].values[j])
+        plt.fill_between(x_all, y1, y2, alpha=0.25)
+    plt.title("Comparison of Global solutions")
+    plt.ylabel("corrections w.r.t. a priori reference frame [cm]")
+    plt.xticks(x_y, sta_list, rotation=90)
+    plt.legend()
+    plt.grid()
+    plt.subplots_adjust(bottom=0.22)
     plt.show()
 
     plt.figure()
-    for sol in dx:
-        plt.errorbar(x, dx[sol]["z_cm"].values, yerr=dx[sol]["mz_cm"])
-        plt.plot(x, np.mean(dx[sol]["z_cm"].values) * np.ones(num_sta))
-    plt.title("Z")
+    x_all = np.sort(np.hstack([x_x, x_y, x_z]))
+    c = ["b", "orange"]
+    for i, sol in enumerate(dx):
+        x_3d, mx_3d = [], []
+        y1, y2 = [], []
+
+        for j in range(num_sta):
+            x_3d.append(np.sqrt(
+                pow(dx[sol]["x_cm"].values[j], 2) + pow(dx[sol]["y_cm"].values[j], 2) + pow(dx[sol]["z_cm"].values[j],
+                                                                                            2)))
+            mx_3d.append(np.sqrt(
+                pow(dx[sol]["mx_cm"].values[j], 2) + pow(dx[sol]["my_cm"].values[j], 2) + pow(dx[sol]["mz_cm"].values[j],
+                                                                                            2)))  # ref: Lucia McCallum
+            y1.append(x_3d[j] + mx_3d[j])
+            y2.append(x_3d[j] - mx_3d[j])
+        plt.errorbar(x_y, x_3d, yerr=mx_3d, alpha=.75, capsize=3, linestyle=":",
+                     color=c[i], ecolor=c[i], label=sol)
+        plt.fill_between(x_y, y1, y2, alpha=0.25)
+    plt.title("Comparison of Global solutions")
+    plt.ylabel("3D correction w.r.t. a priori reference frame [cm]")
+    plt.xticks(x_y, sta_list, rotation=90)
+    plt.legend()
+    plt.grid()
+    plt.subplots_adjust(bottom=0.22)
     plt.show()
+
     x = 1
 
 

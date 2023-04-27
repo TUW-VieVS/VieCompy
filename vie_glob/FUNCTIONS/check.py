@@ -26,17 +26,17 @@ def checkInputParameter(ParamGS):
         print(
             WARNING_COLOR[0]
             + "Station velocities cannot be estimated without station coordinates! Station "
-            "velocities will be fixed!" + WARNING_COLOR[1]
+              "velocities will be fixed!" + WARNING_COLOR[1]
         )
 
     # check if station coordinates are fixed AND seasonal variations are estimated (otherwise variations are fixed)
     if (
-        (ParamGS["STAX"] == 0)
-        and (ParamGS["ACR"] == 1)
-        or (ParamGS["STAX"] == 0)
-        and (ParamGS["ACE"] == 1)
-        or (ParamGS["STAX"] == 0)
-        and (ParamGS["ACN"] == 1)
+            (ParamGS["STAX"] == 0)
+            and (ParamGS["ACR"] == 1)
+            or (ParamGS["STAX"] == 0)
+            and (ParamGS["ACE"] == 1)
+            or (ParamGS["STAX"] == 0)
+            and (ParamGS["ACN"] == 1)
     ):
         ParamGS["ACR"], ParamGS["ASR"] = 0, 0
         ParamGS["ACE"], ParamGS["ASE"] = 0, 0
@@ -44,7 +44,7 @@ def checkInputParameter(ParamGS):
         print(
             WARNING_COLOR[0]
             + "Seasonal variations of station position cannot be estimated if the station "
-            "coordinates are fixed! Seasonal variations will be fixed!"
+              "coordinates are fixed! Seasonal variations will be fixed!"
             + WARNING_COLOR[1]
         )
 
@@ -54,16 +54,16 @@ def checkInputParameter(ParamGS):
         print(
             WARNING_COLOR[0]
             + "Source velocities cannot be estimated without source coordinates! Source velocities "
-            "will be fixed!" + WARNING_COLOR[1]
+              "will be fixed!" + WARNING_COLOR[1]
         )
 
     # check if clock, zenith wet delays and tropospheric gradients are reduced
     if (
-        ParamGS["PWCK"] != 2
-        or ParamGS["RQCK"] != 2
-        or ParamGS["TROTOT"] != 2
-        or ParamGS["TGNTOT"] != 2
-        or ParamGS["TGETOT"] != 2
+            ParamGS["PWCK"] != 2
+            or ParamGS["RQCK"] != 2
+            or ParamGS["TROTOT"] != 2
+            or ParamGS["TGNTOT"] != 2
+            or ParamGS["TGETOT"] != 2
     ):
         (
             ParamGS["PWCK"],
@@ -147,7 +147,7 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
                         i
                     ] = 1
                     if refepoch not in list(
-                        GLOB_info_stations["all"][sta]
+                            GLOB_info_stations["all"][sta]
                     ):  # check if reference epoch is already in dict
                         GLOB_info_stations["all"][sta].append(
                             refepoch
@@ -160,7 +160,7 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
                     ] = refepoch  # add reference epoch
                     GLOB_info_stations["codes"][code] = sta
                     if len(stations_combined_names) >= len(
-                        GLOB_info_stations["acitivity"]
+                            GLOB_info_stations["acitivity"]
                     ):
                         new_ant = np.zeros(len(iter_sessions))
                         new_ant[i] = 1
@@ -176,86 +176,42 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
         del stations_sess1_names, stations_sess1_refepochs
 
         # reduced stations
-        sta_reduced_gs = []
         check4sta = list(
             set(GLOB_info_stations["reduced"]) & set(stations_combined_names)
         )
         if len(check4sta) > 0:
-            print("The following stations are session-wise reduced:")
-            print(" - ", end="")
             for line in check4sta:
-                sta_reduced_gs.append(line)
                 stations_combined_names.remove(line)
-                print(line, end=" ")
-        GLOB_info_stations["reduced"] = sta_reduced_gs
+        GLOB_info_stations["reduced"] = check4sta
 
         # datum stations
-        sta_datum_gs = []
         check4sta = list(
             set(GLOB_info_stations["datum"]) & set(stations_combined_names)
         )
-        if len(check4sta) > 0:
-            print("\nThe following stations are used in the NNT/NNR adjustment:")
-            print(" - ", end="")
-            for line in check4sta:
-                sta_datum_gs.append(line)
-                print(line, end=" ")
-        GLOB_info_stations["datum"] = sta_datum_gs
+        GLOB_info_stations["datum"] = check4sta
 
         # fixed stations
-        sta_fixed_gs = []
         check4sta = list(
             set(GLOB_info_stations["fixed"]) & set(stations_combined_names)
         )
-        if len(check4sta) > 0:
-            print("\nThe following stations are fixed to their a priori values:")
-            print(" - ", end="")
-            for line in check4sta:
-                sta_fixed_gs.append(line)
-                print(line, end=" ")
-        GLOB_info_stations["fixed"] = sta_fixed_gs
+        GLOB_info_stations["fixed"] = check4sta
 
         # check for seasonal variations, axis offsets, APL regression coefficient, ...
         ## seasonal variations
-        sta_stseason_gs = []
         check4sta = list(
             set(GLOB_info_stations["stseason"]) & set(stations_combined_names)
         )
-        if len(check4sta) > 0:
-            print(
-                "\n\nHarmonic seasonal station variations are estimated for the following stations:"
-            )
-            print(" - ", end="")
-            for line in check4sta:
-                sta_stseason_gs.append(line)
-                print(line, end=" ")
-        GLOB_info_stations["stseason"] = sta_stseason_gs
+        GLOB_info_stations["stseason"] = check4sta
 
         ## axis offsets
-        sta_ao_gs = []
         check4sta = list(set(GLOB_info_stations["ao"]) & set(stations_combined_names))
-        if len(check4sta) > 0:
-            print("\n\nAxis offsets are estimated for the following stations:")
-            print(" - ", end="")
-            for line in check4sta:
-                sta_ao_gs.append(line)
-                print(line, end=" ")
-        GLOB_info_stations["ao"] = sta_ao_gs
+        GLOB_info_stations["ao"] = check4sta
 
         ## APL regression coefficient
-        sta_aplrg_gs = []
         check4sta = list(
             set(GLOB_info_stations["aplrg"]) & set(stations_combined_names)
         )
-        if len(check4sta) > 0:
-            print(
-                "\n\nAtmosphere pressure loading regression coefficients are estimated for the following stations:"
-            )
-            print(" - ", end="")
-            for line in check4sta:
-                sta_aplrg_gs.append(line)
-                print(line, end=" ")
-        GLOB_info_stations["aplrg"] = sta_aplrg_gs
+        GLOB_info_stations["aplrg"] = check4sta
 
         return GLOB_info_stations
     except Exception:
@@ -292,6 +248,9 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
 
         sources_sess1 = GLOB_sessions[iter_sessions[0]].sources
         GLOB_info_sources["all"] = [sources_sess1[t].name for t in sources_sess1]
+        GLOB_info_sources["all"] = dict(
+            zip([sources_sess1[t].name for t in sources_sess1], [[sources_sess1[t].mean_epoch] for t in sources_sess1])
+        )
         if len(iter_sessions) > 1:
             GLOB_info_sources["activity"] = np.concatenate(
                 (
@@ -315,8 +274,15 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
                 continue
             for j, code in enumerate(GLOB_sessions[sess].sources):
                 sou = GLOB_sessions[sess].sources[code].name
-                if sou not in GLOB_info_sources["all"]:
-                    GLOB_info_sources["all"].append(sou)
+                refepoch = GLOB_sessions[sess].sources[code].mean_epoch
+                if sou in GLOB_info_sources["all"]:
+                    GLOB_info_sources["activity"][list(GLOB_info_sources["all"].keys()).index(sou)][
+                        i
+                    ] = 1
+                    if refepoch not in list(GLOB_info_sources["all"][sou]):
+                        GLOB_info_sources["all"][sou].append(refepoch)
+                else:
+                    GLOB_info_sources["all"].update({sou: [refepoch]})
                     if len(GLOB_info_sources["all"]) > len(sources_sess1):
                         new_sou = np.zeros(len(iter_sessions))
                         new_sou[i] = 1
@@ -326,50 +292,28 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
                         del new_sou
                     else:
                         GLOB_info_sources["activity"][j][i] = 1
-                else:
-                    GLOB_info_sources["activity"][GLOB_info_sources["all"].index(sou)][
-                        i
-                    ] = 1
+
             del i, sess, j, code, sou
         del sources_sess1
 
         # check which sources are datum/ reduced/ fixed
-        sou_fixed_gs = []  # fixed sources
+        # fixed sources
         check4sou = list(
             set(GLOB_info_sources["fixed"]) & set(GLOB_info_sources["all"])
         )
-        if len(check4sou) > 0:
-            print("\nThe following sources are fixed:")
-            print(" - ", end="")
-            for line in check4sou:
-                sou_fixed_gs.append(line)
-                print(line, end=" ")
-        GLOB_info_sources["fixed"] = sou_fixed_gs
+        GLOB_info_sources["fixed"] = check4sou
 
-        sou_reduced_gs = []  # reduced sources
+        # reduced sources
         check4sou = list(
             set(GLOB_info_sources["reduced"]) & set(GLOB_info_sources["all"])
         )
-        if len(check4sou) > 0:
-            print("\nThe following sources are session-wise reduced:")
-            print(" - ", end="")
-            for line in check4sou:
-                sou_reduced_gs.append(line)
-                print(line, end=" ")
-        GLOB_info_sources["reduced"] = sou_reduced_gs
+        GLOB_info_sources["reduced"] = check4sou
 
         # get datum sources
-        sou_datum_gs = []  # datum sources
         check4sou = list(
             set(GLOB_info_sources["datum"]) & set(GLOB_info_sources["all"])
         )
-        if len(check4sou) > 0:
-            print("\nThe following sources are used in the NNR adjustment:")
-            print(" - ", end="")
-            for line in check4sou:
-                sou_datum_gs.append(line)
-                print(line, end=" ")
-        GLOB_info_sources["datum"] = sou_datum_gs
+        GLOB_info_sources["datum"] = check4sou
 
         return GLOB_info_sources
     except Exception:
@@ -447,8 +391,8 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
 
                     #### station is not reduced nor fixed
                     if (
-                        sta not in GLOB_info["stations"]["reduced"]
-                        and sta not in GLOB_info["stations"]["fixed"]
+                            sta not in GLOB_info["stations"]["reduced"]
+                            and sta not in GLOB_info["stations"]["fixed"]
                     ):
                         if new_index[0] not in index_est:
                             nest["STA"] = nest["STA"] + 3
@@ -482,8 +426,8 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
         for line in GLOB_info["stations"]["stseason"]:
             if ParamGS["ACR"] == 1:  # amplitudes (semi-annual, annual)
                 nest["Ar"] = (
-                    GLOB_info["stations"]["seasonalVar"]["amplitude_cs"]["Ar"].count(1)
-                    * 2
+                        GLOB_info["stations"]["seasonalVar"]["amplitude_cs"]["Ar"].count(1)
+                        * 2
                 )
                 index_est = [
                     *index_est,
@@ -494,8 +438,8 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
                 ]
             if ParamGS["ACE"] == 1:
                 nest["Ae"] = (
-                    GLOB_info["stations"]["seasonalVar"]["amplitude_cs"]["Ae"].count(1)
-                    * 2
+                        GLOB_info["stations"]["seasonalVar"]["amplitude_cs"]["Ae"].count(1)
+                        * 2
                 )
                 index_est = [
                     *index_est,
@@ -506,8 +450,8 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
                 ]
             if ParamGS["ACN"] == 1:
                 nest["An"] = (
-                    GLOB_info["stations"]["seasonalVar"]["amplitude_cs"]["An"].count(1)
-                    * 2
+                        GLOB_info["stations"]["seasonalVar"]["amplitude_cs"]["An"].count(1)
+                        * 2
                 )
                 index_est = [
                     *index_est,
@@ -546,37 +490,40 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
             #### sources are estimated: check if source is reduced or fixed
             if ParamGS["RS_RA"] == 1:
                 if (
-                    sou not in GLOB_info["sources"]["reduced"]
-                    and sou not in GLOB_info["sources"]["fixed"]
+                        sou not in GLOB_info["sources"]["reduced"]
+                        and sou not in GLOB_info["sources"]["fixed"]
                 ):
+                    ref_ep = GLOB_info["sources"]["all"][sou][0]
+                    if len(GLOB_info["sources"]["all"][sou]) > 1:
+                        raise RuntimeError("There is more than one reference epoch for source " + sou)
                     nest["RS"] = nest["RS"] + 2
                     index_est = [
                         *index_est,
-                        ("RS_RA", sou, 99999.0),
-                        ("RS_DE", sou, 99999.0),
+                        ("RS_RA", sou, ref_ep),
+                        ("RS_DE", sou, ref_ep),
                     ]
                 #### source is reduced
                 elif sou in GLOB_info["sources"]["reduced"]:  # station is reduced
                     nred["RS"] = nred["RS"] + 2
                     index_red = [
                         *index_red,
-                        ("RS_RA", sou, 99999.0),
-                        ("RS_DE", sou, 99999.0),
+                        ("RS_RA", sou, ref_ep),
+                        ("RS_DE", sou, ref_ep),
                     ]
                 #### source is fixed
                 elif sou in GLOB_info["sources"]["fixed"]:
                     nfix["RS"] = nfix["RS"] + 2
                     index_fix = [
                         *index_fix,
-                        ("RS_RA", sou, 99999.0),
-                        ("RS_DE", sou, 99999.0),
+                        ("RS_RA", sou, ref_ep),
+                        ("RS_DE", sou, ref_ep),
                     ]
             elif ParamGS["RS_RA"] == 0:
                 nfix["RS"] = nfix["RS"] + 2
                 index_fix = [
                     *index_fix,
-                    ("RS_RA", sou, 99999.0),
-                    ("RS_DE", sou, 99999.0),
+                    ("RS_RA", sou, ref_ep),
+                    ("RS_DE", sou, ref_ep),
                 ]
             ### velocities
             if ParamGS["RS_VRA"] == 1:
@@ -673,27 +620,27 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
 
         ## calculate dimensions for new N-matrix = number of estimated global parameters
         number_est = (
-            nest["STA"]
-            + nest["VEL"]
-            + nest["seasA"]
-            + nest["APLRG"]
-            + nest["AO"]
-            + nest["RS"]
-            + nest["RS_V"]
-            + nest["EOP"]
-            + nest["LPOLE"]
-            + nest["HPOLE"]
-            + nest["TIDPM"]
-            + nest["TIDUT"]
-            + nest["LOVE"]
-            + nest["SHIDA"]
-            + nest["FCNset"]
-            + nest["accSSB"]
-            + nest["GAMMA"]
+                nest["STA"]
+                + nest["VEL"]
+                + nest["seasA"]
+                + nest["APLRG"]
+                + nest["AO"]
+                + nest["RS"]
+                + nest["RS_V"]
+                + nest["EOP"]
+                + nest["LPOLE"]
+                + nest["HPOLE"]
+                + nest["TIDPM"]
+                + nest["TIDUT"]
+                + nest["LOVE"]
+                + nest["SHIDA"]
+                + nest["FCNset"]
+                + nest["accSSB"]
+                + nest["GAMMA"]
         )
 
         number_red = (
-            nred["STA"] + nred["RS"] + nred["EOP"] + nred["TGENTOT"] + nred["TROTOT"]
+                nred["STA"] + nred["RS"] + nred["EOP"] + nred["TGENTOT"] + nred["TROTOT"]
         )
 
         number_fix = nfix["STA"] + nfix["VEL"] + nfix["RS"] + nfix["EOP"]
@@ -711,15 +658,15 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
         print(
             "\t| others:\t\t\t\t\t\t   %6d |"
             % (
-                nest["LPOLE"]
-                + nest["HPOLE"]
-                + nest["TIDPM"]
-                + nest["TIDUT"]
-                + nest["LOVE"]
-                + nest["SHIDA"]
-                + nest["FCNset"]
-                + nest["accSSB"]
-                + nest["GAMMA"]
+                    nest["LPOLE"]
+                    + nest["HPOLE"]
+                    + nest["TIDPM"]
+                    + nest["TIDUT"]
+                    + nest["LOVE"]
+                    + nest["SHIDA"]
+                    + nest["FCNset"]
+                    + nest["accSSB"]
+                    + nest["GAMMA"]
             )
         )
         print("\t-------------------------------------------")
@@ -736,6 +683,19 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
         print("\t-------------------------------------------")
         print("\t| Number of redcued parameters:    %6d |" % number_red)
         print("\t-------------------------------------------")
+
+        if len(GLOB_info["stations"]["datum"]) > 0:
+            print("\n The following stations are used in the NNT/NNR adjustment:")
+            for sta in GLOB_info["stations"]["datum"]:
+                print(" - " + sta)
+        if len(GLOB_info["stations"]["reduced"]) > 0:
+            print("\n The following stations are used session-wise reduced:")
+            for sta in GLOB_info["stations"]["reduced"]:
+                print(" - " + sta)
+        if len(GLOB_info["stations"]["fixed"]) > 0:
+            print("\n The following stations are fixed:")
+            for sta in GLOB_info["stations"]["fixed"]:
+                print(" - " + sta)
 
         return list(set(index_est)), list(set(index_red)), list(set(index_fix))
     except Exception:
@@ -769,7 +729,7 @@ def checkMinCONS(flag_apply_MC, flag_est_scale, flag_est_eop):
     if flag_apply_MC:  # if MC should be applied, check for estimation of EOP
         if flag_est_eop != 0:
             apply_datum_cond = (
-                apply_datum_cond + "/NNR"
+                    apply_datum_cond + "/NNR"
             )  # EOP are not all fixed - apply NNR
     else:
         apply_datum_cond = apply_datum_cond + "/NNR"

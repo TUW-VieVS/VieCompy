@@ -55,6 +55,7 @@ if 0:
     exit()
 #######################################################################################################################
 
+
 def main(args):
     ###################################################################################################################
     #                                              1. Initialization                                                  #
@@ -94,7 +95,7 @@ def main(args):
     ## get information on stations and sources of global solution
     GLOB_info = read.readGSParam(
         ParamGS, PathGS
-    )  # TODO: reference pressure? if APL_VIENNA in SNX use vie_aplrg? don't return both...
+    )
 
     ### seasonal variations in station position
     GLOB_info["stations"]["seasonalVar"] = {
@@ -113,16 +114,6 @@ def main(args):
         "An": [1, 1],
     }  # cosine and sine amplitudes are always estimated together for all stations!
     del sol2sid
-
-    ## ERP tidal variations - TODO
-    ### initialize special tide parameters for tidal ERP terms from 'tidalERPvar_list.txt'
-    if ParamGS["TIDPM"] == 1:
-        raise NotImplementedError("Extra data is necessary for this (Line 188)")
-
-    ## Love and Shida numbers (solid Earth tides) - TODO
-    if ParamGS["LOVE"] == 1 or ParamGS["SHIDA"] == 1:
-        raise NotImplementedError("extra GUI (Line 196)  # hl = ...")
-    LOG.debug("\nInitialization successfully completed!")
 
     ###################################################################################################################
     #                                       2. Processing of SINEX files                                              #
@@ -154,19 +145,18 @@ def main(args):
     GLOB_info["sources"] = check.checkSourceNetwork(GLOB_sessions, GLOB_info["sources"])
 
     ## Stations: get station participation in global adjustment and check for estimation of seasonal variations, axis offsets, APL regression coefficient, ...
-    GLOB_info["stations"] = check.checkStationNetwork(
-        GLOB_sessions, GLOB_info["stations"]
-    )
+    GLOB_info["stations"] = check.checkStationNetwork(GLOB_sessions, GLOB_info["stations"])
 
     # plotting station + source activity and station network
-    LOG.info(
-        "\nPlotting source and station activity and network of global solution ..."
-    )
+
     session_list = list(GLOB_sessions.keys())
     session_list.remove("all")
     session_list.remove("removed")
 
     if ParamGS["plot"]:
+        LOG.info(
+            "\nPlotting source and station activity and network of global solution ..."
+        )
         plot.plotActivity(
             GLOB_info["sources"]["activity"],
             session_list,
@@ -330,7 +320,8 @@ def main(args):
     (
         GLOB_solution["constraints"]["datum"],
         GLOB_solution["constraints"]["datum"]["TRF"],
-    ) = ({}, {})
+        GLOB_solution["constraints"]["datum"]["CRF"],
+    ) = ({}, {}, {})
 
     ## check rank defect
     N_eigenvalues = np.linalg.eig(GLOB_solution["N"].values)[0]
@@ -339,7 +330,7 @@ def main(args):
     )  # eigenvalues are not exactly zero
 
     if rank_defect == 0:
-        raise RuntimeError(
+        print(
             "... stacked N-matrix is regular (no rank defect) - check NEQ!"
         )
 
@@ -451,7 +442,7 @@ def main(args):
         GLOB_solution["number_of_unknowns"],
         GLOB_solution["number_of_constraints"],
         GLOB_solution["vTPv"],
-        GLOB_solution["variance_factor"],
+        GLOB_solution["variance_factor_a_posteriori"],
         GLOB_solution["C"],
         GLOB_solution["standard_deviation"],
     ) = solve.solveCOVAR(

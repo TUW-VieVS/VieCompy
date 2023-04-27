@@ -191,12 +191,12 @@ class Source:
         self.mean_epoch = aprioriCRF["mean_epoch"]  # mean epoch [MJD]
         self.start_epoch = aprioriCRF["start_epoch"]  # start epoch [MJD]
         self.end_epoch = aprioriCRF["end_epoch"]  # end spoch [MJD]
-        self.ra = aprioriCRF["ref_RA"]  # right ascension [rad]
-        self.de = aprioriCRF["ref_DE"]  # declination [rad]
-        self.ra_uncertainty = aprioriCRF[
+        self.ref_ra = aprioriCRF["ref_RA"]  # right ascension [rad]
+        self.ref_de = aprioriCRF["ref_DE"]  # declination [rad]
+        self.ref_ra_uncertainty = aprioriCRF[
             "ref_RA_unc"
         ]  # uncertainty of right ascension [rad]
-        self.de_uncertainty = aprioriCRF[
+        self.ref_de_uncertainty = aprioriCRF[
             "ref_DE_unc"
         ]  # uncertainty of declination [rad]
 
@@ -472,7 +472,7 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                                     aprioriCRF[SNX.sources[sou][0]]["mean_epoch"]
                                 ] = source
                         del source
-                    del source_names, aprioriCRF, sou
+                    del source_names, sou
 
                 ########################################### Parameter object ##############################################
                 dict_parameter_of_current_session = dict()
@@ -533,23 +533,21 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                 c = list(SNX.NormalEquationVector["Code"])
                 re = list(SNX.NormalEquationVector["Ref_Epoch"])
 
-                ### adjust reference epoch for station coordinates
+                ### adjust reference epoch for station/ source coordinates and replace source code with IERS name
                 flag_sta = list(
                     map(lambda x: x == "STAX" or x == "STAY" or x == "STAZ", t)
                 )
-                for idx, item in enumerate(c):
-                    if flag_sta[idx]:
-                        re[idx] = aprioriTRF[item]["ref_epoch"]
-                re = np.array(re)
-
-                ### adjust reference epoch for source coordinates and replace source code with name
                 flag_sou = np.array(
                     list(map(lambda x: x == "RS_RA" or x == "RS_DE", t))
                 )
-                re[flag_sou] = 99999.0  # set reference epoch of sources to 99999
+                # re[flag_sou] = 99999.0  # set reference epoch of sources to 99999
                 for idx, item in enumerate(c):
+                    if flag_sta[idx]:
+                        re[idx] = aprioriTRF[item]["ref_epoch"]
                     if flag_sou[idx]:
                         c[idx] = SNX.sources[item][0]
+                        re[idx] = aprioriCRF[c[idx]]["mean_epoch"]
+                re = np.array(re)
 
                 multiIndex = pd.MultiIndex.from_arrays(
                     [t, c, re], names=["Type", "Code", "Ref_Epoch"]
@@ -594,6 +592,7 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                     dict_parameter_of_current_session,
                     session,
                     aprioriTRF,
+                    aprioriCRF,
                 )
 
                 print(
