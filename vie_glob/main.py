@@ -93,9 +93,7 @@ def main(args):
     ############################################# read input files ####################################################
     LOG.info("B ... Reading input files")
     ## get information on stations and sources of global solution
-    GLOB_info = read.readGSParam(
-        ParamGS, PathGS
-    )
+    GLOB_info = read.readGSParam(ParamGS, PathGS)
 
     ### seasonal variations in station position
     GLOB_info["stations"]["seasonalVar"] = {
@@ -145,7 +143,9 @@ def main(args):
     GLOB_info["sources"] = check.checkSourceNetwork(GLOB_sessions, GLOB_info["sources"])
 
     ## Stations: get station participation in global adjustment and check for estimation of seasonal variations, axis offsets, APL regression coefficient, ...
-    GLOB_info["stations"] = check.checkStationNetwork(GLOB_sessions, GLOB_info["stations"])
+    GLOB_info["stations"] = check.checkStationNetwork(
+        GLOB_sessions, GLOB_info["stations"]
+    )
 
     # plotting station + source activity and station network
 
@@ -330,9 +330,7 @@ def main(args):
     )  # eigenvalues are not exactly zero
 
     if rank_defect == 0:
-        print(
-            "... stacked N-matrix is regular (no rank defect) - check NEQ!"
-        )
+        print("... stacked N-matrix is regular (no rank defect) - check NEQ!")
 
     ## apply datum conditions
     if ParamGS["STAX"] == 1:  # TODO: check for velties

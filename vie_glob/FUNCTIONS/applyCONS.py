@@ -286,20 +286,20 @@ def fillCONSMatrix4DATUM(aprioriCoord, TRFOrCRF):
         if len(aprioriCoord) == 3:  # only coordinates
             B_entry[0] = np.array(  # x-coordinate
                 [
-                    1,    # T_x
-                    0,    # T_y
-                    0,    # T_z
-                    x0,   # m
-                    0,    # R_x
-                    z0,   # R_y
+                    1,  # T_x
+                    0,  # T_y
+                    0,  # T_z
+                    x0,  # m
+                    0,  # R_x
+                    z0,  # R_y
                     -y0,  # R_z
-                    0,    # T_x_rate
-                    0,    # T_y_rate
-                    0,    # T_z_rate
-                    0,    # m_rate
-                    0,    # R_x_rate
-                    0,    # R_y_rate
-                    0,    # R_z_rate
+                    0,  # T_x_rate
+                    0,  # T_y_rate
+                    0,  # T_z_rate
+                    0,  # m_rate
+                    0,  # R_x_rate
+                    0,  # R_y_rate
+                    0,  # R_z_rate
                 ]
             )
             B_entry[1] = np.array(  # y-coordinate
@@ -403,10 +403,10 @@ def fillCONSMatrix4DATUM(aprioriCoord, TRFOrCRF):
         sin_ra, cos_ra = math.sin(ra), math.cos(ra)
         B_entry[0] = np.array(  # right ascension
             [
-                -tan_de*cos_ra*cos_de*cos_de,  # R_x
-                -tan_de*sin_ra*cos_de*cos_de,  # R_y
-                1*cos_de*cos_de,               # R_z
-                0,                             # dz
+                -tan_de * cos_ra * cos_de * cos_de,  # R_x
+                -tan_de * sin_ra * cos_de * cos_de,  # R_y
+                1 * cos_de * cos_de,  # R_z
+                0,  # dz
             ]
         )
         B_entry[1] = np.array(  # declination
@@ -584,7 +584,9 @@ def applySOFT(glob_N, glob_b, ParamGS, GLOB_info):
                 cons = checkCONSUnit(param, cons_unit, ParamGS[match])
 
                 # form H, Ph for absolute constraints
-                Hi_abs, Phi_abs, hi_abs, tmp = formCONSMatrix4SOFT(param, cons, N.index, [], "abs")
+                Hi_abs, Phi_abs, hi_abs, tmp = formCONSMatrix4SOFT(
+                    param, cons, N.index, [], "abs"
+                )
                 del key_rel, cons, cons_unit
 
             # if both relative and absolute constraints to be applied: combine matrices
@@ -651,7 +653,7 @@ def applyTerrestrialDATUM(
     no-net-rotation (NNR), no-net-scale (NNS) conditions on station coordinates and velocities and NNR, translation in
     declination d_z conditions on source coordinates. Furthermore, different scaling methodsand application methods
     (Helmert rendering "HR", constraints with covariances "CWC", ...) are available for application.
-    
+
     :param cdp2name: CDPs and station names
     :type cdp2name: dictionary
     :param datum_stations: datum stations
@@ -802,7 +804,8 @@ def applyTerrestrialDATUM(
                         GLOB_stations[code][refep].ref_x,
                         GLOB_stations[code][refep].ref_y,
                         GLOB_stations[code][refep].ref_z,
-                    ], "TRF"
+                    ],
+                    "TRF",
                 )
 
                 if est_vel:
@@ -831,7 +834,8 @@ def applyTerrestrialDATUM(
                             GLOB_stations[code][refep].ref_vx,
                             GLOB_stations[code][refep].ref_vy,
                             GLOB_stations[code][refep].ref_vz,
-                        ], "TRF"
+                        ],
+                        "TRF",
                     )
 
         # drop columns
@@ -979,12 +983,7 @@ def applyCelestialDATUM(
         print("(" + apply_conditions + ")")
 
         # prepare indices for condition matrix
-        trafo_param = [
-            "R_x",
-            "R_y",
-            "R_z",
-            "d_z"
-        ]
+        trafo_param = ["R_x", "R_y", "R_z", "d_z"]
         B_column = []
         for line in trafo_param:
             B_column.append((line, "----", 99999))
@@ -1004,9 +1003,7 @@ def applyCelestialDATUM(
 
         aprioriCoord = pd.Series(
             np.zeros(len(sou)),
-            index=pd.MultiIndex.from_tuples(
-                sou, names=["Type", "Code", "Ref_Epoch"]
-            ),
+            index=pd.MultiIndex.from_tuples(sou, names=["Type", "Code", "Ref_Epoch"]),
         )
 
         for line in soura:
@@ -1025,7 +1022,8 @@ def applyCelestialDATUM(
                     [
                         GLOB_sources[code][refep].ref_ra,
                         GLOB_sources[code][refep].ref_de,
-                    ], "CRF"
+                    ],
+                    "CRF",
                 )
 
         # drop columns
@@ -1034,7 +1032,11 @@ def applyCelestialDATUM(
 
         # scale B
         if method_scaling != "None":
-            print(ERROR_COLOR[0] + "Scaling of constraint matrix for CRF datum definition has not been implemtned yet!" + ERROR_COLOR[1])
+            print(
+                ERROR_COLOR[0]
+                + "Scaling of constraint matrix for CRF datum definition has not been implemtned yet!"
+                + ERROR_COLOR[1]
+            )
         ncond = len(B.columns)  # number of applied conditions
 
         # apply datum conditions
