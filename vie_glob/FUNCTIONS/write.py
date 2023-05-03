@@ -34,210 +34,212 @@ def writeResults(
         estimated_parameter = list(set([line[0] for line in x_global.index]))
 
         # open file
-        file = open(
+        with open(
             os.path.join("vie_glob/DATA/OUT", PathGS["out"], "glob_result.txt"), "w"
-        )
+        ) as file:
+            # write information to file
+            block_separator = "* -----------------------------------------------------------------------------\n"
+            file.write(block_separator)
+            file.write("* RESULTS OF GLOBAL SOLUTION\n")
+            file.write(block_separator)
 
-        # write information to file
-        block_separator = "* -----------------------------------------------------------------------------\n"
-        file.write(block_separator)
-        file.write("* RESULTS OF GLOBAL SOLUTION\n")
-        file.write(block_separator)
+            # parameterization of common adjustment
+            block_parameterizationTRF_start = "+TRF/PARAMETERIZATION\n"
+            block_parameterizationTRF_line1 = (
+                " datum stations:\t\t\t "
+                + ", ".join(sorted(GLOB_info["stations"]["datum"]))
+                + "\n"
+            )
+            block_parameterizationTRF_line2 = (
+                " reduced stations:\t\t\t "
+                + ", ".join(sorted(GLOB_info["stations"]["reduced"]))
+                + "\n"
+            )
+            block_parameterizationTRF_line3 = (
+                " constant velocity:\t\t\t "
+                + ", ".join(sorted(GLOB_info["stations"]["velconst"]))
+                + "\n"
+            )
+            block_parameterizationTRF_line4 = (
+                " velocity ties:\t\t\t "
+                + ", ".join(sorted(GLOB_info["stations"]["velties"]))
+                + "\n"
+            )
+            block_parameterizationTRF_end = "-TRF/PARAMETERIZATION\n"
+            file.writelines(
+                [
+                    block_parameterizationTRF_start,
+                    block_parameterizationTRF_line1,
+                    block_parameterizationTRF_line2,
+                    block_parameterizationTRF_line3,
+                    block_parameterizationTRF_line4,
+                    block_parameterizationTRF_end,
+                ]
+            )
+            file.write(block_separator)
 
-        # parameterization of common adjustment
-        block_parameterizationTRF_start = "+TRF/PARAMETERIZATION\n"
-        block_parameterizationTRF_line1 = (
-            " datum stations:\t\t\t "
-            + ", ".join(sorted(GLOB_info["stations"]["datum"]))
-            + "\n"
-        )
-        block_parameterizationTRF_line2 = (
-            " reduced stations:\t\t\t "
-            + ", ".join(sorted(GLOB_info["stations"]["reduced"]))
-            + "\n"
-        )
-        block_parameterizationTRF_line3 = (
-            " constant velocity:\t\t\t "
-            + ", ".join(sorted(GLOB_info["stations"]["velconst"]))
-            + "\n"
-        )
-        block_parameterizationTRF_line4 = (
-            " velocity ties:\t\t\t "
-            + ", ".join(sorted(GLOB_info["stations"]["velties"]))
-            + "\n"
-        )
-        block_parameterizationTRF_end = "-TRF/PARAMETERIZATION\n"
-        file.writelines(
-            [
-                block_parameterizationTRF_start,
-                block_parameterizationTRF_line1,
-                block_parameterizationTRF_line2,
-                block_parameterizationTRF_line3,
-                block_parameterizationTRF_line4,
-                block_parameterizationTRF_end,
-            ]
-        )
-        file.write(block_separator)
+            block_parameterizationCRF_start = "+CRF/PARAMETERIZATION\n"
+            block_parameterizationCRF_line1 = (
+                " datum sources:\t\t\t "
+                + ", ".join(GLOB_info["sources"]["datum"])
+                + "\n"
+            )
+            block_parameterizationCRF_line2 = (
+                " reduced sources:\t\t\t "
+                + ", ".join(GLOB_info["sources"]["reduced"])
+                + "\n"
+            )
+            block_parameterizationCRF_line3 = (
+                " constant velocity:\t\t\t "
+                + ", ".join(GLOB_info["sources"]["fixed"])
+                + "\n"
+            )
+            block_parameterizationCRF_end = "-CRF/PARAMETERIZATION\n"
+            file.writelines(
+                [
+                    block_parameterizationCRF_start,
+                    block_parameterizationCRF_line1,
+                    block_parameterizationCRF_line2,
+                    block_parameterizationCRF_line3,
+                    block_parameterizationCRF_end,
+                ]
+            )
+            file.write(block_separator)
 
-        block_parameterizationCRF_start = "+CRF/PARAMETERIZATION\n"
-        block_parameterizationCRF_line1 = (
-            " datum sources:\t\t\t " + ", ".join(GLOB_info["sources"]["datum"]) + "\n"
-        )
-        block_parameterizationCRF_line2 = (
-            " reduced sources:\t\t\t "
-            + ", ".join(GLOB_info["sources"]["reduced"])
-            + "\n"
-        )
-        block_parameterizationCRF_line3 = (
-            " constant velocity:\t\t\t "
-            + ", ".join(GLOB_info["sources"]["fixed"])
-            + "\n"
-        )
-        block_parameterizationCRF_end = "-CRF/PARAMETERIZATION\n"
-        file.writelines(
-            [
-                block_parameterizationCRF_start,
-                block_parameterizationCRF_line1,
-                block_parameterizationCRF_line2,
-                block_parameterizationCRF_line3,
-                block_parameterizationCRF_end,
-            ]
-        )
-        file.write(block_separator)
+            block_parameterizationEOP_start = (
+                "+EOP/PARAMETERIZATION (0 = fixed,  1 = estimated,  2 = reduced)\n"
+            )
+            block_parameterizationEOP_line1 = " XPO:\t " + str(ParamGS["XPO"]) + "\n"
+            block_parameterizationEOP_line2 = " YPO:\t " + str(ParamGS["YPO"]) + "\n"
+            block_parameterizationEOP_line3 = " UT:\t " + str(ParamGS["UT"]) + "\n"
+            block_parameterizationEOP_line4 = (
+                " NUT_X:\t " + str(ParamGS["NUT_X"]) + "\n"
+            )
+            block_parameterizationEOP_line5 = (
+                " NUT_Y:\t " + str(ParamGS["NUT_Y"]) + "\n"
+            )
+            block_parameterizationEOP_end = "-EOP/PARAMETERIZATION\n"
+            file.writelines(
+                [
+                    block_parameterizationEOP_start,
+                    block_parameterizationEOP_line1,
+                    block_parameterizationEOP_line2,
+                    block_parameterizationEOP_line3,
+                    block_parameterizationEOP_line4,
+                    block_parameterizationEOP_line5,
+                    block_parameterizationEOP_end,
+                ]
+            )
+            file.write(block_separator)
 
-        block_parameterizationEOP_start = (
-            "+EOP/PARAMETERIZATION (0 = fixed,  1 = estimated,  2 = reduced)\n"
-        )
-        block_parameterizationEOP_line1 = " XPO:\t " + str(ParamGS["XPO"]) + "\n"
-        block_parameterizationEOP_line2 = " YPO:\t " + str(ParamGS["YPO"]) + "\n"
-        block_parameterizationEOP_line3 = " UT:\t " + str(ParamGS["UT"]) + "\n"
-        block_parameterizationEOP_line4 = " NUT_X:\t " + str(ParamGS["NUT_X"]) + "\n"
-        block_parameterizationEOP_line5 = " NUT_Y:\t " + str(ParamGS["NUT_Y"]) + "\n"
-        block_parameterizationEOP_end = "-EOP/PARAMETERIZATION\n"
-        file.writelines(
-            [
-                block_parameterizationEOP_start,
-                block_parameterizationEOP_line1,
-                block_parameterizationEOP_line2,
-                block_parameterizationEOP_line3,
-                block_parameterizationEOP_line4,
-                block_parameterizationEOP_line5,
-                block_parameterizationEOP_end,
-            ]
-        )
-        file.write(block_separator)
+            # sessions in common adjustment
+            block_sessions_start = "+SESSIONS\n"
+            block_sessions_line1 = (
+                " number of sessions in global adjustment:\t "
+                + str(len(GLOB_sessions))
+                + "\n"
+            )
+            block_sessions_line2 = (
+                " sessions in global solution:\t\t\t\t "
+                + list(GLOB_sessions.keys())[0]
+                + "\n"
+            )
+            file.writelines(
+                [block_sessions_start, block_sessions_line1, block_sessions_line2]
+            )
+            for i_sess, sess in enumerate(GLOB_sessions):
+                if i_sess != 0:
+                    line = "\n\n\n\n{:8s}\n".format(sess)
+                    file.write(line)
 
-        # sessions in common adjustment
-        block_sessions_start = "+SESSIONS\n"
-        block_sessions_line1 = (
-            " number of sessions in global adjustment:\t "
-            + str(len(GLOB_sessions))
-            + "\n"
-        )
-        block_sessions_line2 = (
-            " sessions in global solution:\t\t\t\t "
-            + list(GLOB_sessions.keys())[0]
-            + "\n"
-        )
-        file.writelines(
-            [block_sessions_start, block_sessions_line1, block_sessions_line2]
-        )
-        for i_sess, sess in enumerate(GLOB_sessions):
-            if i_sess != 0:
-                line = "\n\n\n\n{:8s}\n".format(sess)
-                file.write(line)
+            block_sessions_line3 = (
+                " maximal RMS:\t\t\t\t\t\t\t\t " + PathGS["maxRMS"] + "\n"
+            )
+            block_sessions_line4 = (
+                " sessions removed due to high RMS:\t\t "
+                + "\n ".join(removed_sessions)
+                + "\n"
+            )
+            block_sessions_end = "-SESSIONS\n"
+            file.writelines(
+                [
+                    block_sessions_start,
+                    block_sessions_line1,
+                    block_sessions_line2,
+                    block_sessions_line3,
+                    block_sessions_line4,
+                    block_sessions_end,
+                ]
+            )
+            file.write(block_separator)
 
-        block_sessions_line3 = (
-            " maximal RMS:\t\t\t\t\t\t\t\t " + PathGS["maxRMS"] + "\n"
-        )
-        block_sessions_line4 = (
-            " sessions removed due to high RMS:\t\t "
-            + "\n ".join(removed_sessions)
-            + "\n"
-        )
-        block_sessions_end = "-SESSIONS\n"
-        file.writelines(
-            [
-                block_sessions_start,
-                block_sessions_line1,
-                block_sessions_line2,
-                block_sessions_line3,
-                block_sessions_line4,
-                block_sessions_end,
-            ]
-        )
-        file.write(block_separator)
-
-        # station coordinates
-        block_STAXYZ_start = "+TRF/COORDINATES\n"
-        block_STAXYZ_line1 = "* station\t\t\tx [m]\t\t\ty [m]\t\t\tz [m]\t\t\tmx [m]\t\t\tmy [m]\t\t\tmz [m]\t\tepoch\t\tstart\t\tend\n"
-        file.writelines([block_STAXYZ_start, block_STAXYZ_line1])
-        for cdp in GLOB_stations.keys():
-            for ref_epoch in x_global.loc["STAX", cdp].keys():
-                line = "{:8s}\t\t{:<+14.4f}\t\t{:<+14.4f}\t\t{:<+14.4f}\t\t{:<10.3f}\t\t{:<10.3f}\t\t{:<10.3f}\n".format(
-                    GLOB_stations[cdp][ref_epoch].name,
-                    round(x_global.loc["STAX", cdp, ref_epoch], 4),
-                    round(x_global.loc["STAY", cdp, ref_epoch], 4),
-                    round(x_global.loc["STAZ", cdp, ref_epoch], 4),
-                    ref_epoch,
-                    GLOB_stations[cdp][ref_epoch].start_epoch,
-                    GLOB_stations[cdp][ref_epoch].end_epoch,
-                )
-                file.write(line)
-        block_STAXYZ_end = "-TRF/COORDINATES\n"
-        file.write(block_STAXYZ_end)
-        file.write(block_separator)
-
-        # station velocities
-        if "VX" in estimated_parameter:
-            block_VXYZ_start = "+TRF/VELOCITIES\n"
-            block_VXYZ_line1 = "* station\t\t\tvx [cm/y]\t\t\tvy [cm/y]\t\t\tvz [cm/y]\t\t\tmvx [cm/y]\t\t\tmvy [cm/y]\t\t\tmvz [cm/y]\t\tepoch\t\tstart\t\tend\n"
-            file.writelines([block_VXYZ_start, block_VXYZ_line1])
+            # station coordinates
+            block_STAXYZ_start = "+TRF/COORDINATES\n"
+            block_STAXYZ_line1 = "* station\t\t\tx [m]\t\t\ty [m]\t\t\tz [m]\t\t\tmx [m]\t\t\tmy [m]\t\t\tmz [m]\t\tepoch\t\tstart\t\tend\n"
+            file.writelines([block_STAXYZ_start, block_STAXYZ_line1])
             for cdp in GLOB_stations.keys():
-                for ref_epoch in x_global.loc["VX", cdp].keys():
-                    line = "{:8s}\t\t{:<+8.4f}\t\t{:<+8.4f}\t\t{:<+8.4f}\t\t{:<5.3f}\t\t{:<5.3f}\t\t{:<5.3f}\n".format(
+                for ref_epoch in x_global.loc["STAX", cdp].keys():
+                    line = "{:8s}\t\t{:<+14.4f}\t\t{:<+14.4f}\t\t{:<+14.4f}\t\t{:<10.3f}\t\t{:<10.3f}\t\t{:<10.3f}\n".format(
                         GLOB_stations[cdp][ref_epoch].name,
-                        round(x_global.loc["VX", cdp, ref_epoch], 4),
-                        round(x_global.loc["VY", cdp, ref_epoch], 4),
-                        round(x_global.loc["VZ", cdp, ref_epoch], 4),
+                        round(x_global.loc["STAX", cdp, ref_epoch], 4),
+                        round(x_global.loc["STAY", cdp, ref_epoch], 4),
+                        round(x_global.loc["STAZ", cdp, ref_epoch], 4),
                         ref_epoch,
                         GLOB_stations[cdp][ref_epoch].start_epoch,
                         GLOB_stations[cdp][ref_epoch].end_epoch,
                     )
                     file.write(line)
-            block_VXYZ_end = "-TRF/VELOCITIES\n"
-            file.write(block_VXYZ_end)
+            block_STAXYZ_end = "-TRF/COORDINATES\n"
+            file.write(block_STAXYZ_end)
             file.write(block_separator)
 
-        # source coordinates
-        if "RS_RA" in estimated_parameter:
-            block_RSRADE_start = "+CRF/COORDINATES\n"
-            block_RSRADE_line1 = "* station\t\t\tvx [cm/y]\t\t\tvy [cm/y]\t\t\tvz [cm/y]\t\t\tmvx [cm/y]\t\t\tmvy [cm/y]\t\t\tmvz [cm/y]\t\tepoch\t\tstart\t\tend\n"
-            file.writelines([block_RSRADE_start, block_RSRADE_line1])
-            for cdp in GLOB_stations.keys():
-                for ref_epoch in x_global.loc["VX", cdp].keys():
-                    line = "{:8s}\t\t{:<+8.4f}\t\t{:<+8.4f}\t\t{:<+8.4f}\t\t{:<5.3f}\t\t{:<5.3f}\t\t{:<5.3f}\n".format(
-                        GLOB_stations[cdp][ref_epoch].name,
-                        round(x_global.loc["VX", cdp, ref_epoch], 4),
-                        round(x_global.loc["VY", cdp, ref_epoch], 4),
-                        round(x_global.loc["VZ", cdp, ref_epoch], 4),
-                        ref_epoch,
-                        GLOB_stations[cdp][ref_epoch].start_epoch,
-                        GLOB_stations[cdp][ref_epoch].end_epoch,
-                    )
-                    file.write(line)
-            block_RSRADE_end = "-CRF/COORDINATES\n"
-            file.write(block_RSRADE_end)
-            file.write(block_separator)
+            # station velocities
+            if "VX" in estimated_parameter:
+                block_VXYZ_start = "+TRF/VELOCITIES\n"
+                block_VXYZ_line1 = "* station\t\t\tvx [cm/y]\t\t\tvy [cm/y]\t\t\tvz [cm/y]\t\t\tmvx [cm/y]\t\t\tmvy [cm/y]\t\t\tmvz [cm/y]\t\tepoch\t\tstart\t\tend\n"
+                file.writelines([block_VXYZ_start, block_VXYZ_line1])
+                for cdp in GLOB_stations.keys():
+                    for ref_epoch in x_global.loc["VX", cdp].keys():
+                        line = "{:8s}\t\t{:<+8.4f}\t\t{:<+8.4f}\t\t{:<+8.4f}\t\t{:<5.3f}\t\t{:<5.3f}\t\t{:<5.3f}\n".format(
+                            GLOB_stations[cdp][ref_epoch].name,
+                            round(x_global.loc["VX", cdp, ref_epoch], 4),
+                            round(x_global.loc["VY", cdp, ref_epoch], 4),
+                            round(x_global.loc["VZ", cdp, ref_epoch], 4),
+                            ref_epoch,
+                            GLOB_stations[cdp][ref_epoch].start_epoch,
+                            GLOB_stations[cdp][ref_epoch].end_epoch,
+                        )
+                        file.write(line)
+                block_VXYZ_end = "-TRF/VELOCITIES\n"
+                file.write(block_VXYZ_end)
+                file.write(block_separator)
 
-        # axis offsets - TODO
-        # amplitudes of seasonal variations in station position - TODO
-        # pole tide Love number - TODO
-        # pole tide Shida number - TODO
-        # APL regression coefficients - TODO
+            # source coordinates
+            if "RS_RA" in estimated_parameter:
+                block_RSRADE_start = "+CRF/COORDINATES\n"
+                block_RSRADE_line1 = "* station\t\t\tvx [cm/y]\t\t\tvy [cm/y]\t\t\tvz [cm/y]\t\t\tmvx [cm/y]\t\t\tmvy [cm/y]\t\t\tmvz [cm/y]\t\tepoch\t\tstart\t\tend\n"
+                file.writelines([block_RSRADE_start, block_RSRADE_line1])
+                for cdp in GLOB_stations.keys():
+                    for ref_epoch in x_global.loc["VX", cdp].keys():
+                        line = "{:8s}\t\t{:<+8.4f}\t\t{:<+8.4f}\t\t{:<+8.4f}\t\t{:<5.3f}\t\t{:<5.3f}\t\t{:<5.3f}\n".format(
+                            GLOB_stations[cdp][ref_epoch].name,
+                            round(x_global.loc["VX", cdp, ref_epoch], 4),
+                            round(x_global.loc["VY", cdp, ref_epoch], 4),
+                            round(x_global.loc["VZ", cdp, ref_epoch], 4),
+                            ref_epoch,
+                            GLOB_stations[cdp][ref_epoch].start_epoch,
+                            GLOB_stations[cdp][ref_epoch].end_epoch,
+                        )
+                        file.write(line)
+                block_RSRADE_end = "-CRF/COORDINATES\n"
+                file.write(block_RSRADE_end)
+                file.write(block_separator)
 
-        file.close()
-
+            # axis offsets - TODO
+            # amplitudes of seasonal variations in station position - TODO
+            # pole tide Love number - TODO
+            # pole tide Shida number - TODO
+            # APL regression coefficients - TODO
     except:
         print(
             ERROR_COLOR[0]
@@ -269,41 +271,37 @@ def writedx(dx, mx_dx, GLOB_stations, PathGS, out_name):
     try:
         # open file
         full_out_name = "dx_" + out_name + ".txt"
-        file = open(
+        with open(
             os.path.join("vie_glob/DATA/OUT", PathGS["out"], full_out_name), "w"
-        )
+        ) as file:
+            # write information to file
+            block_separator = "* -----------------------------------------------------------------------------\n"
+            file.write(block_separator)
+            file.write("* RESULTS OF GLOBAL SOLUTION\n")
+            file.write(block_separator)
 
-        # write information to file
-        block_separator = "* -----------------------------------------------------------------------------\n"
-        file.write(block_separator)
-        file.write("* RESULTS OF GLOBAL SOLUTION\n")
-        file.write(block_separator)
-
-        # station coordinates
-        block_STAXYZ_start = "+TRF/COORDINATES\n"
-        block_STAXYZ_line1 = "* station\t\tx [cm]\t\t\ty [cm]\t\t\tz [cm]\t\t\tmx [cm]\t\t\tmy [cm]\t\t\tmz [cm]\t\tepoch\t\tstart\t\tend\n"
-        file.writelines([block_STAXYZ_start, block_STAXYZ_line1])
-        for cdp in GLOB_stations.keys():
-            for ref_epoch in dx.loc["STAX", cdp].keys():
-                line = "{:8s}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n".format(
-                    GLOB_stations[cdp][ref_epoch].name,
-                    round(dx.loc["STAX", cdp, ref_epoch] * 100, 7),
-                    round(dx.loc["STAY", cdp, ref_epoch] * 100, 7),
-                    round(dx.loc["STAZ", cdp, ref_epoch] * 100, 7),
-                    round(mx_dx.loc["STAX", cdp, ref_epoch] * 100, 7),
-                    round(mx_dx.loc["STAY", cdp, ref_epoch] * 100, 7),
-                    round(mx_dx.loc["STAZ", cdp, ref_epoch] * 100, 7),
-                    ref_epoch,
-                    GLOB_stations[cdp][ref_epoch].start_epoch,
-                    GLOB_stations[cdp][ref_epoch].end_epoch,
-                )
-                file.write(line)
-        block_STAXYZ_end = "-TRF/COORDINATES\n"
-        file.write(block_STAXYZ_end)
-        file.write(block_separator)
-
-        file.close()
-
+            # station coordinates
+            block_STAXYZ_start = "+TRF/COORDINATES\n"
+            block_STAXYZ_line1 = "* station\t\tx [cm]\t\t\ty [cm]\t\t\tz [cm]\t\t\tmx [cm]\t\t\tmy [cm]\t\t\tmz [cm]\t\tepoch\t\tstart\t\tend\n"
+            file.writelines([block_STAXYZ_start, block_STAXYZ_line1])
+            for cdp in GLOB_stations.keys():
+                for ref_epoch in dx.loc["STAX", cdp].keys():
+                    line = "{:8s}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<+14.7f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n".format(
+                        GLOB_stations[cdp][ref_epoch].name,
+                        round(dx.loc["STAX", cdp, ref_epoch] * 100, 7),
+                        round(dx.loc["STAY", cdp, ref_epoch] * 100, 7),
+                        round(dx.loc["STAZ", cdp, ref_epoch] * 100, 7),
+                        round(mx_dx.loc["STAX", cdp, ref_epoch] * 100, 7),
+                        round(mx_dx.loc["STAY", cdp, ref_epoch] * 100, 7),
+                        round(mx_dx.loc["STAZ", cdp, ref_epoch] * 100, 7),
+                        ref_epoch,
+                        GLOB_stations[cdp][ref_epoch].start_epoch,
+                        GLOB_stations[cdp][ref_epoch].end_epoch,
+                    )
+                    file.write(line)
+            block_STAXYZ_end = "-TRF/COORDINATES\n"
+            file.write(block_STAXYZ_end)
+            file.write(block_separator)
     except:
         print(ERROR_COLOR[0] + "write.py - writedx: an error occured!" + ERROR_COLOR[1])
         exit()
