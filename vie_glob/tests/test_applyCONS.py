@@ -21,7 +21,7 @@ TEST_FILES_PATH = pathlib.Path("vie_glob/tests/test_files")
     ),
 )
 def test_change_unit(value, unit_in, unit_out, exp_value_out):
-    assert applyCONS.changeUnit(value, unit_in, unit_out) == exp_value_out
+    assert applyCONS.changeCONSUnit(value, unit_in, unit_out) == exp_value_out
 
 
 @pytest.mark.parametrize(
@@ -33,11 +33,11 @@ def test_change_unit(value, unit_in, unit_out, exp_value_out):
 )
 def test_change_unit_raise(unit_in, unit_out):
     with pytest.raises(NotImplementedError):
-        applyCONS.changeUnit(5.5, unit_in, unit_out)
+        applyCONS.changeCONSUnit(5.5, unit_in, unit_out)
 
 
 def test_change_unit_equal():
-    assert applyCONS.changeUnit(1.23456, "cm", "cm") == 1.23456
+    assert applyCONS.changeCONSUnit(1.23456, "cm", "cm") == 1.23456
 
 
 # WIP, not working yet

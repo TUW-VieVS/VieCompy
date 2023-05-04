@@ -1,5 +1,8 @@
 import numpy as np
 
+
+MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
+
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
@@ -20,9 +23,20 @@ def checkInputParameter(ParamGS):
     Updates:
     """
 
+    # check if station coordinates are estimated
+    if ParamGS["STAX"] == 0:
+        print(WARNING_COLOR[0] + "Station coordinates are fixed!" + WARNING_COLOR[1])
+        ## change TRF related input
+        (
+            ParamGS["cons_datum_TRF_method"],
+            ParamGS["cons_datum_TRF_scaling_translation"],
+            ParamGS["cons_datum_TRF_scaling_rotation"],
+            ParamGS["est_scale"],
+        ) = ("", "", "", 0)
+
     # check if station velocities AND coordinates are estimated (otherwise velocities are fixed)
-    if (ParamGS["STAX"] == 0) and (ParamGS["VX"] == 1):
-        ParamGS["VX"], ParamGS["VY"], ParamGS["VZ"] = 0, 0, 0
+    if (ParamGS["STAX"] == 0) and (ParamGS["VELX"] == 1):
+        ParamGS["VELX"], ParamGS["VELY"], ParamGS["VELZ"] = 0, 0, 0
         print(
             WARNING_COLOR[0]
             + "Station velocities cannot be estimated without station coordinates! Station "
@@ -47,6 +61,15 @@ def checkInputParameter(ParamGS):
             "coordinates are fixed! Seasonal variations will be fixed!"
             + WARNING_COLOR[1]
         )
+
+    # check if source coordinates are estimated
+    if ParamGS["RS_RA"] == 0:
+        ## change CRF related input
+        (
+            ParamGS["cons_datum_CRF_method"],
+            ParamGS["cons_datum_CRF_scaling_rotation"],
+            ParamGS["est_dz"],
+        ) = ("", "", 0)
 
     # check if source velocities AND source coordinates are estimated (otherwise velocities are fixed)
     if (ParamGS["RS_RA"] == 0) and (ParamGS["RS_VRA"] == 1):
@@ -350,290 +373,318 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
     Updates:
     """
 
-    try:
-        nest, nred, nfix = (
-            dict(),
-            dict(),
-            dict(),
-        )  # dictionaries with number of estimates/ reduced/ fixed parameter per parameter
-        index_est, index_red, index_fix = (
-            [],
-            [],
-            [],
-        )  # indices of all estimated/ reduced/ fixed parameters
-        name2cdp = dict(
-            zip(
-                GLOB_info["stations"]["codes"].values(),
-                GLOB_info["stations"]["codes"].keys(),
-            )
+    nest, nred, nfix = (
+        dict(),
+        dict(),
+        dict(),
+    )  # dictionaries with number of estimates/ reduced/ fixed parameter per parameter
+    index_est, index_red, index_fix = (
+        [],
+        [],
+        [],
+    )  # indices of all estimated/ reduced/ fixed parameters
+    name2cdp = dict(
+        zip(
+            GLOB_info["stations"]["codes"].values(),
+            GLOB_info["stations"]["codes"].keys(),
         )
+    )
 
-        ## Station
-        ### coordinates and velocities
-        nest["STA"], nred["STA"], nfix["STA"] = 0, 0, 0
-        nest["VEL"], nred["VEL"], nfix["VEL"] = 0, 0, 0
-        if ParamGS["STAX"] == 1:
-            for sta in GLOB_info["stations"]["all"]:
-                for ref_ep in GLOB_info["stations"]["all"][sta]:
-                    cdp = name2cdp[sta]
-                    if ParamGS["VELX"] == 1:  # check if velocities are to be estimated
-                        new_index = [
-                            ("STAX", cdp, ref_ep),
-                            ("STAY", cdp, ref_ep),
-                            ("STAZ", cdp, ref_ep),
-                            ("VELX", cdp, ref_ep),
-                            ("VELY", cdp, ref_ep),
-                            ("VELZ", cdp, ref_ep),
-                        ]
-                    else:
-                        new_index = [
-                            ("STAX", cdp, ref_ep),
-                            ("STAY", cdp, ref_ep),
-                            ("STAZ", cdp, ref_ep),
-                        ]
+    ## Station
+    ### coordinates and velocities
+    nest["STA"], nred["STA"], nfix["STA"] = 0, 0, 0
+    nest["STA_VEL"], nred["STA_VEL"], nfix["STA_VEL"] = 0, 0, 0
 
-                    #### station is not reduced nor fixed
-                    if (
-                        sta not in GLOB_info["stations"]["reduced"]
-                        and sta not in GLOB_info["stations"]["fixed"]
-                    ):
-                        if new_index[0] not in index_est:
-                            nest["STA"] = nest["STA"] + 3
-                            if ParamGS["VELX"] == 1:
-                                nest["VEL"] = nest["VEL"] + 3
-                                index_est = [*index_est, *new_index]
-                            elif ParamGS["VELX"] == 0:
-                                nfix["VEL"] = nfix["VEL"] + 3
-                                index_est = [*index_est, *new_index[0:3]]
-                                index_fix = [*index_fix, *new_index[3:]]
+    for sta in GLOB_info["stations"]["all"]:
+        for ref_ep in GLOB_info["stations"]["all"][sta]:
+            cdp = name2cdp[sta]
+            new_index = [
+                ("STAX", cdp, ref_ep),
+                ("STAY", cdp, ref_ep),
+                ("STAZ", cdp, ref_ep),
+                ("VELX", cdp, ref_ep),
+                ("VELY", cdp, ref_ep),
+                ("VELZ", cdp, ref_ep),
+            ]
 
-                    #### station is reduced (= velocity is fixed to a priori value)
-                    elif sta in GLOB_info["stations"]["reduced"]:
-                        if new_index[0] not in index_red:
-                            nred["STA"] = nred["STA"] + 3
-                            index_red = [*index_red, *new_index[0:3]]
-                            if ParamGS["VELX"] == 1:
-                                nfix["VEL"] = nfix["VEL"] + 3
-                                index_fix = [*index_fix, *new_index[3:]]
-                    #### station is fixed
-                    elif sta in GLOB_info["stations"]["fixed"]:
-                        if new_index[0] not in index_fix:
-                            nfix["STA"] = nfix["STA"] + 3
-                            if ParamGS["VELX"] == 1:
-                                nfix["VEL"] = nfix["VEL"] + 3
-                            index_fix = [*index_fix, *new_index]
-                    del new_index
+            if ParamGS["STAX"] == 0:  # all stations are fixed
+                nfix["STA"] = nfix["STA"] + 3
+                nfix["STA_VEL"] = nfix["STA_VEL"] + 3
+                index_fix = [*index_fix, *new_index]
 
-        ### seasonal variations of station positions
-        nest["Ar"], nest["Ae"], nest["An"] = 0, 0, 0
-        for line in GLOB_info["stations"]["stseason"]:
-            if ParamGS["ACR"] == 1:  # amplitudes (semi-annual, annual)
-                nest["Ar"] = (
-                    GLOB_info["stations"]["seasonalVar"]["amplitude_cs"]["Ar"].count(1)
-                    * 2
-                )
-                index_est = [
-                    *index_est,
-                    ("ACR_ssa", line),
-                    ("ASR_ssa", line),
-                    ("ACR_a", line),
-                    ("ACR_a", line),
-                ]
-            if ParamGS["ACE"] == 1:
-                nest["Ae"] = (
-                    GLOB_info["stations"]["seasonalVar"]["amplitude_cs"]["Ae"].count(1)
-                    * 2
-                )
-                index_est = [
-                    *index_est,
-                    ("ACR_ssa", line),
-                    ("ASR_ssa", line),
-                    ("ACR_a", line),
-                    ("ACR_a", line),
-                ]
-            if ParamGS["ACN"] == 1:
-                nest["An"] = (
-                    GLOB_info["stations"]["seasonalVar"]["amplitude_cs"]["An"].count(1)
-                    * 2
-                )
-                index_est = [
-                    *index_est,
-                    ("ACR_ssa", line),
-                    ("ASR_ssa", line),
-                    ("ACR_a", line),
-                    ("ACR_a", line),
-                ]
-        nest["seasA"] = (nest["Ar"] + nest["Ae"] + nest["An"]) * len(
-            GLOB_info["stations"]["stseason"]
-        )
-
-        ### atmosphere pressure loading regression coefficient
-        nest["APLRG"] = 0
-        if ParamGS["APLRG"] == 1:
-            nest["APLRG"] = len(GLOB_info["stations"]["aplrg"])
-            for line in GLOB_info["stations"]["aplrg"]:
-                index_est = [*index_est, ("APLRG", line)]
-
-        ### axis offsets
-        nest["AO"] = 0
-        if ParamGS["AO"] == 1:
-            nest["AO"] = len(GLOB_info["stations"]["ao"])
-            for line in GLOB_info["stations"]["ao"]:
-                index_est = [*index_est, ("AO", line)]
-
-        ## Source
-        ### coordinates
-        nest["RS"], nred["RS"], nfix["RS"] = (
-            0,
-            0,
-            0,
-        )
-        nest["RS_V"], nred["RS_V"] = 0, 0
-        for sou in GLOB_info["sources"]["all"]:
-            #### sources are estimated: check if source is reduced or fixed
-            if ParamGS["RS_RA"] == 1:
+            elif (
+                ParamGS["STAX"] == 1
+            ):  # stations are estimated - check if some are reduced/fixed
+                #### station is estimated (= not reduced or fixed)
                 if (
-                    sou not in GLOB_info["sources"]["reduced"]
-                    and sou not in GLOB_info["sources"]["fixed"]
+                    sta not in GLOB_info["stations"]["reduced"]
+                    and sta not in GLOB_info["stations"]["fixed"]
                 ):
-                    ref_ep = GLOB_info["sources"]["all"][sou][0]
-                    if len(GLOB_info["sources"]["all"][sou]) > 1:
-                        raise RuntimeError(
-                            "There is more than one reference epoch for source " + sou
-                        )
-                    nest["RS"] = nest["RS"] + 2
-                    index_est = [
-                        *index_est,
-                        ("RS_RA", sou, ref_ep),
-                        ("RS_DE", sou, ref_ep),
-                    ]
-                #### source is reduced
-                elif sou in GLOB_info["sources"]["reduced"]:  # station is reduced
-                    nred["RS"] = nred["RS"] + 2
-                    index_red = [
-                        *index_red,
-                        ("RS_RA", sou, ref_ep),
-                        ("RS_DE", sou, ref_ep),
-                    ]
-                #### source is fixed
-                elif sou in GLOB_info["sources"]["fixed"]:
-                    nfix["RS"] = nfix["RS"] + 2
-                    index_fix = [
-                        *index_fix,
-                        ("RS_RA", sou, ref_ep),
-                        ("RS_DE", sou, ref_ep),
-                    ]
-            elif ParamGS["RS_RA"] == 0:
+                    if new_index[0] not in index_est:
+                        nest["STA"] = nest["STA"] + 3
+                        index_est = [*index_est, *new_index[0:3]]
+                        if ParamGS["VELX"] == 1:
+                            nest["STA_VEL"] = nest["STA_VEL"] + 3
+                            index_est = [*index_est, *new_index[3:]]
+                        elif ParamGS["VELX"] == 0:
+                            nfix["STA_VEL"] = nfix["STA_VEL"] + 3
+                            index_fix = [*index_fix, *new_index[3:]]
+
+                #### station is reduced (= velocity is fixed to a priori value)
+                elif sta in GLOB_info["stations"]["reduced"]:
+                    if new_index[0] not in index_red:
+                        nred["STA"] = nred["STA"] + 3
+                        index_red = [*index_red, *new_index[0:3]]
+                        if ParamGS["VELX"] == 1:
+                            nfix["STA_VEL"] = nfix["STA_VEL"] + 3
+                            index_fix = [*index_fix, *new_index[3:]]
+
+                #### station is fixed
+                elif sta in GLOB_info["stations"]["fixed"]:
+                    if new_index[0] not in index_fix:
+                        nfix["STA"] = nfix["STA"] + 3
+                        nfix["STA_VEL"] = nfix["STA_VEL"] + 3
+                        index_fix = [*index_fix, *new_index]
+            del new_index
+
+    ### seasonal variations of station positions
+    nest["Ar"], nest["Ae"], nest["An"] = 0, 0, 0
+    for line in GLOB_info["stations"]["stseason"]:
+        if ParamGS["ACR"] == 1:  # amplitudes (semi-annual, annual)
+            nest["Ar"] = (
+                GLOB_info["stations"]["seasonalVar"]["amplitude_cs"]["Ar"].count(1) * 2
+            )
+            index_est = [
+                *index_est,
+                ("ACR_ssa", line),
+                ("ASR_ssa", line),
+                ("ACR_a", line),
+                ("ACR_a", line),
+            ]
+        if ParamGS["ACE"] == 1:
+            nest["Ae"] = (
+                GLOB_info["stations"]["seasonalVar"]["amplitude_cs"]["Ae"].count(1) * 2
+            )
+            index_est = [
+                *index_est,
+                ("ACR_ssa", line),
+                ("ASR_ssa", line),
+                ("ACR_a", line),
+                ("ACR_a", line),
+            ]
+        if ParamGS["ACN"] == 1:
+            nest["An"] = (
+                GLOB_info["stations"]["seasonalVar"]["amplitude_cs"]["An"].count(1) * 2
+            )
+            index_est = [
+                *index_est,
+                ("ACR_ssa", line),
+                ("ASR_ssa", line),
+                ("ACR_a", line),
+                ("ACR_a", line),
+            ]
+    nest["seasA"] = (nest["Ar"] + nest["Ae"] + nest["An"]) * len(
+        GLOB_info["stations"]["stseason"]
+    )
+
+    ### atmosphere pressure loading regression coefficient
+    nest["APLRG"] = 0
+    if ParamGS["APLRG"] == 1:
+        nest["APLRG"] = len(GLOB_info["stations"]["aplrg"])
+        for line in GLOB_info["stations"]["aplrg"]:
+            index_est = [*index_est, ("APLRG", line)]
+
+    ### axis offsets
+    nest["AO"] = 0
+    if ParamGS["AO"] == 1:
+        nest["AO"] = len(GLOB_info["stations"]["ao"])
+        for line in GLOB_info["stations"]["ao"]:
+            index_est = [*index_est, ("AO", line)]
+
+    ## Source
+    ### coordinates
+    nest["RS"], nred["RS"], nfix["RS"] = (
+        0,
+        0,
+        0,
+    )
+    nest["RS_VEL"], nred["RS_VEL"] = 0, 0
+    for sou in GLOB_info["sources"]["all"]:
+        #### sources are estimated: check if source is reduced or fixed
+        if ParamGS["RS_RA"] == 1:
+            if (
+                sou not in GLOB_info["sources"]["reduced"]
+                and sou not in GLOB_info["sources"]["fixed"]
+            ):
+                ref_ep = GLOB_info["sources"]["all"][sou][0]
+                if len(GLOB_info["sources"]["all"][sou]) > 1:
+                    raise RuntimeError(
+                        "There is more than one reference epoch for source " + sou
+                    )
+                nest["RS"] = nest["RS"] + 2
+                index_est = [
+                    *index_est,
+                    ("RS_RA", sou, ref_ep),
+                    ("RS_DE", sou, ref_ep),
+                ]
+            #### source is reduced
+            elif sou in GLOB_info["sources"]["reduced"]:  # station is reduced
+                nred["RS"] = nred["RS"] + 2
+                index_red = [
+                    *index_red,
+                    ("RS_RA", sou, ref_ep),
+                    ("RS_DE", sou, ref_ep),
+                ]
+            #### source is fixed
+            elif sou in GLOB_info["sources"]["fixed"]:
                 nfix["RS"] = nfix["RS"] + 2
                 index_fix = [
                     *index_fix,
                     ("RS_RA", sou, ref_ep),
                     ("RS_DE", sou, ref_ep),
                 ]
-            ### velocities
-            if ParamGS["RS_VRA"] == 1:
-                print(
-                    ERROR_COLOR[0]
-                    + "Source velocities estimated - not implemented yet!"
-                    + ERROR_COLOR[1]
+        elif ParamGS["RS_RA"] == 0:
+            nfix["RS"] = nfix["RS"] + 2
+            index_fix = [
+                *index_fix,
+                ("RS_RA", sou, ref_ep),
+                ("RS_DE", sou, ref_ep),
+            ]
+        ### velocities
+        if ParamGS["RS_VRA"] == 1:
+            print(
+                ERROR_COLOR[0]
+                + "Source velocities estimated - not implemented yet!"
+                + ERROR_COLOR[1]
+            )
+
+    ## EOP, ZWD, tropo gradients - time steps
+    nest["EOP"], nred["EOP"], nfix["EOP"] = 0, 0, 0
+    nred["TGENTOT"], nred["TROTOT"] = 0, 0
+    for param in global_parameters.keys():
+        if param in {"XPO", "YPO", "UT", "NUT_X", "NUT_Y"}:  # EOP
+            ### EOPs are fixed
+            if ParamGS[param] == 0:
+                nfix["EOP"] = nfix["EOP"] + len(global_parameters[param].epochs)
+                for mjd in global_parameters[param].epochs:
+                    index_fix = [*index_fix, (param, "----", mjd)]
+            ### EOPs are estimated
+            if ParamGS[param] == 1:
+                nest["EOP"] = nest["EOP"] + len(global_parameters[param].epochs)
+                for mjd in global_parameters[param].epochs:
+                    index_est = [*index_est, (param, "----", mjd)]
+            # EOPs are reduced
+            elif ParamGS[param] == 2:
+                nred["EOP"] = nred["EOP"] + len(global_parameters[param].epochs)
+                for mjd in global_parameters[param].epochs:
+                    index_red = [*index_red, (param, "----", mjd)]
+        ### Tropospheric parameters are always reduced
+        elif param in {"TGETOT", "TGNTOT"}:
+            for cdp in global_parameters[param].epochs:
+                nred["TGENTOT"] = nred["TGENTOT"] + len(
+                    global_parameters[param].epochs[cdp]
                 )
+                for mjd in global_parameters[param].epochs[cdp]:
+                    index_red = [*index_red, (param, cdp, mjd)]
+        elif param == "TROTOT":
+            for cdp in global_parameters[param].epochs:
+                nred["TROTOT"] = nred["TROTOT"] + len(
+                    global_parameters[param].epochs[cdp]
+                )
+                for mjd in global_parameters[param].epochs[cdp]:
+                    index_red = [*index_red, (param, cdp, mjd)]
 
-        ## EOP, ZWD, tropo gradients - time steps
-        nest["EOP"], nred["EOP"], nfix["EOP"] = 0, 0, 0
-        nred["TGENTOT"], nred["TROTOT"] = 0, 0
-        for param in global_parameters.keys():
-            if param in {"XPO", "YPO", "UT", "NUT_X", "NUT_Y"}:  # EOP
-                ### EOPs are fixed
-                if ParamGS[param] == 0:
-                    nfix["EOP"] = nfix["EOP"] + len(global_parameters[param].epochs)
-                    for mjd in global_parameters[param].epochs:
-                        index_fix = [*index_fix, (param, "----", mjd)]
-                ### EOPs are estimated
-                if ParamGS[param] == 1:
-                    nest["EOP"] = nest["EOP"] + len(global_parameters[param].epochs)
-                    for mjd in global_parameters[param].epochs:
-                        index_est = [*index_est, (param, "----", mjd)]
-                # EOPs are reduced
-                elif ParamGS[param] == 2:
-                    nred["EOP"] = nred["EOP"] + len(global_parameters[param].epochs)
-                    for mjd in global_parameters[param].epochs:
-                        index_red = [*index_red, (param, "----", mjd)]
-            ### Tropospheric parameters are always reduced
-            elif param in {"TGETOT", "TGNTOT"}:
-                for cdp in global_parameters[param].epochs:
-                    nred["TGENTOT"] = nred["TGENTOT"] + len(
-                        global_parameters[param].epochs[cdp]
-                    )
-                    for mjd in global_parameters[param].epochs[cdp]:
-                        index_red = [*index_red, (param, cdp, mjd)]
-            elif param == "TROTOT":
-                for cdp in global_parameters[param].epochs:
-                    nred["TROTOT"] = nred["TROTOT"] + len(
-                        global_parameters[param].epochs[cdp]
-                    )
-                    for mjd in global_parameters[param].epochs[cdp]:
-                        index_red = [*index_red, (param, cdp, mjd)]
+    ## tidal ERP variations TODO: implement numpar_next.m line 113
+    nest["TIDPM"], nest["TIDUT"] = 0, 0
+    x = [1]
+    if ParamGS["TIDPM"] == 1:
+        print("Estimation of tidal ERP variations not implemented yet")
+        exit()
+        nest["TIDPM"] = len(x) * 2 + len(x) * 2
+        index_est = [*index_est, ("TIDPM", None, None)]
+    if ParamGS["TIDUT"] == 1:
+        print("Estimation of tidal ERP variations not implemented yet")
+        exit()
+        nest["TIDUT"] = len(x) * 2
+        index_est = [*index_est, ("TIDUT", None, None)]
 
-        ## tidal ERP variations TODO: implement numpar_next.m line 113
-        nest["TIDPM"], nest["TIDUT"] = 0, 0
-        x = [1]
-        if ParamGS["TIDPM"] == 1:
-            print("Estimation of tidal ERP variations not implemented yet")
-            exit()
-            nest["TIDPM"] = len(x) * 2 + len(x) * 2
-            index_est = [*index_est, ("TIDPM", None, None)]
-        if ParamGS["TIDUT"] == 1:
-            print("Estimation of tidal ERP variations not implemented yet")
-            exit()
-            nest["TIDUT"] = len(x) * 2
-            index_est = [*index_est, ("TIDUT", None, None)]
+    ## pole tide Love and Shida number
+    nest["LPOLE"], nest["HPOLE"] = 0, 0
+    if ParamGS["LPOLE"] == 1:
+        nest["LPOLE"] = 1
+        index_est = [*index_est, ("LPOLE", None, None)]
+    if ParamGS["HPOLE"] == 1:
+        nest["HPOLE"] = 1
+        index_est = [*index_est, ("HPOLE", None, None)]
 
-        ## pole tide Love and Shida number
-        nest["LPOLE"], nest["HPOLE"] = 0, 0
-        if ParamGS["LPOLE"] == 1:
-            nest["LPOLE"] = 1
-            index_est = [*index_est, ("LPOLE", None, None)]
-        if ParamGS["HPOLE"] == 1:
-            nest["HPOLE"] = 1
-            index_est = [*index_est, ("HPOLE", None, None)]
+    ## other parameters
+    ### love and shida numbers
+    nest["LOVE"], nest["SHIDA"] = 0, 0
+    if ParamGS["LOVE"] == 1:
+        print("Estimation of Love and Shida numbers not implemented yet")
+        exit()
+        nest["LOVE"] = 1
+        index_est = [*index_est, ("LOVE", None, None)]
+    if ParamGS["SHIDA"] == 1:
+        print("Estimation of Love and Shida numbers not implemented yet")
+        exit()
+        nest["SHIDA"] = 1
+        index_est = [*index_est, ("SHIDA", None, None)]
 
-        ## other parameters
-        ### love and shida numbers
-        nest["LOVE"], nest["SHIDA"] = 0, 0
-        if ParamGS["LOVE"] == 1:
-            print("Estimation of Love and Shida numbers not implemented yet")
-            exit()
-            nest["LOVE"] = 1
-            index_est = [*index_est, ("LOVE", None, None)]
-        if ParamGS["SHIDA"] == 1:
-            print("Estimation of Love and Shida numbers not implemented yet")
-            exit()
-            nest["SHIDA"] = 1
-            index_est = [*index_est, ("SHIDA", None, None)]
+    ### FCNset, accSSB, gamma
+    nest["FCNset"], nest["accSSB"], nest["GAMMA"] = 0, 0, 0
+    if ParamGS["FCNset"] == 1:  # FCN period from solid Earth tides
+        nest["FCNset"] = 1
+        index_est = [*index_est, ("FCNset", None, None)]
+    if ParamGS["accSSB"] == 1:  # accelaration of solar system barycenter (SSB)
+        nest["accSSB"] = 1
+        index_est = [*index_est, ("accSSB", None, None)]
+    if ParamGS["GAMMA"] == 1:
+        nest["GAMMA"] = 1
+        index_est = [*index_est, ("GAMMA", None, None)]
 
-        ### FCNset, accSSB, gamma
-        nest["FCNset"], nest["accSSB"], nest["GAMMA"] = 0, 0, 0
-        if ParamGS["FCNset"] == 1:  # FCN period from solid Earth tides
-            nest["FCNset"] = 1
-            index_est = [*index_est, ("FCNset", None, None)]
-        if ParamGS["accSSB"] == 1:  # accelaration of solar system barycenter (SSB)
-            nest["accSSB"] = 1
-            index_est = [*index_est, ("accSSB", None, None)]
-        if ParamGS["GAMMA"] == 1:
-            nest["GAMMA"] = 1
-            index_est = [*index_est, ("GAMMA", None, None)]
+    ## calculate dimensions for new N-matrix = number of estimated global parameters
+    number_est = (
+        nest["STA"]
+        + nest["STA_VEL"]
+        + nest["seasA"]
+        + nest["APLRG"]
+        + nest["AO"]
+        + nest["RS"]
+        + nest["RS_VEL"]
+        + nest["EOP"]
+        + nest["LPOLE"]
+        + nest["HPOLE"]
+        + nest["TIDPM"]
+        + nest["TIDUT"]
+        + nest["LOVE"]
+        + nest["SHIDA"]
+        + nest["FCNset"]
+        + nest["accSSB"]
+        + nest["GAMMA"]
+    )
 
-        ## calculate dimensions for new N-matrix = number of estimated global parameters
-        number_est = (
-            nest["STA"]
-            + nest["VEL"]
-            + nest["seasA"]
-            + nest["APLRG"]
-            + nest["AO"]
-            + nest["RS"]
-            + nest["RS_V"]
-            + nest["EOP"]
-            + nest["LPOLE"]
+    if number_est == 0:
+        raise ValueError("No parameters are estimated! The program will stop! ...")
+    number_red = (
+        nred["STA"] + nred["RS"] + nred["EOP"] + nred["TGENTOT"] + nred["TROTOT"]
+    )
+    number_fix = nfix["STA"] + nfix["STA_VEL"] + nfix["RS"] + nfix["EOP"]
+
+    print("\nEstimated parameters:")
+    print("\t-------------------------------------------")
+    print("\t| Station coordinates:\t\t\t   %6d |" % nest["STA"])
+    print("\t| Station velocities:\t\t\t   %6d |" % nest["STA_VEL"])
+    print("\t| Seasonal position amplitudes:    %6d |" % nest["seasA"])
+    print("\t| APL regression coefficients:\t   %6d |" % nest["APLRG"])
+    print("\t| Axis offsets:\t\t\t\t\t   %6d |" % nest["AO"])
+    print("\t| Source coordinates:\t\t\t   %6d |" % nest["RS"])
+    print("\t| Source velocities:\t\t\t   %6d |" % nest["RS_VEL"])
+    print("\t| EOP:\t\t\t\t\t\t\t   %6d |" % nest["EOP"])
+    print(
+        "\t| others:\t\t\t\t\t\t   %6d |"
+        % (
+            nest["LPOLE"]
             + nest["HPOLE"]
             + nest["TIDPM"]
             + nest["TIDUT"]
@@ -643,52 +694,23 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
             + nest["accSSB"]
             + nest["GAMMA"]
         )
+    )
+    print("\t-------------------------------------------")
+    print("\t| Number of estimated parameters: %6d  |" % number_est)
+    print("\t-------------------------------------------")
 
-        number_red = (
-            nred["STA"] + nred["RS"] + nred["EOP"] + nred["TGENTOT"] + nred["TROTOT"]
-        )
+    print("\nReduced parameters:")
+    print("\t-------------------------------------------")
+    print("\t| Station coordinates:\t\t\t   %6d |" % nred["STA"])
+    print("\t| Source coordinates:\t\t\t   %6d |" % nred["RS"])
+    print("\t| EOP:\t\t\t\t\t\t\t   %6d |" % nred["EOP"])
+    print("\t| tropospheric gradients:\t\t   %6d |" % nred["TGENTOT"])
+    print("\t| ZWD:\t\t\t\t\t\t\t   %6d |" % nred["TROTOT"])
+    print("\t-------------------------------------------")
+    print("\t| Number of redcued parameters:    %6d |" % number_red)
+    print("\t-------------------------------------------")
 
-        number_fix = nfix["STA"] + nfix["VEL"] + nfix["RS"] + nfix["EOP"]
-
-        print("\nEstimated parameters:")
-        print("\t-------------------------------------------")
-        print("\t| Station coordinates:\t\t\t   %6d |" % nest["STA"])
-        print("\t| Station velocities:\t\t\t   %6d |" % nest["VEL"])
-        print("\t| Seasonal position amplitudes:    %6d |" % nest["seasA"])
-        print("\t| APL regression coefficients:\t   %6d |" % nest["APLRG"])
-        print("\t| Axis offsets:\t\t\t\t\t   %6d |" % nest["AO"])
-        print("\t| Source coordinates:\t\t\t   %6d |" % nest["RS"])
-        print("\t| Source velocities:\t\t\t   %6d |" % nest["RS_V"])
-        print("\t| EOP:\t\t\t\t\t\t\t   %6d |" % nest["EOP"])
-        print(
-            "\t| others:\t\t\t\t\t\t   %6d |"
-            % (
-                nest["LPOLE"]
-                + nest["HPOLE"]
-                + nest["TIDPM"]
-                + nest["TIDUT"]
-                + nest["LOVE"]
-                + nest["SHIDA"]
-                + nest["FCNset"]
-                + nest["accSSB"]
-                + nest["GAMMA"]
-            )
-        )
-        print("\t-------------------------------------------")
-        print("\t| Number of estimated parameters: %6d  |" % number_est)
-        print("\t-------------------------------------------")
-
-        print("\nReduced parameters:")
-        print("\t-------------------------------------------")
-        print("\t| Station coordinates:\t\t\t   %6d |" % nred["STA"])
-        print("\t| Source coordinates:\t\t\t   %6d |" % nred["RS"])
-        print("\t| EOP:\t\t\t\t\t\t\t   %6d |" % nred["EOP"])
-        print("\t| tropospheric gradients:\t\t   %6d |" % nred["TGENTOT"])
-        print("\t| ZWD:\t\t\t\t\t\t\t   %6d |" % nred["TROTOT"])
-        print("\t-------------------------------------------")
-        print("\t| Number of redcued parameters:    %6d |" % number_red)
-        print("\t-------------------------------------------")
-
+    if ParamGS["STAX"] == 1:
         if len(GLOB_info["stations"]["datum"]) > 0:
             print("\n The following stations are used in the NNT/NNR adjustment:")
             for sta in GLOB_info["stations"]["datum"]:
@@ -702,43 +724,192 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
             for sta in GLOB_info["stations"]["fixed"]:
                 print(" - " + sta)
 
-        return list(set(index_est)), list(set(index_red)), list(set(index_fix))
-    except Exception:
-        print(
-            ERROR_COLOR[0]
-            + "check.py - checkParameterization: an error occured!"
-            + ERROR_COLOR[1]
-        )
-        exit()
+    return list(set(index_est)), list(set(index_red)), list(set(index_fix))
 
 
-def checkMinCONS(flag_apply_MC, flag_est_scale, flag_est_eop):
+def checkForApplicationOfDatumCONS(
+    flag_apply_MC,
+    flag_est_scale,
+    flag_est_rates,
+    flag_est_sou,
+    flag_est_dz,
+    flag_est_eop,
+):
     """This function checks which datum constraints need to be introduced.
 
     :param flag_apply_MC: check if minimum constraints should be applied, else 6 conditions are introduced
     :type flag_apply_MC: 0 or 1
     :param flag_est_scale: check if scale should be estimated
     :type flag_est_scale: 0 or 1
+    :param flag_est_rates: check if station velocities should be estimated
+    :type flag_est_rates: 0 or 1
+    :param flag_est_sou: check if source coordinates should be estimated
+    :type flag_est_sou: 0 or 1
+    :param flag_est_dz: check if translation in declination should be estimated
+    :type flag_est_dz: 0 or 1
     :param flag_est_eop: check if EOP should be estimated
     :type flag_est_eop: 0 or 1
 
-    :return: string of applied conditions in format "NNT(/NNR/NNS)"
-    :rtype: string
+    :return: dictionary with string of to-be applied conditions for stations and sources
+    :rtype: dictionary
 
     External calls:
     Generated by: Lisa Kern, 04-2023
     Updates:
     """
 
-    apply_datum_cond = "NNT"
+    apply_datum_cond = {"TRF": "NNT", "CRF": ""}
+    print("Apply minimum constraints: ", end="")
+    print("True") if flag_apply_MC else print("False")
+
+    # TRF
     if flag_apply_MC:  # if MC should be applied, check for estimation of EOP
         if flag_est_eop != 0:
-            apply_datum_cond = (
-                apply_datum_cond + "/NNR"
+            apply_datum_cond["TRF"] = (
+                apply_datum_cond["TRF"] + "+ NNR"
             )  # EOP are not all fixed - apply NNR
     else:
-        apply_datum_cond = apply_datum_cond + "/NNR"
+        apply_datum_cond["TRF"] = apply_datum_cond["TRF"] + " + NNR"
     if flag_est_scale:
-        apply_datum_cond = apply_datum_cond + "/NNS"
+        apply_datum_cond["TRF"] = apply_datum_cond["TRF"] + " + NNS"
+    if flag_est_rates:
+        apply_datum_cond["TRF"] = apply_datum_cond["TRF"] + " + rates"
+
+    # CRF
+    if (
+        flag_est_sou
+    ):  # if source coordinates are to-be estimated, apply NNR and check for application of dz
+        apply_datum_cond["CRF"] = "NNR"
+        if flag_est_dz:
+            apply_datum_cond["CRF"] = apply_datum_cond["CRF"] + " + dz"
 
     return apply_datum_cond
+
+
+def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond):
+    """This function is used to check the NNT/NNR conditions.
+
+    :param dx_global: corrections/ estimates of global parameters
+    :type dx_global: MultiIndex DataFrame
+    :param ref_TRF_CRF: reference coordinates of conventional frame
+    :type ref_TRF_CRF: dictionary with MultiIndex DataFrames
+    :param apply_datum_cond: conditions to be applied (TRF and CRF)
+    :type apply_datum_cond: dictionary
+
+    :return: stacked normal equation matrices and right hand side vectors with datum constraints
+    :rtype: DataFrame
+
+    External calls:
+    Generated by: Lisa Kern, 02-2023
+    Updates:
+    """
+
+    # TRF
+    if apply_datum_cond["TRF"] != "":
+        STAX = list(set([t for t in dx_global.index if t[0] == "STAX"]))
+
+        ## check NNT condition fulfillment
+        if "NNT" in apply_datum_cond["TRF"]:
+            TRF_NNT_levels = pd.MultiIndex.from_tuples(
+                [
+                    ("TRF_Tx", "----", 99999),
+                    ("TRF_Ty", "----", 99999),
+                    ("TRF_Tz", "----", 99999),
+                ],
+                names=MULTIINDEX_LEVELS,
+            )
+            TRF_NNT = pd.Series(
+                [
+                    sum(dx_global["STAX"]),
+                    sum(dx_global["STAY"]),
+                    sum(dx_global["STAZ"]),
+                ],
+                index=TRF_NNT_levels,
+            )
+
+        if any(abs(TRF_NNT) > 1e-9):
+            print(
+                ERROR_COLOR[0]
+                + "TRF NNT conditions are not fullfilled (>1e-9)!"
+                + ERROR_COLOR[1]
+            )
+            print(TRF_NNT)
+        else:
+            print("TRF NNT conditions are fullfilled (<1e-9)!")
+
+        ## check NNT condition fulfillment
+        if "NNR" in apply_datum_cond["TRF"]:
+            TRF_NNR_levels = pd.MultiIndex.from_tuples(
+                [
+                    ("TRF_Rx", "----", 99999),
+                    ("TRF_Ry", "----", 99999),
+                    ("TRF_Rz", "----", 99999),
+                ],
+                names=MULTIINDEX_LEVELS,
+            )
+            TRF_NNR = np.zeros(3)
+            for idx, stax in enumerate(STAX):
+                TRF_NNR = TRF_NNR + np.cross(
+                    [
+                        ref_TRF_CRF[stax],
+                        ref_TRF_CRF["STAY", stax[1], stax[2]],
+                        ref_TRF_CRF["STAZ", stax[1], stax[2]],
+                    ],
+                    [
+                        dx_global[stax],
+                        dx_global["STAY", stax[1], stax[2]],
+                        dx_global["STAZ", stax[1], stax[2]],
+                    ],
+                )
+
+            TRF_NNR = pd.Series(
+                [
+                    TRF_NNR[0],
+                    TRF_NNR[1],
+                    TRF_NNR[2],
+                ],
+                index=TRF_NNR_levels,
+            )
+
+            if any(abs(TRF_NNT) > 1e-9):
+                print(
+                    ERROR_COLOR[0]
+                    + "TRF NNR conditions are not fullfilled (>1e-9)!"
+                    + ERROR_COLOR[1]
+                )
+                print(TRF_NNT)
+            else:
+                print("TRF NNR conditions are fullfilled (<1e-9)!")
+
+    # CRF
+    if apply_datum_cond["CRF"] != "":
+        SOURA = list(set([t for t in dx_global.index if t[0] == "RS_RA"]))
+
+        ## check NNR condition fulfillment
+        if "NNR" in apply_datum_cond["CRF"]:
+            CRF_NNR_levels = pd.MultiIndex.from_tuples(
+                [
+                    ("CRF_Rx", "----", 99999),
+                    ("CRF_Ry", "----", 99999),
+                    ("CRF_Rz", "----", 99999),
+                ],
+                names=MULTIINDEX_LEVELS,
+            )
+            CRF_NNR = pd.Series(
+                [
+                    0,
+                    0,
+                    0,
+                ],
+                index=CRF_NNR_levels,
+            )
+
+        if any(abs(CRF_NNR) > 1e-9):
+            print(
+                ERROR_COLOR[0]
+                + "CRF NNR conditions are not fullfilled (>1e-9)!"
+                + ERROR_COLOR[1]
+            )
+            print(CRF_NNR)
+        else:
+            print("CRF NNR conditions are fullfilled (<1e-9)!")

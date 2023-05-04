@@ -4,6 +4,9 @@ import os
 import numpy as np
 import pandas as pd
 
+
+MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
+
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
@@ -375,11 +378,9 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
                 num_old,
             )
 
-            q0_indices = pd.MultiIndex.from_tuples(
-                q0_indices, names=["Type", "Code", "Ref_Epoch"]
-            )
+            q0_indices = pd.MultiIndex.from_tuples(q0_indices, names=MULTIINDEX_LEVELS)
             coor_indices = pd.MultiIndex.from_tuples(
-                coor_indices, names=["Type", "Code", "Ref_Epoch"]
+                coor_indices, names=MULTIINDEX_LEVELS
             )
 
             # adjust and extend matrices
@@ -392,7 +393,7 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
             )  # temporary matrix with old values but adjusted indices
             x0_extended = pd.concat([x0_tmp, q0], axis=0)  # extended matrix
             indices_extended = pd.MultiIndex.from_tuples(
-                x0_extended.index.to_list(), names=["Type", "Code", "Ref_Epoch"]
+                x0_extended.index.to_list(), names=MULTIINDEX_LEVELS
             )  # extract new indices (old + additional)
             Sq0 = S.dot(q0)
             x0_tilde = x0_extended.subtract(Sq0, fill_value=0).squeeze()
@@ -445,7 +446,7 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
         exit()
 
 
-def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS):
+def reduceNEQ(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS):
     """This function is used to split the NEQs in two parts: (1) the global parameters and (2) the session-wise
     reduced parameter and form the reduced normal equation system for stacking. If necessary, N21, N22 and b2
     are saved for the calculation of the backward solution.
@@ -479,9 +480,7 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
 
     try:
         # generate templates - used to add zero lines for missing global parameters
-        multiIndex_est = pd.MultiIndex.from_tuples(
-            index_est, names=["Type", "Code", "Ref_Epoch"]
-        )
+        multiIndex_est = pd.MultiIndex.from_tuples(index_est, names=MULTIINDEX_LEVELS)
         N11_template = pd.DataFrame(
             np.zeros([len(index_est), len(index_est)]),
             index=multiIndex_est,
@@ -562,7 +561,7 @@ def reduceNEQs(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, P
     except Exception:
         print(
             ERROR_COLOR[0]
-            + "adaptNEQ.py - reduceNEQs: an error occured!"
+            + "adaptNEQ.py - reduceNEQ: an error occured!"
             + ERROR_COLOR[1]
         )
         exit()

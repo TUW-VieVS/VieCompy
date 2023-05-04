@@ -5,6 +5,9 @@ import numpy as np
 from . import read
 import time
 
+
+MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
+
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
@@ -550,7 +553,7 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                 re = np.array(re)
 
                 multiIndex = pd.MultiIndex.from_arrays(
-                    [t, c, re], names=["Type", "Code", "Ref_Epoch"]
+                    [t, c, re], names=MULTIINDEX_LEVELS
                 )
                 b = pd.Series(
                     SNX.NormalEquationVector["RightHandSideVector_b"].values,

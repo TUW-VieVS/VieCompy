@@ -1,4 +1,4 @@
-""" This script is used to estimate parameters, including station coordinates and velocities, EOPs and source
+""" VieCompyne - This script is used to estimate parameters, including station coordinates and velocities, EOPs and source
 coordinates from a common adjustment of many VLBI sessions. The input are datum-free and unconstrained NEQs from
 SINEX files.
 Input: - SINEX files (v2.10)
@@ -57,6 +57,9 @@ if 0:
 
 
 def main(args):
+    LOG.info("----------------------------------------------------------------")
+    LOG.info("|        VieCompyne - Vienna Combination Software (v1.0)       |")
+    LOG.info("----------------------------------------------------------------")
     ###################################################################################################################
     #                                              1. Initialization                                                  #
     ###################################################################################################################
@@ -64,7 +67,7 @@ def main(args):
     # read input files
 
     LOG.info("----------------------------------------------------------------")
-    LOG.info("|                      1. INITIALIZATION                       |")
+    LOG.info("|                      1. Initialization                       |")
     LOG.info("----------------------------------------------------------------")
 
     ###################################### parameterization for global solution #######################################
@@ -121,7 +124,7 @@ def main(args):
     # analyse parameters
 
     LOG.info("----------------------------------------------------------------")
-    LOG.info("|                 2. PROCESSING OF SINEX FILES                 |")
+    LOG.info("|                 2. Processing of SINEX files                 |")
     LOG.info("----------------------------------------------------------------")
 
     ##################### reading SINEX files and extracting information for global solution ##########################
@@ -245,7 +248,7 @@ def main(args):
     # appying datum conditions
 
     LOG.info("----------------------------------------------------------------")
-    LOG.info("|                   3. PREPARING GLOBAL NEQs                   |")
+    LOG.info("|                       3. Preparing NEQs                      |")
     LOG.info("----------------------------------------------------------------")
 
     glob_N, glob_b, glob_x0 = {}, {}, {}
@@ -289,7 +292,7 @@ def main(args):
         GLOB_solution["estimate"]["total_number_of_parameters"],
         GLOB_solution["reduce"]["total_number_of_parameters"],
         GLOB_solution["fix"]["total_number_of_parameters"],
-    ) = adaptNEQ.reduceNEQs(
+    ) = adaptNEQ.reduceNEQ(
         glob_N,
         glob_b,
         GLOB_sessions,
@@ -316,25 +319,21 @@ def main(args):
     del glob_N, glob_b, N_red, b_red, lTPl_red, sess
 
     ##################################### applying datum conditions ###################################################
-    LOG.info("F ... Applying datum constraints")
-    (
-        GLOB_solution["constraints"]["datum"],
-        GLOB_solution["constraints"]["datum"]["TRF"],
-        GLOB_solution["constraints"]["datum"]["CRF"],
-    ) = ({}, {}, {})
+    if ParamGS["STAX"] == 1 or ParamGS["RS_RA"] == 1:
+        LOG.info("F ... Applying datum constraints")
+        GLOB_solution["constraints"]["datum"] = {}
+        GLOB_solution["constraints"]["datum"]["method"] = ParamGS["cons_datum_method"]
 
-    ## check rank defect
-    N_eigenvalues = np.linalg.eig(GLOB_solution["N"].values)[0]
-    rank_defect = np.count_nonzero(
-        abs(N_eigenvalues) < 9e-5
-    )  # eigenvalues are not exactly zero
+        ## check rank defect
+        N_eigenvalues = np.linalg.eig(GLOB_solution["N"].values)[0]
+        rank_defect = np.count_nonzero(
+            abs(N_eigenvalues) < 9e-5
+        )  # eigenvalues are not exactly zero
 
-    if rank_defect == 0:
-        print("... stacked N-matrix is regular (no rank defect) - check NEQ!")
+        if rank_defect == 0:
+            print("... stacked N-matrix is regular (no rank defect) - check NEQ!")
 
-    ## apply datum conditions
-    if ParamGS["STAX"] == 1:  # TODO: check for velties
-        ### check for minimum constraints
+        ## check for datum constraints
         ParamGS_EOP = (
             int(ParamGS["XPO"])
             + int(ParamGS["YPO"])
@@ -342,61 +341,58 @@ def main(args):
             + int(ParamGS["NUT_X"])
             + int(ParamGS["NUT_Y"])
         )
-        apply_datum_cond = check.checkMinCONS(
-            ParamGS["cons_datum_apply_MC"], ParamGS["est_scale"], ParamGS_EOP
+        apply_datum_cond = check.checkForApplicationOfDatumCONS(
+            ParamGS["cons_datum_apply_MC"],
+            ParamGS["est_scale"],
+            1 if ParamGS["VELX"] == 1 else 0,
+            1 if ParamGS["RS_RA"] == 1 else 0,
+            ParamGS["est_dz"],
+            ParamGS_EOP,
         )
 
+        ## update dictionary
+        GLOB_solution["constraints"]["datum"]["TRF"] = {}
         GLOB_solution["constraints"]["datum"]["TRF"].update(
             {
-                "method": ParamGS["cons_datum_TRF_method"],
                 "scaling_translation": ParamGS["cons_datum_TRF_scaling_translation"],
                 "scaling_rotation": ParamGS["cons_datum_TRF_scaling_rotation"],
                 "apply_minimum_constraints": ParamGS["cons_datum_apply_MC"],
-                "apply_conditions": apply_datum_cond,
+                "apply_conditions": apply_datum_cond["TRF"],
                 "estimate_scale": ParamGS["est_scale"],
                 "estimate_velocities": 1 if ParamGS["VELX"] == 1 else 0,
             }
         )
-        del apply_datum_cond
 
+        GLOB_solution["constraints"]["datum"]["CRF"] = {}
+        GLOB_solution["constraints"]["datum"]["CRF"].update(
+            {
+                "scaling_rotation": ParamGS["cons_datum_CRF_scaling_rotation"],
+                "apply_conditions": apply_datum_cond["CRF"],
+                "estimate_dz": ParamGS["est_dz"],
+            }
+        )
+
+        ## apply datum conditions
         (
             GLOB_solution["N"],
             GLOB_solution["b"],
-            GLOB_solution["apriori_coord"],
+            GLOB_solution["reference_coordinates"],
             GLOB_solution["constraints"]["datum"]["total_number_of_constraints"],
-        ) = applyCONS.applyTerrestrialDATUM(
+        ) = applyCONS.applyDATUM(
             GLOB_info["stations"]["codes"],
             GLOB_info["stations"]["datum"],
             GLOB_sessions["all"]["stations"],
-            GLOB_solution["N"],
-            GLOB_solution["b"],
-            GLOB_solution["constraints"]["datum"]["TRF"]["method"],
             [
                 GLOB_solution["constraints"]["datum"]["TRF"]["scaling_translation"],
                 GLOB_solution["constraints"]["datum"]["TRF"]["scaling_rotation"],
             ],
-            GLOB_solution["constraints"]["datum"]["TRF"]["apply_conditions"],
-            GLOB_solution["constraints"]["datum"]["TRF"]["apply_minimum_constraints"],
-        )
-
-    if ParamGS["RS_RA"] == 1:
-        GLOB_solution["constraints"]["datum"]["CRF"].update(
-            {
-                "method": ParamGS["cons_datum_CRF_method"],
-                "scaling_rotation": ParamGS["cons_datum_CRF_scaling_rotation"],
-                "apply_conditions": "NNR",
-                "estimate_dz": ParamGS["est_dz"],
-            }
-        )
-        GLOB_solution["N"] = applyCONS.applyCelestialDATUM(
             GLOB_info["sources"]["datum"],
             GLOB_sessions["all"]["sources"],
+            GLOB_solution["constraints"]["datum"]["CRF"]["scaling_rotation"],
             GLOB_solution["N"],
             GLOB_solution["b"],
-            GLOB_solution["constraints"]["datum"]["CRF"]["method"],
-            GLOB_solution["constraints"]["datum"]["CRF"]["scaling_rotation"],
-            GLOB_solution["constraints"]["datum"]["CRF"]["apply_conditions"],
-            GLOB_solution["constraints"]["datum"]["CRF"]["estimate_dz"],
+            apply_datum_cond,
+            GLOB_solution["constraints"]["datum"]["method"],
         )
 
     ###################################################################################################################
@@ -408,7 +404,7 @@ def main(args):
     # derivation of covariance information for global and session-wise parameter
 
     LOG.info("----------------------------------------------------------------")
-    LOG.info("|                      4. GLOBAL SOLUTION                      |")
+    LOG.info("|                 4. Global/ backward solution                 |")
     LOG.info("----------------------------------------------------------------")
 
     ############################## global solution - estimate global parameter ########################################
@@ -417,13 +413,13 @@ def main(args):
         GLOB_solution["N"], GLOB_solution["b"], GLOB_solution["x0"]
     )
 
-    # check NNT/ NNR condition
-    if ParamGS["STAX"] == 1:
-        applyCONS.checkTerrestrialDATUM(
-            GLOB_solution["dx"], GLOB_solution["apriori_coord"]
+    # check NNT/ NNR condition  -TODO
+    if ParamGS["STAX"] == 1 or ParamGS["RS_RA"] == 1:
+        check.checkFulfillmentOfDatumCONS(
+            GLOB_solution["dx"],
+            GLOB_solution["reference_coordinates"],
+            apply_datum_cond,
         )
-    if ParamGS["RS_RA"] == 1:  # TODO
-        applyCONS.checkTerrestrialDATUM(0, 0)
 
     ######################## backward solution - estimate session-wise reduced paramater ##############################
     LOG.info("B ... Backward solution: Estimating session-wise reduced parameters")
@@ -462,7 +458,7 @@ def main(args):
     # generate output (.txt, ...)
 
     LOG.info("----------------------------------------------------------------")
-    LOG.info("|                      5. ANALYSE RESULTS                      |")
+    LOG.info("|                      5. Analyse results                      |")
     LOG.info("----------------------------------------------------------------")
 
     ########################################## generate plots ######################################################### - TODO
