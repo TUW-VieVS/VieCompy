@@ -1,7 +1,7 @@
 % These tides are used to set up the paritial derivatives
 % for diurnal and semi-diurnal tidal terms in ERP.
 % Do not change this file!!
-% The selection of terms for estimation in vie_glob is done
+% The selection of terms for estimation in viecompyne is done
 % via the file tidalERPvar_globest.txt!
 %
 % tide  Multipliers of fundamental arguments

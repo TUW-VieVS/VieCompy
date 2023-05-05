@@ -5,10 +5,10 @@ import timeit
 import numpy as np
 import scipy.io
 
-from vie_glob.FUNCTIONS import read
+from viecompyne.FUNCTIONS import read
 
 
-TEST_FILES_PATH = pathlib.Path("vie_glob/tests/test_files")
+TEST_FILES_PATH = pathlib.Path("viecompyne/tests/test_files")
 
 
 def test_read_sinex():

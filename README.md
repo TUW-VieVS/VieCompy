@@ -1,8 +1,8 @@
-# vie_glob - Vienna Global Solution
+# viecompyne - Vienna Global Solution
 Written in python. 2023.
 ## Install
     git clone ...
-    cd vie_glob  # enter project directory (where this README.md is)
+    cd viecompyne  # enter project directory (where this README.md is)
     python -m venv venv  # create virtual environment
 
     # Activate virtual environment
@@ -31,8 +31,8 @@ case, try following:
 * (In any case, 'gmt --version' must be callable from command prompt, ie on Windows the bin folder must be on PATH)
 
 ## Run
-vie_glob/main.py is an argparse script: If in the (most upper) project path, do
+viecompyne/main.py is an argparse script: If in the (most upper) project path, do
 following to get the script's documentation.
 
-    python vie_glob/main.py --help
+    python viecompyne/main.py --help
  

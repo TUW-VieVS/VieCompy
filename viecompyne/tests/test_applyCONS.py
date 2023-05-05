@@ -4,12 +4,12 @@ import numpy as np
 import pytest
 import scipy.io
 
-from vie_glob.FUNCTIONS import applyCONS
-from vie_glob.FUNCTIONS import getGSParam
-from vie_glob.FUNCTIONS import read
+from viecompyne.FUNCTIONS import applyCONS
+from viecompyne.FUNCTIONS import getGSParam
+from viecompyne.FUNCTIONS import read
 
 
-TEST_FILES_PATH = pathlib.Path("vie_glob/tests/test_files")
+TEST_FILES_PATH = pathlib.Path("viecompyne/tests/test_files")
 
 
 @pytest.mark.parametrize(

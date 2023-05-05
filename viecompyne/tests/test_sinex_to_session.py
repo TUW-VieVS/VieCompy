@@ -1,5 +1,5 @@
-from vie_glob.FUNCTIONS import SINEX2Session
-from vie_glob.FUNCTIONS import read
+from viecompyne.FUNCTIONS import SINEX2Session
+from viecompyne.FUNCTIONS import read
 
 
 PARAM_GS = {
@@ -62,21 +62,21 @@ PARAM_GS = {
 }
 
 PATH_GS = {
-    "in": "vie_glob/tests/test_files/SINEX",
+    "in": "viecompyne/tests/test_files/SINEX",
     "out": "CONT17XB",
-    "sta_ao": "vie_glob/DATA/GLOB/TRF/AO/test_ao.txt",
-    "sta_stseason": "vie_glob/DATA/GLOB/TRF/STSEASON/test_stseason.txt",
-    "sta_aplrg": "vie_glob/DATA/GLOB/TRF/APLRG/test_aplrg.txt",
-    "sta_datum": "vie_glob/DATA/GLOB/TRF/DATUM/TRF_datum_vie2020.txt",
-    "sta_reduced": "vie_glob/DATA/GLOB/TRF/REDUCE/test_reduce.txt",
-    "sta_fixed": "vie_glob/DATA/GLOB/TRF/FIXED/test_fix.txt",
-    "sta_discont": "vie_glob/DATA/GLOB/TRF/DISCONT/VLBI-DISCONT.txt",
-    "sta_velconst": "vie_glob/DATA/GLOB/TRF/VELOC/test_velconst.txt",
-    "sta_velties": "vie_glob/DATA/GLOB/TRF/VELOC/TIES/test_velties.txt",
-    "sou_datum": "vie_glob/DATA/GLOB/CRF/DATUM/test_datum.txt",
-    "sou_fixed": "vie_glob/DATA/GLOB/CRF/FIXED/test_fixed.txt",
-    "sou_reduced": "vie_glob/DATA/GLOB/CRF/REDUCE/test_reduced.txt",
-    "ns_codes": "vie_glob/DATA/GLOB/TRF/ns-codes.txt",
+    "sta_ao": "viecompyne/DATA/GLOB/TRF/AO/test_ao.txt",
+    "sta_stseason": "viecompyne/DATA/GLOB/TRF/STSEASON/test_stseason.txt",
+    "sta_aplrg": "viecompyne/DATA/GLOB/TRF/APLRG/test_aplrg.txt",
+    "sta_datum": "viecompyne/DATA/GLOB/TRF/DATUM/TRF_datum_vie2020.txt",
+    "sta_reduced": "viecompyne/DATA/GLOB/TRF/REDUCE/test_reduce.txt",
+    "sta_fixed": "viecompyne/DATA/GLOB/TRF/FIXED/test_fix.txt",
+    "sta_discont": "viecompyne/DATA/GLOB/TRF/DISCONT/VLBI-DISCONT.txt",
+    "sta_velconst": "viecompyne/DATA/GLOB/TRF/VELOC/test_velconst.txt",
+    "sta_velties": "viecompyne/DATA/GLOB/TRF/VELOC/TIES/test_velties.txt",
+    "sou_datum": "viecompyne/DATA/GLOB/CRF/DATUM/test_datum.txt",
+    "sou_fixed": "viecompyne/DATA/GLOB/CRF/FIXED/test_fixed.txt",
+    "sou_reduced": "viecompyne/DATA/GLOB/CRF/REDUCE/test_reduced.txt",
+    "ns_codes": "viecompyne/DATA/GLOB/TRF/ns-codes.txt",
 }
 
 

@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from vie_glob.FUNCTIONS import transform
+from viecompyne.FUNCTIONS import transform
 
 
 def test_deg2rad():

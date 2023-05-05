@@ -1,4 +1,4 @@
-""" VieCompyne - This script is used to estimate parameters, including station coordinates and velocities, EOPs and source
+""" viecompyne - This script is used to estimate parameters, including station coordinates and velocities, EOPs and source
 coordinates from a common adjustment of many VLBI sessions. The input are datum-free and unconstrained NEQs from
 SINEX files.
 Input: - SINEX files (v2.10)
@@ -31,11 +31,11 @@ import numpy as np
 import os.path
 import glob
 
-logging.config.fileConfig(os.path.join("vie_glob", "logging.conf"))
+logging.config.fileConfig(os.path.join("viecompyne", "logging.conf"))
 
 LOG = logging.getLogger(__name__)
 
-OUT_PATH = pathlib.Path("vie_glob/DATA/OUT")
+OUT_PATH = pathlib.Path("viecompyne/DATA/OUT")
 
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
@@ -48,8 +48,8 @@ start_time_main = time.time()
 if 0:
     folder = "CONT17XB"
     path2dx = [
-        "vie_glob/DATA/OUT/CONT17XB/dx_GLOB_HR_None_Rcons_estSTA_fixEOP_fixSOU_onlyNNT.txt",
-        "vie_glob/DATA/OUT/CONT17XB/dx_GLOB_HR_None_Rcons_estSTA_fixEOP_fixSOU_NNRNNT.txt",
+        "viecompyne/DATA/OUT/CONT17XB/dx_GLOB_HR_None_Rcons_estSTA_fixEOP_fixSOU_onlyNNT.txt",
+        "viecompyne/DATA/OUT/CONT17XB/dx_GLOB_HR_None_Rcons_estSTA_fixEOP_fixSOU_NNRNNT.txt",
     ]
     compare.comparedx(path2dx)
     exit()
@@ -58,7 +58,7 @@ if 0:
 
 def main(args):
     LOG.info("----------------------------------------------------------------")
-    LOG.info("|        VieCompyne - Vienna Combination Software (v1.0)       |")
+    LOG.info("|        viecompyne - Vienna Combination Software (v1.0)       |")
     LOG.info("----------------------------------------------------------------")
     ###################################################################################################################
     #                                              1. Initialization                                                  #
@@ -466,10 +466,10 @@ def main(args):
     # 2) estimates of session-wise parameters from SINEX file vs. global solution + accuracy info
 
     ######################################### generate output ######################################################### - TODO
-    # out_file = os.path.join("vie_glob/DATA/OUT", PathGS["out"], "glob_result.txt")
+    # out_file = os.path.join("viecompyne/DATA/OUT", PathGS["out"], "glob_result.txt")
     # writeOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions, out_file)
     out_file = os.path.join(
-        "vie_glob/DATA/OUT",
+        "viecompyne/DATA/OUT",
         PathGS["out"],
         "dx_GLOB_HR_None_Rcons_estSTA_fixEOP_fixSOU_NNRNNT.txt",
     )
@@ -500,13 +500,13 @@ def get_parser():
         "--parameter_file",
         type=file_path,
         help="Parameter file",
-        default="vie_glob/parameterGS.txt",
+        default="viecompyne/parameterGS.txt",
     )
     parser.add_argument(
         "--paths_file",
         type=file_path,
         help="Path parameter file",
-        default="vie_glob/pathGS.txt",
+        default="viecompyne/pathGS.txt",
     )
     return parser
 
