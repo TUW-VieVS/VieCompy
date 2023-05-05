@@ -682,53 +682,6 @@ def applySOFT(glob_N, glob_b, ParamGS, GLOB_info):
     return glob_N, glob_b, applied_cons, num_cons_soft
 
 
-def applyTerrestrialDATUM():
-
-    # apply datum conditions
-    ## Helmert rendering using conditions with infinte weight (expand N matrix by rows and columns of B)
-    if method_datum == "HR":
-        null = pd.DataFrame(
-            np.zeros([len(B.columns), len(B.columns)]),
-            index=B.columns,
-            columns=B.columns,
-        )
-        N_datum = pd.concat(
-            [
-                pd.concat([N_free, B], axis=1),
-                pd.concat([B.transpose(), null], axis=1),
-            ],
-            axis=0,
-        )
-        b_datum = pd.concat([b_free, null[("TRF_Tx", "----", 99999)].squeeze()])
-
-    ## NNT/NNR using constraints with covariances (form Moore-Penrose Pseudoinverse and perform matrix addition)
-    elif method_datum == "CWC":
-        H = np.linalg.inv(B.transpose().dot(B)).dot(
-            B.transpose()
-        )  # B is left invertible
-        H = pd.DataFrame(H, B.columns, B.index)
-
-        P_H = np.eye(len(B.columns)) * pow(10, 8)
-        P_H = P_H.astype("float64")
-        P_H = pd.DataFrame(P_H, B.columns, B.columns)
-        HTPH = H.transpose().dot(P_H).dot(H)
-
-        N_datum = N_free.add(HTPH)
-        b_datum = b_free
-
-    ## form BTPB and perform matrix addition (see Angermann et al. 2004)
-    elif method_datum == "BTPB":
-        P_B = np.eye(len(B.columns)) * pow(10, 8)
-        P_B = P_B.astype("float64")
-        P_B = pd.DataFrame(P_B, B.columns, B.columns)
-        BTPB = B.dot(P_B).dot(B.transpose())
-
-        N_datum = N_free.add(BTPB)
-        b_datum = b_free
-
-    return N_datum, b_datum, ref_coord, number_of_applied_DatumCONS
-
-
 def applyDATUM(
     cdp2name,
     datum_TRF,
