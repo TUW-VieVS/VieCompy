@@ -466,13 +466,18 @@ def main(args):
     # 2) estimates of session-wise parameters from SINEX file vs. global solution + accuracy info
 
     ######################################### generate output ######################################################### - TODO
-    # writeOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions)
+    # out_file = os.path.join("vie_glob/DATA/OUT", PathGS["out"], "glob_result.txt")
+    # writeOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions, out_file)
+    out_file = os.path.join(
+        "vie_glob/DATA/OUT",
+        PathGS["out"],
+        "dx_GLOB_HR_None_Rcons_estSTA_fixEOP_fixSOU_NNRNNT.txt",
+    )
     write.writedx(
         GLOB_solution["dx"],
         GLOB_solution["standard_deviation"],
         GLOB_sessions["all"]["stations"],
-        PathGS,
-        "GLOB_HR_None_Rcons_estSTA_fixEOP_fixSOU_NNRNNT",
+        out_file,
     )
 
 
