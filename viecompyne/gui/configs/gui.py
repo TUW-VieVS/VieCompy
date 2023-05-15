@@ -7,9 +7,9 @@ GUI_DEFAULTS = {
         "self.tab_param.trf.reduce_stations": 1,
     },
     "QLineEdit": {
-        "self.tab_param.trf.path_datum_stations.edit": "",
-        "self.tab_param.trf.path_reduced_stations.edit": "",
-        "self.tab_input.path_sinex.edit": "",
+        "self.tab_param.trf.path_datum_stations.edit": "viecompyne/DATA/GLOB/TRF/DATUM/test_datum.txt",
+        "self.tab_param.trf.path_reduced_stations.edit": "viecompyne/DATA/GLOB/TRF/REDUCE/test_reduce.txt",
+        "self.tab_input.path_sinex.edit": "viecompyne/DATA/SNX",
     },
     "QRadioButton": {
         "self.tab_param.general.rb_ant_coords_est": 1,
