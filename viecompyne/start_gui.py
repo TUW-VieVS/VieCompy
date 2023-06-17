@@ -1,27 +1,31 @@
 import copy
+import itertools
 import logging
 import logging.config
 
 import toml
-from PyQt5.QtWidgets import QApplication, QMainWindow, QTabWidget
+from PyQt5.QtWidgets import QApplication, QMainWindow, QTabWidget, QVBoxLayout, QWidget
 import sys
 
 import gui.configs.gui
 import gui.configs.logs
 from gui import file_inputs
 from gui import parameters
+from gui import run
 
 logging.config.dictConfig(gui.configs.logs.LOGGING_CONFIG)
 LOGGER = logging.getLogger(__name__)
 
 SETTINGS_TO_CALL = {
     "QCheckBox": "{key:s}.setChecked({value:1.0f})",
+    "QComboBox": "{key:s}.setCurrentText('{value:s}')",
     "QLineEdit": "{key:s}.setText('{value:s}')",
     "QRadioButton": "{key:s}.setChecked({value:1.0f})",
 }
 
 SETTINGS_TO_CALL_GET = {
     "QCheckBox": "{key:s}.isChecked()",
+    "QComboBox": "{key:s}.currentText()",
     "QLineEdit": "{key:s}.text()",
     "QRadioButton": "{key:s}.isChecked()",
 }
@@ -36,17 +40,23 @@ if __name__ == "__main__":
             self.setGeometry(300, 200, 1000, 800)
             self.setWindowTitle("Vienna VLBI Software - VieCompyne")
             self.current_gui_settings = copy.deepcopy(gui.configs.gui.GUI_DEFAULTS)
-            # central_widget = QWidget()
-            # central_layout = QVBoxLayout()
-            # central_layout.addWidget(file_inputs.groupbox())
-            # central_layout.addWidget(plots.button_random())
+            self.tab_input = file_inputs.Main(self.write_gui_settings)
             self.tab_param = parameters.Main(self.write_gui_settings)
-            self.tab_input = file_inputs.InputFiles(self.write_gui_settings)
-            self.tabs = QTabWidget()
-            self.tabs.addTab(self.tab_input, "File inputs")
-            self.tabs.addTab(self.tab_param, "Parameterization")
+            self.tab_datum = parameters.Datum(self.write_gui_settings)
 
-            self.setCentralWidget(self.tabs)
+            self.tabs = QTabWidget()
+            self.tabs.addTab(self.tab_input, "General settings")
+            self.tabs.addTab(self.tab_param, "Parameterization/General")
+            self.tabs.addTab(self.tab_datum, "Parameterization/Datum")
+
+            vbox_main = QVBoxLayout()
+            vbox_main.addWidget(self.tabs)
+            vbox_main.addWidget(run.Run(self.run))
+
+            central_widget = QWidget()
+            central_widget.setLayout(vbox_main)
+
+            self.setCentralWidget(central_widget)
 
             try:
                 gui_settings = toml.load(gui.configs.gui.GUI_SETTINGS_FILE)
@@ -76,6 +86,17 @@ if __name__ == "__main__":
                                 eval(call)
                             except Exception as e:
                                 LOGGER.warning(f"Failing to assign defaults!")
+
+        def run(self):
+            LOGGER.info("Start checking GUI settings")
+            errors = []
+            for tab_ind in range(self.tabs.count()):
+                errors.append(self.tabs.widget(tab_ind).check())
+            errors_flat = list(itertools.chain.from_iterable(errors))
+            LOGGER.info(f"Checks finished: {len(errors_flat)} errors")
+            if errors_flat:
+                for ind, e in enumerate(errors_flat):
+                    LOGGER.error(f"{ind+1}: {e}")
 
         def write_gui_settings(self):
             for widget_type, vals in self.current_gui_settings.items():

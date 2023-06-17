@@ -1,7 +1,10 @@
+import inspect
+import os.path
 from typing import Callable
+from typing import List
 
-from PyQt5.QtWidgets import QButtonGroup
 from PyQt5.QtWidgets import QCheckBox
+from PyQt5.QtWidgets import QComboBox
 from PyQt5.QtWidgets import QGridLayout
 from PyQt5.QtWidgets import QGroupBox
 from PyQt5.QtWidgets import QHBoxLayout
@@ -10,8 +13,12 @@ from PyQt5.QtWidgets import QRadioButton
 from PyQt5.QtWidgets import QVBoxLayout
 from PyQt5.QtWidgets import QWidget
 
-from .common import FileSelect
+from .common import add_connect_radiobutton
 from .common import disable_on_button_checked
+from .common import exact_one_selected_of
+from .common import group_together
+from .common import FileSelect
+from .common import SingleSoftConstraint
 
 
 class Main(QWidget):
@@ -19,19 +26,37 @@ class Main(QWidget):
         super().__init__()
 
         self.general = General(write_gui_settings)
-        self.trf = Trf(write_gui_settings)
-        self.crf = Crf(write_gui_settings)
+        self.soft = SoftConstraints(write_gui_settings)
         vbox = QVBoxLayout()
         vbox.addWidget(self.general)
-        vbox.addWidget(self.trf)
-        vbox.addWidget(self.crf)
+        vbox.addWidget(self.soft)
         self.setLayout(vbox)
 
+    def check(self) -> List[str]:
+        errors = []
+        for widget_ind in range(self.layout().count()):
+            errors.extend(self.layout().itemAt(widget_ind).widget().check())
+        return errors
 
-def add_connect_radiobutton(fun: Callable, *args):
-    """Adds a function to the connect (callback) of a radiobutton or checkbox."""
-    for a in args:
-        a.toggled.connect(fun)
+
+class Datum(QWidget):
+    def __init__(self, write_gui_settings: Callable):
+        super().__init__()
+
+        self.trf = Trf(write_gui_settings)
+        self.crf = Crf(write_gui_settings)
+        self.constraints = DatumConstraints(write_gui_settings)
+        vbox = QVBoxLayout()
+        vbox.addWidget(self.trf)
+        vbox.addWidget(self.crf)
+        vbox.addWidget(self.constraints)
+        self.setLayout(vbox)
+
+    def check(self) -> List[str]:
+        errors = []
+        for widget_ind in range(self.layout().count()):
+            errors.extend(self.layout().itemAt(widget_ind).widget().check())
+        return errors
 
 
 class General(QGroupBox):
@@ -170,6 +195,75 @@ class General(QGroupBox):
 
         self.setLayout(layout)
 
+    def check(self) -> List[str]:
+        errors = []
+        if not exact_one_selected_of(self.rb_ant_coords_est, self.rb_ant_coords_fix):
+            errors.append("Antenna coords either est or fix")
+        if not exact_one_selected_of(self.rb_ant_vel_est, self.rb_ant_vel_fix):
+            errors.append("Antenna velocities either est or fix")
+        if not exact_one_selected_of(
+            self.rb_source_coords_est, self.rb_source_coords_fix
+        ):
+            errors.append("Source coords either est or fix")
+        if not exact_one_selected_of(self.rb_xpo_est, self.rb_xpo_fix, self.rb_xpo_red):
+            errors.append("xpo estimate or fix or reduce")
+        if not exact_one_selected_of(self.rb_ypo_est, self.rb_ypo_fix, self.rb_ypo_red):
+            errors.append("ypo estimate or fix or reduce")
+        if not exact_one_selected_of(self.rb_ut1_est, self.rb_ut1_fix, self.rb_ut1_red):
+            errors.append("ut1 estimate or fix or reduce")
+        if not exact_one_selected_of(
+            self.rb_nutdx_est, self.rb_nutdx_fix, self.rb_nutdx_red
+        ):
+            errors.append("nutdx estimate or fix or reduce")
+        if not exact_one_selected_of(
+            self.rb_nutdy_est, self.rb_nutdy_fix, self.rb_nutdy_red
+        ):
+            errors.append("nutdy estimate or fix or reduce")
+        if not exact_one_selected_of(self.rb_zwd_red):
+            errors.append("zwd reduce must be selected")
+        if not exact_one_selected_of(self.rb_grad_red):
+            errors.append("gradients reduce must be selected")
+
+        return errors
+
+
+class SoftConstraints(QGroupBox):
+    def __init__(self, write_gui_settings):
+        super().__init__("Soft constraints")
+        grid_layout = QGridLayout()
+        self.trop = SingleSoftConstraint(
+            "Troposphere total (cm)", grid_layout, 0, write_gui_settings
+        )
+        self.grad_e = SingleSoftConstraint(
+            "Tropospheric gradient east (cm)", grid_layout, 1, write_gui_settings
+        )
+        self.grad_n = SingleSoftConstraint(
+            "Tropospheric gradient north (cm)", grid_layout, 2, write_gui_settings
+        )
+        self.xpo = SingleSoftConstraint(
+            "X-Pole (mas)", grid_layout, 3, write_gui_settings
+        )
+        self.ypo = SingleSoftConstraint(
+            "Y-Pole (mas)", grid_layout, 4, write_gui_settings
+        )
+        self.ut = SingleSoftConstraint("UT (mas)", grid_layout, 5, write_gui_settings)
+        self.nutx = SingleSoftConstraint(
+            "Nutation X (mas)", grid_layout, 6, write_gui_settings
+        )
+        self.nuty = SingleSoftConstraint(
+            "Nutation Y (mas)", grid_layout, 7, write_gui_settings
+        )
+
+        self.setLayout(grid_layout)
+
+    def check(self) -> List[str]:
+        errors = []
+        for ssc in inspect.getmembers(
+            self, lambda a: isinstance(a, SingleSoftConstraint)
+        ):
+            errors.extend(ssc[1].check())
+        return errors
+
 
 class Trf(QGroupBox):
     def __init__(self, write_gui_settings):
@@ -216,18 +310,83 @@ class Trf(QGroupBox):
         vbox.addWidget(widget_reduced_stations)
         self.setLayout(vbox)
 
+    def check(self) -> List[str]:
+        errors = []
+        if not os.path.isfile(self.path_datum_stations.edit.text()):
+            errors.append("File with datum stations does not exist")
+        if self.reduce_stations.isChecked():
+            if not os.path.isfile(self.path_reduced_stations.edit.text()):
+                errors.append("File with reduced stations does not exist")
+        return errors
+
 
 class Crf(QGroupBox):
     def __init__(self, write_gui_settings):
         super().__init__("CRF")
-        vbox = QVBoxLayout()
-        self.apply_min_constraint = QCheckBox()
-        vbox.addWidget(self.apply_min_constraint)
-        self.setLayout(vbox)
+
+        self.path_datum = FileSelect(write_gui_settings)
+        self.path_reduced = FileSelect(write_gui_settings)
+
+        grid_layout = QGridLayout()
+
+        grid_layout.addWidget(QLabel("Path to file with datum sources"), 0, 0)
+        grid_layout.addWidget(self.path_datum, 0, 1)
+
+        grid_layout.addWidget(QLabel("Path to file with reduced sources"), 1, 0)
+        grid_layout.addWidget(self.path_reduced, 1, 1)
+
+        self.setLayout(grid_layout)
+
+    def check(self) -> List[str]:
+        errors = []
+        if not os.path.isfile(self.path_datum.edit.text()):
+            errors.append("File with datu sources does not exist")
+        if not os.path.isfile(self.path_reduced.edit.text()):
+            errors.append("File with reduced sources does not exist")
+        return errors
 
 
-def group_together(parent, *args):
-    """Groups together all objects in args into a QButtonGroup."""
-    bt_group = QButtonGroup(parent)
-    for a in args:
-        bt_group.addButton(a)
+class DatumConstraints(QGroupBox):
+    def __init__(self, write_gui_settings):
+        super().__init__("Constraints")
+        self.apply_mc = QCheckBox("Apply MC")
+
+        self.method = QComboBox()
+        self.method.addItems(
+            ("Helmert rendering", "Constraints with Covariances", "BTPB")
+        )
+        self.method.activated.connect(write_gui_settings)
+
+        self.trf_scale_transl = QComboBox()
+        self.trf_scale_transl.addItems(("None", "sqrtN"))
+        self.trf_scale_transl.activated.connect(write_gui_settings)
+
+        self.trf_scale_rot = QComboBox()
+        self.trf_scale_rot.addItems(("RE_const", "RE_calc", "None"))
+        self.trf_scale_rot.activated.connect(write_gui_settings)
+
+        self.crf_scale_rot = QComboBox()
+        self.crf_scale_rot.addItems(("None",))
+        self.crf_scale_rot.activated.connect(write_gui_settings)
+
+        add_connect_radiobutton(write_gui_settings, self.apply_mc)
+
+        grid_layout = QGridLayout()
+        grid_layout.addWidget(self.apply_mc, 0, 0)
+
+        grid_layout.addWidget(QLabel("Method"), 1, 0)
+        grid_layout.addWidget(self.method, 1, 1)
+
+        grid_layout.addWidget(QLabel("TRF scaling translation"), 2, 0)
+        grid_layout.addWidget(self.trf_scale_transl, 2, 1)
+
+        grid_layout.addWidget(QLabel("TRF scaling rotation"), 3, 0)
+        grid_layout.addWidget(self.trf_scale_rot, 3, 1)
+
+        grid_layout.addWidget(QLabel("CRF scaling rotation"), 4, 0)
+        grid_layout.addWidget(self.crf_scale_rot, 4, 1)
+
+        self.setLayout(grid_layout)
+
+    def check(self) -> List[str]:
+        return []
