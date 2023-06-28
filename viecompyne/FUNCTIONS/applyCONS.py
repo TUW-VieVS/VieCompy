@@ -655,7 +655,10 @@ def applySOFT(glob_N, glob_b, ParamGS, GLOB_info):
                 h = np.append(h, hi) if "h" in locals() else hi
                 del Hi, Phi, hi
 
-        print("--- %s seconds for for loop in applySOFT.py---" % (time.time() - start_time))
+        print(
+            "--- %s seconds for for loop in applySOFT.py---"
+            % (time.time() - start_time)
+        )
         # calculate complete normal equation system for constrained solution
         if "H" in locals():
             sorting_order = pd.MultiIndex.from_tuples(
@@ -1045,8 +1048,12 @@ def applyDATUM(
 
         ## NNT/NNR using constraints with covariances (form Moore-Penrose Pseudoinverse and perform matrix addition)
         elif method_datum == "CWC_H":
-            weight_datum = 1 / (pow(covar_datum_TRF/1000, 2))  # w = 1/(sigma^2)
-            print("Selected covariances for TRF datum conditions: " + str(covar_datum_TRF) + " mm")
+            weight_datum = 1 / (pow(covar_datum_TRF / 1000, 2))  # w = 1/(sigma^2)
+            print(
+                "Selected covariances for TRF datum conditions: "
+                + str(covar_datum_TRF)
+                + " mm"
+            )
             H = np.linalg.inv(B.transpose().dot(B)).dot(
                 B.transpose()
             )  # B is left invertible
@@ -1062,8 +1069,12 @@ def applyDATUM(
 
         ## form BTPB and perform matrix addition (see Angermann et al. 2004)
         elif method_datum == "CWC_B":
-            weight_datum = 1 / (pow(covar_datum_TRF/1000, 2))  # w = 1/(sigma^2)
-            print("Selected covariances for TRF datum conditions: " + str(covar_datum_TRF) + " mm")
+            weight_datum = 1 / (pow(covar_datum_TRF / 1000, 2))  # w = 1/(sigma^2)
+            print(
+                "Selected covariances for TRF datum conditions: "
+                + str(covar_datum_TRF)
+                + " mm"
+            )
             P_B = np.eye(len(B.columns)) * weight_datum
             P_B = P_B.astype("float64")
             P_B = pd.DataFrame(P_B, B.columns, B.columns)

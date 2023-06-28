@@ -136,7 +136,9 @@ def solveBWS(GLOB_sessions, dx_global, Q_global):
             .sort_index(axis=1)
             .drop(TRANSFORMATION_PARAMETERS, axis=1, errors="ignore")
         )
-        dx_global = dx_global.sort_index().drop(TRANSFORMATION_PARAMETERS, errors="ignore")
+        dx_global = dx_global.sort_index().drop(
+            TRANSFORMATION_PARAMETERS, errors="ignore"
+        )
 
         iter_sessions = list(GLOB_sessions.keys())
         iter_sessions.remove("all")

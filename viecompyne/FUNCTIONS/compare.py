@@ -48,7 +48,7 @@ def comparedx(path2dx, out_path, filename):
     if 1:
         # calculate difference in dx and mx in [mm]
         tmp = list(dx.keys())
-        diff = dx[tmp[0]].subtract(dx[tmp[1]])*1000  # mm
+        diff = dx[tmp[0]].subtract(dx[tmp[1]]) * 1000  # mm
 
         heatmap_min = -5
         heatmap_max = 5
@@ -62,7 +62,7 @@ def comparedx(path2dx, out_path, filename):
             ax=ax,
             square=True,
             vmax=heatmap_max,
-            vmin=heatmap_min
+            vmin=heatmap_min,
         )
 
         plt.subplots_adjust(bottom=0.22, top=0.95, left=0.25, right=0.95)
@@ -214,7 +214,6 @@ def comparedx(path2dx, out_path, filename):
         plt.grid()
         plt.subplots_adjust(bottom=0.22)
         plt.show()
-
 
 
 def globMAT2DF(path2Nb_globMAT, path2par_globMAT, CDP2name):

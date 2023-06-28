@@ -361,7 +361,9 @@ def main(args):
                 "apply_conditions": apply_datum_cond["TRF"],
                 "estimate_scale": ParamGS["est_scale"],
                 "estimate_velocities": 1 if ParamGS["VELX"] == 1 else 0,
-                "selected_covariance4datum_constraints": ParamGS["cons_datum_TRF_covar"] if ParamGS["cons_datum_method"] in ["CWC_H", "CWC_B"] else [],
+                "selected_covariance4datum_constraints": ParamGS["cons_datum_TRF_covar"]
+                if ParamGS["cons_datum_method"] in ["CWC_H", "CWC_B"]
+                else [],
             }
         )
 
@@ -395,7 +397,9 @@ def main(args):
             GLOB_solution["b"],
             apply_datum_cond,
             GLOB_solution["constraints"]["datum"]["method"],
-            GLOB_solution["constraints"]["datum"]["TRF"]["selected_covariance4datum_constraints"],
+            GLOB_solution["constraints"]["datum"]["TRF"][
+                "selected_covariance4datum_constraints"
+            ],
         )
 
     ###################################################################################################################

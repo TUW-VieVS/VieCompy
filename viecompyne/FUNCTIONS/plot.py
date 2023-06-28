@@ -47,7 +47,7 @@ def plotActivity(
     Updates:
     """
 
-    #try:
+    # try:
     # check: source or station plot?
     flag_sta = 0
     if fixed == 0:
@@ -67,7 +67,7 @@ def plotActivity(
         x_index = np.where(activity == 1)
         x_index = x_index[0]
 
-        fig.plot(x=x_index, y=[i_s]*len(x_index), style="c", size=5, fill="black")
+        fig.plot(x=x_index, y=[i_s] * len(x_index), style="c", size=5, fill="black")
 
     plt.yticks(
         list(range(1, len(list_of_sessions) + 1, 1)), list_of_sessions, fontsize=10
@@ -100,7 +100,7 @@ def plotActivity(
     fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
     plt.close()
 
-    #except Exception:
+    # except Exception:
     #     print(
     #         ERROR_COLOR[0]
     #         + "plot.py - plotActivity: an error occured!"
@@ -175,8 +175,10 @@ def plotNetwork(
                 # c = "black"
                 fig.plot(x=lon, y=lat, style="c0.1c", fill=c, pen="black")
 
-            fig.text(text=station_dict[first_ref_epoch].name, x=lon + 13, y=lat, font="5p")
-        #fig.legend()
+            fig.text(
+                text=station_dict[first_ref_epoch].name, x=lon + 13, y=lat, font="5p"
+            )
+        # fig.legend()
         fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
 
     except Exception:
@@ -208,7 +210,10 @@ def plotDF(df, out_path, filename):
 
     # check for B or N matrix
     if filename == "B.pdf":
-        new_index = [(line[0], int(line[1]) if line[1] != "----" else line[1]) for line in df.index]
+        new_index = [
+            (line[0], int(line[1]) if line[1] != "----" else line[1])
+            for line in df.index
+        ]
         new_column = [(line[0]) for line in df.columns]
         multiIndex = pd.MultiIndex.from_tuples(new_index)
         df_new = pd.DataFrame(df.values, index=multiIndex, columns=new_column)
@@ -217,11 +222,19 @@ def plotDF(df, out_path, filename):
         heatmap_min = -1
         heatmap_max = 1
     else:
-        new_index = [(line[0], int(line[1]) if line[1] != "----" else line[1]) for line in df.index]
-        new_column = [(line[0], int(line[1]) if line[1] != "----" else line[1]) for line in df.index]
+        new_index = [
+            (line[0], int(line[1]) if line[1] != "----" else line[1])
+            for line in df.index
+        ]
+        new_column = [
+            (line[0], int(line[1]) if line[1] != "----" else line[1])
+            for line in df.index
+        ]
         multiIndex_index = pd.MultiIndex.from_tuples(new_index)
         multiIndex_column = pd.MultiIndex.from_tuples(new_index)
-        df_new = pd.DataFrame(df.values, index=multiIndex_index, columns=multiIndex_column)
+        df_new = pd.DataFrame(
+            df.values, index=multiIndex_index, columns=multiIndex_column
+        )
         df_sorted = df_new.sort_index(level=[1, 0], axis=0)
         df = df_sorted.sort_index(level=[1, 0], axis=1)
         heatmap_min = -5000000
@@ -236,7 +249,7 @@ def plotDF(df, out_path, filename):
         ax=ax,
         square=True,
         vmax=heatmap_max,
-        vmin=heatmap_min
+        vmin=heatmap_min,
     )
 
     plt.subplots_adjust(bottom=0.22, top=0.95, left=0.25, right=0.95)

@@ -529,7 +529,10 @@ def reduceNEQ(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, Pa
             N_red[sess] = N11.subtract(N12.dot(invN22).dot(N21))
             b_red[sess] = b1.subtract(N12.dot(invN22).dot(b2))
             lTPl_red[sess] = GLOB_sessions[sess].lTPl - b2.dot(invN22).dot(b2)
-            print("--- %s seconds for for loop in applySOFT.py---" % (time.time() - start_time))
+            print(
+                "--- %s seconds for for loop in applySOFT.py---"
+                % (time.time() - start_time)
+            )
 
             if ParamGS[
                 "est_BWS"
