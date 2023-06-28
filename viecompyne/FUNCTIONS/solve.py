@@ -5,21 +5,21 @@ import pandas as pd
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
 
-transfo_param = [
-    "T_x",
-    "T_y",
-    "T_z",
-    "m",
-    "R_x",
-    "R_y",
-    "R_z",
-    "T_x_rate",
-    "T_y_rate",
-    "T_z_rate",
-    "m_rate",
-    "R_x_rate",
-    "R_y_rate",
-    "R_z_rate",
+TRANSFORMATION_PARAMETERS = [
+    "TRF_Tx",
+    "TRF_Ty",
+    "TRF_Tz",
+    "TRF_m",
+    "TRF_Rx",
+    "TRF_Ry",
+    "TRF_Rz",
+    "TRF_Tx_rate",
+    "TRF_Ty_rate",
+    "TRF_Tz_rate",
+    "TRF_m_rate",
+    "TRF_Rx_rate",
+    "TRF_Ry_rate",
+    "TRF_Rz_rate",
 ]
 
 
@@ -39,7 +39,7 @@ def getSTD(Covar):
     if isinstance(Covar, pd.DataFrame):
         var = [Covar.loc[p, p] for p in Covar.index]
         var = pd.Series(var, index=Covar.index)
-        var = var.drop(transfo_param, errors="ignore")
+        var = var.drop(TRANSFORMATION_PARAMETERS, errors="ignore")
     else:
         raise TypeError("Input matrix must be a pandas DataFrame!")
 
@@ -132,11 +132,11 @@ def solveBWS(GLOB_sessions, dx_global, Q_global):
         ## drop transformation parameters from global parameters dx and Q
         Q_global = (
             Q_global.sort_index(axis=0)
-            .drop(transfo_param, axis=0, errors="ignore")
+            .drop(TRANSFORMATION_PARAMETERS, axis=0, errors="ignore")
             .sort_index(axis=1)
-            .drop(transfo_param, axis=1, errors="ignore")
+            .drop(TRANSFORMATION_PARAMETERS, axis=1, errors="ignore")
         )
-        dx_global = dx_global.sort_index().drop(transfo_param, errors="ignore")
+        dx_global = dx_global.sort_index().drop(TRANSFORMATION_PARAMETERS, errors="ignore")
 
         iter_sessions = list(GLOB_sessions.keys())
         iter_sessions.remove("all")

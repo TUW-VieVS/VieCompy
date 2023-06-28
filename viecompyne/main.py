@@ -48,10 +48,10 @@ start_time_main = time.time()
 if 0:
     folder = "CONT17XB"
     path2dx = [
-        "viecompyne/DATA/OUT/CONT17XB/dx_GLOB_HR_None_Rcons_estSTA_fixEOP_fixSOU_onlyNNT.txt",
-        "viecompyne/DATA/OUT/CONT17XB/dx_GLOB_HR_None_Rcons_estSTA_fixEOP_fixSOU_NNRNNT.txt",
+        "viecompyne/DATA/OUT/EVGA_CONT17XB_HR_MC/dx_GLOB_MC.txt",
+        "viecompyne/DATA/OUT/EVGA_CONT17XB_HR/dx_GLOB.txt",
     ]
-    compare.comparedx(path2dx)
+    compare.comparedx(path2dx, OUT_PATH, "dx_HR_MCvsHR")
     exit()
 #######################################################################################################################
 
@@ -349,6 +349,7 @@ def main(args):
             ParamGS["est_dz"],
             ParamGS_EOP,
         )
+        del ParamGS_EOP
 
         ## update dictionary
         GLOB_solution["constraints"]["datum"]["TRF"] = {}
@@ -360,6 +361,7 @@ def main(args):
                 "apply_conditions": apply_datum_cond["TRF"],
                 "estimate_scale": ParamGS["est_scale"],
                 "estimate_velocities": 1 if ParamGS["VELX"] == 1 else 0,
+                "selected_covariance4datum_constraints": ParamGS["cons_datum_TRF_covar"] if ParamGS["cons_datum_method"] in ["CWC_H", "CWC_B"] else [],
             }
         )
 
@@ -393,6 +395,7 @@ def main(args):
             GLOB_solution["b"],
             apply_datum_cond,
             GLOB_solution["constraints"]["datum"]["method"],
+            GLOB_solution["constraints"]["datum"]["TRF"]["selected_covariance4datum_constraints"],
         )
 
     ###################################################################################################################
@@ -467,11 +470,10 @@ def main(args):
 
     ######################################### generate output ######################################################### - TODO
     # out_file = os.path.join("viecompyne/DATA/OUT", PathGS["out"], "glob_result.txt")
-    # writeOUT.writeResults(x_global, GLOB_info, GLOB_sessions, GLOB_stations, ParamGS, PathGS, removed_sessions, out_file)
     out_file = os.path.join(
         "viecompyne/DATA/OUT",
         PathGS["out"],
-        "dx_GLOB_HR_None_Rcons_estSTA_fixEOP_fixSOU_NNRNNT.txt",
+        "dx_GLOB.txt",
     )
     write.writedx(
         GLOB_solution["dx"],

@@ -1,6 +1,7 @@
 import math
 import numpy as np
 import pandas as pd
+import time
 from scipy.linalg import block_diag
 
 
@@ -562,6 +563,7 @@ def applySOFT(glob_N, glob_b, ParamGS, GLOB_info):
     glob_Nc, glob_bc = {}, {}
     num_cons_soft = 0  # total number of applied conditions
     applied_cons = {}
+    start_time = time.time()
 
     for idx_sess, sess in enumerate(glob_N):
         N, b = glob_N[sess], glob_b[sess]
@@ -653,6 +655,7 @@ def applySOFT(glob_N, glob_b, ParamGS, GLOB_info):
                 h = np.append(h, hi) if "h" in locals() else hi
                 del Hi, Phi, hi
 
+        print("--- %s seconds for for loop in applySOFT.py---" % (time.time() - start_time))
         # calculate complete normal equation system for constrained solution
         if "H" in locals():
             sorting_order = pd.MultiIndex.from_tuples(
@@ -677,6 +680,7 @@ def applySOFT(glob_N, glob_b, ParamGS, GLOB_info):
             num_cons_soft = num_cons_soft + H.shape[0]
             del H, Ht, N, N_template, Nc, Nc_full, Ntotal, Ph, b, bc, bc_full, btotal, h
 
+    print("--- %s seconds for for whole applySOFT.py---" % (time.time() - start_time))
     if len(glob_Nc) != 0:
         return glob_Nc, glob_bc, applied_cons, num_cons_soft
     return glob_N, glob_b, applied_cons, num_cons_soft
@@ -694,6 +698,7 @@ def applyDATUM(
     b_free,
     apply_datum_cond,
     method_datum,
+    covar_datum_TRF,
 ):
     """This function is used to form the constraint matrix for the application of the no-net-translation (NNT),
     no-net-rotation (NNR), no-net-scale (NNS) conditions on station coordinates and velocities and NNR, translation in
@@ -720,9 +725,11 @@ def applyDATUM(
     :type b_free: DataFrame
     :param apply_datum_cond: conditions to be applied (TRF and CRF)
     :type apply_datum_cond: dictionary
-    :param method_datum: method of datum constraint application {"HR" OR "CWC" OR "BTPB"} with
+    :param method_datum: method of datum constraint application {"HR" OR "CWC_H" OR "BTPB"} with
     "HR = Helmert rendering" (conditions with infinite weight), "CWC = Constraints with Covariances"
     :type method_datum: string
+    :param covar_datum_TRF: covariance for datum conditions in case of method CWC_H or BTPB
+    :type covar_datum_TRF: float [mm]
 
     :return: stacked normal equation matrix and right hand side vector with datum constraints
     :rtype: MultiIndex DataFrames
@@ -737,11 +744,11 @@ def applyDATUM(
     """
 
     ################################################### check input ###################################################
-    allowed_methods = ("HR", "CWC", "BTPB")
+    allowed_methods = ("HR", "CWC_H", "CWC_B")
     allowed_methods_with_description = (
         "Helmert rendering (=HR)",
-        "Constraints with covariances (=CWC)",
-        "BTPB",
+        "Constraints with covariances using H-matrix (=CWC_H)",
+        "Constraints with covariances using B-matrix (=CWC_B)",
     )
 
     if method_datum not in allowed_methods:
@@ -803,11 +810,12 @@ def applyDATUM(
         print(" - method for scaling constraint matrix (NNT): " + method_scaling_TRF[0])
 
     ## CRF
-    print("Celestial reference frame:")
-    print(" - applying constraints for: ", end="")
-    print("source coordinates", end=" ")
-    print("(" + apply_datum_cond["CRF"] + ")")
-    print(" - method for scaling constraint matrix: " + method_scaling_CRF)
+    if apply_datum_cond["CRF"] != "":
+        print("Celestial reference frame:")
+        print(" - applying constraints for: ", end="")
+        print("source coordinates", end=" ")
+        print("(" + apply_datum_cond["CRF"] + ")")
+        print(" - method for scaling constraint matrix: " + method_scaling_CRF)
 
     ############################################## form condition matrix ##############################################
     number_of_applied_DatumCONS = 0
@@ -945,57 +953,58 @@ def applyDATUM(
         del STAX_refep, STA_refep, drop_col, code, line, refep, sta
 
         ## CRF
-        ### prepare pandas Dataframe for condition matrix and a priori coordinate vector
-        B_CRF_column = pd.MultiIndex.from_tuples(
-            [(line, "----", 99999) for line in TRANSFORMATION_PARAMETERS_CRF],
-            names=MULTIINDEX_LEVELS,
-        )
+        if apply_datum_cond["CRF"] != "":
+            ### prepare pandas Dataframe for condition matrix and a priori coordinate vector
+            B_CRF_column = pd.MultiIndex.from_tuples(
+                [(line, "----", 99999) for line in TRANSFORMATION_PARAMETERS_CRF],
+                names=MULTIINDEX_LEVELS,
+            )
 
-        B_CRF = pd.DataFrame(  # empty condition matrix
-            np.zeros([len(N_index), len(B_CRF_column)]),
-            index=N_index,
-            columns=B_CRF_column,
-        )
-        del B_CRF_column
+            B_CRF = pd.DataFrame(  # empty condition matrix
+                np.zeros([len(N_index), len(B_CRF_column)]),
+                index=N_index,
+                columns=B_CRF_column,
+            )
+            del B_CRF_column
 
-        SOURA = [t[:] for t in N_index if t[0] == "RS_RA"]
-        SOU = [t[:] for t in N_index if t[0] == "RS_RA" or t[0] == "RS_DE"]
+            SOURA = [t[:] for t in N_index if t[0] == "RS_RA"]
+            SOU = [t[:] for t in N_index if t[0] == "RS_RA" or t[0] == "RS_DE"]
 
-        ref_coord["CRF"] = pd.Series(  # empty a priori coordinate vector
-            np.zeros(len(SOU)),
-            index=pd.MultiIndex.from_tuples(SOU, names=MULTIINDEX_LEVELS),
-        )
+            ref_coord["CRF"] = pd.Series(  # empty a priori coordinate vector
+                np.zeros(len(SOU)),
+                index=pd.MultiIndex.from_tuples(SOU, names=MULTIINDEX_LEVELS),
+            )
 
-        ### fill condition matrix and a priori coordinate vector
-        for line in SOURA:
-            code, refep = line[1], line[2]
-            if (
-                code in datum_CRF
-            ):  # check if current source is a datum source (partial-trace-minimum)
-                #### fill a priori coordinate vector
-                (
-                    ref_coord["CRF"].loc[[line]],
-                    ref_coord["CRF"].loc[[changeIndexType(line, "RS_DE")]],
-                ) = (GLOB_SOU[code][refep].ref_ra, GLOB_SOU[code][refep].ref_de)
-                #### fill condition matrix
-                (
-                    B_CRF.loc[[line]],
-                    B_CRF.loc[[changeIndexType(line, "RS_DE")]],
-                ) = fillCONSMatrix4DATUM(
-                    [
-                        GLOB_SOU[code][refep].ref_ra,
-                        GLOB_SOU[code][refep].ref_de,
-                    ],
-                    "CRF",
-                )
+            ### fill condition matrix and a priori coordinate vector
+            for line in SOURA:
+                code, refep = line[1], line[2]
+                if (
+                    code in datum_CRF
+                ):  # check if current source is a datum source (partial-trace-minimum)
+                    #### fill a priori coordinate vector
+                    (
+                        ref_coord["CRF"].loc[[line]],
+                        ref_coord["CRF"].loc[[changeIndexType(line, "RS_DE")]],
+                    ) = (GLOB_SOU[code][refep].ref_ra, GLOB_SOU[code][refep].ref_de)
+                    #### fill condition matrix
+                    (
+                        B_CRF.loc[[line]],
+                        B_CRF.loc[[changeIndexType(line, "RS_DE")]],
+                    ) = fillCONSMatrix4DATUM(
+                        [
+                            GLOB_SOU[code][refep].ref_ra,
+                            GLOB_SOU[code][refep].ref_de,
+                        ],
+                        "CRF",
+                    )
 
-        ### drop columns
-        if not "dz" in apply_datum_cond["CRF"]:  # drop d_z if no applied
-            B_CRF = B_CRF.drop("CRF_Tz", axis=1, level="Type")
-        number_of_applied_DatumCONS = number_of_applied_DatumCONS + len(
-            B_CRF.columns
-        )  # number of applied conditions
-        del SOURA, SOU, code, line, refep
+            ### drop columns
+            if not "dz" in apply_datum_cond["CRF"]:  # drop d_z if no applied
+                B_CRF = B_CRF.drop("CRF_Tz", axis=1, level="Type")
+            number_of_applied_DatumCONS = number_of_applied_DatumCONS + len(
+                B_CRF.columns
+            )  # number of applied conditions
+            del SOURA, SOU
 
         ############################################ scale condition matrix ###########################################
         ## TRF
@@ -1003,16 +1012,20 @@ def applyDATUM(
             B_TRF = scaleCONSMatrix4DATUM(B_TRF, ref_coord["TRF"], method_scaling_TRF)
 
         ## CRF
-        if method_scaling_CRF != "None":
-            print(
-                ERROR_COLOR[0]
-                + "Scaling of constraint matrix for CRF datum definition has not been implemtned yet!"
-                + ERROR_COLOR[1]
-            )
+        if apply_datum_cond["CRF"] != "":
+            if method_scaling_CRF != "None":
+                print(
+                    ERROR_COLOR[0]
+                    + "Scaling of constraint matrix for CRF datum definition has not been implemtned yet!"
+                    + ERROR_COLOR[1]
+                )
 
         ############################################ apply condition matrix ###########################################
         ## combine condition matrices
-        B = pd.concat([B_TRF, B_CRF], axis=1)
+        if apply_datum_cond["CRF"] != "":
+            B = pd.concat([B_TRF, B_CRF], axis=1)
+        else:
+            B = B_TRF
 
         ## Helmert rendering using conditions with infinte weight (expand N matrix by rows and columns of B)
         if method_datum == "HR":
@@ -1031,14 +1044,15 @@ def applyDATUM(
             b_datum = pd.concat([b_free, null[("TRF_Tx", "----", 99999)].squeeze()])
 
         ## NNT/NNR using constraints with covariances (form Moore-Penrose Pseudoinverse and perform matrix addition)
-        elif method_datum == "CWC":
-            print("Selected covariances for datum conditions: 1e8")
+        elif method_datum == "CWC_H":
+            weight_datum = 1 / (pow(covar_datum_TRF/1000, 2))  # w = 1/(sigma^2)
+            print("Selected covariances for TRF datum conditions: " + str(covar_datum_TRF) + " mm")
             H = np.linalg.inv(B.transpose().dot(B)).dot(
                 B.transpose()
             )  # B is left invertible
             H = pd.DataFrame(H, B.columns, B.index)
 
-            P_H = np.eye(len(B.columns)) * pow(10, 8)
+            P_H = np.eye(len(B.columns)) * weight_datum
             P_H = P_H.astype("float64")
             P_H = pd.DataFrame(P_H, B.columns, B.columns)
             HTPH = H.transpose().dot(P_H).dot(H)
@@ -1047,8 +1061,10 @@ def applyDATUM(
             b_datum = b_free
 
         ## form BTPB and perform matrix addition (see Angermann et al. 2004)
-        elif method_datum == "BTPB":
-            P_B = np.eye(len(B.columns)) * pow(10, 8)
+        elif method_datum == "CWC_B":
+            weight_datum = 1 / (pow(covar_datum_TRF/1000, 2))  # w = 1/(sigma^2)
+            print("Selected covariances for TRF datum conditions: " + str(covar_datum_TRF) + " mm")
+            P_B = np.eye(len(B.columns)) * weight_datum
             P_B = P_B.astype("float64")
             P_B = pd.DataFrame(P_B, B.columns, B.columns)
             BTPB = B.dot(P_B).dot(B.transpose())

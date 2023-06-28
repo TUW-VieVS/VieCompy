@@ -297,6 +297,7 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
 
             dict_parameter_combined = dict()
             # read session-wise SINEX files and save information in dictionaries
+            # SNX = read.readSNX_parallel(PathGS["in"], list_of_sinex_files)
             for idx_sess, current_snx in enumerate(list_of_sinex_files):
                 start_time_SINEX2Session_loop = time.time()
                 ## read SINEX files and generate object of class SINEX

@@ -14,8 +14,8 @@ STAZ = 1
 VELX = 0
 VELY = 0
 VELZ = 0
-RS_RA = 1
-RS_DE = 1
+RS_RA = 0
+RS_DE = 0
 AO = 0
 ACR = 0
 ACE = 0
@@ -47,8 +47,9 @@ cons_NUT_Y_rel_mas = 0.0001
 # cons_STA_rel_cm = 10
 # applied datum constraints/ scaling
 cons_datum_apply_MC = 0
-cons_datum_method = "HR"  # ["HR", "CWC", "BTPB"]
-cons_datum_TRF_scaling_translation = "None"  # ["None", "sqrtN"]
+cons_datum_method = "HR"                      # ["HR", "CWC_H", "CWC_B"]
+cons_datum_TRF_covar = 0.001  # [mm]          # only used when selecting CWC_H or CWC_B
+cons_datum_TRF_scaling_translation = "None"   # ["None", "sqrtN"]
 cons_datum_TRF_scaling_rotation = "RE_const"  # ["RE_const", "RE_calc", "None"]
 cons_datum_CRF_scaling_rotation = "None"
 # others

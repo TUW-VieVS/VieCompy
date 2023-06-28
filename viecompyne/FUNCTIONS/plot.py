@@ -2,6 +2,7 @@ import os
 import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import pygmt
 import seaborn as sns
 
@@ -46,65 +47,66 @@ def plotActivity(
     Updates:
     """
 
-    try:
-        # check: source or station plot?
-        flag_sta = 0
-        if fixed == 0:
-            flag_sta = 1
+    #try:
+    # check: source or station plot?
+    flag_sta = 0
+    if fixed == 0:
+        flag_sta = 1
 
-        num_sess = len(list_of_sessions)
-        num = len(list_of_names)
-        fig = pygmt.Figure()
-        fig.basemap(
-            region=[0, num + 1, 0, num_sess + 1],
-            projection="X10c/10c",
-            frame=["xa0.2fg", "ya0.2fg", "WSrt"],
+    num_sess = len(list_of_sessions)
+    num = len(list_of_names)
+    fig = pygmt.Figure()
+    fig.basemap(
+        region=[0, num + 1, 0, num_sess + 1],
+        projection="X10c/10c",
+        frame=["xa0.2fg", "ya0.2fg", "WSrt"],
+    )
+
+    for i_s, s in enumerate(list_of_sessions):
+        activity = acitivity_mask[:, i_s]
+        x_index = np.where(activity == 1)
+        x_index = x_index[0]
+
+        fig.plot(x=x_index, y=[i_s]*len(x_index), style="c", size=5, fill="black")
+
+    plt.yticks(
+        list(range(1, len(list_of_sessions) + 1, 1)), list_of_sessions, fontsize=10
+    )
+    plt.ylim([0, len(list_of_sessions) + 1])
+    plt.xticks(
+        list(range(1, len(list_of_names) + 1, 1)),
+        list_of_names,
+        rotation=90,
+        fontsize=10,
+    )
+    plt.xlim([0, len(list_of_names) + 1])
+
+    # check whether sources or stations and print title and legend entries accordingly
+    if flag_sta:
+        plt.title("Global solution - station activity")
+        red_circle = mpatches.Patch(color="red", label="datum station")
+        blue_circle = mpatches.Patch(
+            color="blue", label="list_of_sessions-wise reduced station"
         )
-
-        for i_s, s in enumerate(list_of_sessions):
-            activity = acitivity_mask[:, i_s]
-            x_index = np.where(activity == 1)
-
-            fig.plot(x=x_index, y=[1, 1, 1, 1], style="c", size=5, fill="black")
-
-        plt.yticks(
-            list(range(1, len(list_of_sessions) + 1, 1)), list_of_sessions, fontsize=10
+    else:
+        plt.title("Global solution - source activity")
+        red_circle = mpatches.Patch(color="red", label="datum source")
+        blue_circle = mpatches.Patch(
+            color="blue", label="list_of_sessions-wise reduced source"
         )
-        plt.ylim([0, len(list_of_sessions) + 1])
-        plt.xticks(
-            list(range(1, len(list_of_names) + 1, 1)),
-            list_of_names,
-            rotation=90,
-            fontsize=10,
-        )
-        plt.xlim([0, len(list_of_names) + 1])
+    plt.legend(handles=[red_circle, blue_circle])
 
-        # check wether sources or stations and print title and legend entries accordingly
-        if flag_sta:
-            plt.title("Global solution - station activity")
-            red_circle = mpatches.Patch(color="red", label="datum station")
-            blue_circle = mpatches.Patch(
-                color="blue", label="list_of_sessions-wise reduced station"
-            )
-        else:
-            plt.title("Global solution - source activity")
-            red_circle = mpatches.Patch(color="red", label="datum source")
-            blue_circle = mpatches.Patch(
-                color="blue", label="list_of_sessions-wise reduced source"
-            )
-        plt.legend(handles=[red_circle, blue_circle])
+    plt.subplots_adjust(bottom=0.15, top=0.95, right=0.95, left=0.13)
+    fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
+    plt.close()
 
-        plt.subplots_adjust(bottom=0.15, top=0.95, right=0.95, left=0.13)
-        fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
-        plt.close()
-
-    except Exception:
-        print(
-            ERROR_COLOR[0]
-            + "plot.py - plotActivity: an error occured!"
-            + ERROR_COLOR[1]
-        )
-        exit()
+    #except Exception:
+    #     print(
+    #         ERROR_COLOR[0]
+    #         + "plot.py - plotActivity: an error occured!"
+    #         + ERROR_COLOR[1]
+    #     )
+    #     exit()
 
 
 def plotNetwork(
@@ -139,50 +141,42 @@ def plotNetwork(
         iter_sessions.remove("all")
         iter_sessions.remove("removed")
 
-        for sta in list_of_names:
-            for sess in iter_sessions:
-                cdps_in_sess = [t for t in list(GLOB_sessions[sess].stations.keys())]
-                stations_in_sess = [
-                    GLOB_sessions[sess].stations[t].name for t in cdps_in_sess
-                ]
-                if sta in stations_in_sess:
-                    cdp = cdps_in_sess[stations_in_sess.index(sta)]
-                    x, y, z = (
-                        GLOB_sessions[sess].stations[cdp].ref_x,
-                        GLOB_sessions[sess].stations[cdp].ref_y,
-                        GLOB_sessions[sess].stations[cdp].ref_z,
-                    )
-                    ell = xyz2ell([x, y, z])
-                    lat, lon = np.degrees(ell[0]), np.degrees(ell[1])
-                    if sta in datum_sta:
-                        c = "red"
-                        fig.plot(
-                            x=lon,
-                            y=lat,
-                            style="c0.1c",
-                            fill=c,
-                            pen="black",
-                            label="datum station",
-                        )
-                    elif sta in reduced_sta:
-                        c = "blue"
-                        fig.plot(
-                            x=lon,
-                            y=lat,
-                            style="c0.1c",
-                            fill=c,
-                            pen="black",
-                            label="session-wise reduced station",
-                        )
-                    else:
-                        c = "black"
-                        fig.plot(x=lon, y=lat, style="c0.1c", fill=c, pen="black")
+        for cdp in list(GLOB_sessions["all"]["stations"].keys()):
+            station_dict = GLOB_sessions["all"]["stations"][cdp]
+            first_ref_epoch = list(GLOB_sessions["all"]["stations"]["7381"].keys())[0]
+            x = station_dict[first_ref_epoch].ref_x
+            y = station_dict[first_ref_epoch].ref_y
+            z = station_dict[first_ref_epoch].ref_z
 
-                    fig.text(text=sta, x=lon + 13, y=lat, font="5p")
-                    fig.legend()
-                    break
-                else:
-                    continue
+            ell = xyz2ell([x, y, z])
+            lat, lon = np.degrees(ell[0]), np.degrees(ell[1])
+            if station_dict[first_ref_epoch].name in datum_sta:
+                c = "red"
+                fig.plot(
+                    x=lon,
+                    y=lat,
+                    style="c0.1c",
+                    fill=c,
+                    pen="black",
+                    label="datum station",
+                )
+            elif station_dict[first_ref_epoch].name in reduced_sta:
+                c = "blue"
+                fig.plot(
+                    x=lon,
+                    y=lat,
+                    style="c0.1c",
+                    fill=c,
+                    pen="black",
+                    label="session-wise reduced station",
+                )
+            else:
+                c = "red"
+                # c = "black"
+                fig.plot(x=lon, y=lat, style="c0.1c", fill=c, pen="black")
+
+            fig.text(text=station_dict[first_ref_epoch].name, x=lon + 13, y=lat, font="5p")
+        #fig.legend()
         fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
 
     except Exception:
@@ -210,22 +204,44 @@ def plotDF(df, out_path, filename):
     # make folder
     if not os.path.exists(out_path):
         os.makedirs(out_path)
-    filename = filename + ".jpg"
+    filename = filename + ".pdf"
 
-    # sort dataframe/ matrix
-    df_sorted = df.sort_index(level=["Code", "Type"], axis=1)
+    # check for B or N matrix
+    if filename == "B.pdf":
+        new_index = [(line[0], int(line[1]) if line[1] != "----" else line[1]) for line in df.index]
+        new_column = [(line[0]) for line in df.columns]
+        multiIndex = pd.MultiIndex.from_tuples(new_index)
+        df_new = pd.DataFrame(df.values, index=multiIndex, columns=new_column)
+        df_sorted = df_new.sort_index(level=[1, 0], axis=0)
+        df = df_sorted.transpose()
+        heatmap_min = -1
+        heatmap_max = 1
+    else:
+        new_index = [(line[0], int(line[1]) if line[1] != "----" else line[1]) for line in df.index]
+        new_column = [(line[0], int(line[1]) if line[1] != "----" else line[1]) for line in df.index]
+        multiIndex_index = pd.MultiIndex.from_tuples(new_index)
+        multiIndex_column = pd.MultiIndex.from_tuples(new_index)
+        df_new = pd.DataFrame(df.values, index=multiIndex_index, columns=multiIndex_column)
+        df_sorted = df_new.sort_index(level=[1, 0], axis=0)
+        df = df_sorted.sort_index(level=[1, 0], axis=1)
+        heatmap_min = -5000000
+        heatmap_max = 2500000
 
     # generate plot
     fig, ax = plt.subplots(1, 1, figsize=(14, 8))
     sns.heatmap(
-        df_sorted,
+        df,
         cmap="RdYlGn",
         linewidths=0.30,
         ax=ax,
         square=True,
+        vmax=heatmap_max,
+        vmin=heatmap_min
     )
 
     plt.subplots_adjust(bottom=0.22, top=0.95, left=0.25, right=0.95)
     plt.tight_layout()
     ax.tick_params(axis="both", which="major", labelsize=10)
-    fig.savefig(os.path.join(out_path, filename))
+    ax.set(xlabel=None)
+    ax.set(ylabel=None)
+    fig.savefig(os.path.join(out_path, filename), dpi=900)

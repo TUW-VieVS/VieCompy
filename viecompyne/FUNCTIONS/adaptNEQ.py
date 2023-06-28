@@ -1,6 +1,6 @@
 import copy
 import os
-
+import time
 import numpy as np
 import pandas as pd
 
@@ -490,7 +490,7 @@ def reduceNEQ(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, Pa
 
         N_red, b_red, lTPl_red = {}, {}, {}
         number_parameter_all = {"estimate": len(index_est), "reduce": 0, "fix": 0}
-
+        start_time = time.time()
         # session-wise reduction of N, b and lTPl
         for sess in glob_N:
             N, b = glob_N[sess], glob_b[sess]
@@ -529,6 +529,7 @@ def reduceNEQ(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, Pa
             N_red[sess] = N11.subtract(N12.dot(invN22).dot(N21))
             b_red[sess] = b1.subtract(N12.dot(invN22).dot(b2))
             lTPl_red[sess] = GLOB_sessions[sess].lTPl - b2.dot(invN22).dot(b2)
+            print("--- %s seconds for for loop in applySOFT.py---" % (time.time() - start_time))
 
             if ParamGS[
                 "est_BWS"

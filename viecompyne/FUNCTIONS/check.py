@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 
 
 MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
@@ -830,14 +831,14 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond):
         if any(abs(TRF_NNT) > 1e-9):
             print(
                 ERROR_COLOR[0]
-                + "TRF NNT conditions are not fullfilled (>1e-9)!"
+                + "TRF NNT conditions are not fulfilled (>1e-9)!"
                 + ERROR_COLOR[1]
             )
             print(TRF_NNT)
         else:
-            print("TRF NNT conditions are fullfilled (<1e-9)!")
+            print("TRF NNT conditions are fulfilled (<1e-9)!")
 
-        ## check NNT condition fulfillment
+        ## check NNR condition fulfillment
         if "NNR" in apply_datum_cond["TRF"]:
             TRF_NNR_levels = pd.MultiIndex.from_tuples(
                 [
@@ -851,9 +852,9 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond):
             for idx, stax in enumerate(STAX):
                 TRF_NNR = TRF_NNR + np.cross(
                     [
-                        ref_TRF_CRF[stax],
-                        ref_TRF_CRF["STAY", stax[1], stax[2]],
-                        ref_TRF_CRF["STAZ", stax[1], stax[2]],
+                        ref_TRF_CRF["TRF"][stax],
+                        ref_TRF_CRF["TRF"]["STAY", stax[1], stax[2]],
+                        ref_TRF_CRF["TRF"]["STAZ", stax[1], stax[2]],
                     ],
                     [
                         dx_global[stax],
@@ -871,15 +872,15 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond):
                 index=TRF_NNR_levels,
             )
 
-            if any(abs(TRF_NNT) > 1e-9):
+            if any(abs(TRF_NNR) > 1e-9):
                 print(
                     ERROR_COLOR[0]
-                    + "TRF NNR conditions are not fullfilled (>1e-9)!"
+                    + "TRF NNR conditions are not fulfilled (>1e-9)!"
                     + ERROR_COLOR[1]
                 )
-                print(TRF_NNT)
+                print(TRF_NNR)
             else:
-                print("TRF NNR conditions are fullfilled (<1e-9)!")
+                print("TRF NNR conditions are fulfilled (<1e-9)!")
 
     # CRF
     if apply_datum_cond["CRF"] != "":
@@ -907,9 +908,9 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond):
         if any(abs(CRF_NNR) > 1e-9):
             print(
                 ERROR_COLOR[0]
-                + "CRF NNR conditions are not fullfilled (>1e-9)!"
+                + "CRF NNR conditions are not fulfilled (>1e-9)!"
                 + ERROR_COLOR[1]
             )
             print(CRF_NNR)
         else:
-            print("CRF NNR conditions are fullfilled (<1e-9)!")
+            print("CRF NNR conditions are fulfilled (<1e-9)!")

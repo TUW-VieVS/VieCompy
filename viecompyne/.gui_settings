@@ -1,0 +1,36 @@
+[QCheckBox]
+"self.tab_input.cb_backward" = false
+"self.tab_input.cb_max_variance" = true
+"self.tab_param.trf.apply_min_constraint" = false
+"self.tab_param.trf.estimate_scale" = false
+"self.tab_param.trf.reduce_stations" = true
+
+[QLineEdit]
+"self.tab_param.trf.path_datum_stations.edit" = ""
+"self.tab_param.trf.path_reduced_stations.edit" = ""
+"self.tab_input.path_sinex.edit" = ""
+
+[QRadioButton]
+"self.tab_param.general.rb_ant_coords_est" = true
+"self.tab_param.general.rb_ant_coords_fix" = false
+"self.tab_param.general.rb_ant_vel_est" = true
+"self.tab_param.general.rb_ant_vel_fix" = false
+"self.tab_param.general.rb_source_coords_est" = true
+"self.tab_param.general.rb_source_coords_fix" = false
+"self.tab_param.general.rb_xpo_est" = true
+"self.tab_param.general.rb_xpo_fix" = false
+"self.tab_param.general.rb_xpo_red" = false
+"self.tab_param.general.rb_ypo_est" = true
+"self.tab_param.general.rb_ypo_fix" = false
+"self.tab_param.general.rb_ypo_red" = false
+"self.tab_param.general.rb_ut1_est" = true
+"self.tab_param.general.rb_ut1_fix" = false
+"self.tab_param.general.rb_ut1_red" = false
+"self.tab_param.general.rb_nutdx_est" = true
+"self.tab_param.general.rb_nutdx_fix" = false
+"self.tab_param.general.rb_nutdx_red" = false
+"self.tab_param.general.rb_nutdy_est" = true
+"self.tab_param.general.rb_nutdy_fix" = false
+"self.tab_param.general.rb_nutdy_red" = false
+"self.tab_param.general.rb_zwd_red" = true
+"self.tab_param.general.rb_grad_red" = true
