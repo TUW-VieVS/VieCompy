@@ -35,4 +35,18 @@ viecompyne/main.py is an argparse script: If in the (most upper) project path, d
 following to get the script's documentation.
 
     python viecompyne/main.py --help
- 
+
+### Run GUI
+
+    python viecompyne/start_gui.py
+
+# Developer docs
+
+## GUI
+
+The current settings (values of gui widgets) are saved in a file, defined in 
+`gui.configs.gui.GUI_SETTINGS_FILE` (default: `viecompyne/.gui_settings`).
+
+### Add GUI object (pyqt5 widget)
+For saving the gui state and allowing defaults, the object name (full variable) must be
+written to the dictionary `gui.configs.gui.GUI_DEFAULTS`.
