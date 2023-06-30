@@ -10,6 +10,7 @@ import sys
 
 import gui.configs.gui
 import gui.configs.logs
+import main
 from gui import common
 from gui import file_inputs
 from gui import parameters
@@ -31,6 +32,22 @@ SETTINGS_TO_CALL_GET = {
     "QLineEdit": "{key:s}.text()",
     "QRadioButton": "{key:s}.isChecked()",
 }
+
+
+def run_main_script(parameter_file: str, paths_file: str):
+    """Call the main argparse script (from gui)."""
+    # todo: Use dicts directly instead of files (dicts are available in gui and loading file requires extra time)
+    parser = main.get_parser()
+    args = parser.parse_args(
+        [
+            "--parameter_file",
+            parameter_file,
+            "--paths_file",
+            paths_file,
+        ]
+    )
+    LOGGER.info(f"Calling main script with arguments: {args}")
+    main.main(args)
 
 
 if __name__ == "__main__":
@@ -89,15 +106,19 @@ if __name__ == "__main__":
                             except Exception as e:
                                 LOGGER.warning(f"Failing to assign defaults!")
 
-        def run(self):
-            LOGGER.info("Start checking GUI settings")
+        def get_errors(self) -> list:
             errors = []
             for tab_ind in range(self.tabs.count()):
                 errors.append(self.tabs.widget(tab_ind).check())
             errors_flat = list(itertools.chain.from_iterable(errors))
-            LOGGER.info(f"Checks finished: {len(errors_flat)} errors")
-            if errors_flat:
-                for ind, e in enumerate(errors_flat):
+            return errors_flat
+
+        def run(self):
+            LOGGER.info("Start checking GUI settings")
+            errors = self.get_errors()
+            LOGGER.info(f"Checks finished: {len(errors)} errors")
+            if errors:
+                for ind, e in enumerate(errors):
                     LOGGER.error(f"{ind+1}: {e}")
                 LOGGER.info("Returning from run since errors found")
                 return
@@ -115,6 +136,8 @@ if __name__ == "__main__":
             )
             common.write_to_toml(autosave_paths_file, paths)
             LOGGER.info(f"Auto-saved '{autosave_paths_file}'")
+
+            run_main_script(autosave_params_file, autosave_paths_file)
 
         def write_gui_settings(self):
             for widget_type, vals in self.current_gui_settings.items():
