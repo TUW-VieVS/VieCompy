@@ -340,7 +340,7 @@ class Crf(QGroupBox):
     def check(self) -> List[str]:
         errors = []
         if not os.path.isfile(self.path_datum.edit.text()):
-            errors.append("File with datu sources does not exist")
+            errors.append("File with datum sources does not exist")
         if not os.path.isfile(self.path_reduced.edit.text()):
             errors.append("File with reduced sources does not exist")
         return errors

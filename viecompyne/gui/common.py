@@ -1,7 +1,9 @@
 import pathlib
 from typing import Callable
 from typing import List
+from typing import Optional
 
+import toml
 from PyQt5.QtWidgets import QButtonGroup
 from PyQt5.QtWidgets import QCheckBox
 from PyQt5.QtWidgets import QFileDialog
@@ -144,3 +146,25 @@ def disable_on_button_checked(val, *args):
 def connect_checkbox_to_widgets(cb: QCheckBox, *args: QWidget):
     """Connect a checkbox to disable/enable other widgets."""
     cb.stateChanged.connect(lambda: disable_on_button_checked(cb.isChecked(), *args))
+
+
+def radiobuttons_to_fix_est_red(
+    rb1: Optional[QRadioButton],
+    rb2: Optional[QRadioButton],
+    rb3: Optional[QRadioButton],
+) -> int:
+    """Returns
+    0 if rb1 is checked
+    1 if rb2 is checked
+    2 if rb3 is checked
+    """
+    if rb1 and rb1.isChecked():
+        return 0
+    if rb2 and rb2.isChecked():
+        return 1
+    return 2
+
+
+def write_to_toml(fn: str, data: dict):
+    with open(fn, "w") as f:
+        toml.dump(data, f)

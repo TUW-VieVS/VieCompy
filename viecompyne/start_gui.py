@@ -2,6 +2,7 @@ import copy
 import itertools
 import logging
 import logging.config
+import os
 
 import toml
 from PyQt5.QtWidgets import QApplication, QMainWindow, QTabWidget, QVBoxLayout, QWidget
@@ -9,6 +10,7 @@ import sys
 
 import gui.configs.gui
 import gui.configs.logs
+from gui import common
 from gui import file_inputs
 from gui import parameters
 from gui import run
@@ -97,6 +99,22 @@ if __name__ == "__main__":
             if errors_flat:
                 for ind, e in enumerate(errors_flat):
                     LOGGER.error(f"{ind+1}: {e}")
+                LOGGER.info("Returning from run since errors found")
+                return
+
+            params: dict = run.gui_to_parameters(self)
+            autosave_params_file = os.path.join(
+                gui.configs.gui.AUTOSAVE_FOLDER, run.filename_autosave()
+            )
+            common.write_to_toml(autosave_params_file, params)
+            LOGGER.info(f"Auto-saved '{autosave_params_file}'")
+
+            paths: dict = run.gui_to_paths(self)
+            autosave_paths_file = os.path.join(
+                gui.configs.gui.AUTOSAVE_FOLDER, run.filename_autosave("pathsGS")
+            )
+            common.write_to_toml(autosave_paths_file, paths)
+            LOGGER.info(f"Auto-saved '{autosave_paths_file}'")
 
         def write_gui_settings(self):
             for widget_type, vals in self.current_gui_settings.items():

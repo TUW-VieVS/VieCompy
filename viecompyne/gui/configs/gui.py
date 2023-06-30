@@ -1,3 +1,5 @@
+AUTOSAVE_FOLDER = "viecompyne"
+
 GUI_DEFAULTS = {
     "QCheckBox": {
         "self.tab_datum.trf.apply_min_constraint": False,
@@ -92,3 +94,230 @@ GUI_DEFAULTS = {
     },
 }
 GUI_SETTINGS_FILE = "viecompyne/.gui_settings"
+
+GUI_TO_PARAMS = {
+    "constants": {
+        "PWCK": 2,
+        "RQCK": 2,
+        "BDCO": 2,
+        "AO": 0,
+        "ACR": 0,
+        "ACE": 0,
+        "ACN": 0,
+        "ASR": 0,
+        "ASE": 0,
+        "ASN": 0,
+        "LPOLE": 0,
+        "HPOLE": 0,
+        "APLRG": 0,
+        "TIDPM": 0,
+        "TIDUT": 0,
+    },
+    "fix_est_red": (  # specify the name of the radiobuttons without the "self."
+        (
+            "STAX",
+            "tab_param.general.rb_ant_coords_fix",
+            "tab_param.general.rb_ant_coords_est",
+            None,
+        ),
+        (
+            "STAY",
+            "tab_param.general.rb_ant_coords_fix",
+            "tab_param.general.rb_ant_coords_est",
+            None,
+        ),
+        (
+            "STAZ",
+            "tab_param.general.rb_ant_coords_fix",
+            "tab_param.general.rb_ant_coords_est",
+            None,
+        ),
+        (
+            "VELX",
+            "tab_param.general.rb_ant_vel_fix",
+            "tab_param.general.rb_ant_vel_est",
+            None,
+        ),
+        (
+            "VELY",
+            "tab_param.general.rb_ant_vel_fix",
+            "tab_param.general.rb_ant_vel_est",
+            None,
+        ),
+        (
+            "VELZ",
+            "tab_param.general.rb_ant_vel_fix",
+            "tab_param.general.rb_ant_vel_est",
+            None,
+        ),
+        (
+            "RS_RA",
+            "tab_param.general.rb_source_coords_fix",
+            "tab_param.general.rb_source_coords_est",
+            None,
+        ),
+        (
+            "RS_DE",
+            "tab_param.general.rb_source_coords_fix",
+            "tab_param.general.rb_source_coords_est",
+            None,
+        ),
+        (
+            "XPO",
+            "tab_param.general.rb_xpo_fix",
+            "tab_param.general.rb_xpo_est",
+            "tab_param.general.rb_xpo_red",
+        ),
+        (
+            "YPO",
+            "tab_param.general.rb_ypo_fix",
+            "tab_param.general.rb_ypo_est",
+            "tab_param.general.rb_ypo_red",
+        ),
+        (
+            "UT",
+            "tab_param.general.rb_ut1_fix",
+            "tab_param.general.rb_ut1_est",
+            "tab_param.general.rb_ut1_red",
+        ),
+        (
+            "NUT_X",
+            "tab_param.general.rb_nutdx_fix",
+            "tab_param.general.rb_nutdx_est",
+            "tab_param.general.rb_nutdx_red",
+        ),
+        (
+            "NUT_Y",
+            "tab_param.general.rb_nutdy_fix",
+            "tab_param.general.rb_nutdy_est",
+            "tab_param.general.rb_nutdy_red",
+        ),
+        ("TROTOT", None, None, "tab_param.general.rb_zwd_red"),
+        ("TGNTOT", None, None, "tab_param.general.rb_grad_red"),
+        ("TGETOT", None, None, "tab_param.general.rb_grad_red"),
+    ),
+    "soft_constraints": (
+        (
+            "cons_TROTOT_rel_cm",
+            "tab_param.soft.trop.cb_apply",
+            "tab_param.soft.trop.rb_rel",
+            "tab_param.soft.trop.le_rel",
+        ),
+        (
+            "cons_TROTOT_abs_cm",
+            "tab_param.soft.trop.cb_apply",
+            "tab_param.soft.trop.rb_abs",
+            "tab_param.soft.trop.le_abs",
+        ),
+        (
+            "cons_TGETOT_rel_cm",
+            "tab_param.soft.grad_e.cb_apply",
+            "tab_param.soft.grad_e.rb_rel",
+            "tab_param.soft.grad_e.le_rel",
+        ),
+        (
+            "cons_TGETOT_abs_cm",
+            "tab_param.soft.grad_e.cb_apply",
+            "tab_param.soft.grad_e.rb_abs",
+            "tab_param.soft.grad_e.le_abs",
+        ),
+        (
+            "cons_TGNTOT_rel_cm",
+            "tab_param.soft.grad_n.cb_apply",
+            "tab_param.soft.grad_n.rb_rel",
+            "tab_param.soft.grad_n.le_rel",
+        ),
+        (
+            "cons_TGNTOT_abs_cm",
+            "tab_param.soft.grad_n.cb_apply",
+            "tab_param.soft.grad_n.rb_abs",
+            "tab_param.soft.grad_n.le_abs",
+        ),
+        (
+            "cons_XPO_rel_mas",
+            "tab_param.soft.xpo.cb_apply",
+            "tab_param.soft.xpo.rb_rel",
+            "tab_param.soft.xpo.le_rel",
+        ),
+        (
+            "cons_XPO_abs_mas",
+            "tab_param.soft.xpo.cb_apply",
+            "tab_param.soft.xpo.rb_abs",
+            "tab_param.soft.xpo.le_abs",
+        ),
+        (
+            "cons_YPO_rel_mas",
+            "tab_param.soft.ypo.cb_apply",
+            "tab_param.soft.ypo.rb_rel",
+            "tab_param.soft.ypo.le_rel",
+        ),
+        (
+            "cons_YPO_abs_mas",
+            "tab_param.soft.ypo.cb_apply",
+            "tab_param.soft.ypo.rb_abs",
+            "tab_param.soft.ypo.le_abs",
+        ),
+        (
+            "cons_NUT_X_rel_mas",
+            "tab_param.soft.nutx.cb_apply",
+            "tab_param.soft.nutx.rb_rel",
+            "tab_param.soft.nutx.le_rel",
+        ),
+        (
+            "cons_NUT_X_abs_mas",
+            "tab_param.soft.nutx.cb_apply",
+            "tab_param.soft.nutx.rb_abs",
+            "tab_param.soft.nutx.le_abs",
+        ),
+        (
+            "cons_NUT_Y_rel_mas",
+            "tab_param.soft.nuty.cb_apply",
+            "tab_param.soft.nuty.rb_rel",
+            "tab_param.soft.nuty.le_rel",
+        ),
+        (
+            "cons_NUT_Y_abs_mas",
+            "tab_param.soft.nuty.cb_apply",
+            "tab_param.soft.nuty.rb_abs",
+            "tab_param.soft.nuty.le_abs",
+        ),
+    ),
+    "checkboxes": (
+        ("cons_datum_apply_MC", "tab_datum.constraints.apply_mc"),
+        ("est_BWS", "tab_input.others.bws"),
+        ("est_scale", "tab_input.others.scale"),
+        ("est_dz", "tab_input.others.dz"),
+        ("plot", "tab_input.others.plot"),
+    ),
+    "dropdowns": (
+        ("cons_datum_method", "tab_datum.constraints.method"),
+        (
+            "cons_datum_TRF_scaling_translation",
+            "tab_datum.constraints.trf_scale_transl",
+        ),
+        ("cons_datum_TRF_scaling_rotation", "tab_datum.constraints.trf_scale_rot"),
+        ("cons_datum_CRF_scaling_rotation", "tab_datum.constraints.crf_scale_rot"),
+    ),
+}
+
+GUI_TO_PATHS = {
+    "constants": (
+        ("out", "CONT17XB"),
+        ("sta_ao", "viecompyne/DATA/GLOB/TRF/AO/test_ao.txt"),
+        ("sta_stseason", "viecompyne/DATA/GLOB/TRF/STSEASON/test_stseason.txt"),
+        ("sta_aplrg", "viecompyne/DATA/GLOB/TRF/APLRG/test_aplrg.txt"),
+        ("sta_fixed", "viecompyne/DATA/GLOB/TRF/FIXED/test_fix.txt"),
+        ("sta_discont", "viecompyne/DATA/GLOB/TRF/DISCONT/VLBI-DISCONT.txt"),
+        ("sta_velconst", "viecompyne/DATA/GLOB/TRF/VELOC/test_velconst.txt"),
+        ("sta_velties", "viecompyne/DATA/GLOB/TRF/VELOC/TIES/test_velties.txt"),
+        ("sou_fixed", "viecompyne/DATA/GLOB/CRF/FIXED/empty.txt"),
+        ("ns_codes", "viecompyne/DATA/GLOB/TRF/ns-codes.txt"),
+    ),
+    "lineedits": (
+        ("in", "tab_input.input.path_sinex.edit"),
+        ("sta_datum", "tab_datum.trf.path_datum_stations.edit"),
+        ("sta_reduced", "tab_datum.trf.path_reduced_stations.edit"),
+        ("sou_datum", "tab_datum.crf.path_datum.edit"),
+        ("sou_reduced", "tab_datum.crf.path_reduced.edit"),
+    ),
+}
