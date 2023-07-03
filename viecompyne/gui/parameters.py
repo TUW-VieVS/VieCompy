@@ -269,8 +269,6 @@ class Trf(QGroupBox):
     def __init__(self, write_gui_settings):
         super().__init__("TRF")
         vbox = QVBoxLayout()
-        self.apply_min_constraint = QCheckBox("Apply minimum constraints")
-        self.apply_min_constraint.toggled.connect(lambda: write_gui_settings())
         self.estimate_scale = QCheckBox("Estimate scale")
         self.estimate_scale.toggled.connect(lambda: write_gui_settings())
 
@@ -303,7 +301,6 @@ class Trf(QGroupBox):
             )
         )
 
-        vbox.addWidget(self.apply_min_constraint)
         vbox.addWidget(self.estimate_scale)
         vbox.addWidget(widget_datum_stations)
         vbox.addWidget(self.reduce_stations)
@@ -364,7 +361,7 @@ class Crf(QGroupBox):
 class DatumConstraints(QGroupBox):
     def __init__(self, write_gui_settings):
         super().__init__("Constraints")
-        self.apply_mc = QCheckBox("Apply MC")
+        self.apply_mc = QCheckBox("Apply minimum constraints")
 
         self.method = QComboBox()
         self.method.addItems(

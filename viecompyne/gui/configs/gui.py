@@ -3,7 +3,6 @@ AUTOSAVE_FOLDER = "viecompyne"
 GUI_DEFAULTS = {
     "QCheckBox": {
         "self.tab_datum.crf.reduce_sources": True,
-        "self.tab_datum.trf.apply_min_constraint": False,
         "self.tab_datum.trf.estimate_scale": False,
         "self.tab_datum.trf.reduce_stations": True,
         "self.tab_datum.constraints.apply_mc": False,
