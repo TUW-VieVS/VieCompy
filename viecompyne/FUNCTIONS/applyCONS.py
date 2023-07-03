@@ -831,11 +831,11 @@ def applyDATUM(
             t[:]
             for t in N_index
             if t[0] == "STAX"
-               or t[0] == "STAY"
-               or t[0] == "STAZ"
-               or t[0] == "VELX"
-               or t[0] == "VELY"
-               or t[0] == "VELZ"
+            or t[0] == "STAY"
+            or t[0] == "STAZ"
+            or t[0] == "VELX"
+            or t[0] == "VELY"
+            or t[0] == "VELZ"
         ]
 
         B_TRF_column = pd.MultiIndex.from_tuples(
@@ -843,9 +843,7 @@ def applyDATUM(
             names=MULTIINDEX_LEVELS,
         )
 
-        B_TRF_rows = pd.MultiIndex.from_tuples(
-            STA_refep, names=MULTIINDEX_LEVELS
-        )
+        B_TRF_rows = pd.MultiIndex.from_tuples(STA_refep, names=MULTIINDEX_LEVELS)
 
         B_TRF = pd.DataFrame(  # empty condition matrix
             np.zeros([len(B_TRF_rows), len(B_TRF_column)]),
@@ -963,15 +961,15 @@ def applyDATUM(
         if apply_datum_cond["CRF"] != "":
             ### prepare pandas Dataframe for condition matrix and a priori coordinate vector
             SOURA = [t[:] for t in N_index if t[0] == "RS_RA"]  # list with sources
-            SOU = [t[:] for t in N_index if t[0] == "RS_RA" or t[0] == "RS_DE"]  # list with all entries of sources
+            SOU = [
+                t[:] for t in N_index if t[0] == "RS_RA" or t[0] == "RS_DE"
+            ]  # list with all entries of sources
 
             B_CRF_column = pd.MultiIndex.from_tuples(
                 [(line, "----", 99999) for line in TRANSFORMATION_PARAMETERS_CRF],
                 names=MULTIINDEX_LEVELS,
             )
-            B_CRF_rows = pd.MultiIndex.from_tuples(
-                SOU, names=MULTIINDEX_LEVELS
-            )
+            B_CRF_rows = pd.MultiIndex.from_tuples(SOU, names=MULTIINDEX_LEVELS)
 
             B_CRF = pd.DataFrame(  # empty condition matrix
                 np.zeros([len(B_CRF_rows), len(B_CRF_column)]),
@@ -1092,7 +1090,10 @@ def applyDATUM(
             N_datum = N_free.add(BTPB)
             b_datum = b_free
 
-        N_datum.index.names, N_datum.columns.names = MULTIINDEX_LEVELS, MULTIINDEX_LEVELS
+        N_datum.index.names, N_datum.columns.names = (
+            MULTIINDEX_LEVELS,
+            MULTIINDEX_LEVELS,
+        )
         return N_datum, b_datum, B, ref_coord, number_of_applied_DatumCONS
 
     except Exception:
