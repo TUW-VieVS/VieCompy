@@ -326,23 +326,38 @@ class Crf(QGroupBox):
 
         self.path_datum = FileSelect(write_gui_settings)
         self.path_reduced = FileSelect(write_gui_settings)
+        self.reduce_sources = QCheckBox("Session-wise reduce sources")
+        self.reduce_sources.toggled.connect(lambda: write_gui_settings())
 
         grid_layout = QGridLayout()
 
         grid_layout.addWidget(QLabel("Path to file with datum sources"), 0, 0)
         grid_layout.addWidget(self.path_datum, 0, 1)
 
-        grid_layout.addWidget(QLabel("Path to file with reduced sources"), 1, 0)
-        grid_layout.addWidget(self.path_reduced, 1, 1)
+        grid_layout.addWidget(self.reduce_sources, 1, 0)
+
+        label_reduce_sources = QLabel("Path to file with reduced sources")
+        grid_layout.addWidget(label_reduce_sources, 2, 0)
+        grid_layout.addWidget(self.path_reduced, 2, 1)
 
         self.setLayout(grid_layout)
+
+        self.reduce_sources.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.reduce_sources.isChecked(),
+                self.path_reduced.edit,
+                self.path_reduced.load,
+                label_reduce_sources,
+            )
+        )
 
     def check(self) -> List[str]:
         errors = []
         if not os.path.isfile(self.path_datum.edit.text()):
             errors.append("File with datum sources does not exist")
-        if not os.path.isfile(self.path_reduced.edit.text()):
-            errors.append("File with reduced sources does not exist")
+        if self.reduce_sources.isChecked():
+            if not os.path.isfile(self.path_reduced.edit.text()):
+                errors.append("File with reduced sources does not exist")
         return errors
 
 

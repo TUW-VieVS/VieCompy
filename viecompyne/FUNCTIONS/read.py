@@ -476,7 +476,7 @@ def readGSParam(ParamGS, PathGS):
                 exit()
 
             # session-wise reduced stations
-            if os.path.exists(PathGS["sta_reduced"]):
+            if ParamGS["reduce_stations"] and os.path.exists(PathGS["sta_reduced"]):
                 GLOB_info["stations"]["reduced"] = readFiles(PathGS["sta_reduced"])
 
             # fixed stations
@@ -657,7 +657,7 @@ def readGSParam(ParamGS, PathGS):
 
             # path to file with sources that will be session-wise reduced
             GLOB_info["sources"]["reduced"] = []
-            if os.path.exists(PathGS["sou_reduced"]):
+            if ParamGS["reduce_sources"] and os.path.exists(PathGS["sou_reduced"]):
                 GLOB_info["sources"]["reduced"] = readFiles(PathGS["sou_reduced"])
         else:
             (

@@ -51,6 +51,8 @@ PARAM_GS = {
     "est_dz": 1,
     "maxRMS": 2,
     "plot": 0,
+    "reduce_stations": 1,
+    "reduce_sources": 1,
     "LOVE": 0,
     "SHIDA": 0,
     "FCNset": 0,

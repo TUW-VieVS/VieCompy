@@ -2,6 +2,7 @@ AUTOSAVE_FOLDER = "viecompyne"
 
 GUI_DEFAULTS = {
     "QCheckBox": {
+        "self.tab_datum.crf.reduce_sources": True,
         "self.tab_datum.trf.apply_min_constraint": False,
         "self.tab_datum.trf.estimate_scale": False,
         "self.tab_datum.trf.reduce_stations": True,
@@ -288,6 +289,8 @@ GUI_TO_PARAMS = {
         ("est_scale", "tab_input.others.scale"),
         ("est_dz", "tab_input.others.dz"),
         ("plot", "tab_input.others.plot"),
+        ("reduce_stations", "tab_datum.trf.reduce_stations"),
+        ("reduce_sources", "tab_datum.crf.reduce_sources"),
     ),
     "dropdowns": (
         ("cons_datum_method", "tab_datum.constraints.method"),
