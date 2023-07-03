@@ -10,22 +10,14 @@ def test_gui_to_parameters():
 
     # soft constraints
     # checkbox yes, relative
-    self.tab_param.soft.trop.cb_apply.isChecked.return_value = True
-    self.tab_param.soft.trop.rb_rel.isChecked.return_value = True
+    self.tab_param.soft.trop.cb_rel.isChecked.return_value = True
     self.tab_param.soft.trop.le_rel.text.return_value = "1.234"
-    self.tab_param.soft.trop.rb_abs.isChecked.return_value = False
+    self.tab_param.soft.trop.cb_abs.isChecked.return_value = False
 
     # checkbox yes, absolute
-    self.tab_param.soft.grad_e.cb_apply.isChecked.return_value = True
-    self.tab_param.soft.grad_e.rb_rel.isChecked.return_value = False
-    self.tab_param.soft.grad_e.rb_abs.isChecked.return_value = True
+    self.tab_param.soft.grad_e.cb_rel.isChecked.return_value = False
+    self.tab_param.soft.grad_e.cb_abs.isChecked.return_value = True
     self.tab_param.soft.grad_e.le_abs.text.return_value = "9.876"
-
-    # checkbox no, relative
-    self.tab_param.soft.grad_n.cb_apply.isChecked.return_value = False
-    self.tab_param.soft.grad_n.rb_rel.isChecked.return_value = True
-    self.tab_param.soft.grad_n.le_rel.text.return_value = "1.234"
-    self.tab_param.soft.grad_n.rb_abs.isChecked.return_value = False
 
     # checkboxes
     self.tab_datum.constraints.apply_mc.isChecked.return_value = False
@@ -47,9 +39,6 @@ def test_gui_to_parameters():
 
     assert "cons_TGETOT_rel_cm" not in "1.234"
     assert params["cons_TGETOT_abs_cm"] == "9.876"
-
-    assert "cons_TGNTOT_rel_cm" not in params
-    assert "cons_TGNTOT_abs_cm" not in params
 
     # checkboxes
     assert params["cons_datum_apply_MC"] == 0

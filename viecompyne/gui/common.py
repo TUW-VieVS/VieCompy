@@ -8,6 +8,7 @@ from PyQt5.QtWidgets import QButtonGroup
 from PyQt5.QtWidgets import QCheckBox
 from PyQt5.QtWidgets import QFileDialog
 from PyQt5.QtWidgets import QHBoxLayout
+from PyQt5.QtWidgets import QLabel
 from PyQt5.QtWidgets import QLineEdit
 from PyQt5.QtWidgets import QPushButton
 from PyQt5.QtWidgets import QRadioButton
@@ -24,58 +25,51 @@ class SingleSoftConstraint(QWidget):
     ):
         super().__init__()
         self.parameter_name = parameter_name
-        self.cb_apply = QCheckBox(parameter_name)
-        self.rb_rel = QRadioButton("relative")
+        label = QLabel(parameter_name)
+        self.cb_rel = QCheckBox("relative")
         self.le_rel = QLineEdit("")
-        self.rb_abs = QRadioButton("absolute")
+        self.cb_abs = QCheckBox("absolute")
         self.le_abs = QLineEdit("")
 
-        connect_checkbox_to_widgets(
-            self.cb_apply, self.rb_rel, self.le_rel, self.rb_abs, self.le_abs
-        )
-        add_connect_radiobutton(
-            write_gui_settings, self.cb_apply, self.rb_rel, self.rb_abs
-        )
+        connect_checkbox_to_widgets(self.cb_rel, self.le_rel)
+        connect_checkbox_to_widgets(self.cb_abs, self.le_abs)
+        add_connect_radiobutton(write_gui_settings, self.cb_rel, self.cb_abs)
         add_connect_lineedit(write_gui_settings, self.le_rel, self.le_abs)
 
-        grid_layout.addWidget(self.cb_apply, desired_row, 0)
-        grid_layout.addWidget(self.rb_rel, desired_row, 1)
+        grid_layout.addWidget(label, desired_row, 0)
+        grid_layout.addWidget(self.cb_rel, desired_row, 1)
         grid_layout.addWidget(self.le_rel, desired_row, 2)
-        grid_layout.addWidget(self.rb_abs, desired_row, 3)
+        grid_layout.addWidget(self.cb_abs, desired_row, 3)
         grid_layout.addWidget(self.le_abs, desired_row, 4)
-        group_together(self, self.rb_rel, self.rb_abs)
 
     def check(self) -> List[str]:
         errors = []
-        if self.cb_apply.isChecked():
-            if not exact_one_selected_of(self.rb_abs, self.rb_rel):
-                errors.append("One of abs or rel constraint must be selected")
-            if self.rb_rel.isChecked():
-                err_msg = (
-                    f"Invalid value for relative soft constraint "
-                    f"({self.parameter_name})"
-                )
-                try:
-                    cur_val = int(self.le_rel.text())
-                except ValueError:
+        if self.cb_rel.isChecked():
+            err_msg = (
+                f"Invalid value for relative soft constraint "
+                f"({self.parameter_name})"
+            )
+            try:
+                cur_val = int(self.le_rel.text())
+            except ValueError:
+                errors.append(err_msg)
+            else:
+                # arbitrary max number (should be enough)
+                if not (0 <= cur_val <= 1e2000):
                     errors.append(err_msg)
-                else:
-                    # arbitrary max number (should be enough)
-                    if not (0 <= cur_val <= 1e2000):
-                        errors.append(err_msg)
-            if self.rb_abs.isChecked():
-                err_msg = (
-                    f"Invalid value for absolute soft constraint "
-                    f"({self.parameter_name})"
-                )
-                try:
-                    cur_val = int(self.le_rel.text())
-                except ValueError:
+        if self.cb_abs.isChecked():
+            err_msg = (
+                f"Invalid value for absolute soft constraint "
+                f"({self.parameter_name})"
+            )
+            try:
+                cur_val = int(self.le_rel.text())
+            except ValueError:
+                errors.append(err_msg)
+            else:
+                # arbitrary max number (should be enough)
+                if not (0 <= cur_val <= 1e2000):
                     errors.append(err_msg)
-                else:
-                    # arbitrary max number (should be enough)
-                    if not (0 <= cur_val <= 1e2000):
-                        errors.append(err_msg)
         return errors
 
 

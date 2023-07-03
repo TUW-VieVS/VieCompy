@@ -23,12 +23,9 @@ def gui_to_parameters(self) -> dict:
             None if not rb_est else eval(f"self.{rb_est}"),
             None if not rb_red else eval(f"self.{rb_red}"),
         )
-    for param_name, checkbox_field, radiobutton_field, lineedit_field in GUI_TO_PARAMS[
-        "soft_constraints"
-    ]:
+    for param_name, checkbox_field, lineedit_field in GUI_TO_PARAMS["soft_constraints"]:
         if eval(f"self.{checkbox_field}").isChecked():
-            if eval(f"self.{radiobutton_field}").isChecked():
-                params[param_name] = eval(f"self.{lineedit_field}").text()
+            params[param_name] = eval(f"self.{lineedit_field}").text()
     for param_name, checkbox_field in GUI_TO_PARAMS["checkboxes"]:
         val = eval(f"self.{checkbox_field}").isChecked()
         params[param_name] = int(val)
