@@ -706,7 +706,7 @@ def applyDATUM(
     """This function is used to form the constraint matrix for the application of the no-net-translation (NNT),
     no-net-rotation (NNR), no-net-scale (NNS) conditions on station coordinates and velocities and NNR, translation in
     declination d_z conditions on source coordinates. Furthermore, different scaling methods and application methods
-    (Helmert rendering "HR", constraints with covariances "CWC", ...) are available for application.
+    ("Helmert rendering", constraints with covariances "CWC", ...) are available for application.
 
     :param cdp2name: CDPs and station names
     :type cdp2name: dictionary
@@ -728,7 +728,8 @@ def applyDATUM(
     :type b_free: DataFrame
     :param apply_datum_cond: conditions to be applied (TRF and CRF)
     :type apply_datum_cond: dictionary
-    :param method_datum: method of datum constraint application {"Helmert Rendering" or "HR", "Constraints with Covariances (H)" or "CWC_H", "Constraints with Covariances (B)" or "CWC_B"}
+    :param method_datum: method of datum constraint application {"Helmert rendering" (conditions with infinite weight)
+    OR "Constraints with Covariances" OR "BTPB"}
     :type method_datum: string
     :param covar_datum_TRF: covariance for datum conditions in case of method CWC_H or BTPB
     :type covar_datum_TRF: float [mm]
@@ -747,17 +748,14 @@ def applyDATUM(
 
     ################################################### check input ###################################################
     allowed_methods = (
-        "HR",
-        "CWC_H",
-        "CWC_B",
         "Helmert Rendering",
-        "Constraints with covariances (H)",
-        "Constraints with covariances (B)",
+        "Constraints with Covariances (H)",
+        "Constraints with Covariances (B)",
     )
     allowed_methods_with_description = (
-        "Helmert rendering (enter Helmert Rendering or HR)",
-        "Constraints with covariances using H-matrix (enter Constraints with covariances (H) or CWC_H)",
-        "Constraints with covariances using B-matrix (enter Constraints with covariances (B) or CWC_B)",
+        "Helmert Rendering",
+        "Constraints with covariances using H-matrix",
+        "Constraints with covariances using B-matrix",
     )
 
     if method_datum not in allowed_methods:
@@ -1044,7 +1042,7 @@ def applyDATUM(
             B = B_TRF
 
         ## Helmert rendering using conditions with infinte weight (expand N matrix by rows and columns of B)
-        if method_datum == "HR" or "Helmert Rendering":
+        if method_datum == "Helmert Rendering":
             null = pd.DataFrame(
                 np.zeros([len(B.columns), len(B.columns)]),
                 index=B.columns,
@@ -1060,7 +1058,7 @@ def applyDATUM(
             b_datum = pd.concat([b_free, null[("TRF_Tx", "----", 99999)].squeeze()])
 
         ## NNT/NNR using constraints with covariances (form Moore-Penrose Pseudoinverse and perform matrix addition)
-        elif method_datum == "CWC_H" or "Constraints with Covariances (H)":
+        elif method_datum == "Constraints with Covariances (H)":
             weight_datum = 1 / (pow(covar_datum_TRF / 1000, 2))  # w = 1/(sigma^2)
             print(
                 "Selected covariances for TRF datum conditions: "
@@ -1081,7 +1079,7 @@ def applyDATUM(
             b_datum = b_free
 
         ## form BTPB and perform matrix addition (see Angermann et al. 2004)
-        elif method_datum == "CWC_B" or "Constraints with Covariances (B)":
+        elif method_datum == "Constraints with Covariances (B)":
             weight_datum = 1 / (pow(covar_datum_TRF / 1000, 2))  # w = 1/(sigma^2)
             print(
                 "Selected covariances for TRF datum conditions: "
