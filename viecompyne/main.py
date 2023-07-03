@@ -380,6 +380,7 @@ def main(args):
         (
             GLOB_solution["N"],
             GLOB_solution["b"],
+            GLOB_solution["B"],
             GLOB_solution["reference_coordinates"],
             GLOB_solution["constraints"]["datum"]["total_number_of_constraints"],
         ) = applyCONS.applyDATUM(

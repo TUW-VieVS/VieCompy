@@ -420,13 +420,13 @@ def fillCONSMatrix4DATUM(ref_coord, TRFOrCRF):
     elif TRFOrCRF == "CRF":  # for more details see C.S. Jacobs et al. 2010
         B_entry = np.zeros([len(ref_coord), 4])
         ra, de = ref_coord[0], ref_coord[1]
-        cos_de, tan_de = math.cos(de), math.tan(de)
+        sin_de, cos_de = math.sin(de), math.cos(de)
         sin_ra, cos_ra = math.sin(ra), math.cos(ra)
         B_entry[0] = np.array(  # right ascension
             [
-                -tan_de * cos_ra * cos_de * cos_de,  # Rx
-                -tan_de * sin_ra * cos_de * cos_de,  # Ry
-                1 * cos_de * cos_de,  # Rz
+                -cos_ra * sin_de * cos_de,  # Rx
+                -sin_ra * sin_de * cos_de,  # Ry
+                cos_de * cos_de,  # Rz
                 0,  # dz
             ]
         )
@@ -826,35 +826,39 @@ def applyDATUM(
     try:
         ## TRF
         ### prepare pandas Dataframe for condition matrix and a priori coordinate vector
+        STAX_refep = [t[:] for t in N_index if t[0] == "STAX"]  # list with stations
+        STA_refep = [  # list with all entries of stations
+            t[:]
+            for t in N_index
+            if t[0] == "STAX"
+               or t[0] == "STAY"
+               or t[0] == "STAZ"
+               or t[0] == "VELX"
+               or t[0] == "VELY"
+               or t[0] == "VELZ"
+        ]
+
         B_TRF_column = pd.MultiIndex.from_tuples(
             [(line, "----", 99999) for line in TRANSFORMATION_PARAMETERS_TRF],
             names=MULTIINDEX_LEVELS,
         )
 
+        B_TRF_rows = pd.MultiIndex.from_tuples(
+            STA_refep, names=MULTIINDEX_LEVELS
+        )
+
         B_TRF = pd.DataFrame(  # empty condition matrix
-            np.zeros([len(N_index), len(B_TRF_column)]),
-            index=N_index,
+            np.zeros([len(B_TRF_rows), len(B_TRF_column)]),
+            index=B_TRF_rows,
             columns=B_TRF_column,
         )
-        del B_TRF_column
-
-        STAX_refep = [t[:] for t in N_index if t[0] == "STAX"]
-        STA_refep = [
-            t[:]
-            for t in N_index
-            if t[0] == "STAX"
-            or t[0] == "STAY"
-            or t[0] == "STAZ"
-            or t[0] == "VELX"
-            or t[0] == "VELY"
-            or t[0] == "VELZ"
-        ]
 
         ref_coord["TRF"] = pd.Series(  # empty a priori coordinate vector
-            np.zeros(len(STA_refep)),
-            index=pd.MultiIndex.from_tuples(STA_refep, names=MULTIINDEX_LEVELS),
+            np.zeros(len(B_TRF_rows)),
+            index=B_TRF_rows,
         )
 
+        del STA_refep, B_TRF_column, B_TRF_rows
         ### fill condition matrix and a priori coordinate vector
         for line in STAX_refep:
             code, refep = line[1], line[2]
@@ -895,7 +899,7 @@ def applyDATUM(
                         ref_coord["TRF"].loc[[changeIndexType(line, "VELZ")]],
                     ) = (
                         GLOB_STA[code][refep].ref_vx,
-                        GLOB_STA[code][refep].ref_VELY,
+                        GLOB_STA[code][refep].ref_vy,
                         GLOB_STA[code][refep].ref_vz,
                     )
                     #### fill condition matrix
@@ -953,30 +957,34 @@ def applyDATUM(
         number_of_applied_DatumCONS = number_of_applied_DatumCONS + len(
             B_TRF.columns
         )  # number of applied conditions
-        del STAX_refep, STA_refep, drop_col, code, line, refep, sta
+        del STAX_refep, drop_col, code, line, refep, sta
 
         ## CRF
         if apply_datum_cond["CRF"] != "":
             ### prepare pandas Dataframe for condition matrix and a priori coordinate vector
+            SOURA = [t[:] for t in N_index if t[0] == "RS_RA"]  # list with sources
+            SOU = [t[:] for t in N_index if t[0] == "RS_RA" or t[0] == "RS_DE"]  # list with all entries of sources
+
             B_CRF_column = pd.MultiIndex.from_tuples(
                 [(line, "----", 99999) for line in TRANSFORMATION_PARAMETERS_CRF],
                 names=MULTIINDEX_LEVELS,
             )
+            B_CRF_rows = pd.MultiIndex.from_tuples(
+                SOU, names=MULTIINDEX_LEVELS
+            )
 
             B_CRF = pd.DataFrame(  # empty condition matrix
-                np.zeros([len(N_index), len(B_CRF_column)]),
-                index=N_index,
+                np.zeros([len(B_CRF_rows), len(B_CRF_column)]),
+                index=B_CRF_rows,
                 columns=B_CRF_column,
             )
-            del B_CRF_column
-
-            SOURA = [t[:] for t in N_index if t[0] == "RS_RA"]
-            SOU = [t[:] for t in N_index if t[0] == "RS_RA" or t[0] == "RS_DE"]
 
             ref_coord["CRF"] = pd.Series(  # empty a priori coordinate vector
-                np.zeros(len(SOU)),
-                index=pd.MultiIndex.from_tuples(SOU, names=MULTIINDEX_LEVELS),
+                np.zeros(len(B_CRF_rows)),
+                index=B_CRF_rows,
             )
+
+            del SOU, B_CRF_column, B_CRF_rows
 
             ### fill condition matrix and a priori coordinate vector
             for line in SOURA:
@@ -1007,7 +1015,7 @@ def applyDATUM(
             number_of_applied_DatumCONS = number_of_applied_DatumCONS + len(
                 B_CRF.columns
             )  # number of applied conditions
-            del SOURA, SOU
+            del SOURA
 
         ############################################ scale condition matrix ###########################################
         ## TRF
@@ -1027,6 +1035,7 @@ def applyDATUM(
         ## combine condition matrices
         if apply_datum_cond["CRF"] != "":
             B = pd.concat([B_TRF, B_CRF], axis=1)
+            B = B.fillna(0)  # replace NaN values due to concatenation with 0
         else:
             B = B_TRF
 
@@ -1083,9 +1092,8 @@ def applyDATUM(
             N_datum = N_free.add(BTPB)
             b_datum = b_free
 
-        N_datum.index.names = MULTIINDEX_LEVELS
-        N_datum.columns.names = MULTIINDEX_LEVELS
-        return N_datum, b_datum, ref_coord, number_of_applied_DatumCONS
+        N_datum.index.names, N_datum.columns.names = MULTIINDEX_LEVELS, MULTIINDEX_LEVELS
+        return N_datum, b_datum, B, ref_coord, number_of_applied_DatumCONS
 
     except Exception:
         print(

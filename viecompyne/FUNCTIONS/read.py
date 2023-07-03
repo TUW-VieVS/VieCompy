@@ -501,29 +501,27 @@ def readGSParam(ParamGS, PathGS):
                 file.close()
             else:
                 print(
-                    ERROR_COLOR[0]
+                    WARNING_COLOR[0]
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_velconst"]
                     + " could not be found in the "
                     + os.path.basename(PathGS["sta_velconst"])
                     + " directory!"
-                    + ERROR_COLOR[1]
+                    + WARNING_COLOR[1]
                 )
-                exit()
             # ... check for which stations velocity ties exist (velocity should be equal)
             if os.path.exists(PathGS["sta_velties"]):
                 GLOB_info["stations"]["velties"] = readFiles(PathGS["sta_velties"])
             else:
                 print(
-                    ERROR_COLOR[0]
+                    WARNING_COLOR[0]
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_velties"]
                     + " could not be found in the "
                     + os.path.basename(PathGS["sta_velties"])
                     + " directory!"
-                    + ERROR_COLOR[1]
+                    + WARNING_COLOR[1]
                 )
-                exit()
 
         # stations where axis offset needs to be estimated
         GLOB_info["stations"]["ao"] = []
@@ -532,15 +530,14 @@ def readGSParam(ParamGS, PathGS):
                 GLOB_info["stations"]["ao"] = readFiles(PathGS["sta_ao"])
             else:
                 print(
-                    ERROR_COLOR[0]
+                    WARNING_COLOR[0]
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_ao"]
                     + " could not be found in the "
                     + os.path.basename(PathGS["sta_ao"])
                     + " directory!"
-                    + ERROR_COLOR[1]
+                    + WARNING_COLOR[1]
                 )
-                exit()
 
         # stations where seasonal harmonics of station positions need to be estimated
         GLOB_info["stations"]["stseason"] = []
@@ -549,15 +546,14 @@ def readGSParam(ParamGS, PathGS):
                 GLOB_info["stations"]["stseason"] = readFiles(PathGS["sta_stseason"])
             else:
                 print(
-                    ERROR_COLOR[0]
+                    WARNING_COLOR[0]
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_stseason"]
                     + " could not be found in the "
                     + os.path.basename(PathGS["sta_stseason"])
                     + " directory!"
-                    + ERROR_COLOR[1]
+                    + WARNING_COLOR[1]
                 )
-                exit()
 
         # stations where APL regression need to be estimated
         GLOB_info["stations"]["aplrg"] = []
@@ -566,15 +562,14 @@ def readGSParam(ParamGS, PathGS):
                 GLOB_info["stations"]["aplrg"] = readFiles(PathGS["sta_aplrg"])
             else:
                 print(
-                    ERROR_COLOR[0]
+                    WARNING_COLOR[0]
                     + "\nread.py - readGSParam: File "
                     + PathGS["sta_aplrg"]
                     + " could not be found in the "
                     + os.path.basename(PathGS["sta_aplrg"])
                     + " directory!"
-                    + ERROR_COLOR[1]
+                    + WARNING_COLOR[1]
                 )
-                exit()
 
         # get reference pressure and APL regression coefficient
         ## APL_RC_vievs1.txt

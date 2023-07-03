@@ -1,4 +1,4 @@
-in="viecompyne/DATA/SNX/CONT17XB"
+in="viecompyne/DATA/SNX/CONT17XB_full"
 out="TEST"
 sta_ao="viecompyne/DATA/GLOB/TRF/AO/test_ao.txt"
 sta_stseason="viecompyne/DATA/GLOB/TRF/STSEASON/test_stseason.txt"

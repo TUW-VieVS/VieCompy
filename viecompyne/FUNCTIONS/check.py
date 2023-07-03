@@ -811,6 +811,10 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond):
 
         ## check NNT condition fulfillment
         if "NNT" in apply_datum_cond["TRF"]:
+            # B_TRF_NNT = ref_TRF_CRF.loc[(["STAX", "STAY", "STAZ"], slice(None), slice(None)), (["TRF_Tx", "TRF_Ty", "TRF_Tz"], slice(None), slice(None))]
+            # x_TRF = dx_global.loc[["STAX", "STAY", "STAZ"], slice(None), slice(None)]
+            # TRF_NNT = B_TRF_NNT.mul(x_TRF, axis=0).sum(axis=0)
+
             TRF_NNT_levels = pd.MultiIndex.from_tuples(
                 [
                     ("TRF_Tx", "----", 99999),
