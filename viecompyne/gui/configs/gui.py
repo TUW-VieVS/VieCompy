@@ -30,7 +30,7 @@ GUI_DEFAULTS = {
         "self.tab_param.soft.nuty.cb_abs": False,
     },
     "QComboBox": {
-        "self.tab_datum.constraints.method": "Helmert rendering",
+        "self.tab_datum.constraints.method": "Helmert Rendering",
         "self.tab_datum.constraints.trf_scale_transl": "None",
         "self.tab_datum.constraints.trf_scale_rot": "RE_const",
         "self.tab_datum.constraints.crf_scale_rot": "None",

@@ -43,7 +43,7 @@ PARAM_GS = {
     "cons_NUT_X_rel_mas": 0.0001,
     "cons_NUT_Y_rel_mas": 0.0001,
     "cons_datum_apply_min": 0,
-    "cons_datum_TRF_method": "Helmert_rendering",
+    "cons_datum_TRF_method": "Helmert Rendering",
     "cons_datum_TRF_scaling_translation": "None",
     "cons_datum_TRF_scaling_rotation": "RE_const",
     "est_BWS": 1,

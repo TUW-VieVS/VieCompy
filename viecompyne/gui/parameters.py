@@ -365,7 +365,11 @@ class DatumConstraints(QGroupBox):
 
         self.method = QComboBox()
         self.method.addItems(
-            ("Helmert rendering", "Constraints with Covariances", "BTPB")
+            (
+                "Helmert Rendering",
+                "Constraints with Covariances (H)",
+                "Constraints with Covariances (B)",
+            )
         )
         self.method.activated.connect(write_gui_settings)
 
