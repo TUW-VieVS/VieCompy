@@ -280,13 +280,7 @@ def main(args):
         GLOB_solution["constraints"]["datum"]["method"] = ParamGS["cons_datum_method"]
 
         ## check rank defect
-        N_eigenvalues = np.linalg.eig(GLOB_solution["N"].values)[0]
-        rank_defect = np.count_nonzero(
-            abs(N_eigenvalues) < 9e-5
-        )  # eigenvalues are not exactly zero
-
-        if rank_defect == 0:
-            print("... stacked N-matrix is regular (no rank defect) - check NEQ!")
+        check.checkRankDefect(GLOB_solution["N"])
 
         ## check for datum constraints
         ParamGS_EOP = (
