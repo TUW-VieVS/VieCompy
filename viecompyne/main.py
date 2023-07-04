@@ -191,38 +191,7 @@ def main(args):
     ########################################### analyse parameters ####################################################
     LOG.info("C ... Analyse parameters")
     ## check if parameters are in N-matrices
-    for sess in session_list:
-        N_type = list(
-            set([idx[0] for idx in list(GLOB_sessions[sess].N.index)])
-        )  # unique list of estimated parameters in N
-        paramGS = [
-            x
-            for x in list(ParamGS.keys())
-            if not x.startswith(("cons_", "est_", "maxRMS", "plot"))
-        ]
-
-        # check if to be estimated/ reduced parameters are in N
-        est_param_missing_in_N, red_param_missing_in_N = [], []
-        for param in paramGS:
-            if ParamGS[param] == 1 and param not in N_type:
-                if param in ["VELX", "VELY", "VELZ"]:
-                    continue
-                else:
-                    est_param_missing_in_N.append(param)
-            elif ParamGS[param] == 2 and param not in N_type:
-                red_param_missing_in_N.append(param)
-
-        if est_param_missing_in_N:
-            raise RuntimeError(
-                f"The following to be estimated parameters are not included in the "
-                f"N-matrix of session {sess}: {', '.join(est_param_missing_in_N)}"
-            )
-        if red_param_missing_in_N:
-            LOG.warning(
-                "The following to be session-wise reduced parameters are not included "
-                f"in the N-matrix of session {sess}: {', '.join(red_param_missing_in_N)}",
-            )
-    del N_type, param, paramGS, est_param_missing_in_N, red_param_missing_in_N
+    check.checkNEQ(session_list, GLOB_sessions, ParamGS)
 
     ## analyse parameters to be estimated/ reduced/ fixed
     GLOB_solution = {"estimate": {}, "reduce": {}, "fix": {}}
