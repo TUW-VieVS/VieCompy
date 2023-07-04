@@ -41,8 +41,6 @@ OUT_PATH = pathlib.Path("viecompyne/DATA/OUT")
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
 
-start_time_main = time.time()
-
 #######################################################################################################################
 # compare solutions
 if 0:
@@ -151,7 +149,6 @@ def main(args):
     )
 
     # plotting station + source activity and station network
-
     session_list = list(GLOB_sessions.keys())
     session_list.remove("all")
     session_list.remove("removed")
@@ -487,9 +484,6 @@ def main(args):
         out_file,
     )
 
-
-print("--- %s seconds for main.py---" % (time.time() - start_time_main))
-x = 0
 
 
 def file_path(path):
