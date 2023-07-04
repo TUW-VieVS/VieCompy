@@ -251,9 +251,9 @@ def main(args):
     ################################### reduction of normal equation systems ##########################################
     LOG.info("D ... Session-wise reduction of NEQs")
     (
-        N_red,
-        b_red,
-        lTPl_red,
+        red_N,
+        red_b,
+        red_lTPl,
         GLOB_sessions,
         GLOB_solution["estimate"]["total_number_of_parameters"],
         GLOB_solution["reduce"]["total_number_of_parameters"],
@@ -270,19 +270,8 @@ def main(args):
 
     ################################## stacking of normal equation systems ############################################
     LOG.info("E ... Stacking of NEQs")
-    for sess in N_red:
-        GLOB_solution["N"] = (
-            GLOB_solution["N"].add(N_red[sess]) if "N" in GLOB_solution else N_red[sess]
-        )
-        GLOB_solution["b"] = (
-            GLOB_solution["b"].add(b_red[sess]) if "b" in GLOB_solution else b_red[sess]
-        )
-        GLOB_solution["lTPl"] = (
-            GLOB_solution["lTPl"] + lTPl_red[sess]
-            if "lTPl" in GLOB_solution
-            else lTPl_red[sess]
-        )
-    del glob_N, glob_b, N_red, b_red, lTPl_red, sess
+    GLOB_solution["N"], GLOB_solution["b"], GLOB_solution["lTPl"] = adaptNEQ.stackNEQ(red_N, red_b, red_lTPl)
+    del red_N, red_b, red_lTPl
 
     ##################################### applying datum conditions ###################################################
     if ParamGS["STAX"] == 1 or ParamGS["RS_RA"] == 1:
