@@ -1,4 +1,5 @@
 import pathlib
+import pickle
 
 import numpy as np
 import pytest
@@ -41,14 +42,54 @@ def test_change_unit_equal():
 
 
 # WIP, not working yet
-@pytest.mark.xfail
 def test_apply_soft():
-    params = getGSParam.getGSparameter(TEST_FILES_PATH / "parameterGS.txt")
-    path_params = getGSParam.getGSpath(TEST_FILES_PATH / "pathGS.txt")
-    global_parameters = read.readGSParam(params, path_params)
-    N = scipy.io.loadmat(TEST_FILES_PATH / "N_21FEB10XA.mat")["N"]
-    N_per_session = {
-        "21FEB10XA": N,
+    def _load_pickle(f: str):
+        with open(f, "rb") as pickle_file:
+            content = pickle.load(pickle_file)
+        return content
+
+    glob_N = _load_pickle(TEST_FILES_PATH / "apply_soft" / "glob_N.pickle")
+    glob_b = _load_pickle(TEST_FILES_PATH / "apply_soft" / "glob_b.pickle")
+    ParamGS = _load_pickle(TEST_FILES_PATH / "apply_soft" / "ParamGS.pickle")
+    GLOB_info = _load_pickle(TEST_FILES_PATH / "apply_soft" / "GLOB_info.pickle")
+    out_N, out_b, applied_cons, num_cons_soft = applyCONS.applySOFT(
+        glob_N, glob_b, ParamGS, GLOB_info
+    )
+
+    expected_keys = [
+        "17DEC01XB",
+        "17DEC02XB",
+        "17DEC03XB",
+        "17DEC04XB",
+        "17DEC05XB",
+        "17DEC06XB",
+        "17DEC07XB",
+        "17DEC08XB",
+        "17DEC09XB",
+        "17DEC10XB",
+        "17DEC11XB",
+        "17DEC12XB",
+        "17NOV28XB",
+        "17NOV29XB",
+        "17NOV30XB",
+    ]
+    expected_applied_cons = {
+        "YPO": {"rel": "10 mas"},
+        "XPO": {"rel": "10 mas"},
+        "TROTOT": {"rel": "1.5 cm"},
+        "NUT_Y": {"rel": "0.0001 mas"},
+        "TGNTOT": {"rel": "0.05 cm"},
+        "TGETOT": {"rel": "0.05 cm"},
+        "UT": {"rel": "10 mas"},
+        "NUT_X": {"rel": "0.0001 mas"},
     }
-    b_per_session = {"21FEB10XA": np.ones(N.shape[0])}
-    got = applyCONS.applySOFT(N_per_session, b_per_session, params, global_parameters)
+
+    assert list(out_N.keys()) == expected_keys
+    assert out_N["17DEC01XB"].shape == (1130, 1130)
+
+    assert list(out_b.keys()) == expected_keys
+    assert out_b["17DEC01XB"].shape == (1130,)
+
+    assert applied_cons == expected_applied_cons
+
+    assert num_cons_soft == 12973
