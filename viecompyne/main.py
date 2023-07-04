@@ -485,7 +485,6 @@ def main(args):
     )
 
 
-
 def file_path(path):
     """Checks if path is a valid file. If valid: Return path, else: raise."""
     if os.path.isfile(path):

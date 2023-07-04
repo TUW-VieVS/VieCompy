@@ -746,7 +746,14 @@ def applyDATUM(
     """
 
     ################################################### check input ###################################################
-    allowed_methods = ("HR", "CWC_H", "CWC_B", "Helmert Rendering", "Constraints with covariances (H)", "Constraints with covariances (B)")
+    allowed_methods = (
+        "HR",
+        "CWC_H",
+        "CWC_B",
+        "Helmert Rendering",
+        "Constraints with covariances (H)",
+        "Constraints with covariances (B)",
+    )
     allowed_methods_with_description = (
         "Helmert rendering (enter Helmert Rendering or HR)",
         "Constraints with covariances using H-matrix (enter Constraints with covariances (H) or CWC_H)",

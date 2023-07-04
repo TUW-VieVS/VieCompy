@@ -283,9 +283,7 @@ def getSTAinfo(list_of_CDPs, dict_CDP2name, SNX_sites_dict):
     list_of_lastObsMJD = []
 
     for idx_sta, cdp in enumerate(list_of_CDPs):
-        list_of_names.append(
-            dict_CDP2name[cdp]
-        )  # list with station names of session
+        list_of_names.append(dict_CDP2name[cdp])  # list with station names of session
         list_of_firstObsMJD.append(
             SNX_sites_dict[cdp]["first_obs"]
         )  # list of first observations per station [MJD]
@@ -397,7 +395,14 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                 del sigma0_2, sigma0
 
                 ## get station information (names, first and last observations)
-                station_names, station_firstObsMJD, station_lastObsMJD, station_CDPs = getSTAinfo(list(SNX.sites.keys()), glob_info["stations"]["codes"], SNX.sites)
+                (
+                    station_names,
+                    station_firstObsMJD,
+                    station_lastObsMJD,
+                    station_CDPs,
+                ) = getSTAinfo(
+                    list(SNX.sites.keys()), glob_info["stations"]["codes"], SNX.sites
+                )
 
                 ## extract information from SNX object
                 ###################################### SessionInfo object #################################################
@@ -426,13 +431,35 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                     ### get a priori coordinates from SINEX
                     entries_with_cdp_in_SNX = filterDF(SNX.Apriori, "Code", cdp)
                     if len(entries_with_cdp_in_SNX) != 0:
-                        apriori_reference_epoch = float(filterDF(entries_with_cdp_in_SNX, "Type", "STAX")["Ref_Epoch"])
-                        apriori_x_coord = float(filterDF(entries_with_cdp_in_SNX, "Type", "STAX")["Apriori_value"])
-                        apriori_y_coord = float(filterDF(entries_with_cdp_in_SNX, "Type", "STAY")["Apriori_value"])
-                        apriori_z_coord = float(filterDF(entries_with_cdp_in_SNX, "Type", "STAZ")["Apriori_value"])
-                        apriori_x_unc = float(filterDF(entries_with_cdp_in_SNX, "Type", "STAX")["Std_Dev"])
-                        apriori_y_unc = float(filterDF(entries_with_cdp_in_SNX, "Type", "STAY")["Std_Dev"])
-                        apriori_z_unc = float(filterDF(entries_with_cdp_in_SNX, "Type", "STAZ")["Std_Dev"])
+                        apriori_reference_epoch = float(
+                            filterDF(entries_with_cdp_in_SNX, "Type", "STAX")[
+                                "Ref_Epoch"
+                            ]
+                        )
+                        apriori_x_coord = float(
+                            filterDF(entries_with_cdp_in_SNX, "Type", "STAX")[
+                                "Apriori_value"
+                            ]
+                        )
+                        apriori_y_coord = float(
+                            filterDF(entries_with_cdp_in_SNX, "Type", "STAY")[
+                                "Apriori_value"
+                            ]
+                        )
+                        apriori_z_coord = float(
+                            filterDF(entries_with_cdp_in_SNX, "Type", "STAZ")[
+                                "Apriori_value"
+                            ]
+                        )
+                        apriori_x_unc = float(
+                            filterDF(entries_with_cdp_in_SNX, "Type", "STAX")["Std_Dev"]
+                        )
+                        apriori_y_unc = float(
+                            filterDF(entries_with_cdp_in_SNX, "Type", "STAY")["Std_Dev"]
+                        )
+                        apriori_z_unc = float(
+                            filterDF(entries_with_cdp_in_SNX, "Type", "STAZ")["Std_Dev"]
+                        )
 
                         ### generate new object
                         station = Station(
