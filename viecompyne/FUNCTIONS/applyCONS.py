@@ -1,8 +1,13 @@
+import logging
 import math
+import re
+
 import numpy as np
 import pandas as pd
 from scipy.linalg import block_diag
 
+
+LOGGER = logging.getLogger(__name__)
 
 MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
 
@@ -27,6 +32,10 @@ KNOWN_PARAMETERS = (
     "VELY",
     "VELZ",
 )
+
+REGEX_ABS_CONSTRAINT = re.compile(r"cons_.*_abs_.*")
+
+REGEX_REL_CONSTRAINT = re.compile(r"cons_.*_rel_.*")
 
 TRANSFORMATION_PARAMETERS_TRF = [
     "TRF_Tx",
@@ -563,98 +572,79 @@ def applySOFT(glob_N, glob_b, ParamGS, GLOB_info):
     num_cons_soft = 0  # total number of applied conditions
     applied_cons = {}
 
+    # check if parameters are valid
+    for N in glob_N.values():
+        parameters = set([line[0] for line in N.index])
+        if any(parameter not in KNOWN_PARAMETERS for parameter in parameters):
+            raise RuntimeError(f"Unknown parameter in {parameters} in SINEX file!")
+
+    rel_constraints = [c for c in ParamGS.keys() if re.match(REGEX_REL_CONSTRAINT, c)]
+    abs_constraints = [c for c in ParamGS.keys() if re.match(REGEX_ABS_CONSTRAINT, c)]
+    for N in glob_N.values():
+        parameters_in_SNX = set([line[0] for line in N.index])
+        for param in parameters_in_SNX:
+            rel_constraint_of_cur_param = [
+                c for c in rel_constraints if c.startswith(f"cons_{param}_rel")
+            ]
+            abs_constraint_of_cur_param = [
+                c for c in abs_constraints if c.startswith(f"cons_{param}_abs")
+            ]
+            if rel_constraint_of_cur_param or abs_constraint_of_cur_param:
+                assert (
+                    len(rel_constraint_of_cur_param) <= 1
+                ), f"Multiple rel. constraints found for {param}"
+                assert (
+                    len(abs_constraint_of_cur_param) <= 1
+                ), f"Multiple abs. constraints found for {param}"
+                applied_cons[param] = {}
+            if rel_constraint_of_cur_param:
+                constr: str = rel_constraint_of_cur_param[0]
+                LOGGER.info(
+                    f" - applying rel. constraint on {param}: {constr} = {ParamGS[constr]}"
+                )
+                unit = rel_constraint_of_cur_param[0].split("_")[-1]
+                applied_cons[param]["rel"] = f"{ParamGS[constr]} {unit}"
+            if abs_constraint_of_cur_param:
+                constr: str = abs_constraint_of_cur_param[0]
+                LOGGER.info(
+                    f" - applying abs. constraint on {param}: {constr} = {ParamGS[constr]}"
+                )
+                unit = constr.split("_")[-1]
+                applied_cons[param]["abs"] = f"{ParamGS[constr]} {unit}"
+
+        break  # we only want first
+
     for idx_sess, sess in enumerate(glob_N):
         N, b = glob_N[sess], glob_b[sess]
 
         # check which parameters are included in N/b matrices (e.g., usually clock parameters are excluded/ reduced in SINEX file)
         parameter_in_SNX = set([line[0] for line in N.index])
 
-        # save sorting order of matrices of pseudo observations to generate a multiIndex dataframe at the end
-        sorting_order = []
-
         # generate H and Ph matrix
+        Hi = []
+        Phi = []
+        hi = []
+        order_params = []
+
         for param in parameter_in_SNX:
-            flag_rel, flag_abs = 0, 0
+            Hi_, Phi_, hi_, order_params_ = _get_constraint_matrices_per_parameter(
+                param, N, ParamGS
+            )
+            Hi.append(Hi_)
+            Phi.append(Phi_)
+            hi.append(hi_)
+            order_params.append(order_params_)
 
-            ## check which parameters are in SINEX file
-            if param not in KNOWN_PARAMETERS:
-                raise RuntimeError(f"Unknown parameter {param} in SINEX file!")
+        # save sorting order of matrices of pseudo observations to generate a multiIndex dataframe at the end
+        sorting_order = [xx for x in order_params for xx in x]
 
-            ####################################### relative constraints ##########################################
-            key_rel = "cons_" + param + "_rel"  # key name of relative constraint
-            if any((match := item).startswith(key_rel) for item in ParamGS.keys()):
-                flag_rel = 1
-                cons_unit = match.split("_")[-1]
-
-                if idx_sess == 0:
-                    print(
-                        f" - applying rel. constraints of {str(ParamGS[match])} "
-                        f"{cons_unit} on {param}"
-                    )
-                    applied_cons[param] = {}
-                    applied_cons[param]["rel"] = f"{str(ParamGS[match])} {cons_unit}"
-
-                # adjust unit of constraint
-                cons = checkCONSUnit(param, cons_unit, ParamGS[match])
-
-                # form H, Ph for relative constraints
-                Hi_rel, Phi_rel, hi_rel, sorting_order = formCONSMatrix4SOFT(
-                    param, cons, N.index, sorting_order, "rel"
-                )
-                del key_rel, cons, cons_unit
-
-            ####################################### absolute constraints ##########################################
-            key_abs = "cons_" + param + "_abs"  # key name of absolute constraint
-            if any((match := item).startswith(key_abs) for item in ParamGS.keys()):
-                print("Check if absolute constraints are applied correctly!")
-                exit()
-                flag_abs = 1
-                cons_unit = match.split("_")[-1]
-
-                if idx_sess == 0:
-                    print(
-                        " - applying abs. constraints of "
-                        + str(ParamGS[match])
-                        + " "
-                        + cons_unit
-                        + " on "
-                        + param
-                    )
-                    if param not in list(applied_cons.keys()):
-                        applied_cons[param] = {}
-                    applied_cons[param]["abs"] = str(ParamGS[match]) + " " + cons_unit
-
-                # adjust unit of constraint
-                cons = checkCONSUnit(param, cons_unit, ParamGS[match])
-
-                # form H, Ph for absolute constraints
-                Hi_abs, Phi_abs, hi_abs, tmp = formCONSMatrix4SOFT(
-                    param, cons, N.index, [], "abs"
-                )
-                del key_rel, cons, cons_unit
-
-            # if both relative and absolute constraints to be applied: combine matrices
-            if flag_rel or flag_abs:
-                if flag_rel and flag_abs:
-                    Hi = np.vstack((Hi_rel, Hi_abs))
-                    Phi = block_diag(Phi_rel, Phi_abs)
-                    hi = np.vstack((hi_rel, hi_abs))
-                    del Hi_rel, Hi_abs, Phi_rel, Phi_abs, hi_rel, hi_abs
-                elif flag_rel:
-                    Hi, Phi, hi = Hi_rel, Phi_rel, hi_rel
-                    del Hi_rel, Phi_rel, hi_rel
-                elif flag_abs:
-                    Hi, Phi, hi = Hi_abs, Phi_abs, hi_abs
-                    del Hi_abs, Phi_abs, hi_abs
-
-                # stack matrices of parameter of current session
-                H = block_diag(H, Hi) if "H" in locals() else Hi
-                Ph = block_diag(Ph, Phi) if "Ph" in locals() else Phi
-                h = np.append(h, hi) if "h" in locals() else hi
-                del Hi, Phi, hi
+        # stack matrices of parameter of current session
+        H = block_diag(*Hi)
+        Ph = block_diag(*Phi)
+        h = np.concatenate([hii for hii in hi if max(hii.shape) > 0])
 
         # calculate complete normal equation system for constrained solution
-        if "H" in locals():
+        if max(H.shape) > 0:
             sorting_order = pd.MultiIndex.from_tuples(
                 sorting_order, names=MULTIINDEX_LEVELS
             )
@@ -663,23 +653,92 @@ def applySOFT(glob_N, glob_b, ParamGS, GLOB_info):
             Nc = Ht.dot(Ph).dot(H)
             bc = Ht.dot(Ph).dot(h).squeeze()
 
-            N_template = pd.DataFrame(
-                np.zeros([len(N), len(N)]), index=N.index, columns=N.index
-            )
-            Nc_full = Nc.add(N_template, fill_value=0)
-            bc_full = bc.add(N_template[N_template.index[0]].squeeze(), fill_value=0)
-
-            Ntotal = N.add(Nc_full, fill_value=0)
-            btotal = b.add(bc_full, fill_value=0)
+            Ntotal = N.add(Nc, fill_value=0)
+            btotal = b.add(bc, fill_value=0)
             glob_Nc[sess], glob_bc[sess] = Ntotal, btotal
 
             # number of applied constraints
             num_cons_soft = num_cons_soft + H.shape[0]
-            del H, Ht, N, N_template, Nc, Nc_full, Ntotal, Ph, b, bc, bc_full, btotal, h
+        else:
+            glob_Nc[sess], glob_bc[sess] = N, b
 
     if len(glob_Nc) != 0:
         return glob_Nc, glob_bc, applied_cons, num_cons_soft
     return glob_N, glob_b, applied_cons, num_cons_soft
+
+
+def _get_constraint_matrices_per_parameter(
+    param: str, N, ParamGS: dict
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, list]:
+    """Returns constraint matrices for single parameter:
+    Output looks like (P, Ph, h) matrix
+    """
+    H_rel = np.empty((0, 0))
+    H_abs = np.empty((0, 0))
+
+    Ph_rel = np.empty((0, 0))
+    Ph_abs = np.empty((0, 0))
+
+    h_rel = np.empty((0, 0))
+    h_abs = np.empty((0, 0))
+    sorting_order = []
+
+    ####################################### relative constraints ##########################################
+    key_rel = "cons_" + param + "_rel"  # key name of relative constraint
+    if any((match := item).startswith(key_rel) for item in ParamGS.keys()):
+        cons_unit = match.split("_")[-1]
+
+        # adjust unit of constraint
+        cons = checkCONSUnit(param, cons_unit, ParamGS[match])
+
+        # form H, Ph for relative constraints
+        H_rel, Ph_rel, h_rel, _sorting_order = formCONSMatrix4SOFT(
+            param, cons, N.index, [], "rel"
+        )
+        sorting_order.extend(_sorting_order)
+
+    ####################################### absolute constraints ##########################################
+    key_abs = "cons_" + param + "_abs"  # key name of absolute constraint
+    if any((match := item).startswith(key_abs) for item in ParamGS.keys()):
+        print("Check if absolute constraints are applied correctly!")
+        exit()
+        cons_unit = match.split("_")[-1]
+
+        # adjust unit of constraint
+        cons = checkCONSUnit(param, cons_unit, ParamGS[match])
+
+        # form H, Ph for absolute constraints
+        H_abs, Ph_abs, h_abs, _sorting_order = formCONSMatrix4SOFT(
+            param, cons, N.index, [], "abs"
+        )
+        sorting_order.extend(_sorting_order)
+
+    # if both relative and absolute constraints to be applied: combine matrices
+    H = _vstack_or_return(H_rel, H_abs)
+    Ph = _vstack_or_return(Ph_rel, Ph_abs, fun=block_diag)
+    h = _vstack_or_return(h_rel, h_abs)
+    return H, Ph, h, sorting_order
+
+
+def _vstack_or_return(*matrices: np.ndarray, fun=np.vstack) -> np.ndarray:
+    """Stacks if needed
+    - If >1 non-empty matrices: Stack
+    - If 1 non-empty matrix: Return that
+    - All empty: Return np.empty((0, 0))
+    """
+    all_non_empty = [x for x in matrices if max(np.array(x).shape) > 0]
+    if len(all_non_empty) == 1:
+        return all_non_empty[0]
+    if len(all_non_empty) > 1:
+        if fun == np.vstack:
+            return np.vstack(all_non_empty)
+        elif fun == block_diag:
+            return block_diag(*all_non_empty)
+        else:
+            raise RuntimeError(
+                f"function argument not valid: Must be one of np.vstack or block_diag"
+            )
+    return np.empty((0, 0))
 
 
 def applyDATUM(
