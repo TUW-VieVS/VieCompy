@@ -617,54 +617,61 @@ def applySOFT(glob_N, glob_b, ParamGS, GLOB_info):
     for idx_sess, sess in enumerate(glob_N):
         N, b = glob_N[sess], glob_b[sess]
 
-        # check which parameters are included in N/b matrices (e.g., usually clock parameters are excluded/ reduced in SINEX file)
-        parameter_in_SNX = set([line[0] for line in N.index])
+        Ntotal, btotal, num_constraints = _constraint_matrix_per_session(N, b, ParamGS)
 
-        # generate H and Ph matrix
-        Hi = []
-        Phi = []
-        hi = []
-        order_params = []
-
-        for param in parameter_in_SNX:
-            Hi_, Phi_, hi_, order_params_ = _get_constraint_matrices_per_parameter(
-                param, N, ParamGS
-            )
-            Hi.append(Hi_)
-            Phi.append(Phi_)
-            hi.append(hi_)
-            order_params.append(order_params_)
-
-        # save sorting order of matrices of pseudo observations to generate a multiIndex dataframe at the end
-        sorting_order = [xx for x in order_params for xx in x]
-
-        # stack matrices of parameter of current session
-        H = block_diag(*Hi)
-        Ph = block_diag(*Phi)
-        h = np.concatenate([hii for hii in hi if max(hii.shape) > 0])
-
-        # calculate complete normal equation system for constrained solution
-        if max(H.shape) > 0:
-            sorting_order = pd.MultiIndex.from_tuples(
-                sorting_order, names=MULTIINDEX_LEVELS
-            )
-            H = pd.DataFrame(H, columns=sorting_order)
-            Ht = H.transpose()
-            Nc = Ht.dot(Ph).dot(H)
-            bc = Ht.dot(Ph).dot(h).squeeze()
-
-            Ntotal = N.add(Nc, fill_value=0)
-            btotal = b.add(bc, fill_value=0)
-            glob_Nc[sess], glob_bc[sess] = Ntotal, btotal
-
-            # number of applied constraints
-            num_cons_soft = num_cons_soft + H.shape[0]
-        else:
-            glob_Nc[sess], glob_bc[sess] = N, b
+        glob_Nc[sess], glob_bc[sess] = Ntotal, btotal
+        num_cons_soft += num_constraints
 
     if len(glob_Nc) != 0:
         return glob_Nc, glob_bc, applied_cons, num_cons_soft
     return glob_N, glob_b, applied_cons, num_cons_soft
+
+
+def _constraint_matrix_per_session(
+    N: pd.DataFrame, b: pd.DataFrame, ParamGS: dict
+) -> tuple[pd.DataFrame, pd.DataFrame, int]:
+    """Create constraints matrix (and vector) for single session"""
+    # check which parameters are included in N/b matrices (e.g., usually clock parameters are excluded/ reduced in SINEX file)
+    parameter_in_SNX = set([line[0] for line in N.index])
+
+    # generate H and Ph matrix
+    Hi = []
+    Phi = []
+    hi = []
+    order_params = []
+
+    for param in parameter_in_SNX:
+        Hi_, Phi_, hi_, order_params_ = _get_constraint_matrices_per_parameter(
+            param, N, ParamGS
+        )
+        Hi.append(Hi_)
+        Phi.append(Phi_)
+        hi.append(hi_)
+        order_params.append(order_params_)
+
+    # save sorting order of matrices of pseudo observations to generate a multiIndex dataframe at the end
+    sorting_order = [xx for x in order_params for xx in x]
+
+    # stack matrices of parameter of current session
+    H = block_diag(*Hi)
+    Ph = block_diag(*Phi)
+    h = np.concatenate([hii for hii in hi if max(hii.shape) > 0])
+
+    # calculate complete normal equation system for constrained solution
+    if max(H.shape) > 0:
+        sorting_order = pd.MultiIndex.from_tuples(
+            sorting_order, names=MULTIINDEX_LEVELS
+        )
+        H = pd.DataFrame(H, columns=sorting_order)
+        Ht = H.transpose()
+        Nc = Ht.dot(Ph).dot(H)
+        bc = Ht.dot(Ph).dot(h).squeeze()
+
+        Ntotal = N.add(Nc, fill_value=0)
+        btotal = b.add(bc, fill_value=0)
+        return Ntotal, btotal, H.shape[0]
+    else:
+        return N, b, 0
 
 
 def _get_constraint_matrices_per_parameter(
