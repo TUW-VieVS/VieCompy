@@ -564,13 +564,13 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
     )
     nest["RS_VEL"], nred["RS_VEL"] = 0, 0
     for sou in GLOB_info["sources"]["all"]:
+        ref_ep = GLOB_info["sources"]["all"][sou][0]
         #### sources are estimated: check if source is reduced or fixed
         if ParamGS["RS_RA"] == 1:
             if (
                 sou not in GLOB_info["sources"]["reduced"]
                 and sou not in GLOB_info["sources"]["fixed"]
             ):
-                ref_ep = GLOB_info["sources"]["all"][sou][0]
                 if len(GLOB_info["sources"]["all"][sou]) > 1:
                     raise RuntimeError(
                         "There is more than one reference epoch for source " + sou
@@ -698,71 +698,100 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
         index_est = [*index_est, ("GAMMA", None, None)]
 
     ## calculate dimensions for new N-matrix = number of estimated global parameters
-    number_est = (
-        nest["STA"]
-        + nest["STA_VEL"]
-        + nest["seasA"]
-        + nest["APLRG"]
-        + nest["AO"]
-        + nest["RS"]
-        + nest["RS_VEL"]
-        + nest["EOP"]
-        + nest["LPOLE"]
-        + nest["HPOLE"]
-        + nest["TIDPM"]
-        + nest["TIDUT"]
-        + nest["LOVE"]
-        + nest["SHIDA"]
-        + nest["FCNset"]
-        + nest["accSSB"]
-        + nest["GAMMA"]
-    )
-
+    number_est = sum(nest.values())
+    number_red = sum(nred.values())
+    number_fix = sum(nfix.values())
     if number_est == 0:
         raise ValueError("No parameters are estimated! The program will stop! ...")
-    number_red = (
-        nred["STA"] + nred["RS"] + nred["EOP"] + nred["TGENTOT"] + nred["TROTOT"]
-    )
-    number_fix = nfix["STA"] + nfix["STA_VEL"] + nfix["RS"] + nfix["EOP"]
 
-    print("\nEstimated parameters:")
-    print("\t-------------------------------------------")
-    print("\t| Station coordinates:\t\t\t   %6d |" % nest["STA"])
-    print("\t| Station velocities:\t\t\t   %6d |" % nest["STA_VEL"])
-    print("\t| Seasonal position amplitudes:    %6d |" % nest["seasA"])
-    print("\t| APL regression coefficients:\t   %6d |" % nest["APLRG"])
-    print("\t| Axis offsets:\t\t\t\t\t   %6d |" % nest["AO"])
-    print("\t| Source coordinates:\t\t\t   %6d |" % nest["RS"])
-    print("\t| Source velocities:\t\t\t   %6d |" % nest["RS_VEL"])
-    print("\t| EOP:\t\t\t\t\t\t\t   %6d |" % nest["EOP"])
+    # print summary to console
+    indices = [
+        "Station coordinates",
+        "Station velocities",
+        "Seasonal position amplitudes",
+        "APL regression coefficients",
+        "Axis offsets",
+        "Source coordinates",
+        "Source velocities",
+        "Zenith wet delays",
+        "Gradients",
+        "EOP",
+        "others",
+    ]
+    dict_indices = [
+        "STA",
+        "STA_VEL",
+        "seasA",
+        "APLRG",
+        "AO",
+        "RS",
+        "RS_VEL",
+        "TGENTOT",
+        "TROTOT",
+        "EOP",
+        [
+            "LPOLE",
+            "HPOLE",
+            "TIDPM",
+            "TIDUT",
+            "LOVE",
+            "SHIDA",
+            "FCNset",
+            "accSSB",
+            "GAMMA",
+        ],
+    ]
+
     print(
-        "\t| others:\t\t\t\t\t\t   %6d |"
-        % (
-            nest["LPOLE"]
-            + nest["HPOLE"]
-            + nest["TIDPM"]
-            + nest["TIDUT"]
-            + nest["LOVE"]
-            + nest["SHIDA"]
-            + nest["FCNset"]
-            + nest["accSSB"]
-            + nest["GAMMA"]
+        "\t-------------------------------------------------------------------------------"
+    )
+    print(
+        "\t| Number of fixed/ estimated / reduced parameters:                            |"
+    )
+    print(
+        "\t-------------------------------------------------------------------------------"
+    )
+    print(
+        "\t| {:35} {:>12} {:>12} {:>12}  |".format(
+            "Parameter", "Fixed", "Estimated", "Reduced"
         )
     )
-    print("\t-------------------------------------------")
-    print("\t| Number of estimated parameters: %6d  |" % number_est)
-    print("\t-------------------------------------------")
-
-    print("\nReduced parameters:")
-    print("\t-------------------------------------------")
-    print("\t| Station coordinates:\t\t\t   %6d |" % nred["STA"])
-    print("\t| Source coordinates:\t\t\t   %6d |" % nred["RS"])
-    print("\t| EOP:\t\t\t\t\t\t\t   %6d |" % nred["EOP"])
-    print("\t| tropospheric gradients:\t\t   %6d |" % nred["TGENTOT"])
-    print("\t| ZWD:\t\t\t\t\t\t\t   %6d |" % nred["TROTOT"])
-    print("\t-------------------------------------------")
-    print("\t| Number of redcued parameters:    %6d |" % number_red)
-    print("\t-------------------------------------------")
+    print(
+        "\t-------------------------------------------------------------------------------"
+    )
+    for i, param in enumerate(indices):
+        if isinstance(dict_indices[i], list):
+            start_fix, start_est, start_red = 0, 0, 0
+            for param_others in dict_indices[i]:
+                param_fix = (
+                    start_fix + nfix[param_others] if param_others in nfix else 0
+                )
+                param_est = (
+                    start_est + nest[param_others] if param_others in nest else 0
+                )
+                param_red = (
+                    start_red + nred[param_others] if param_others in nred else 0
+                )
+        else:
+            param_fix = nfix[dict_indices[i]] if dict_indices[i] in nfix else "-"
+            param_est = nest[dict_indices[i]] if dict_indices[i] in nest else "-"
+            param_red = nred[dict_indices[i]] if dict_indices[i] in nred else "-"
+        print(
+            "\t| {:35} {:>12} {:>12} {:>12}  |".format(
+                param, param_fix, param_est, param_red
+            )
+        )
+    print(
+        "\t-------------------------------------------------------------------------------"
+    )
+    print(
+        "\t| {:35} {:>12} {:>12} {:>12}  |".format(
+            "Sum", number_est, number_red, number_fix
+        )
+    )
+    print(
+        "\t-------------------------------------------------------------------------------"
+    )
 
     if ParamGS["STAX"] == 1:
         if len(GLOB_info["stations"]["datum"]) > 0:
@@ -784,13 +813,13 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
 def checkRankDefect(matrix):
     """This function calculates the rank defect of a matrix.
 
-   :param matrix: matrix
-   :type matrix: numpy array or pandas DataFrame
+    :param matrix: matrix
+    :type matrix: numpy array or pandas DataFrame
 
-   External calls:
-   Generated by: Lisa Kern, 07-2023
-   Updates:
-   """
+    External calls:
+    Generated by: Lisa Kern, 07-2023
+    Updates:
+    """
     if isinstance(matrix, np.ndarray):
         eigenvalues = np.linalg.eig(matrix)[0]
     elif isinstance(matrix, pd.DataFrame):
@@ -799,16 +828,23 @@ def checkRankDefect(matrix):
         raise TypeError("check.py - checkRankDefect: wrong input type!")
 
     # detect jump
-    diff = np.zeros(len(eigenvalues)-1)
+    diff = np.zeros(len(eigenvalues) - 1)
     for i, j in enumerate(diff):
-        diff[i] = eigenvalues[i+1] - eigenvalues[i]
+        diff[i] = eigenvalues[i + 1] - eigenvalues[i]
 
-    rank_defect = np.count_nonzero(
-        abs(matrix) < 9e-5
+    rank_defect = (
+        len(np.where(abs(diff) < 1e2)[0]) + 1
     )  # eigenvalues are not exactly zero
 
     if rank_defect == 0:
         print("... stacked N-matrix is regular (no rank defect) - check NEQ!")
+        exit()
+    else:
+        print(
+            "... stacked N-matrix has a calculated rank defect of "
+            + str(rank_defect)
+            + "!"
+        )
 
 
 def checkForApplicationOfDatumCONS(

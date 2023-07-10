@@ -651,7 +651,6 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                     dict_parameter_of_current_session,
                     session,
                     aprioriTRF,
-                    aprioriCRF,
                 )
 
             print(

@@ -20,6 +20,10 @@ TRANSFORMATION_PARAMETERS = [
     "TRF_Rx_rate",
     "TRF_Ry_rate",
     "TRF_Rz_rate",
+    "CRF_Rx",
+    "CRF_Ry",
+    "CRF_Rz",
+    "CRF_Tz",
 ]
 
 
@@ -39,6 +43,7 @@ def getSTD(Covar):
     if isinstance(Covar, pd.DataFrame):
         var = [Covar.loc[p, p] for p in Covar.index]
         var = pd.Series(var, index=Covar.index)
+        var = var.sort_index()
         var = var.drop(TRANSFORMATION_PARAMETERS, errors="ignore")
     else:
         raise TypeError("Input matrix must be a pandas DataFrame!")
@@ -92,7 +97,7 @@ def solveGLOBS(N_global, b_global, x0_global):
             )
             print(WARNING_COLOR[0] + out + WARNING_COLOR[1])
 
-        return dx_global, x_global, Q_global
+        return dx_global.sort_index(), x_global.sort_index(), Q_global
 
     except np.linalg.LinAlgError as e:
         if "Singular matrix" in str(e):
