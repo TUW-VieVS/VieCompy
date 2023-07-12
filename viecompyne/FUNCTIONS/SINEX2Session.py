@@ -357,7 +357,12 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
         if not len(list_of_sinex_files) == 0:
             GLOB_sessions = dict()  # dictionary with session-wise information
             GLOB_sessions["all"] = dict(
-                [("sessions", []), ("stations", dict()), ("sources", dict()), ("parameter", dict())]
+                [
+                    ("sessions", []),
+                    ("stations", dict()),
+                    ("sources", dict()),
+                    ("parameter", dict()),
+                ]
             )
             GLOB_sessions[
                 "removed"
