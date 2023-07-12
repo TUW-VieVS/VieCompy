@@ -140,10 +140,7 @@ def main(args):
         with open(pickle_file, "rb") as file:
             GLOB_sessions = pickle.load(file)
             # check if all sessions from folder are in pickle file
-            list_of_sessions_pickle = list(GLOB_sessions.keys())
-            list_of_sessions_pickle.remove("all")
-            list_of_sessions_pickle.remove("removed")
-
+            list_of_sessions_pickle = list(GLOB_sessions["all"]["sessions"])
             if list_of_sessions != list_of_sessions_pickle:
                 LOG.error(
                     ERROR_COLOR[0]
@@ -450,13 +447,18 @@ def main(args):
     # 2) estimates of session-wise parameters from SINEX file vs. global solution + accuracy info
 
     ######################################### generate output ######################################################### - TODO
-    # out_file = os.path.join("viecompyne/DATA/OUT", PathGS["out"], "glob_result.txt")
-
-    write.writedx(
+    # write corrections dx and standard deviations to file
+    write.writeDX(
         GLOB_solution["dx"],
         GLOB_solution["standard_deviation"],
+        GLOB_solution["constraints"],
+        GLOB_solution["variance_factor_a_posteriori"],
+        GLOB_info,
         GLOB_sessions["all"]["stations"],
         GLOB_sessions["all"]["sources"],
+        ParamGS,
+        GLOB_sessions["all"]["sessions"],
+        GLOB_sessions["removed"],
         OUT_PATH / PathGS["out"],
     )
     # write.writeCatalog(dx, mx_dx, GLOB_stations, GLOB_sources, x0, OUT_PATH / PathGS["out"])

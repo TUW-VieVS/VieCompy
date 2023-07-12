@@ -137,9 +137,7 @@ def plotNetwork(
         fig.basemap(region=region, projection="Q15c", frame=True)
         fig.coast(land="gray", water="white")
 
-        iter_sessions = list(GLOB_sessions.keys())
-        iter_sessions.remove("all")
-        iter_sessions.remove("removed")
+        iter_sessions = list(GLOB_sessions["all"]["sessions"])
 
         for cdp in list(GLOB_sessions["all"]["stations"].keys()):
             station_dict = GLOB_sessions["all"]["stations"][cdp]

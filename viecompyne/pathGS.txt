@@ -1,5 +1,5 @@
-in="viecompyne/DATA/SNX/CONT17XB"
-out="CONT17XB_new"
+in="viecompyne/DATA/SNX/CONT17XB_13"
+out="CONT17XB_13"
 sta_ao="viecompyne/DATA/GLOB/TRF/AO/test_ao.txt"
 sta_stseason="viecompyne/DATA/GLOB/TRF/STSEASON/test_stseason.txt"
 sta_aplrg="viecompyne/DATA/GLOB/TRF/APLRG/test_aplrg.txt"

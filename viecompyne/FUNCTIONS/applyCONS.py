@@ -287,7 +287,7 @@ def changeIndexType(index, param_type):
 
 
 def fillCONSMatrix4DATUM(ref_coord, TRFOrCRF):
-    """This function is used to generate the matrix with the datum constraints for terrestrial or celestial datum definition.
+    """This function is used to fill the matrix with the datum constraints for terrestrial or celestial datum definition.
 
     :param ref_coord: reference coordinates of conventional frame
     :type ref_coord: list

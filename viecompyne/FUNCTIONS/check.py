@@ -130,9 +130,7 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
 
     try:
         # make a list of all stations and epochs and mask the activity of each station in every session
-        iter_sessions = list(GLOB_sessions.keys())
-        iter_sessions.remove("all")
-        iter_sessions.remove("removed")
+        iter_sessions = list(GLOB_sessions["all"]["sessions"])
 
         stations_sess1 = GLOB_sessions[iter_sessions[0]].stations
         stations_sess1_names = [stations_sess1[t].name for t in stations_sess1]
@@ -271,9 +269,7 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
 
     try:
         # make a list of all sources + mask of activity of each source in every session
-        iter_sessions = list(GLOB_sessions.keys())
-        iter_sessions.remove("all")
-        iter_sessions.remove("removed")
+        iter_sessions = list(GLOB_sessions["all"]["sessions"])
 
         sources_sess1 = GLOB_sessions[iter_sessions[0]].sources
         GLOB_info_sources["all"] = [sources_sess1[t].name for t in sources_sess1]
@@ -828,6 +824,7 @@ def checkRankDefect(matrix):
         raise TypeError("check.py - checkRankDefect: wrong input type!")
 
     # detect jump
+    eigenvalues = np.sort(eigenvalues)
     diff = np.zeros(len(eigenvalues) - 1)
     for i, j in enumerate(diff):
         diff[i] = eigenvalues[i + 1] - eigenvalues[i]

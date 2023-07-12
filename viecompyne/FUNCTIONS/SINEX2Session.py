@@ -357,7 +357,7 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
         if not len(list_of_sinex_files) == 0:
             GLOB_sessions = dict()  # dictionary with session-wise information
             GLOB_sessions["all"] = dict(
-                [("stations", dict()), ("sources", dict()), ("parameter", dict())]
+                [("sessions", []), ("stations", dict()), ("sources", dict()), ("parameter", dict())]
             )
             GLOB_sessions[
                 "removed"
@@ -392,6 +392,10 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                         current_snx
                     )  # save removed sessions
                     continue  # skip session with high RMS
+                else:
+                    GLOB_sessions["all"]["sessions"].append(
+                        current_sess_name
+                    )  # list of sessions in global solution
                 del sigma0_2, sigma0
 
                 ## get station information (names, first and last observations)

@@ -145,9 +145,7 @@ def solveBWS(GLOB_sessions, dx_global, Q_global):
             TRANSFORMATION_PARAMETERS, errors="ignore"
         )
 
-        iter_sessions = list(GLOB_sessions.keys())
-        iter_sessions.remove("all")
-        iter_sessions.remove("removed")
+        iter_sessions = list(GLOB_sessions["all"]["sessions"])
 
         ## session-wise determination of reduced parameters
         for sess in iter_sessions:
@@ -251,9 +249,7 @@ def solveCOVAR(
             num_cons_soft + num_cond_datum,
         )
 
-        iter_sessions = list(GLOB_sessions.keys())
-        iter_sessions.remove("all")
-        iter_sessions.remove("removed")
+        iter_sessions = list(GLOB_sessions["all"]["sessions"])
 
         for sess in iter_sessions:
             dof_sess = GLOB_sessions[sess].info.number_of_degrees_of_freedom
