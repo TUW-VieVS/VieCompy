@@ -466,27 +466,12 @@ def reduceNEQ(
     """
 
     try:
-        # generate templates - used to add zero lines for missing global parameters
-        multiIndex_est = pd.MultiIndex.from_tuples(index_est, names=MULTIINDEX_LEVELS)
-        N11_template = pd.DataFrame(
-            np.zeros([len(index_est), len(index_est)]),
-            index=multiIndex_est,
-            columns=multiIndex_est,
-        )
-        b1_template = N11_template[N11_template.index[0]].squeeze()
-
         N_red, b_red, lTPl_red = {}, {}, {}
         number_reduced_parameters = 0
         number_fixed_parameters = 0
         # session-wise reduction of N, b and lTPl
         for sess in glob_N:
             N, b = glob_N[sess], glob_b[sess]
-
-            N = N.add(
-                N11_template, fill_value=0
-            )  # adding lines with zeros for missing global parameters to N-/b-matrix
-            b = b.add(b1_template, fill_value=0)
-            N, b = N.fillna(0), b.fillna(0)
 
             # splitting matrices for reduction
             N11 = N.filter(index_est, axis=0).filter(index_est, axis=1)
