@@ -46,6 +46,8 @@ def test_apply_soft():
     """Runtime of applySOFT function:
     6s  after outsource to functions / not really code changes yet
     2.7s after remove unnecessary dataframes (make "full" zeros dataframe)
+    2.1s when using ThreadPoolExecutor (before it was sometimes already down to 2.2s, but the benefits should come
+         mostly when processing more sessions)
     """
 
     def _load_pickle(f: str):

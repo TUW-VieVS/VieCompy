@@ -1,3 +1,5 @@
+import concurrent
+import itertools
 import logging
 import math
 import re
@@ -614,23 +616,17 @@ def applySOFT(
 
         break  # we only want first
 
-    Ntotal = []
-    btotal = []
-    num_constraints = []
-    for idx_sess, sess in enumerate(glob_N):
-        N, b = glob_N[sess], glob_b[sess]
-
-        Ntotali, btotali, num_constraintsi = _constraint_matrix_per_session(
-            N, b, ParamGS
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        result = executor.map(
+            _constraint_matrix_per_session,
+            [x for x in glob_N.values()],
+            [x for x in glob_b.values()],
+            itertools.repeat(ParamGS),
         )
-
-        Ntotal.append(Ntotali)
-        btotal.append(btotali)
-        num_constraints.append(num_constraintsi)
-
-    glob_Nc = {sess: N for sess, N in zip(glob_N, Ntotal)}
-    glob_bc = {sess: b for sess, b in zip(glob_N, btotal)}
-    num_cons_soft = np.sum(num_constraints)
+    result = list(result)
+    glob_Nc = {sess: result_tuple[0] for sess, result_tuple in zip(glob_N, result)}
+    glob_bc = {sess: result_tuple[1] for sess, result_tuple in zip(glob_N, result)}
+    num_cons_soft = np.sum((result_tuple[2] for result_tuple in result))
 
     return glob_Nc, glob_bc, applied_cons, num_cons_soft
 
