@@ -169,11 +169,13 @@ def solveBWS(GLOB_sessions, dx_global, Q_global):
                 .sort_index(level=["Code", "Type"])
                 .filter(index_reduced)
             )
-            GLOB_sessions[sess].BWS.add_Results(dx_bws, x_sess)
+            GLOB_sessions[sess].BWS.add_Results(
+                dx_bws.sort_index(), x_sess.sort_index()
+            )
 
             # cofaktormatrix Q
             Q22 = invN22.add(invN22.dot(N21).dot(Q_global).dot(N12).dot(invN22))
-            GLOB_sessions[sess].BWS.add_CofactorMatrix(Q22)
+            GLOB_sessions[sess].BWS.add_CofactorMatrix(Q22.sort_index())
 
             del (
                 N22,
@@ -278,24 +280,27 @@ def solveCOVAR(
 
         # caclulate covariance matrix / standard deviation of session-wise parameters
         if hasattr(GLOB_sessions[sess].BWS, "Q"):
-            for sess in iter_sessions:
+            if 1:
                 print(ERROR_COLOR[0] + "CHECK COVAR 4 BWS!" + ERROR_COLOR[1])
-                b2 = GLOB_sessions[sess].BWS.b2
-                invN22 = GLOB_sessions[sess].BWS.invN22
+            else:
+                for sess in iter_sessions:
 
-                # calculate variance factor a posteriori
-                dof_BWS = dof_global  # degree of freedom
-                vTPv_BWS = (
-                    lTPl_global - b2.transpose().dot(invN22).dot(b2)
-                ) - dxGbr  # vTPv of session-wise solution
-                sigma0_2_BWS = (
-                    vTPv_BWS / dof_BWS
-                )  # variance of unit weight a posteriori
+                    b2 = GLOB_sessions[sess].BWS.b2
+                    invN22 = GLOB_sessions[sess].BWS.invN22
 
-                # derive covariance matrices and extract variances/ standard deviations for sessionwise parameters
-                C_BWS = sigma0_2_BWS * GLOB_sessions[sess].BWS.Q
-                std_BWS = getSTD(C_BWS)
-                GLOB_sessions[sess].BWS.add_CovarianceInfo(C_BWS, std_BWS)
+                    # calculate variance factor a posteriori
+                    dof_BWS = dof_global  # degree of freedom
+                    vTPv_BWS = (
+                        lTPl_global - b2.transpose().dot(invN22).dot(b2)
+                    ) - dxGbr  # vTPv of session-wise solution
+                    sigma0_2_BWS = (
+                        vTPv_BWS / dof_BWS
+                    )  # variance of unit weight a posteriori
+
+                    # derive covariance matrices and extract variances/ standard deviations for sessionwise parameters
+                    C_BWS = sigma0_2_BWS * GLOB_sessions[sess].BWS.Q
+                    std_BWS = getSTD(C_BWS)
+                    GLOB_sessions[sess].BWS.add_CovarianceInfo(C_BWS, std_BWS)
 
         return (
             GLOB_sessions,

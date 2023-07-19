@@ -1,6 +1,5 @@
 import copy
 import os
-import time
 import numpy as np
 import pandas as pd
 
@@ -347,14 +346,11 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
                     ## generate new indices
                     if line[0] == "STAX":
                         t_type = "VELX"
-                        value = sess_station.ref_vx
                     elif line[0] == "STAY":
                         t_type = "VELY"
-                        value = sess_station.ref_vy
                     elif line[0] == "STAZ":
                         t_type = "VELZ"
-                        value = sess_station.ref_vz
-
+                    value = sess_station.aprTRF_x0.loc[t_type, line[1], line[2]]
                     coor_indices.append(line)
 
                     ## calculate S-matrix
@@ -362,7 +358,10 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
                     if line[1] in stations_in_sess:
                         q0_indices.append((t_type, line[1], line[2]))  # indices for q0
                         q0[idx] = value
-                        t0, ti = sess_station.ref_epoch, sess_station.obs_epoch
+                        t0, ti = (
+                            sess_station.aprTRF_ref_epoch,
+                            sess_station.SINEX_obs_epoch,
+                        )
                         S[idx, idx_vel] = (ti - t0) / 365  # time in [years]
 
             del (
@@ -387,16 +386,11 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
             S = pd.DataFrame(S, index=N.columns, columns=q0_indices)  # S-matrix
             q0 = pd.DataFrame(q0, index=q0_indices)  # vector of additional parameters
 
-            ## x0
-            x0_tmp = pd.Series(
-                x0.values, index=N.columns
-            )  # temporary matrix with old values but adjusted indices
-            x0_extended = pd.concat([x0_tmp, q0], axis=0)  # extended matrix
             indices_extended = pd.MultiIndex.from_tuples(
-                x0_extended.index.to_list(), names=MULTIINDEX_LEVELS
+                N.index.to_list() + q0.index.to_list(), names=MULTIINDEX_LEVELS
             )  # extract new indices (old + additional)
             Sq0 = S.dot(q0)
-            x0_tilde = x0_extended.subtract(Sq0, fill_value=0).squeeze()
+            x0_tilde = x0.subtract(Sq0.squeeze(), fill_value=0)
 
             ## N
             N_tilde = pd.DataFrame(
@@ -428,8 +422,6 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
                 S,
                 q0_indices,
                 q0,
-                x0_tmp,
-                x0_extended,
                 indices_extended,
                 N_tilde,
                 b_tilde,
@@ -490,7 +482,6 @@ def reduceNEQ(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, Pa
 
         N_red, b_red, lTPl_red = {}, {}, {}
         number_parameter_all = {"estimate": len(index_est), "reduce": 0, "fix": 0}
-        start_time = time.time()
         # session-wise reduction of N, b and lTPl
         for sess in glob_N:
             N, b = glob_N[sess], glob_b[sess]
@@ -535,10 +526,6 @@ def reduceNEQ(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, Pa
                 N_red[sess] = N11.subtract(N12.dot(invN22).dot(N21))
                 b_red[sess] = b1.subtract(N12.dot(invN22).dot(b2))
                 lTPl_red[sess] = GLOB_sessions[sess].lTPl - b2.dot(invN22).dot(b2)
-                print(
-                    "--- %s seconds for for loop in reduceNEQ.py---"
-                    % (time.time() - start_time)
-                )
 
                 ## save information for backward solution
                 if ParamGS[

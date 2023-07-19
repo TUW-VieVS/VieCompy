@@ -136,7 +136,7 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
         stations_sess1_names = [stations_sess1[t].name for t in stations_sess1]
         stations_sess1_cdps = [t for t in stations_sess1]
         stations_sess1_refepochs = [
-            [stations_sess1[t].ref_epoch] for t in stations_sess1
+            [stations_sess1[t].aprRF_ref_epoch] for t in stations_sess1
         ]
         stations_combined_names = stations_sess1_names
         GLOB_info_stations["all"] = dict(
@@ -168,7 +168,7 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
                 continue
             for code in GLOB_sessions[sess].stations:
                 sta = GLOB_sessions[sess].stations[code].name
-                refepoch = GLOB_sessions[sess].stations[code].ref_epoch
+                refepoch = GLOB_sessions[sess].stations[code].aprRF_ref_epoch
                 if sta in GLOB_info_stations["all"]:
                     GLOB_info_stations["activity"][stations_combined_names.index(sta)][
                         i
@@ -212,6 +212,15 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
         GLOB_info_stations["reduced"] = check4sta
 
         # datum stations
+        checkreddat = list(
+            set(GLOB_info_stations["reduced"]) & set(GLOB_info_stations["datum"])
+        )
+        if len(checkreddat) != 0:
+            print(
+                WARNING_COLOR[0]
+                + "Some stations are reduced AND selected as datum station! They will be reduced ..."
+                + WARNING_COLOR[1]
+            )
         check4sta = list(
             set(GLOB_info_stations["datum"]) & set(stations_combined_names)
         )
@@ -276,7 +285,7 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
         GLOB_info_sources["all"] = dict(
             zip(
                 [sources_sess1[t].name for t in sources_sess1],
-                [[sources_sess1[t].mean_epoch] for t in sources_sess1],
+                [[sources_sess1[t].aprRF_mean_epoch] for t in sources_sess1],
             )
         )
         if len(iter_sessions) > 1:
@@ -302,7 +311,7 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
                 continue
             for j, code in enumerate(GLOB_sessions[sess].sources):
                 sou = GLOB_sessions[sess].sources[code].name
-                refepoch = GLOB_sessions[sess].sources[code].mean_epoch
+                refepoch = GLOB_sessions[sess].sources[code].aprRF_mean_epoch
                 if sou in GLOB_info_sources["all"]:
                     GLOB_info_sources["activity"][
                         list(GLOB_info_sources["all"].keys()).index(sou)
@@ -338,6 +347,16 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
         GLOB_info_sources["reduced"] = check4sou
 
         # get datum sources
+        checkreddat = list(
+            set(GLOB_info_sources["reduced"] + GLOB_info_sources["fixed"])
+            & set(GLOB_info_sources["datum"])
+        )
+        if len(checkreddat) != 0:
+            print(
+                WARNING_COLOR[0]
+                + "Some sources are fixed/reduced AND selected as datum station! They will be fixed/reduced ..."
+                + WARNING_COLOR[1]
+            )
         check4sou = list(
             set(GLOB_info_sources["datum"]) & set(GLOB_info_sources["all"])
         )
@@ -345,7 +364,7 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
 
         return GLOB_info_sources
     except Exception:
-        print(
+        LOG.info(
             ERROR_COLOR[0]
             + "check.py - checkSourceNetwork: an error occured!"
             + ERROR_COLOR[1]
@@ -395,7 +414,7 @@ def checkNEQ(list_of_sessions, GLOB_sessions, ParamGS):
                 f"N-matrix of session {sess}: {', '.join(est_param_missing_in_N)}"
             )
         if red_param_missing_in_N:
-            LOG.warning(
+            print(
                 "The following to be session-wise reduced parameters are not included "
                 f"in the N-matrix of session {sess}: {', '.join(red_param_missing_in_N)}",
             )
@@ -602,7 +621,7 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
             ]
         ### velocities
         if ParamGS["RS_VRA"] == 1:
-            print(
+            LOG.info(
                 ERROR_COLOR[0]
                 + "Source velocities estimated - not implemented yet!"
                 + ERROR_COLOR[1]

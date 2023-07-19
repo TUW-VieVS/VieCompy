@@ -14,6 +14,7 @@ WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 
 def plotActivity(
+    TRForCRF,
     acitivity_mask,
     list_of_sessions,
     list_of_names,
@@ -25,6 +26,8 @@ def plotActivity(
 ):
     """This function generates a figure with the activity of the antennas or sources in the global solution.
 
+    :param TRForCRF: indicates if TRF or CRF
+    :type TRForCRF: string
     :param acitivity_mask: mask for activity of stations/ sources in sessions
     :type acitivity_mask: boolean mask (0 = not participating in session, 1 = participating)
     :param list_of_sessions: session names
@@ -47,81 +50,63 @@ def plotActivity(
     Updates:
     """
 
-    # try:
-    # check: source or station plot?
-    flag_sta = 0
-    if fixed == 0:
-        flag_sta = 1
+    try:
+        num_sess = len(list_of_sessions)
+        num = len(list_of_names)
+        fig, ax = plt.subplots()
 
-    num_sess = len(list_of_sessions)
-    num = len(list_of_names)
-    fig = pygmt.Figure()
-    fig.basemap(
-        region=[0, num + 1, 0, num_sess + 1],
-        projection="X10c/10c",
-        frame=["xa0.2fg", "ya0.2fg", "WSrt"],
-    )
+        for i_s, s in enumerate(list_of_sessions):
+            activity = acitivity_mask[:, i_s]
+            x_index = np.where(activity == 1)
+            x_index = list(x_index[0])
 
-    for i_s, s in enumerate(list_of_sessions):
-        activity = acitivity_mask[:, i_s]
-        x_index = np.where(activity == 1)
-        x_index = x_index[0]
+            ax.scatter(x_index, [i_s] * len(x_index), s=5, c="black", zorder=1)
 
-        fig.plot(x=x_index, y=[i_s] * len(x_index), style="c", size=5, fill="black")
-
-    plt.yticks(
-        list(range(1, len(list_of_sessions) + 1, 1)), list_of_sessions, fontsize=10
-    )
-    plt.ylim([0, len(list_of_sessions) + 1])
-    plt.xticks(
-        list(range(1, len(list_of_names) + 1, 1)),
-        list_of_names,
-        rotation=90,
-        fontsize=10,
-    )
-    plt.xlim([0, len(list_of_names) + 1])
-
-    # check whether sources or stations and print title and legend entries accordingly
-    if flag_sta:
-        plt.title("Global solution - station activity")
-        red_circle = mpatches.Patch(color="red", label="datum station")
-        blue_circle = mpatches.Patch(
-            color="blue", label="list_of_sessions-wise reduced station"
+        plt.yticks(list(range(0, num_sess, 1)), list_of_sessions, fontsize=7)
+        plt.ylim([-1, num_sess + 1])
+        plt.xticks(
+            list(range(0, num, 1)),
+            list_of_names,
+            rotation=90,
+            fontsize=7,
         )
-    else:
-        plt.title("Global solution - source activity")
-        red_circle = mpatches.Patch(color="red", label="datum source")
-        blue_circle = mpatches.Patch(
-            color="blue", label="list_of_sessions-wise reduced source"
+        plt.xlim([-1, num + 1])
+
+        # check whether sources or stations
+        if TRForCRF == "TRF":
+            plt.title("Global solution - station activity")
+        else:
+            plt.title("Global solution - source activity")
+        ax.set_axisbelow(True)
+        plt.grid(zorder=2)
+        plt.subplots_adjust(bottom=0.15, top=0.95, right=0.95, left=0.13)
+        fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
+        plt.close()
+
+    except Exception:
+        print(
+            ERROR_COLOR[0]
+            + "plot.py - plotActivity: an error occured!"
+            + ERROR_COLOR[1]
         )
-    plt.legend(handles=[red_circle, blue_circle])
-
-    plt.subplots_adjust(bottom=0.15, top=0.95, right=0.95, left=0.13)
-    fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
-    plt.close()
-
-    # except Exception:
-    #     print(
-    #         ERROR_COLOR[0]
-    #         + "plot.py - plotActivity: an error occured!"
-    #         + ERROR_COLOR[1]
-    #     )
-    #     exit()
+        exit()
 
 
 def plotNetwork(
-    GLOB_sessions, list_of_names, datum_sta, reduced_sta, out_path, out_filename
+    TRForCRF, GLOB_sessions, list_of_names, datum, reduced, out_path, out_filename
 ):
     """This function plots the network of the antennas in the global solution.
 
+    :param TRForCRF: indicates if TRF or CRF
+    :type TRForCRF: string
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
     :param list_of_names: station names of all sessions combined
     :type list_of_names: list of strings
-    :param datum_sta: datum stations
-    :type datum_sta: list of strings
-    :param reduced_sta: reduced stations
-    :type reduced_sta: list of strings
+    :param datum: datum stations
+    :type datum: list of strings
+    :param reduced: reduced stations
+    :type reduced: list of strings
     :param out_path: path to output folder
     :type out_path: string
     :param out_filename: name of output figure file
@@ -132,51 +117,120 @@ def plotNetwork(
     Updates:"""
 
     try:
-        region = [-180, 180, -90, 90]
-        fig = pygmt.Figure()
-        fig.basemap(region=region, projection="Q15c", frame=True)
-        fig.coast(land="gray", water="white")
+        if TRForCRF == "TRF":
+            region = [-180, 180, -90, 90]
+            fig = pygmt.Figure()
+            fig.basemap(region=region, projection="Q15c", frame=True)
+            fig.coast(land="gray", water="white")
 
-        iter_sessions = list(GLOB_sessions["all"]["sessions"])
+            lon_datum, lat_datum = [], []
+            lon_reduced, lat_reduced = [], []
+            lon_remaining, lat_remaining = [], []
+            for cdp in list(GLOB_sessions["all"]["stations"].keys()):
+                station_dict = GLOB_sessions["all"]["stations"][cdp]
+                first_ref_epoch = list(GLOB_sessions["all"]["stations"][cdp].keys())[0]
+                x, y, z = station_dict[first_ref_epoch].SINEX_x0
 
-        for cdp in list(GLOB_sessions["all"]["stations"].keys()):
-            station_dict = GLOB_sessions["all"]["stations"][cdp]
-            first_ref_epoch = list(GLOB_sessions["all"]["stations"]["7381"].keys())[0]
-            x = station_dict[first_ref_epoch].ref_x
-            y = station_dict[first_ref_epoch].ref_y
-            z = station_dict[first_ref_epoch].ref_z
+                ell = xyz2ell([x, y, z])
+                lat, lon = float(np.degrees(ell[0])), float(np.degrees(ell[1]))
 
-            ell = xyz2ell([x, y, z])
-            lat, lon = np.degrees(ell[0]), np.degrees(ell[1])
-            if station_dict[first_ref_epoch].name in datum_sta:
-                c = "red"
-                fig.plot(
-                    x=lon,
+                if station_dict[first_ref_epoch].name in datum:
+                    lon_datum.append(lon)
+                    lat_datum.append(lat)
+                elif station_dict[first_ref_epoch].name in reduced:
+                    lon_reduced.append(lon)
+                    lat_reduced.append(lat)
+                else:
+                    lon_remaining.append(lon)
+                    lat_remaining.append(lat)
+
+                fig.text(
+                    text=station_dict[first_ref_epoch].name,
+                    x=lon + 13,
                     y=lat,
+                    font="5p",
+                )
+
+            if len(lon_datum) != 0:
+                fig.plot(
+                    x=lon_datum,
+                    y=lat_datum,
                     style="c0.1c",
-                    fill=c,
+                    fill="red",
                     pen="black",
                     label="datum station",
                 )
-            elif station_dict[first_ref_epoch].name in reduced_sta:
-                c = "blue"
+            if len(lon_reduced) != 0:
                 fig.plot(
-                    x=lon,
-                    y=lat,
+                    x=lon_reduced,
+                    y=lat_reduced,
                     style="c0.1c",
-                    fill=c,
+                    fill="blue",
                     pen="black",
                     label="session-wise reduced station",
                 )
-            else:
-                c = "red"
-                # c = "black"
-                fig.plot(x=lon, y=lat, style="c0.1c", fill=c, pen="black")
+            if len(lon_remaining) != 0:
+                fig.plot(
+                    x=lon_remaining,
+                    y=lat_remaining,
+                    style="c0.1c",
+                    fill="black",
+                    pen="black",
+                )
 
-            fig.text(
-                text=station_dict[first_ref_epoch].name, x=lon + 13, y=lat, font="5p"
-            )
-        # fig.legend()
+            fig.legend()
+        else:
+            fig, ax = plt.subplots()
+
+            ra_datum, de_datum = [], []
+            ra_reduced, de_reduced = [], []
+            ra_remaining, de_remaining = [], []
+            for sou in list(GLOB_sessions["all"]["sources"].keys()):
+                source_dict = GLOB_sessions["all"]["sources"][sou]
+                first_ref_epoch = list(source_dict.keys())[0]
+                ra = (
+                    np.rad2deg(
+                        source_dict[first_ref_epoch].aprRF_x0.loc["RS_RA"].values[0]
+                    )
+                    / 15
+                )
+                de = np.rad2deg(
+                    source_dict[first_ref_epoch].aprRF_x0.loc["RS_DE"].values[0]
+                )
+
+                if source_dict[first_ref_epoch].name in datum:
+                    ra_datum.append(ra)
+                    de_datum.append(de)
+                elif source_dict[first_ref_epoch].name in reduced:
+                    ra_reduced.append(ra)
+                    de_reduced.append(de)
+                else:
+                    ra_remaining.append(ra)
+                    de_remaining.append(de)
+
+            if len(ra_datum) != 0:
+                ax.scatter(
+                    ra_datum,
+                    de_datum,
+                    c="red",
+                    label="datum sources",
+                )
+            if len(ra_reduced) != 0:
+                ax.scatter(
+                    ra_reduced,
+                    de_reduced,
+                    c="blue",
+                    label="session-wise reduced sources",
+                )
+            if len(ra_remaining) != 0:
+                ax.scatter(ra_remaining, de_remaining, c="black")
+
+            plt.ylim([-90, 90])
+            plt.xlim([0, 24])
+            ax.set_xlabel("Ra [h]")
+            ax.set_ylabel("De [°]")
+            plt.legend()
+
         fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
 
     except Exception:

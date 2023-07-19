@@ -11,11 +11,13 @@ Updates: """
 import argparse
 import logging.config
 import pathlib
+import toml
+import pickle
+import time
+import pandas as pd
 import warnings
 
 warnings.simplefilter(action="ignore", category=FutureWarning)
-import toml
-import pickle
 
 from FUNCTIONS import adaptNEQ
 from FUNCTIONS import applyCONS
@@ -55,6 +57,7 @@ if 0:
 
 
 def main(args):
+    start_time_main = time.time()
     LOG.info("----------------------------------------------------------------")
     LOG.info("|        viecompyne - Vienna Combination Software (v1.0)       |")
     LOG.info("----------------------------------------------------------------")
@@ -173,6 +176,7 @@ def main(args):
             "\nPlotting source and station activity and network of global solution ..."
         )
         plot.plotActivity(
+            "CRF",
             GLOB_info["sources"]["activity"],
             list_of_sessions,
             GLOB_info["sources"]["all"],
@@ -183,6 +187,7 @@ def main(args):
             "source_activity.pdf",
         )
         plot.plotActivity(
+            "TRF",
             GLOB_info["stations"]["activity"],
             list_of_sessions,
             list(GLOB_info["stations"]["all"].keys()),
@@ -193,6 +198,16 @@ def main(args):
             "station_activity.pdf",
         )
         plot.plotNetwork(
+            "CRF",
+            GLOB_sessions,
+            list(GLOB_info["sources"]["all"].keys()),
+            GLOB_info["sources"]["datum"],
+            GLOB_info["sources"]["reduced"],
+            os.path.join(OUT_PATH, PathGS["out"]),
+            "source_network.pdf",
+        )
+        plot.plotNetwork(
+            "TRF",
             GLOB_sessions,
             list(GLOB_info["stations"]["all"].keys()),
             GLOB_info["stations"]["datum"],
@@ -242,7 +257,7 @@ def main(args):
     ################################ adapting a priori values/ parametertization ######################################
     # LOG.info("\nA ... Adapting a priori values and parameterization - not fully implemented yet")
     # glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = adaptNEQ.adaptAPR(GLOB_solution["estimate"]["index"], glob_x0, glob_N, glob_b, [], [])
-    GLOB_solution["x0"] = glob_x0[list_of_sessions[0]]
+    GLOB_solution["x0"] = glob_x0[list_of_sessions[0]]  # TODO
 
     ################################### expansion of normal equation system ###########################################
     LOG.info("B ... Expansion of NEQs")
@@ -262,13 +277,6 @@ def main(args):
         GLOB_solution["constraints"]["soft"]["parameter"],
         GLOB_solution["constraints"]["soft"]["total_number_of_constraints"],
     ) = applyCONS.applySOFT(glob_N, glob_b, ParamGS, GLOB_info)
-
-    N = glob_N["17DEC01XB"]
-    N_STA = N.filter(GLOB_solution["estimate"]["parameter"], axis=0).filter(
-        GLOB_solution["estimate"]["parameter"], axis=1
-    )
-    N_STA_sorted = N_STA.sort_index(level=0).sort_index(level=0, axis=1) / 1000
-    # np.savetxt(os.path.join(OUT_PATH, PathGS["out"], "N_STA_cons.csv"), N_STA_sorted, delimiter=",")
 
     ################################### reduction of normal equation systems ##########################################
     LOG.info("D ... Session-wise reduction of NEQs")
@@ -394,7 +402,7 @@ def main(args):
         GLOB_solution["N"], GLOB_solution["b"], GLOB_solution["x0"]
     )
 
-    # check NNT/ NNR condition  -TODO
+    # check NNT/ NNR condition - TODO
     if ParamGS["STAX"] == 1 or ParamGS["RS_RA"] == 1:
         check.checkFulfillmentOfDatumCONS(
             GLOB_solution["dx"],
@@ -447,8 +455,8 @@ def main(args):
     # 2) estimates of session-wise parameters from SINEX file vs. global solution + accuracy info
 
     ######################################### generate output ######################################################### - TODO
-    # write corrections dx and standard deviations to file
-    write.writeDX(
+    # write estimates and standard deviations of global parameters to file
+    write.writeGLOBALdx(
         GLOB_solution["dx"],
         GLOB_solution["standard_deviation"],
         GLOB_solution["constraints"],
@@ -461,6 +469,12 @@ def main(args):
         GLOB_sessions["removed"],
         OUT_PATH / PathGS["out"],
     )
+
+    # write estimates and standard deviations of reduced parameters to file
+    if ParamGS["est_BWS"] == 1:
+        write.writeBACKWARDdx(GLOB_sessions, OUT_PATH / PathGS["out"])
+    print("--- The processing took %s seconds! ---" % (time.time() - start_time_main))
+
     # write.writeCatalog(dx, mx_dx, GLOB_stations, GLOB_sources, x0, OUT_PATH / PathGS["out"])
 
 

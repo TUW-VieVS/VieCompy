@@ -1,7 +1,6 @@
 import math
 import numpy as np
 import pandas as pd
-import time
 from scipy.linalg import block_diag
 
 
@@ -563,7 +562,6 @@ def applySOFT(glob_N, glob_b, ParamGS, GLOB_info):
     glob_Nc, glob_bc = {}, {}
     num_cons_soft = 0  # total number of applied conditions
     applied_cons = {}
-    start_time = time.time()
 
     for idx_sess, sess in enumerate(glob_N):
         N, b = glob_N[sess], glob_b[sess]
@@ -655,10 +653,6 @@ def applySOFT(glob_N, glob_b, ParamGS, GLOB_info):
                 h = np.append(h, hi) if "h" in locals() else hi
                 del Hi, Phi, hi
 
-        print(
-            "--- %s seconds for for loop in applySOFT.py---"
-            % (time.time() - start_time)
-        )
         # calculate complete normal equation system for constrained solution
         if "H" in locals():
             sorting_order = pd.MultiIndex.from_tuples(
@@ -683,7 +677,6 @@ def applySOFT(glob_N, glob_b, ParamGS, GLOB_info):
             num_cons_soft = num_cons_soft + H.shape[0]
             del H, Ht, N, N_template, Nc, Nc_full, Ntotal, Ph, b, bc, bc_full, btotal, h
 
-    print("--- %s seconds for for whole applySOFT.py---" % (time.time() - start_time))
     if len(glob_Nc) != 0:
         return glob_Nc, glob_bc, applied_cons, num_cons_soft
     return glob_N, glob_b, applied_cons, num_cons_soft
@@ -715,7 +708,7 @@ def applyDATUM(
     :param GLOB_STA: objects of class Station
     :type GLOB_STA: dictionary of objects
     :param method_scaling_TRF: scaling method [{"sqrtN" OR "None"} AND {"RE_const" OR "RE_calc" OR "None"}]
-    type method_scaling_TRF: list of strings
+    :type method_scaling_TRF: list of strings
     :param datum_CRF: datum sources
     :type datum_CRF: list
     :param GLOB_SOU: objects of class Source
@@ -874,9 +867,9 @@ def applyDATUM(
                     ref_coord["TRF"].loc[[changeIndexType(line, "STAY")]],
                     ref_coord["TRF"].loc[[changeIndexType(line, "STAZ")]],
                 ) = (
-                    GLOB_STA[code][refep].ref_x,
-                    GLOB_STA[code][refep].ref_y,
-                    GLOB_STA[code][refep].ref_z,
+                    GLOB_STA[code][refep].aprRF_x0.loc[line],
+                    GLOB_STA[code][refep].aprRF_x0.loc[[changeIndexType(line, "STAY")]],
+                    GLOB_STA[code][refep].aprRF_x0.loc[[changeIndexType(line, "STAZ")]],
                 )
                 if not est_vel:
                     #### fill condition matrix
@@ -886,9 +879,13 @@ def applyDATUM(
                         B_TRF.loc[[changeIndexType(line, "STAZ")]],
                     ) = fillCONSMatrix4DATUM(
                         [
-                            GLOB_STA[code][refep].ref_x,
-                            GLOB_STA[code][refep].ref_y,
-                            GLOB_STA[code][refep].ref_z,
+                            GLOB_STA[code][refep].aprRF_x0.loc[line],
+                            GLOB_STA[code][refep].aprRF_x0.loc[
+                                [changeIndexType(line, "STAY")]
+                            ],
+                            GLOB_STA[code][refep].aprRF_x0.loc[
+                                [changeIndexType(line, "STAZ")]
+                            ],
                         ],
                         "TRF",
                     )
@@ -900,9 +897,15 @@ def applyDATUM(
                         ref_coord["TRF"].loc[[changeIndexType(line, "VELY")]],
                         ref_coord["TRF"].loc[[changeIndexType(line, "VELZ")]],
                     ) = (
-                        GLOB_STA[code][refep].ref_vx,
-                        GLOB_STA[code][refep].ref_vy,
-                        GLOB_STA[code][refep].ref_vz,
+                        GLOB_STA[code][refep].aprRF_x0.loc[
+                            [changeIndexType(line, "VELX")]
+                        ],
+                        GLOB_STA[code][refep].aprRF_x0.loc[
+                            [changeIndexType(line, "VELY")]
+                        ],
+                        GLOB_STA[code][refep].aprRF_x0.loc[
+                            [changeIndexType(line, "VELZ")]
+                        ],
                     )
                     #### fill condition matrix
                     (
@@ -914,12 +917,22 @@ def applyDATUM(
                         B_TRF.loc[[changeIndexType(line, "VELZ")]],
                     ) = fillCONSMatrix4DATUM(
                         [
-                            GLOB_STA[code][refep].ref_x,
-                            GLOB_STA[code][refep].ref_y,
-                            GLOB_STA[code][refep].ref_z,
-                            GLOB_STA[code][refep].ref_vx,
-                            GLOB_STA[code][refep].ref_vy,
-                            GLOB_STA[code][refep].ref_vz,
+                            GLOB_STA[code][refep].aprRF_x0.loc[line],
+                            GLOB_STA[code][refep].aprRF_x0.loc[
+                                [changeIndexType(line, "STAY")]
+                            ],
+                            GLOB_STA[code][refep].aprRF_x0.loc[
+                                [changeIndexType(line, "STAZ")]
+                            ],
+                            GLOB_STA[code][refep].aprRF_x0.loc[
+                                [changeIndexType(line, "VELX")]
+                            ],
+                            GLOB_STA[code][refep].aprRF_x0.loc[
+                                [changeIndexType(line, "VELY")]
+                            ],
+                            GLOB_STA[code][refep].aprRF_x0.loc[
+                                [changeIndexType(line, "VELZ")]
+                            ],
                         ],
                         "TRF",
                     )
@@ -998,15 +1011,22 @@ def applyDATUM(
                     (
                         ref_coord["CRF"].loc[[line]],
                         ref_coord["CRF"].loc[[changeIndexType(line, "RS_DE")]],
-                    ) = (GLOB_SOU[code][refep].ref_ra, GLOB_SOU[code][refep].ref_de)
+                    ) = (
+                        GLOB_SOU[code][refep].aprRF_x0.loc[line],
+                        GLOB_SOU[code][refep].aprRF_x0.loc[
+                            changeIndexType(line, "RS_DE")
+                        ],
+                    )
                     #### fill condition matrix
                     (
                         B_CRF.loc[[line]],
                         B_CRF.loc[[changeIndexType(line, "RS_DE")]],
                     ) = fillCONSMatrix4DATUM(
                         [
-                            GLOB_SOU[code][refep].ref_ra,
-                            GLOB_SOU[code][refep].ref_de,
+                            GLOB_SOU[code][refep].aprRF_x0.loc[line],
+                            GLOB_SOU[code][refep].aprRF_x0.loc[
+                                changeIndexType(line, "RS_DE")
+                            ],
                         ],
                         "CRF",
                     )

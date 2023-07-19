@@ -3,7 +3,6 @@ import os
 import pandas as pd
 import numpy as np
 from . import read
-import time
 
 
 MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
@@ -126,50 +125,30 @@ class Station:
     ):
         self.name = name  # station name
         self.DOMES = DOMES  # DOMES
-        self.obs_epoch = obs_epoch  # observation epoch [MJD]
-        self.start_epoch = first_obs  # first observation [MJD]
-        self.mean_epoch = mean_obs  # mean observation [MJD]
-        self.end_epoch = last_obs  # end observation [MJD]
-        self.x = x  # x-coordinate [m]
-        self.y = y  # y-coordinate [m]
-        self.z = z  # z-coordinate [m]
-        self.x_uncertainty = xunc  # uncertainty of x-coordinate [m]
-        self.y_uncertainty = yunc  # uncertainty of y-coordinate [m]
-        self.z_uncertainty = zunc  # uncertainty of z-coordinate [m]
-        self.eccentricity_type = ecc_type  # eccentricity type ('XYZ' or 'UEN')
-        self.eccentricity_ux = ecc_ux  # eccentricity in Up or X
-        self.eccentricity_ny = ecc_ny  # eccentricity in North or Y
-        self.eccentricity_ez = ecc_ez  # eccentricity in East or Z
-        self.reference_frame = aprioriTRF[
+        self.SINEX_obs_epoch = obs_epoch  # observation epoch [MJD]
+        self.SINEX_start_epoch = first_obs  # first observation [MJD]
+        self.SINEX_mean_epoch = mean_obs  # mean observation [MJD]
+        self.SINEX_end_epoch = last_obs  # end observation [MJD]
+        self.SINEX_x0 = [x, y, z]  # a priori coordinates from SINEX [m]
+        self.SINEX_x0_unc = [
+            xunc,
+            yunc,
+            zunc,
+        ]  # a priori uncertainties of coordinates from SINEX [m]
+        self.SINEX_eccentricity_type = ecc_type  # eccentricity type ('XYZ' or 'UEN')
+        self.SINEX_eccentricity = [ecc_ux, ecc_ny, ecc_ez]  # eccentricity in East or Z
+        self.aprRF_frame = aprioriTRF[
             "ref_frame"
         ]  # dictionary with station related information from a priori TRF
-        self.start_epoch = aprioriTRF["start_epoch"]  # start epoch [MJD]
-        self.end_epoch = aprioriTRF["end_epoch"]  # end spoch [MJD]
-        self.ref_epoch = aprioriTRF["ref_epoch"]  # reference epoch [MJD]
-        self.ref_x = aprioriTRF["ref_STAX"]  # x-coordinate at reference epoch [m]
-        self.ref_y = aprioriTRF["ref_STAY"]  # y-coordinate at reference epoch [m]
-        self.ref_z = aprioriTRF["ref_STAZ"]  # z-coordinate at reference epoch [m]
-        self.ref_x_uncertainty = aprioriTRF[
-            "ref_STAX_unc"
-        ]  # uncertainty of x-coordinate at reference epoch [m]
-        self.ref_y_uncertainty = aprioriTRF[
-            "ref_STAY_unc"
-        ]  # uncertainty of y-coordinate at reference epoch [m]
-        self.ref_z_uncertainty = aprioriTRF[
-            "ref_STAZ_unc"
-        ]  # uncertainty of z-coordinate at reference epoch [m]
-        self.ref_vx = aprioriTRF["ref_VELX"]  # x-velocity at reference epoch [m/yr]
-        self.ref_vy = aprioriTRF["ref_VELY"]  # y-velocity at reference epoch [m/yr]
-        self.ref_vz = aprioriTRF["ref_VELZ"]  # z-velocity at reference epoch [m/yr]
-        self.ref_vx_uncertainty = aprioriTRF[
-            "ref_VELX_unc"
-        ]  # uncertainty of x-velocity at reference epoch [m/yr]
-        self.ref_vy_uncertainty = aprioriTRF[
-            "ref_VELY_unc"
-        ]  # uncertainty of y-velocity at reference epoch [m/yr]
-        self.ref_vz_uncertainty = aprioriTRF[
-            "ref_VELZ_unc"
-        ]  # uncertainty of z-velocity at reference epoch [m/yr]
+        self.aprRF_start_epoch = aprioriTRF["start_epoch"]  # start epoch [MJD]
+        self.aprRF_end_epoch = aprioriTRF["end_epoch"]  # end spoch [MJD]
+        self.aprRF_ref_epoch = aprioriTRF["ref_epoch"]  # reference epoch [MJD]
+        self.aprRF_x0 = aprioriTRF[
+            "x0"
+        ]  # a priori coordinates/ velocities from a priori TRF [m]
+        self.aprRF_x0_unc = aprioriTRF[
+            "x0_unc"
+        ]  # a priori coordinates/ velocities uncertainties from a priori TRF [m]
 
 
 class Source:
@@ -188,20 +167,17 @@ class Source:
     def __init__(self, name, ICRF_designator, aprioriCRF):
         self.name = name  # source name
         self.ICRF_designator = ICRF_designator  # ICRF designator
-        self.reference_frame = aprioriCRF["ref_frame"]  # reference frame
-        self.CRF_epoch = aprioriCRF["epoch"]  # epoch of CRF [MJD]
-        # self.defining_source = aprioriCRF['defining_source']    # flag defining source [0 or 1]
-        self.mean_epoch = aprioriCRF["mean_epoch"]  # mean epoch [MJD]
-        self.start_epoch = aprioriCRF["start_epoch"]  # start epoch [MJD]
-        self.end_epoch = aprioriCRF["end_epoch"]  # end spoch [MJD]
-        self.ref_ra = aprioriCRF["ref_RA"]  # right ascension [rad]
-        self.ref_de = aprioriCRF["ref_DE"]  # declination [rad]
-        self.ref_ra_uncertainty = aprioriCRF[
-            "ref_RA_unc"
-        ]  # uncertainty of right ascension [rad]
-        self.ref_de_uncertainty = aprioriCRF[
-            "ref_DE_unc"
-        ]  # uncertainty of declination [rad]
+        self.aprRF_frame = aprioriCRF["ref_frame"]  # reference frame
+        self.aprRF_epoch = aprioriCRF["epoch"]  # epoch of CRF [MJD]
+        self.aprRF_start_epoch = aprioriCRF["start_epoch"]  # start epoch [MJD]
+        self.aprRF_end_epoch = aprioriCRF["end_epoch"]  # end spoch [MJD]
+        self.aprRF_mean_epoch = aprioriCRF["mean_epoch"]  # reference epoch [MJD]
+        self.aprRF_x0 = aprioriCRF[
+            "x0"
+        ]  # a priori coordinates/ velocities from a priori CRF [m]
+        self.aprRF_x0_unc = aprioriCRF[
+            "x0_unc"
+        ]  # a priori coordinates/ velocities uncertainties from a priori CRF [m]
 
 
 class Parameter:
@@ -231,8 +207,14 @@ class Session:
     :type session_info: SessionInfo object
     :param dict_parameter: gathered information on parameters
     :type dict_parameter: dictionary of Parameter objects
-    :param x0: a priori values
+    :param x0: a priori values with right reference epochs (combination of x0_aprTRF + x0_SINEX)
     :type x0: multiIndex DataFrame
+    :param x0_SINEX: a priori values at mid session epoch (extracted from SINEX file)
+    :type x0_SINEX: multiIndex DataFrame
+    :param x0_aprRF: a priori values at reference epoch from a priori TRF file
+    :type x0_aprRF: multiIndex DataFrame
+    :param x0_unc_aprRF: a priori uncertainties at reference epoch from a priori TRF file
+    :type x0_unc_aprRF: multiIndex DataFrame
     :param N: normal equation matrix
     :type N: multiIndex DataFrame
     :param b: right hand side vector
@@ -244,13 +226,29 @@ class Session:
     """
 
     def __init__(
-        self, dict_stations, dict_sources, session_info, dict_parameter, x0, N, b, lTPl
+        self,
+        dict_stations,
+        dict_sources,
+        session_info,
+        dict_parameter,
+        x0,
+        x0_SINEX,
+        x0_aprRF,
+        x0_unc_aprRF,
+        N,
+        b,
+        lTPl,
     ):
         self.stations = dict_stations  # gathered information on stations
         self.sources = dict_sources  # gathered information on sources
         self.info = session_info  # gathered information on session
         self.parameter = dict_parameter  # gathered information on parameters
-        self.x0 = x0  # a priori values
+        self.x0 = x0  # a priori values with right reference epochs (combination of x0_aprTRF + x0_SINEX)
+        self.x0_SINEX = x0_SINEX  # a priori values at mid session epoch from SINEX
+        self.x0_aprRF = (
+            x0_aprRF  # a priori values from a priori reference frame at reference epoch
+        )
+        self.x0_unc_aprRF = x0_unc_aprRF  # a priori uncertainties from a priori reference frame at reference epoch
         self.N = N  # normal equation matrix
         self.b = b  # right hand side vector
         self.lTPl = lTPl  # lTPl
@@ -330,7 +328,7 @@ def filterDF(DF, index, value):
     return DF_filtered
 
 
-def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
+def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, GLOB_info):
     """This function is used to transform objects of class SINEX to Session objects containing session-wise information
     on session, stations, sources, parameter (EOP, atmosphere, ...) and NEQ
 
@@ -340,8 +338,8 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
     :type ParamGS: dictionary
     :param PathGS: paths of global solution
     :type PathGS: dictionary
-    :param glob_info: information from input files
-    :type glob_info: dictionary
+    :param GLOB_info: information from input files
+    :type GLOB_info: dictionary
 
     :return: objects of class Session
     :rtype: dictionary of objects
@@ -350,8 +348,6 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
     Generated by: Lisa Kern, 11-2022
     Updates:
     """
-
-    start_time_SINEX2Session = time.time()
 
     try:
         if not len(list_of_sinex_files) == 0:
@@ -373,7 +369,6 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
             dict_parameter_combined = dict()
 
             # read session-wise SINEX files and save information in dictionaries
-            start_time_readSNX_loop = time.time()
             all_SNX = read.readSNX_parallel(PathGS["in"], list_of_sinex_files)
             for idx_sess, current_snx in enumerate(list_of_sinex_files):
                 SNX = all_SNX[idx_sess]
@@ -410,7 +405,7 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                     station_lastObsMJD,
                     station_CDPs,
                 ) = getSTAinfo(
-                    list(SNX.sites.keys()), glob_info["stations"]["codes"], SNX.sites
+                    list(SNX.sites.keys()), GLOB_info["stations"]["codes"], SNX.sites
                 )
 
                 ## extract information from SNX object
@@ -437,7 +432,7 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                     station_firstObsMJD,
                 )  # extract information from apriori TRF
                 for cdp in station_CDPs:
-                    ### get a priori coordinates from SINEX
+                    ### get a priori coordinates from SINEX at session mid
                     entries_with_cdp_in_SNX = filterDF(SNX.Apriori, "Code", cdp)
                     if len(entries_with_cdp_in_SNX) != 0:
                         apriori_reference_epoch = float(
@@ -472,7 +467,7 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
 
                         ### generate new object
                         station = Station(
-                            glob_info["stations"]["codes"][cdp],
+                            GLOB_info["stations"]["codes"][cdp],
                             SNX.sites[cdp]["DOMES"],
                             apriori_reference_epoch,
                             SNX.sites[cdp]["first_obs"],
@@ -490,6 +485,16 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                             SNX.sites[cdp]["ecc_East/Z"],
                             aprioriTRF[cdp],
                         )
+                        del (
+                            apriori_reference_epoch,
+                            apriori_x_coord,
+                            apriori_y_coord,
+                            apriori_z_coord,
+                            apriori_x_unc,
+                            apriori_y_unc,
+                            apriori_z_unc,
+                        )
+
                         dict_stations[cdp] = station
                         if cdp not in GLOB_sessions["all"]["stations"]:
                             GLOB_sessions["all"]["stations"][cdp] = dict()
@@ -505,7 +510,7 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                         print(
                             ERROR_COLOR[0]
                             + "SINEX2Session.py: No entries for station "
-                            + glob_info["stations"]["codes"][cdp]
+                            + GLOB_info["stations"]["codes"][cdp]
                             + " were found in the SINEX file of session "
                             + current_snx
                             + "!"
@@ -599,7 +604,8 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                 ## generate MultiIndex DataFrames for x0, N, b
                 t = list(SNX.NormalEquationVector["Type"])
                 c = list(SNX.NormalEquationVector["Code"])
-                re = list(SNX.NormalEquationVector["Ref_Epoch"])
+                re_x0 = list(SNX.NormalEquationVector["Ref_Epoch"])
+                re_NEQ = list(SNX.NormalEquationVector["Ref_Epoch"])
 
                 ### adjust reference epoch for station/ source coordinates and replace source code with IERS name
                 flag_sta = list(
@@ -611,25 +617,42 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                 # re[flag_sou] = 99999.0  # set reference epoch of sources to 99999
                 for idx, item in enumerate(c):
                     if flag_sta[idx]:
-                        re[idx] = aprioriTRF[item]["ref_epoch"]
+                        re_NEQ[idx] = aprioriTRF[item]["ref_epoch"]
                     if flag_sou[idx]:
                         c[idx] = SNX.sources[item][0]
-                        re[idx] = aprioriCRF[c[idx]]["mean_epoch"]
-                re = np.array(re)
+                        re_NEQ[idx] = aprioriCRF[c[idx]]["mean_epoch"]
+                re_x0, re_NEQ = np.array(re_x0), np.array(re_NEQ)
 
-                multiIndex = pd.MultiIndex.from_arrays(
-                    [t, c, re], names=MULTIINDEX_LEVELS
+                multiIndex_x0 = pd.MultiIndex.from_arrays(
+                    [t, c, re_x0], names=MULTIINDEX_LEVELS
+                )
+                multiIndex_NEQ = pd.MultiIndex.from_arrays(
+                    [t, c, re_NEQ], names=MULTIINDEX_LEVELS
                 )
                 b = pd.Series(
                     SNX.NormalEquationVector["RightHandSideVector_b"].values,
-                    index=multiIndex,
+                    index=multiIndex_NEQ,
                 )
                 N = pd.DataFrame(
                     SNX.NormalEquationMatrix.values,
-                    index=multiIndex,
-                    columns=multiIndex,
+                    index=multiIndex_NEQ,
+                    columns=multiIndex_NEQ,
                 )
-                x0 = pd.Series(SNX.Apriori["Apriori_value"].values, index=multiIndex)
+                x0_SINEX = pd.Series(
+                    SNX.Apriori["Apriori_value"].values, index=multiIndex_x0
+                )
+                x0_aprRF = pd.concat([aprioriTRF["x0"], aprioriCRF["x0"]])
+                x0_unc_aprRF = pd.concat([aprioriTRF["x0_unc"], aprioriCRF["x0_unc"]])
+
+                # combine a priori values from a priori reference frame with remaining a priori values (EOP,...)
+                x0 = pd.concat(
+                    [
+                        x0_aprRF,
+                        x0_SINEX.sort_index().drop(
+                            index=["STAX", "STAY", "STAZ", "RS_RA", "RS_DE"]
+                        ),
+                    ]
+                )
 
                 ## Session object
                 session = Session(
@@ -638,6 +661,9 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                     sessioninfo,
                     dict_parameter_of_current_session,
                     x0,
+                    x0_SINEX,
+                    x0_aprRF,
+                    x0_unc_aprRF,
                     N,
                     b,
                     SNX.statistics["WEIGHTED_SQUARE_SUM_OF_O-C"],
@@ -649,12 +675,15 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                     current_sess_name,
                     t,
                     c,
-                    re,
+                    re_NEQ,
+                    re_x0,
                     flag_sou,
-                    multiIndex,
+                    multiIndex_NEQ,
+                    multiIndex_x0,
                     b,
                     N,
-                    x0,
+                    x0_SINEX,
+                    x0_aprRF,
                     dict_stations,
                     dict_sources,
                     dict_parameter_of_current_session,
@@ -662,10 +691,6 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
                     aprioriTRF,
                 )
 
-            print(
-                "--- %s seconds for one loop in SINEX2Session.py---"
-                % (time.time() - start_time_readSNX_loop)
-            )
         else:  # error message if there are no SINEX files selected
             print(
                 ERROR_COLOR[0]
@@ -690,12 +715,14 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, glob_info):
             for item in GLOB_sessions["removed"]:
                 print(" - " + item)
         print("Finished reading SINEX files!")
-        print(
-            "--- %s seconds for whole SINEX2Session.py---"
-            % (time.time() - start_time_SINEX2Session)
-        )
+
+        GLOB_sessions["all"]["sessions"] = sorted(GLOB_sessions["all"]["sessions"])
         return GLOB_sessions
 
     except Exception:
-        print(ERROR_COLOR[0] + "SINEX2Session.py: an error occured!" + ERROR_COLOR[1])
+        print(
+            ERROR_COLOR[0]
+            + "SINEX2Session.py - SINEX2Session: an error occured!"
+            + ERROR_COLOR[1]
+        )
         exit()
