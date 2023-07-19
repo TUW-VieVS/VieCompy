@@ -284,7 +284,6 @@ def solveCOVAR(
                 print(ERROR_COLOR[0] + "CHECK COVAR 4 BWS!" + ERROR_COLOR[1])
             else:
                 for sess in iter_sessions:
-
                     b2 = GLOB_sessions[sess].BWS.b2
                     invN22 = GLOB_sessions[sess].BWS.invN22
 
