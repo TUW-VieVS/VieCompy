@@ -431,7 +431,9 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
         exit()
 
 
-def reduceNEQ(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS):
+def reduceNEQ(
+    glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS
+) -> tuple[dict, dict, dict, dict, int, int, int]:
     """This function is used to split the NEQs in two parts: (1) the global parameters and (2) the session-wise
     reduced parameter and form the reduced normal equation system for stacking. If necessary, N21, N22 and b2
     are saved for the calculation of the backward solution.
@@ -474,7 +476,8 @@ def reduceNEQ(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, Pa
         b1_template = N11_template[N11_template.index[0]].squeeze()
 
         N_red, b_red, lTPl_red = {}, {}, {}
-        number_parameter_all = {"estimate": len(index_est), "reduce": 0, "fix": 0}
+        number_reduced_parameters = 0
+        number_fixed_parameters = 0
         # session-wise reduction of N, b and lTPl
         for sess in glob_N:
             N, b = glob_N[sess], glob_b[sess]
@@ -486,16 +489,11 @@ def reduceNEQ(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, Pa
             N, b = N.fillna(0), b.fillna(0)
 
             # splitting matrices for reduction
-            N11, N12, N22 = (
-                N.filter(index_est, axis=0).filter(index_est, axis=1),
-                N.filter(index_est, axis=0).filter(index_red, axis=1),
-                N.filter(index_red, axis=0).filter(index_red, axis=1),
-            )
-            b1, b2 = b.filter(index_est, axis=0), b.filter(index_red, axis=0)
-            number_parameter_all["reduce"] = number_parameter_all["reduce"] + len(N22)
-            number_parameter_all["fix"] = number_parameter_all["fix"] + len(
-                b.filter(index_fix, axis=0)
-            )
+            N11 = N.filter(index_est, axis=0).filter(index_est, axis=1)
+            N22 = N.filter(index_red, axis=0).filter(index_red, axis=1)
+            b1 = b.filter(index_est, axis=0)
+            number_reduced_parameters += len(N22)
+            number_fixed_parameters += len(b.filter(index_fix, axis=0))
 
             # reduction
             if N22.empty:  # no parameters are reduced
@@ -513,8 +511,10 @@ def reduceNEQ(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, Pa
                         + WARNING_COLOR[1]
                     )
 
+                b2 = b.filter(index_red, axis=0)
                 ## reduce N11
                 invN22 = pd.DataFrame(np.linalg.inv(N22.values), N22.columns, N22.index)
+                N12 = N.filter(index_est, axis=0).filter(index_red, axis=1)
                 N21 = N12.transpose()
                 N_red[sess] = N11.subtract(N12.dot(invN22).dot(N21))
                 b_red[sess] = b1.subtract(N12.dot(invN22).dot(b2))
@@ -527,16 +527,14 @@ def reduceNEQ(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, Pa
                     GLOB_sessions[sess].add_BWS(
                         BACKWARD(N12, N21, N22, invN22, b2, lTPl_red[sess])
                     )
-                del invN22, N21
-            del N11, N12, N22
         return (
             N_red,
             b_red,
             lTPl_red,
             GLOB_sessions,
-            number_parameter_all["estimate"],
-            number_parameter_all["reduce"],
-            number_parameter_all["fix"],
+            len(index_est),
+            number_reduced_parameters,
+            number_fixed_parameters,
         )
 
     except np.linalg.LinAlgError as err:
