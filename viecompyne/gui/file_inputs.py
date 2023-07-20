@@ -61,8 +61,7 @@ class InputFiles(QGroupBox):
         self.max_variance.textChanged.connect(lambda: write_gui_settings())
         self.cb_max_variance.stateChanged.connect(
             lambda: disable_on_button_checked(
-                self.cb_max_variance.isChecked(),
-                self.max_variance,
+                self.cb_max_variance.isChecked(), self.max_variance,
             )
         )
         hbox_max_variance.addWidget(self.cb_max_variance)

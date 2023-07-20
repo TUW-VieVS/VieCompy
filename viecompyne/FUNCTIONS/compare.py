@@ -38,9 +38,7 @@ def comparedx(path2dx, out_path, filename):
                             [corr_mx, np.array(columns[1:7], dtype=np.float64)]
                         )
             dx[file_name] = pd.DataFrame(
-                corr_mx,
-                index=sta_list,
-                columns=["dx", "dy", "dz", "mx", "my", "mz"],
+                corr_mx, index=sta_list, columns=["dx", "dy", "dz", "mx", "my", "mz"],
             )
             del corr_mx
 

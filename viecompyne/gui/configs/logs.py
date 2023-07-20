@@ -5,12 +5,7 @@ LOGGING_CONFIG = {
         "standard": {"format": "%(asctime)s [%(levelname)s] %(name)s: %(message)s"},
     },
     "handlers": {
-        "default": {
-            "formatter": "standard",
-            "class": "logging.StreamHandler",
-        },
+        "default": {"formatter": "standard", "class": "logging.StreamHandler",},
     },
-    "loggers": {
-        "": {"handlers": ["default"], "level": "DEBUG", "propagate": True},
-    },
+    "loggers": {"": {"handlers": ["default"], "level": "DEBUG", "propagate": True},},
 }

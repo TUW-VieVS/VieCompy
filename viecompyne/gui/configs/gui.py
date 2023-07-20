@@ -219,26 +219,10 @@ GUI_TO_PARAMS = {
             "tab_param.soft.grad_n.cb_abs",
             "tab_param.soft.grad_n.le_abs",
         ),
-        (
-            "cons_XPO_rel_mas",
-            "tab_param.soft.xpo.cb_rel",
-            "tab_param.soft.xpo.le_rel",
-        ),
-        (
-            "cons_XPO_abs_mas",
-            "tab_param.soft.xpo.cb_abs",
-            "tab_param.soft.xpo.le_abs",
-        ),
-        (
-            "cons_YPO_rel_mas",
-            "tab_param.soft.ypo.cb_rel",
-            "tab_param.soft.ypo.le_rel",
-        ),
-        (
-            "cons_YPO_abs_mas",
-            "tab_param.soft.ypo.cb_abs",
-            "tab_param.soft.ypo.le_abs",
-        ),
+        ("cons_XPO_rel_mas", "tab_param.soft.xpo.cb_rel", "tab_param.soft.xpo.le_rel",),
+        ("cons_XPO_abs_mas", "tab_param.soft.xpo.cb_abs", "tab_param.soft.xpo.le_abs",),
+        ("cons_YPO_rel_mas", "tab_param.soft.ypo.cb_rel", "tab_param.soft.ypo.le_rel",),
+        ("cons_YPO_abs_mas", "tab_param.soft.ypo.cb_abs", "tab_param.soft.ypo.le_abs",),
         (
             "cons_NUT_X_rel_mas",
             "tab_param.soft.nutx.cb_rel",

@@ -23,7 +23,7 @@ def getgpt3_5(firstObs, lat, lon, h, bool_ampl, gpt3):
     try:
         # constants
         gm = 9.80665  # mean gravity [m/s^2]
-        dMtr = 28.965 * 10**-3  # molar mass of dry air [kg/mol]
+        dMtr = 28.965 * 10 ** -3  # molar mass of dry air [kg/mol]
         Rg = 8.3143  # universal gas constant [J/K/mol]
 
         # station coordinates radians to degrees

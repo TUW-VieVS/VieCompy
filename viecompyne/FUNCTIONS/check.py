@@ -1012,12 +1012,7 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond):
                 )
 
             TRF_NNR = pd.Series(
-                [
-                    TRF_NNR[0],
-                    TRF_NNR[1],
-                    TRF_NNR[2],
-                ],
-                index=TRF_NNR_levels,
+                [TRF_NNR[0], TRF_NNR[1], TRF_NNR[2],], index=TRF_NNR_levels,
             )
 
             if any(abs(TRF_NNR) > 1e-9):
@@ -1044,14 +1039,7 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond):
                 ],
                 names=MULTIINDEX_LEVELS,
             )
-            CRF_NNR = pd.Series(
-                [
-                    0,
-                    0,
-                    0,
-                ],
-                index=CRF_NNR_levels,
-            )
+            CRF_NNR = pd.Series([0, 0, 0,], index=CRF_NNR_levels,)
 
         if any(abs(CRF_NNR) > 1e-9):
             print(

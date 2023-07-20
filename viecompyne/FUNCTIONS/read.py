@@ -906,14 +906,8 @@ def collectx0(
     multiIndex = pd.MultiIndex.from_arrays(
         [types, [code] * len(types), re_extend], names=MULTIINDEX_LEVELS
     )
-    x0_dict["x0"] = pd.Series(
-        values,
-        index=multiIndex,
-    )
-    x0_dict["x0_unc"] = pd.Series(
-        uncertanties,
-        index=multiIndex,
-    )
+    x0_dict["x0"] = pd.Series(values, index=multiIndex,)
+    x0_dict["x0_unc"] = pd.Series(uncertanties, index=multiIndex,)
 
     return x0_dict, t, c, re, val, unc
 
@@ -1245,14 +1239,8 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
         multiIndex = pd.MultiIndex.from_arrays(
             [index_t, index_c, index_re], names=MULTIINDEX_LEVELS
         )
-        aprioriTRF["x0"] = pd.Series(
-            val,
-            index=multiIndex,
-        )
-        aprioriTRF["x0_unc"] = pd.Series(
-            unc,
-            index=multiIndex,
-        )
+        aprioriTRF["x0"] = pd.Series(val, index=multiIndex,)
+        aprioriTRF["x0_unc"] = pd.Series(unc, index=multiIndex,)
 
         return aprioriTRF
     except FileNotFoundError:
@@ -1501,14 +1489,8 @@ def readCRF(crf_file, source_in_SNX_IERS):
         multiIndex = pd.MultiIndex.from_arrays(
             [index_t, index_c, index_re], names=MULTIINDEX_LEVELS
         )
-        aprioriCRF["x0"] = pd.Series(
-            val,
-            index=multiIndex,
-        )
-        aprioriCRF["x0_unc"] = pd.Series(
-            unc,
-            index=multiIndex,
-        )
+        aprioriCRF["x0"] = pd.Series(val, index=multiIndex,)
+        aprioriCRF["x0_unc"] = pd.Series(unc, index=multiIndex,)
         return aprioriCRF
     except FileNotFoundError:
         print(
@@ -1889,9 +1871,10 @@ def readSNX(filepath, filename) -> SINEX:
             elif BLOCK_NAMES[11] in file[start]:
                 for row in block:
                     entry = row.split()
-                    entry[5], entry[8] = transform.datetime2mjd(
-                        transform.yydoysssss2datetime(entry[5])
-                    ), float(entry[8])
+                    entry[5], entry[8] = (
+                        transform.datetime2mjd(transform.yydoysssss2datetime(entry[5])),
+                        float(entry[8]),
+                    )
                     b.append(entry)
                     if entry[1] == "TROTOT":
                         x = 0

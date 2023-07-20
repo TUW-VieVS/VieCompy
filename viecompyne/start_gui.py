@@ -39,12 +39,7 @@ def run_main_script(parameter_file: str, paths_file: str):
     # todo: Use dicts directly instead of files (dicts are available in gui and loading file requires extra time)
     parser = main.get_parser()
     args = parser.parse_args(
-        [
-            "--parameter_file",
-            parameter_file,
-            "--paths_file",
-            paths_file,
-        ]
+        ["--parameter_file", parameter_file, "--paths_file", paths_file,]
     )
     LOGGER.info(f"Calling main script with arguments: {args}")
     main.main(args)

@@ -362,10 +362,7 @@ def writeGLOBALdx(
 
             # 4: EOP/CORRECTIONS - TODO
             file.writelines(
-                [
-                    "+EOP/CORRECTIONS\n",
-                    "-EOP/CORRECTIONS\n",
-                ]
+                ["+EOP/CORRECTIONS\n", "-EOP/CORRECTIONS\n",]
             )
             file.write(block_separator)
 
@@ -434,8 +431,7 @@ def writeGLOBALdx(
 
 
 def writeBACKWARDdx(
-    GLOB_sessions,
-    out_folder,
+    GLOB_sessions, out_folder,
 ):
     """This function is used to write corrections to a priori values (results of global solution) to a file.
 
@@ -530,10 +526,7 @@ def writeBACKWARDdx(
 
             # 2: EOP/CORRECTIONS - TODO
             file.writelines(
-                [
-                    "+EOP/CORRECTIONS\n",
-                    "-EOP/CORRECTIONS\n",
-                ]
+                ["+EOP/CORRECTIONS\n", "-EOP/CORRECTIONS\n",]
             )
             file.write(block_separator)
 
