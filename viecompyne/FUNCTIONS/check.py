@@ -130,7 +130,9 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
 
     try:
         # make a list of all stations and epochs and mask the activity of each station in every session
-        iter_sessions = list(GLOB_sessions["all"]["sessions"])
+        iter_sessions = list(
+            {k for d in GLOB_sessions["all"]["sessions"] for k in d.keys()}
+        )
 
         stations_sess1 = GLOB_sessions[iter_sessions[0]].stations
         stations_sess1_names = [stations_sess1[t].name for t in stations_sess1]
@@ -278,7 +280,9 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
 
     try:
         # make a list of all sources + mask of activity of each source in every session
-        iter_sessions = list(GLOB_sessions["all"]["sessions"])
+        iter_sessions = list(
+            {k for d in GLOB_sessions["all"]["sessions"] for k in d.keys()}
+        )
 
         sources_sess1 = GLOB_sessions[iter_sessions[0]].sources
         GLOB_info_sources["all"] = [sources_sess1[t].name for t in sources_sess1]
@@ -335,15 +339,20 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
 
         # check which sources are datum/ reduced/ fixed
         # fixed sources
-        check4sou = list(
-            set(GLOB_info_sources["fixed"]) & set(GLOB_info_sources["all"])
-        )
+        sources_combined_names = list(GLOB_info_sources["all"].keys())
+        check4sou = list(set(GLOB_info_sources["fixed"]) & set(sources_combined_names))
+        if len(check4sou) > 0:
+            for line in check4sou:
+                sources_combined_names.remove(line)
         GLOB_info_sources["fixed"] = check4sou
 
         # reduced sources
         check4sou = list(
-            set(GLOB_info_sources["reduced"]) & set(GLOB_info_sources["all"])
+            set(GLOB_info_sources["reduced"]) & set(sources_combined_names)
         )
+        if len(check4sou) > 0:
+            for line in check4sou:
+                sources_combined_names.remove(line)
         GLOB_info_sources["reduced"] = check4sou
 
         # get datum sources
@@ -357,9 +366,7 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
                 + "Some sources are fixed/reduced AND selected as datum station! They will be fixed/reduced ..."
                 + WARNING_COLOR[1]
             )
-        check4sou = list(
-            set(GLOB_info_sources["datum"]) & set(GLOB_info_sources["all"])
-        )
+        check4sou = list(set(GLOB_info_sources["datum"]) & set(sources_combined_names))
         GLOB_info_sources["datum"] = check4sou
 
         return GLOB_info_sources
@@ -394,7 +401,9 @@ def checkNEQ(list_of_sessions, GLOB_sessions, ParamGS):
         paramGS = [
             x
             for x in list(ParamGS.keys())
-            if not x.startswith(("cons_", "est_", "maxRMS", "plot", "reduce_stations"))
+            if not x.startswith(
+                ("cons_", "est_", "maxRMS", "plot", "reduce_stations", "reduce_sources")
+            )
         ]
 
         # check if to be estimated/ reduced parameters are in N

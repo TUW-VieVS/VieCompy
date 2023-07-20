@@ -104,7 +104,7 @@ def format_BACKWARDdx(type, columns):
     """
 
     format4TRF = " {:8s}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<10.3f}\t{:<10.3f}\t{:10s}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\n"
-    # format4CRF = " {:8s}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n"
+    format4CRF = " {:8s}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<10.3f}\t{:<10.3f}\t{:10s}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\n"
     if type == "TRF":
         line = format4TRF.format(
             columns[0],
@@ -125,17 +125,21 @@ def format_BACKWARDdx(type, columns):
             round(columns[15], 5) * 100,
         )
 
-    # elif type == "CRF":
-    #    line = format4CRF.format(
-    #        columns[0],
-    #        round(np.rad2deg(columns[1]) * 3600 * 1000 / 15, 7),  # rad -> ms
-    #        round(np.rad2deg(columns[2]) * 3600 * 1000, 7),  # rad -> mas
-    #        round(np.rad2deg(columns[3]) * 3600 * 1000 / 15, 7),
-    #        round(np.rad2deg(columns[4]) * 3600 * 1000, 7),
-    #        columns[5],
-    #        columns[6],
-    #        columns[7],
-    #   )
+    elif type == "CRF":
+        line = format4CRF.format(
+            columns[0],
+            round(np.rad2deg(columns[1]) * 3600 * 1000 / 15, 7),  # rad -> ms
+            round(np.rad2deg(columns[2]) * 3600 * 1000, 7),  # rad -> mas
+            round(np.rad2deg(columns[3]) * 3600 * 1000 / 15, 7),
+            round(np.rad2deg(columns[4]) * 3600 * 1000, 7),
+            round(columns[5], 3),
+            round(columns[6], 3),
+            columns[7],
+            round(np.rad2deg(columns[8]) * 3600 * 1000 / 15, 7),  # rad -> ms
+            round(np.rad2deg(columns[9]) * 3600 * 1000, 7),  # rad -> mas
+            round(np.rad2deg(columns[10]) * 3600 * 1000 / 15, 7),
+            round(np.rad2deg(columns[11]) * 3600 * 1000, 7),
+        )
 
     return line
 
@@ -171,8 +175,8 @@ def writeGLOBALdx(
     :type GLOB_sources: dictionary of objects
     :param ParamGS: parameter of global solution
     :type ParamGS: dictionary
-    :param list_of_sessions: list of sessions in global solution
-    :type list_of_sessions: list
+    :param list_of_sessions: sessions in global solution with reference epochs
+    :type list_of_sessions: dictionary
     :param list_of_removed_sessions: list of removed sessions due to high RMS
     :type list_of_removed_sessions: list
     :param out_folder: full path of output file
@@ -202,7 +206,8 @@ def writeGLOBALdx(
                 "number of sessions in global adjustment", len(list_of_sessions)
             )
             sessions_in_GS = format_list(
-                "sessions in global adjustment", list_of_sessions
+                "sessions in global adjustment",
+                list({k for d in list_of_sessions for k in d.keys()}),
             )
             maxRMS = format_value("maximal RMS", ParamGS["maxRMS"])
             removed_sessions = format_list(
@@ -400,8 +405,7 @@ def writeGLOBALdx(
                 file.write(
                     "* source\tdra [ms]\t\tdde [mas]\t\tmra [ms]\t\tmde [mas]\t\tepoch\t\tstart\t\tend\n"
                 )
-
-                sort_sou = sorted(list(GLOB_sources.keys()))
+                sort_sou = sorted([t[0] for t in DX.loc["RS_RA"].index])
                 for sou in sort_sou:
                     for ref_epoch in DX.loc["RS_RA", sou].keys():
                         line = format_GLOBALdx(
@@ -447,7 +451,9 @@ def writeBACKWARDdx(
 
     try:
         out_path = out_folder / "backward_estimates.txt"
-        list_of_sessions = GLOB_sessions["all"]["sessions"]
+        list_of_sessions = list(
+            {k for d in GLOB_sessions["all"]["sessions"] for k in d.keys()}
+        )
         list_of_reduced_parameter = set(
             [t[0] for t in GLOB_sessions[list_of_sessions[0]].BWS.dx.index]
         )
@@ -486,6 +492,11 @@ def writeBACKWARDdx(
                         std = GLOB_sessions[sess].BWS.std
                         x0 = GLOB_sessions[sess].x0
                         x0_unc = GLOB_sessions[sess].x0_unc_aprRF
+                        mid_sess = [
+                            list(t.values())[0]
+                            for t in GLOB_sessions["all"]["sessions"]
+                            if sess in t.keys()
+                        ][0]
 
                         find_red_sta = set([t[1] for t in x.index])
                         if cdp_red_sta in find_red_sta:
@@ -501,9 +512,7 @@ def writeBACKWARDdx(
                                         0,
                                         0,
                                         ref_epoch,
-                                        GLOB_sessions[sess]
-                                        .stations[cdp_red_sta]
-                                        .SINEX_obs_epoch,
+                                        mid_sess,
                                         sess,
                                         x0.loc["STAX", cdp_red_sta, ref_epoch],
                                         x0.loc["STAY", cdp_red_sta, ref_epoch],
@@ -528,8 +537,67 @@ def writeBACKWARDdx(
             )
             file.write(block_separator)
 
+            # 3: CRF/COORDINATES
+            if "RS_RA" in list_of_reduced_parameter:
+                file.write("+CRF/COORDINATES\n")
+                file.write(
+                    "* station\tRa\t\t\ty [m]\t\t\tz [m]\t\t\tmx [cm]\t\tmy [cm]\t\tmz [cm]\tepoch\tsession epoch\tsession\t\tx0 [m]\t\t\ty0 [m]\t\t\tz0 [m]\t\t\tmx0 [cm]\t\tmy0 [cm]\t\tmz0 [cm]\n"
+                )
+
+                list_of_reduced_SOU = set(
+                    [
+                        t[0]
+                        for t in GLOB_sessions[list_of_sessions[0]]
+                        .BWS.dx.loc["RS_RA"]
+                        .index
+                    ]
+                )
+
+                for name_red_sou in list_of_reduced_SOU:
+                    for sess in list_of_sessions:
+                        x = GLOB_sessions[sess].BWS.x
+                        std = GLOB_sessions[sess].BWS.std
+                        x0 = GLOB_sessions[sess].x0
+                        x0_unc = GLOB_sessions[sess].x0_unc_aprRF
+                        mid_sess = [
+                            list(t.values())[0]
+                            for t in GLOB_sessions["all"]["sessions"]
+                            if sess in t.keys()
+                        ][0]
+
+                        find_red_sou = set([t[1] for t in x.index])
+                        if name_red_sou in find_red_sou:
+                            for ref_epoch in x.loc["RS_RA", name_red_sou].keys():
+                                line = format_BACKWARDdx(
+                                    "CRF",
+                                    [
+                                        name_red_sou,
+                                        x.loc["RS_RA", name_red_sou, ref_epoch],
+                                        x.loc["RS_DE", name_red_sou, ref_epoch],
+                                        0,
+                                        0,
+                                        ref_epoch,
+                                        mid_sess,
+                                        sess,
+                                        x0.loc["RS_RA", name_red_sou, ref_epoch],
+                                        x0.loc["RS_DE", name_red_sou, ref_epoch],
+                                        x0_unc.loc["RS_RA", name_red_sou, ref_epoch],
+                                        x0_unc.loc["RS_DE", name_red_sou, ref_epoch],
+                                    ],
+                                )
+                                file.write(line)
+                            else:
+                                continue
+                file.write("-CRF/COORDINATES\n")
+                file.write(block_separator)
+
     except:
-        x = 0
+        print(
+            ERROR_COLOR[0]
+            + "write.py - writeBACKWARDdx: an error occured!"
+            + ERROR_COLOR[1]
+        )
+        exit()
 
 
 def writeCatalog(DX, MX, GLOB_stations, GLOB_sources, x0, out_folder):

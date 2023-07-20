@@ -394,7 +394,7 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, GLOB_info):
                     continue  # skip session with high RMS
                 else:
                     GLOB_sessions["all"]["sessions"].append(
-                        current_sess_name
+                        {current_sess_name: SNX.referenceEpoch_MJD}
                     )  # list of sessions in global solution
                 del sigma0_2, sigma0
 
@@ -716,7 +716,6 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, GLOB_info):
                 print(" - " + item)
         print("Finished reading SINEX files!")
 
-        GLOB_sessions["all"]["sessions"] = sorted(GLOB_sessions["all"]["sessions"])
         return GLOB_sessions
 
     except Exception:

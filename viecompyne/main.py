@@ -143,8 +143,10 @@ def main(args):
         with open(pickle_file, "rb") as file:
             GLOB_sessions = pickle.load(file)
             # check if all sessions from folder are in pickle file
-            list_of_sessions_pickle = list(GLOB_sessions["all"]["sessions"])
-            if list_of_sessions != list_of_sessions_pickle:
+            list_of_sessions_pickle = list(
+                {k for d in GLOB_sessions["all"]["sessions"] for k in d.keys()}
+            )
+            if sorted(list_of_sessions) != sorted(list_of_sessions_pickle):
                 LOG.error(
                     ERROR_COLOR[0]
                     + "Loaded .pickle file does not include alle sessions from folder!"

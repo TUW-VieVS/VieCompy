@@ -53,7 +53,7 @@ cons_datum_TRF_scaling_translation = "None"   # ["None", "sqrtN"]
 cons_datum_TRF_scaling_rotation = "RE_const"  # ["RE_const", "RE_calc", "None"]
 cons_datum_CRF_scaling_rotation = "None"
 # others
-reduce_stations = 1
+reduce_stations = 0
 reduce_sources = 0
 est_BWS = 1
 est_scale = 0

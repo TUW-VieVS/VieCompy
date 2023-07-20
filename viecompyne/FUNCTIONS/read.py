@@ -114,6 +114,9 @@ class SINEX:
         self.statistics = statistics
         # SOLUTION/ESTIMATES
         self.Estimates = estimates
+        self.referenceEpoch_MJD = (
+            estimates[estimates["Type"] == "STAX"].head(1)["Ref_Epoch"].values[0]
+        )
         # SOLUTION/apriori
         self.Apriori = apriori
         # SOLUTION/NORMAL_EQUATION_VECTOR

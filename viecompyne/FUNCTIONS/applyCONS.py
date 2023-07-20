@@ -7,6 +7,9 @@ import re
 import numpy as np
 import pandas as pd
 from scipy.linalg import block_diag
+import warnings
+
+warnings.simplefilter("error", np.VisibleDeprecationWarning)
 
 
 LOGGER = logging.getLogger(__name__)
@@ -933,28 +936,28 @@ def applyDATUM(
             ):  # check if current station is a datum station (partial-trace-minimum)
                 #### fill a priori coordinate vector
                 (
-                    ref_coord["TRF"].loc[[line]],
-                    ref_coord["TRF"].loc[[changeIndexType(line, "STAY")]],
-                    ref_coord["TRF"].loc[[changeIndexType(line, "STAZ")]],
+                    ref_coord["TRF"].loc[line],
+                    ref_coord["TRF"].loc[changeIndexType(line, "STAY")],
+                    ref_coord["TRF"].loc[changeIndexType(line, "STAZ")],
                 ) = (
                     GLOB_STA[code][refep].aprRF_x0.loc[line],
-                    GLOB_STA[code][refep].aprRF_x0.loc[[changeIndexType(line, "STAY")]],
-                    GLOB_STA[code][refep].aprRF_x0.loc[[changeIndexType(line, "STAZ")]],
+                    GLOB_STA[code][refep].aprRF_x0.loc[changeIndexType(line, "STAY")],
+                    GLOB_STA[code][refep].aprRF_x0.loc[changeIndexType(line, "STAZ")],
                 )
                 if not est_vel:
                     #### fill condition matrix
                     (
-                        B_TRF.loc[[line]],
-                        B_TRF.loc[[changeIndexType(line, "STAY")]],
-                        B_TRF.loc[[changeIndexType(line, "STAZ")]],
+                        B_TRF.loc[line],
+                        B_TRF.loc[changeIndexType(line, "STAY")],
+                        B_TRF.loc[changeIndexType(line, "STAZ")],
                     ) = fillCONSMatrix4DATUM(
                         [
                             GLOB_STA[code][refep].aprRF_x0.loc[line],
                             GLOB_STA[code][refep].aprRF_x0.loc[
-                                [changeIndexType(line, "STAY")]
+                                changeIndexType(line, "STAY")
                             ],
                             GLOB_STA[code][refep].aprRF_x0.loc[
-                                [changeIndexType(line, "STAZ")]
+                                changeIndexType(line, "STAZ")
                             ],
                         ],
                         "TRF",
@@ -963,45 +966,45 @@ def applyDATUM(
                 elif est_vel:  # if velocities are estimated - add columns/rows
                     #### fill a priori coordinate vector
                     (
-                        ref_coord["TRF"].loc[[changeIndexType(line, "VELX")]],
-                        ref_coord["TRF"].loc[[changeIndexType(line, "VELY")]],
-                        ref_coord["TRF"].loc[[changeIndexType(line, "VELZ")]],
+                        ref_coord["TRF"].loc[changeIndexType(line, "VELX")],
+                        ref_coord["TRF"].loc[changeIndexType(line, "VELY")],
+                        ref_coord["TRF"].loc[changeIndexType(line, "VELZ")],
                     ) = (
                         GLOB_STA[code][refep].aprRF_x0.loc[
-                            [changeIndexType(line, "VELX")]
+                            changeIndexType(line, "VELX")
                         ],
                         GLOB_STA[code][refep].aprRF_x0.loc[
-                            [changeIndexType(line, "VELY")]
+                            changeIndexType(line, "VELY")
                         ],
                         GLOB_STA[code][refep].aprRF_x0.loc[
-                            [changeIndexType(line, "VELZ")]
+                            changeIndexType(line, "VELZ")
                         ],
                     )
                     #### fill condition matrix
                     (
-                        B_TRF.loc[[line]],
-                        B_TRF.loc[[changeIndexType(line, "STAY")]],
-                        B_TRF.loc[[changeIndexType(line, "STAZ")]],
-                        B_TRF.loc[[changeIndexType(line, "VELX")]],
-                        B_TRF.loc[[changeIndexType(line, "VELY")]],
-                        B_TRF.loc[[changeIndexType(line, "VELZ")]],
+                        B_TRF.loc[line],
+                        B_TRF.loc[changeIndexType(line, "STAY")],
+                        B_TRF.loc[changeIndexType(line, "STAZ")],
+                        B_TRF.loc[changeIndexType(line, "VELX")],
+                        B_TRF.loc[changeIndexType(line, "VELY")],
+                        B_TRF.loc[changeIndexType(line, "VELZ")],
                     ) = fillCONSMatrix4DATUM(
                         [
                             GLOB_STA[code][refep].aprRF_x0.loc[line],
                             GLOB_STA[code][refep].aprRF_x0.loc[
-                                [changeIndexType(line, "STAY")]
+                                changeIndexType(line, "STAY")
                             ],
                             GLOB_STA[code][refep].aprRF_x0.loc[
-                                [changeIndexType(line, "STAZ")]
+                                changeIndexType(line, "STAZ")
                             ],
                             GLOB_STA[code][refep].aprRF_x0.loc[
-                                [changeIndexType(line, "VELX")]
+                                changeIndexType(line, "VELX")
                             ],
                             GLOB_STA[code][refep].aprRF_x0.loc[
-                                [changeIndexType(line, "VELY")]
+                                changeIndexType(line, "VELY")
                             ],
                             GLOB_STA[code][refep].aprRF_x0.loc[
-                                [changeIndexType(line, "VELZ")]
+                                changeIndexType(line, "VELZ")
                             ],
                         ],
                         "TRF",
@@ -1079,8 +1082,8 @@ def applyDATUM(
                 ):  # check if current source is a datum source (partial-trace-minimum)
                     #### fill a priori coordinate vector
                     (
-                        ref_coord["CRF"].loc[[line]],
-                        ref_coord["CRF"].loc[[changeIndexType(line, "RS_DE")]],
+                        ref_coord["CRF"].loc[line],
+                        ref_coord["CRF"].loc[changeIndexType(line, "RS_DE")],
                     ) = (
                         GLOB_SOU[code][refep].aprRF_x0.loc[line],
                         GLOB_SOU[code][refep].aprRF_x0.loc[
@@ -1089,8 +1092,8 @@ def applyDATUM(
                     )
                     #### fill condition matrix
                     (
-                        B_CRF.loc[[line]],
-                        B_CRF.loc[[changeIndexType(line, "RS_DE")]],
+                        B_CRF.loc[line],
+                        B_CRF.loc[changeIndexType(line, "RS_DE")],
                     ) = fillCONSMatrix4DATUM(
                         [
                             GLOB_SOU[code][refep].aprRF_x0.loc[line],
