@@ -14,6 +14,9 @@ import pathlib
 import toml
 import pickle
 import time
+import numpy as np
+import os.path
+import glob
 import pandas as pd
 import warnings
 
@@ -22,16 +25,11 @@ warnings.simplefilter(action="ignore", category=FutureWarning)
 from FUNCTIONS import adaptNEQ
 from FUNCTIONS import applyCONS
 from FUNCTIONS import check
-from FUNCTIONS import compare
-from FUNCTIONS import getGSParam
 from FUNCTIONS import plot
 from FUNCTIONS import read
 from FUNCTIONS import SINEX2Session
 from FUNCTIONS import solve
 from FUNCTIONS import write
-import numpy as np
-import os.path
-import glob
 
 logging.config.fileConfig(os.path.join("viecompyne", "logging.conf"))
 
@@ -42,18 +40,6 @@ OUT_PATH = pathlib.Path("viecompyne/DATA/OUT")
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
-
-#######################################################################################################################
-# compare solutions
-if 0:
-    folder = "CONT17XB"
-    path2dx = [
-        "viecompyne/DATA/OUT/EVGA_CONT17XB_HR_MC/dx_GLOB_MC.txt",
-        "viecompyne/DATA/OUT/EVGA_CONT17XB_HR/dx_GLOB.txt",
-    ]
-    compare.comparedx(path2dx, OUT_PATH, "dx_HR_MCvsHR")
-    exit()
-#######################################################################################################################
 
 
 def main(args):
@@ -74,8 +60,8 @@ def main(args):
     ###################################### parameterization for global solution #######################################
     LOG.info("A ... Checking parameterization for global solution")
     ## get parameterization from GUI
-    ParamGS = getGSParam.getGSparameter(args.parameter_file)
-    PathGS = getGSParam.getGSpath(args.paths_file)
+    ParamGS = read.getGSparameter(args.parameter_file)
+    PathGS = read.getGSpath(args.paths_file)
 
     ## check parameterization for global solution
     ParamGS = check.checkInputParameter(ParamGS)
@@ -97,7 +83,7 @@ def main(args):
     ############################################# read input files ####################################################
     LOG.info("B ... Reading input files")
     ## get information on stations and sources of global solution
-    GLOB_info = read.readGSParam(ParamGS, PathGS)
+    GLOB_info = read.readGSParameterization(ParamGS, PathGS)
 
     ### seasonal variations in station position
     GLOB_info["stations"]["seasonalVar"] = {
@@ -143,9 +129,7 @@ def main(args):
         with open(pickle_file, "rb") as file:
             GLOB_sessions = pickle.load(file)
             # check if all sessions from folder are in pickle file
-            list_of_sessions_pickle = list(
-                {k for d in GLOB_sessions["all"]["sessions"] for k in d.keys()}
-            )
+            list_of_sessions_pickle = list(GLOB_sessions["all"]["sessions"].keys())
             if sorted(list_of_sessions) != sorted(list_of_sessions_pickle):
                 LOG.error(
                     ERROR_COLOR[0]
@@ -153,7 +137,11 @@ def main(args):
                     + ERROR_COLOR[1]
                 )
             else:
-                LOG.info(".pickle file from input folder is used!")
+                LOG.warning(
+                    WARNING_COLOR[0]
+                    + " ... pickle file from input folder is used!"
+                    + WARNING_COLOR[1]
+                )
     else:
         GLOB_sessions = SINEX2Session.SINEX2Session(
             list_of_sinex_files, ParamGS, PathGS, GLOB_info
@@ -475,7 +463,9 @@ def main(args):
     # write estimates and standard deviations of reduced parameters to file
     if ParamGS["est_BWS"] == 1:
         write.writeBACKWARDdx(GLOB_sessions, OUT_PATH / PathGS["out"])
-    print("--- The processing took %s seconds! ---" % (time.time() - start_time_main))
+    LOG.info(
+        f"--- The processing took %s seconds! ---" % (time.time() - start_time_main)
+    )
 
     # write.writeCatalog(dx, mx_dx, GLOB_stations, GLOB_sources, x0, OUT_PATH / PathGS["out"])
 

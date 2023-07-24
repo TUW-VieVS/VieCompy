@@ -1,18 +1,21 @@
 import concurrent
 import itertools
-import logging
+import logging.config
 import math
 import re
+import os.path
 
 import numpy as np
 import pandas as pd
 from scipy.linalg import block_diag
 import warnings
+import traceback
 
 warnings.simplefilter("error", np.VisibleDeprecationWarning)
 
+logging.config.fileConfig(os.path.join("viecompyne", "logging.conf"))
 
-LOGGER = logging.getLogger(__name__)
+LOG = logging.getLogger(__name__)
 
 MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
 
@@ -146,6 +149,7 @@ def formCONSMatrix4SOFT(parameter, constraint, N_index, sorting_order, type_cons
             + "applyCONS.py - formCONSMatrix4SOFT: an error occured!"
             + ERROR_COLOR[1]
         )
+        print(traceback.format_exc())
         exit()
 
 
@@ -522,14 +526,14 @@ def applySOFT(
                 applied_cons[param] = {}
             if rel_constraint_of_cur_param:
                 constr: str = rel_constraint_of_cur_param[0]
-                LOGGER.info(
+                print(
                     f" - applying rel. constraint on {param}: {constr} = {ParamGS[constr]}"
                 )
                 unit = rel_constraint_of_cur_param[0].split("_")[-1]
                 applied_cons[param]["rel"] = f"{ParamGS[constr]} {unit}"
             if abs_constraint_of_cur_param:
                 constr: str = abs_constraint_of_cur_param[0]
-                LOGGER.info(
+                print(
                     f" - applying abs. constraint on {param}: {constr} = {ParamGS[constr]}"
                 )
                 unit = constr.split("_")[-1]
@@ -1115,4 +1119,5 @@ def applyDATUM(
             + "\napplyCONS.py - applyDATUM.py: an error occured!"
             + ERROR_COLOR[1]
         )
+        print(traceback.format_exc())
         exit()

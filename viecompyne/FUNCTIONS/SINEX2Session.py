@@ -1,9 +1,6 @@
-import os
-
 import pandas as pd
 import numpy as np
 from . import read
-
 
 MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
 
@@ -354,7 +351,7 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, GLOB_info):
             GLOB_sessions = dict()  # dictionary with session-wise information
             GLOB_sessions["all"] = dict(
                 [
-                    ("sessions", []),
+                    ("sessions", dict()),
                     ("stations", dict()),
                     ("sources", dict()),
                     ("parameter", dict()),
@@ -393,9 +390,9 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, GLOB_info):
                     )  # save removed sessions
                     continue  # skip session with high RMS
                 else:
-                    GLOB_sessions["all"]["sessions"].append(
-                        {current_sess_name: SNX.referenceEpoch_MJD}
-                    )  # list of sessions in global solution
+                    GLOB_sessions["all"]["sessions"][
+                        current_sess_name
+                    ] = SNX.referenceEpoch_MJD  # list of sessions in global solution
                 del sigma0_2, sigma0
 
                 ## get station information (names, first and last observations)

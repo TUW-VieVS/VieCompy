@@ -7,7 +7,6 @@ import pytest
 import scipy.io
 
 from viecompyne.FUNCTIONS import applyCONS
-from viecompyne.FUNCTIONS import getGSParam
 from viecompyne.FUNCTIONS import read
 
 

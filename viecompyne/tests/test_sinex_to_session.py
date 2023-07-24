@@ -84,7 +84,7 @@ PATH_GS = {
 
 def test_sinex_to_session():
     sinex_files = ["22FEB02XA_vie2023a.snx"]
-    glob_info = read.readGSParam(PARAM_GS, PATH_GS)
+    glob_info = read.readGSParameterization(PARAM_GS, PATH_GS)
     session = SINEX2Session.SINEX2Session(
         sinex_files, ParamGS=PARAM_GS, PathGS=PATH_GS, GLOB_info=glob_info
     )

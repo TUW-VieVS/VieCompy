@@ -1,6 +1,7 @@
 import numpy as np
 import datetime
-import pandas as pd
+import traceback
+from . import transform
 
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
@@ -103,15 +104,15 @@ def format_BACKWARDdx(type, columns):
     Updates:
     """
 
-    format4TRF = " {:8s}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<10.3f}\t{:<10.3f}\t{:10s}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\n"
-    format4CRF = " {:8s}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<10.3f}\t{:<10.3f}\t{:10s}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\n"
+    format4TRF = " {:8s}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+8.5f}\t{:<+8.5f}\t{:<+8.5f}\t{:<10.3f}\t{:<10.3f}\t{:10s}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+8.5f}\t{:<+8.5f}\t{:<+8.5f}\n"
+    format4CRF = " {:8s}\t{:<+2.0f}\t{:<+2.0f}\t{:<+2.5f}\t{:<+2.0f}\t{:<+2.0f}\t{:<+2.5f}\t{:<+2.5f}\t{:<+2.5f}\t{:<10.3f}\t{:<10.3f}\t{:10s}\t{:<+2.0f}\t{:<+2.0f}\t{:<+2.5f}\t{:<+2.0f}\t{:<+2.0f}\t{:<+2.5f}\t{:<+2.5f}\t{:<+2.5f}\n"
     if type == "TRF":
         line = format4TRF.format(
             columns[0],
             round(columns[1], 5),
             round(columns[2], 5),
             round(columns[3], 5),
-            round(columns[4], 5) * 100,
+            round(columns[4], 5) * 100,  # m -> cm
             round(columns[5], 5) * 100,
             round(columns[6], 5) * 100,
             round(columns[7], 3),
@@ -126,19 +127,43 @@ def format_BACKWARDdx(type, columns):
         )
 
     elif type == "CRF":
+        ra_dms, mra_dms = (
+            transform.hms2rad([columns[1]]),
+            transform.hms2rad([columns[3]]),
+        )
+        de_dms, mde_dms = (
+            transform.dms2d(np.rad2deg(columns[2]), 0, 0),
+            transform.dms2d(np.rad2deg(columns[4]), 0, 0),
+        )
+        ra0_dms, mra0_dms = (
+            transform.hms2rad([columns[8]]),
+            transform.hms2rad([columns[10]]),
+        )
+        de0_dms, mde0_dms = (
+            transform.dms2d(np.rad2deg(columns[9]), 0, 0),
+            transform.dms2d(np.rad2deg(columns[11]), 0, 0),
+        )
         line = format4CRF.format(
             columns[0],
-            round(np.rad2deg(columns[1]) * 3600 * 1000 / 15, 7),  # rad -> ms
-            round(np.rad2deg(columns[2]) * 3600 * 1000, 7),  # rad -> mas
-            round(np.rad2deg(columns[3]) * 3600 * 1000 / 15, 7),
-            round(np.rad2deg(columns[4]) * 3600 * 1000, 7),
+            ra_dms[0],
+            ra_dms[1],
+            round(ra_dms[2], 5),
+            de_dms[0],
+            de_dms[1],
+            round(de_dms[2], 5),
+            round(mra_dms, 3),
+            round(mde_dms, 3),
             round(columns[5], 3),
             round(columns[6], 3),
             columns[7],
-            round(np.rad2deg(columns[8]) * 3600 * 1000 / 15, 7),  # rad -> ms
-            round(np.rad2deg(columns[9]) * 3600 * 1000, 7),  # rad -> mas
-            round(np.rad2deg(columns[10]) * 3600 * 1000 / 15, 7),
-            round(np.rad2deg(columns[11]) * 3600 * 1000, 7),
+            ra0_dms[0],
+            ra0_dms[1],
+            round(ra0_dms[2], 5),
+            de0_dms[0],
+            de0_dms[1],
+            round(de0_dms[2], 5),
+            round(mra0_dms[0], 3),
+            round(mde0_dms, 3),
         )
 
     return line
@@ -206,8 +231,7 @@ def writeGLOBALdx(
                 "number of sessions in global adjustment", len(list_of_sessions)
             )
             sessions_in_GS = format_list(
-                "sessions in global adjustment",
-                list({k for d in list_of_sessions for k in d.keys()}),
+                "sessions in global adjustment", list(list_of_sessions.keys()),
             )
             maxRMS = format_value("maximal RMS", ParamGS["maxRMS"])
             removed_sessions = format_list(
@@ -274,7 +298,7 @@ def writeGLOBALdx(
             if "STAX" in list_of_estimated_parameters:
                 file.write("+TRF/COORDINATES\n")
                 file.write(
-                    "* station\tdx [cm]\t\t\tdy [cm]\t\t\tdz [cm]\t\t\tmx [cm]\t\t\tmy [cm]\t\t\tmz [cm]\t\tepoch\t\tstart\t\tend\n"
+                    "* station\tdx [cm]\t\t\tdy [cm]\t\t\tdz [cm]\t\t\tmx [cm]\t\t\tmy [cm]\t\t\tmz [cm]\t\t\tepoch\t\tstart\t\tend\n"
                 )
 
                 sort_sta = sorted(
@@ -427,6 +451,7 @@ def writeGLOBALdx(
             + "write.py - writeGLOBALdx: an error occured!"
             + ERROR_COLOR[1]
         )
+        print(traceback.format_exc())
         exit()
 
 
@@ -447,9 +472,11 @@ def writeBACKWARDdx(
 
     try:
         out_path = out_folder / "backward_estimates.txt"
-        list_of_sessions = list(
-            {k for d in GLOB_sessions["all"]["sessions"] for k in d.keys()}
-        )
+        list_of_sessions = list(GLOB_sessions["all"]["sessions"].keys())
+        list_of_epochs = list(GLOB_sessions["all"]["sessions"].values())
+        sort_index = sorted(range(len(list_of_epochs)), key=lambda k: list_of_epochs[k])
+        list_of_sessions_sorted = [list_of_sessions[i] for i in sort_index]
+
         list_of_reduced_parameter = set(
             [t[0] for t in GLOB_sessions[list_of_sessions[0]].BWS.dx.index]
         )
@@ -470,7 +497,7 @@ def writeBACKWARDdx(
             if "STAX" in list_of_reduced_parameter:
                 file.write("+TRF/COORDINATES\n")
                 file.write(
-                    "* station\tx [m]\t\t\ty [m]\t\t\tz [m]\t\t\tmx [cm]\t\tmy [cm]\t\tmz [cm]\tepoch\tsession epoch\tsession\t\tx0 [m]\t\t\ty0 [m]\t\t\tz0 [m]\t\t\tmx0 [cm]\t\tmy0 [cm]\t\tmz0 [cm]\n"
+                    "* station\tx [m]\t\t\ty [m]\t\t\tz [m]\t\t\tmx [cm]\t\tmy [cm]\t\tmz [cm]\t\tepoch\tsession epoch\tsession\t\tx0 [m]\t\t\ty0 [m]\t\t\tz0 [m]\t\t\tmx0 [cm]\tmy0 [cm]\tmz0 [cm]\n"
                 )
 
                 list_of_reduced_STA = set(
@@ -483,16 +510,11 @@ def writeBACKWARDdx(
                 )
 
                 for cdp_red_sta in list_of_reduced_STA:
-                    for sess in list_of_sessions:
+                    for sess in list_of_sessions_sorted:
                         x = GLOB_sessions[sess].BWS.x
                         std = GLOB_sessions[sess].BWS.std
                         x0 = GLOB_sessions[sess].x0
                         x0_unc = GLOB_sessions[sess].x0_unc_aprRF
-                        mid_sess = [
-                            list(t.values())[0]
-                            for t in GLOB_sessions["all"]["sessions"]
-                            if sess in t.keys()
-                        ][0]
 
                         find_red_sta = set([t[1] for t in x.index])
                         if cdp_red_sta in find_red_sta:
@@ -508,7 +530,7 @@ def writeBACKWARDdx(
                                         0,
                                         0,
                                         ref_epoch,
-                                        mid_sess,
+                                        GLOB_sessions["all"]["sessions"][sess],
                                         sess,
                                         x0.loc["STAX", cdp_red_sta, ref_epoch],
                                         x0.loc["STAY", cdp_red_sta, ref_epoch],
@@ -533,8 +555,11 @@ def writeBACKWARDdx(
             # 3: CRF/COORDINATES
             if "RS_RA" in list_of_reduced_parameter:
                 file.write("+CRF/COORDINATES\n")
-                file.write(
-                    "* station\tRa\t\t\ty [m]\t\t\tz [m]\t\t\tmx [cm]\t\tmy [cm]\t\tmz [cm]\tepoch\tsession epoch\tsession\t\tx0 [m]\t\t\ty0 [m]\t\t\tz0 [m]\t\t\tmx0 [cm]\t\tmy0 [cm]\t\tmz0 [cm]\n"
+                file.writelines(
+                    [
+                        "* station\tRa\t\t\t\t\tDe\t\t\t\t\tmRa\t\t\tmDe\t\t\tepoch\tsession epoch\tsession\t\tRa0\t\t\t\tDe0\t\t\t\tmRa0\t\tmDe0\n",
+                        '* \t\t\th\tm\ts\t\t\t°\t\'\t"\t\t\ts\t\t\t"\t\t\t\t\t\t\t\t\t\t\t\th\tm\ts\t\t\t°\t\'\t"\t\t\ts\t\t\t"\n',
+                    ]
                 )
 
                 list_of_reduced_SOU = set(
@@ -547,16 +572,11 @@ def writeBACKWARDdx(
                 )
 
                 for name_red_sou in list_of_reduced_SOU:
-                    for sess in list_of_sessions:
+                    for sess in list_of_sessions_sorted:
                         x = GLOB_sessions[sess].BWS.x
                         std = GLOB_sessions[sess].BWS.std
                         x0 = GLOB_sessions[sess].x0
                         x0_unc = GLOB_sessions[sess].x0_unc_aprRF
-                        mid_sess = [
-                            list(t.values())[0]
-                            for t in GLOB_sessions["all"]["sessions"]
-                            if sess in t.keys()
-                        ][0]
 
                         find_red_sou = set([t[1] for t in x.index])
                         if name_red_sou in find_red_sou:
@@ -570,7 +590,7 @@ def writeBACKWARDdx(
                                         0,
                                         0,
                                         ref_epoch,
-                                        mid_sess,
+                                        GLOB_sessions["all"]["sessions"][sess],
                                         sess,
                                         x0.loc["RS_RA", name_red_sou, ref_epoch],
                                         x0.loc["RS_DE", name_red_sou, ref_epoch],
@@ -590,6 +610,7 @@ def writeBACKWARDdx(
             + "write.py - writeBACKWARDdx: an error occured!"
             + ERROR_COLOR[1]
         )
+        print(traceback.format_exc())
         exit()
 
 
@@ -702,4 +723,5 @@ def writeCatalog(DX, MX, GLOB_stations, GLOB_sources, x0, out_folder):
             + "write.py - writeCatalog: an error occured!"
             + ERROR_COLOR[1]
         )
+        print(traceback.format_exc())
         exit()

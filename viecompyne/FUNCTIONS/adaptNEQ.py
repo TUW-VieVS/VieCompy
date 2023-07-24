@@ -2,7 +2,12 @@ import copy
 import os
 import numpy as np
 import pandas as pd
+import logging.config
+import traceback
 
+logging.config.fileConfig(os.path.join("viecompyne", "logging.conf"))
+
+LOG = logging.getLogger(__name__)
 
 MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
 
@@ -296,6 +301,7 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
 
     # except Exception:
     #    print(ERROR_COLOR[0] + 'adaptAPR.py: an error occured!' + ERROR_COLOR[1])
+    #    print(traceback.format_exc())
     #    exit()
 
 
@@ -350,7 +356,7 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
                         t_type = "VELY"
                     elif line[0] == "STAZ":
                         t_type = "VELZ"
-                    value = sess_station.aprTRF_x0.loc[t_type, line[1], line[2]]
+                    value = sess_station.aprRF_x0.loc[t_type, line[1], line[2]]
                     coor_indices.append(line)
 
                     ## calculate S-matrix
@@ -359,10 +365,12 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
                         q0_indices.append((t_type, line[1], line[2]))  # indices for q0
                         q0[idx] = value
                         t0, ti = (
-                            sess_station.aprTRF_ref_epoch,
-                            sess_station.SINEX_obs_epoch,
+                            sess_station.aprRF_ref_epoch,
+                            int(
+                                sess_station.SINEX_obs_epoch
+                            ),  # midnight of beginning of session day
                         )
-                        S[idx, idx_vel] = (ti - t0) / 365  # time in [years]
+                        S[idx, idx_vel] = ti - t0  # time in [years]
 
             del (
                 stations_in_sess,
@@ -435,6 +443,7 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
         print(
             ERROR_COLOR[0] + "adaptNEQ.py - addVEL: an error occured!" + ERROR_COLOR[1]
         )
+        print(traceback.format_exc())
         exit()
 
 
@@ -562,6 +571,7 @@ def reduceNEQ(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, Pa
             + "adaptNEQ.py - reduceNEQ: an error occured!"
             + ERROR_COLOR[1]
         )
+        print(traceback.format_exc())
         exit()
 
 
@@ -607,4 +617,5 @@ def stackNEQ(red_N, red_b, red_lTPl):
             + "adaptNEQ.py - stackNEQ: an error occured!"
             + ERROR_COLOR[1]
         )
+        print(traceback.format_exc())
         exit()
