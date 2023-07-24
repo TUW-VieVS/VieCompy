@@ -4,6 +4,7 @@ import os
 import re
 import toml
 from typing import List
+import traceback
 
 import numpy as np
 import pandas as pd
@@ -872,14 +873,14 @@ def collectx0(
                 # build pandas series of a priori values + uncertainties
                 values = [
                     transform.hms2rad(
-                        int(input_lines[4]), int(input_lines[5]), float(input_lines[6])
+                        [int(input_lines[4]), int(input_lines[5]), float(input_lines[6])]
                     ),
                     transform.deg2rad(
                         int(input_lines[7]), int(input_lines[8]), float(input_lines[9])
                     ),
                 ]
                 uncertanties = [
-                    transform.hms2rad(0, 0, float(input_lines[10])),
+                    transform.hms2rad([0, 0, float(input_lines[10])]),
                     transform.deg2rad(0, 0, float(input_lines[11])),
                 ]
 
@@ -891,14 +892,14 @@ def collectx0(
                 # build pandas series of a priori values + uncertainties
                 values = [
                     transform.hms2rad(
-                        int(input_lines[3]), int(input_lines[4]), float(input_lines[5])
+                        [int(input_lines[3]), int(input_lines[4]), float(input_lines[5])]
                     ),
                     transform.deg2rad(
                         int(input_lines[6]), int(input_lines[7]), float(input_lines[8])
                     ),
                 ]
                 uncertanties = [
-                    transform.hms2rad(0, 0, float(input_lines[9])),
+                    transform.hms2rad([0, 0, float(input_lines[9])]),
                     transform.deg2rad(0, 0, float(input_lines[10])),
                 ]
         elif reference_frame == "vievscrf":
@@ -909,7 +910,7 @@ def collectx0(
             # build pandas series of a priori values + uncertainties
             values = [
                 transform.hms2rad(
-                    int(input_lines[1]), int(input_lines[2]), float(input_lines[3])
+                    [int(input_lines[1]), int(input_lines[2]), float(input_lines[3])]
                 ),
                 transform.deg2rad(
                     int(input_lines[4]), int(input_lines[5]), float(input_lines[6])
@@ -928,9 +929,9 @@ def collectx0(
             # build pandas series of a priori values + uncertainties
             values = [
                 transform.hms2rad(
-                    int(input_lines[64:66]),
+                    [int(input_lines[64:66]),
                     int(input_lines[67:69]),
-                    float(input_lines[70:79]),
+                    float(input_lines[70:79])],
                 ),
                 transform.deg2rad(
                     int(input_lines[81:84]),
@@ -1569,6 +1570,7 @@ def readCRF(crf_file, source_in_SNX_IERS):
         exit()
     except Exception:
         print(ERROR_COLOR[0] + "read.py - readCRF: an error occured!" + ERROR_COLOR[1])
+        print(traceback.format_exc())
         exit()
 
 
