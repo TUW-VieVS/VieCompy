@@ -449,11 +449,7 @@ def writeGLOBALdx(
                 file.write("-CRF/COORDINATES\n")
                 file.write(block_separator)
     except:
-        LOG.error(
-            ERROR_COLOR[0]
-            + "writeGLOBALdx: an error occured!"
-            + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "writeGLOBALdx: an error occured!" + ERROR_COLOR[1])
         print(traceback.format_exc())
         exit()
 
@@ -609,9 +605,7 @@ def writeBACKWARDdx(
 
     except:
         LOG.error(
-            ERROR_COLOR[0]
-            + "writeBACKWARDdx: an error occured!"
-            + ERROR_COLOR[1]
+            ERROR_COLOR[0] + "writeBACKWARDdx: an error occured!" + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
         exit()
@@ -721,10 +715,6 @@ def writeCatalog(DX, MX, GLOB_stations, GLOB_sources, x0, out_folder):
                 file.write(block_SOURADE_end)
                 file.write(block_separator)
     except:
-        LOG.error(
-            ERROR_COLOR[0]
-            + "writeCatalog: an error occured!"
-            + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "writeCatalog: an error occured!" + ERROR_COLOR[1])
         print(traceback.format_exc())
         exit()

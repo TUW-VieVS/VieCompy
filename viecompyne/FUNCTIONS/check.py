@@ -29,7 +29,9 @@ def checkInputParameter(ParamGS):
 
     # check if station coordinates are estimated
     if ParamGS["STAX"] == 0:
-        LOG.warning(WARNING_COLOR[0] + "Station coordinates are fixed!" + WARNING_COLOR[1])
+        LOG.warning(
+            WARNING_COLOR[0] + "Station coordinates are fixed!" + WARNING_COLOR[1]
+        )
         ## change TRF related input
         (
             ParamGS["cons_datum_TRF_method"],
@@ -214,7 +216,9 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
             set(GLOB_info_stations["reduced"]) & set(GLOB_info_stations["datum"])
         )
         if len(checkreddat) != 0:
-            LOG.warning("Some stations are reduced AND selected as datum station! They will be reduced ...")
+            LOG.warning(
+                "Some stations are reduced AND selected as datum station! They will be reduced ..."
+            )
         check4sta = list(
             set(GLOB_info_stations["datum"]) & set(stations_combined_names)
         )
@@ -246,9 +250,7 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
         return GLOB_info_stations
     except Exception:
         LOG.error(
-            ERROR_COLOR[0]
-            + "checkStationNetwork: an error occured!"
-            + ERROR_COLOR[1]
+            ERROR_COLOR[0] + "checkStationNetwork: an error occured!" + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
         exit()
@@ -363,9 +365,7 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
         return GLOB_info_sources
     except Exception:
         LOG.error(
-            ERROR_COLOR[0]
-            + "checkSourceNetwork: an error occured!"
-            + ERROR_COLOR[1]
+            ERROR_COLOR[0] + "checkSourceNetwork: an error occured!" + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
         exit()

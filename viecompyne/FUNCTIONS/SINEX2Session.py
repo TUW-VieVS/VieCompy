@@ -719,9 +719,5 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, GLOB_info):
         return GLOB_sessions
 
     except Exception:
-        LOG.error(
-            ERROR_COLOR[0]
-            + "SINEX2Session: an error occured!"
-            + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "SINEX2Session: an error occured!" + ERROR_COLOR[1])
         exit()

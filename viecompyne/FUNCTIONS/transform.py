@@ -52,11 +52,7 @@ def datetime2mjd(dt):
         )
         exit()
     except Exception:
-        LOG.error(
-            ERROR_COLOR[0]
-            + "datetime2mjd: an error occured!"
-            + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "datetime2mjd: an error occured!" + ERROR_COLOR[1])
         exit()
 
 
@@ -83,11 +79,7 @@ def deg2rad(d, m, s):
         )
         exit()
     except Exception:
-        LOG.error(
-            ERROR_COLOR[0]
-            + "hms2rad: an error occured!"
-            + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "hms2rad: an error occured!" + ERROR_COLOR[1])
         exit()
 
 
@@ -120,11 +112,7 @@ def dms2d(d, m, s):
             return [int(d_int * sign), m_int, s_float]
 
         elif not d.is_integer() and m != 0 and s != 0:
-            LOG.error(
-                ERROR_COLOR[0]
-                + "dms2d: Wrong input format!"
-                + ERROR_COLOR[1]
-            )
+            LOG.error(ERROR_COLOR[0] + "dms2d: Wrong input format!" + ERROR_COLOR[1])
 
         # convert degrees, minutes, seconds to decimal degrees
         else:
@@ -132,9 +120,7 @@ def dms2d(d, m, s):
             return d_float * sign
 
     except Exception:
-        LOG.error(
-            ERROR_COLOR[0] + "dms2d: an error occured!" + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "dms2d: an error occured!" + ERROR_COLOR[1])
         exit()
 
 
@@ -177,11 +163,7 @@ def ell2xyz(coord_ell):
         )
         exit()
     except Exception:
-        LOG.error(
-            ERROR_COLOR[0]
-            + "ell2xyz: an error occured!"
-            + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "ell2xyz: an error occured!" + ERROR_COLOR[1])
         exit()
 
 
@@ -213,11 +195,7 @@ def hms2days(h, m, s):
         )
         exit()
     except Exception:
-        LOG.error(
-            ERROR_COLOR[0]
-            + "hms2days: an error occured!"
-            + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "hms2days: an error occured!" + ERROR_COLOR[1])
         exit()
 
 
@@ -246,11 +224,7 @@ def hms2rad(input):
             return dms
 
     except Exception:
-        LOG.error(
-            ERROR_COLOR[0]
-            + "hms2rad: an error occured!"
-            + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "hms2rad: an error occured!" + ERROR_COLOR[1])
         exit()
 
 
@@ -304,11 +278,7 @@ def xyz2ell(coord_xyz):
         )
         exit()
     except Exception:
-        LOG.error(
-            ERROR_COLOR[0]
-            + "xyz2ell: an error occured!"
-            + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "xyz2ell: an error occured!" + ERROR_COLOR[1])
         exit()
 
 
@@ -346,8 +316,6 @@ def yydoysssss2datetime(yydoysssss):
         exit()
     except Exception:
         LOG.error(
-            ERROR_COLOR[0]
-            + "yydoysssss2datetime: an error occured!"
-            + ERROR_COLOR[1]
+            ERROR_COLOR[0] + "yydoysssss2datetime: an error occured!" + ERROR_COLOR[1]
         )
         exit()

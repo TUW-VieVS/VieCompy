@@ -19,8 +19,11 @@ import time
 import numpy as np
 import glob
 import warnings
+
 warnings.simplefilter(action="ignore", category=FutureWarning)
-logging.config.fileConfig(os.path.join("viecompyne", "logging.conf"), disable_existing_loggers=False)
+logging.config.fileConfig(
+    os.path.join("viecompyne", "logging.conf"), disable_existing_loggers=False
+)
 
 from FUNCTIONS import adaptNEQ
 from FUNCTIONS import applyCONS

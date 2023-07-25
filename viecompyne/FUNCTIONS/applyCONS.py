@@ -142,9 +142,7 @@ def formCONSMatrix4SOFT(parameter, constraint, N_index, sorting_order, type_cons
         )
     except Exception:
         LOG.error(
-            ERROR_COLOR[0]
-            + "formCONSMatrix4SOFT: an error occured!"
-            + ERROR_COLOR[1]
+            ERROR_COLOR[0] + "formCONSMatrix4SOFT: an error occured!" + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
         exit()
@@ -799,7 +797,9 @@ def applyDATUM(
             + method_scaling_TRF[1]
         )
     else:
-        LOG.info(f" - method for scaling constraint matrix (NNT): " + method_scaling_TRF[0])
+        LOG.info(
+            f" - method for scaling constraint matrix (NNT): " + method_scaling_TRF[0]
+        )
 
     ## CRF
     if apply_datum_cond["CRF"] != "":
@@ -1111,10 +1111,6 @@ def applyDATUM(
         return N_datum, b_datum, B, ref_coord, number_of_applied_DatumCONS
 
     except Exception:
-        LOG.error(
-            ERROR_COLOR[0]
-            + "applyDATUM.py: an error occured!"
-            + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "applyDATUM.py: an error occured!" + ERROR_COLOR[1])
         print(traceback.format_exc())
         exit()

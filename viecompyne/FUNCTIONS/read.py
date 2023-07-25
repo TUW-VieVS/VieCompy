@@ -359,9 +359,7 @@ def readFiles(filepath):
         )
         exit()
     except Exception:
-        LOG.error(
-            ERROR_COLOR[0] + "readFiles: an error occured!" + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "readFiles: an error occured!" + ERROR_COLOR[1])
         exit()
 
 
@@ -460,9 +458,7 @@ def readVLBIDiscontFile(filepath):
         exit()
     except Exception:
         LOG.error(
-            ERROR_COLOR[0]
-            + "readVLBIDiscont: an error occured!"
-            + ERROR_COLOR[1]
+            ERROR_COLOR[0] + "readVLBIDiscont: an error occured!" + ERROR_COLOR[1]
         )
         exit()
 
@@ -876,7 +872,11 @@ def collectx0(
                 # build pandas series of a priori values + uncertainties
                 values = [
                     transform.hms2rad(
-                        [int(input_lines[4]), int(input_lines[5]), float(input_lines[6])]
+                        [
+                            int(input_lines[4]),
+                            int(input_lines[5]),
+                            float(input_lines[6]),
+                        ]
                     ),
                     transform.deg2rad(
                         int(input_lines[7]), int(input_lines[8]), float(input_lines[9])
@@ -895,7 +895,11 @@ def collectx0(
                 # build pandas series of a priori values + uncertainties
                 values = [
                     transform.hms2rad(
-                        [int(input_lines[3]), int(input_lines[4]), float(input_lines[5])]
+                        [
+                            int(input_lines[3]),
+                            int(input_lines[4]),
+                            float(input_lines[5]),
+                        ]
                     ),
                     transform.deg2rad(
                         int(input_lines[6]), int(input_lines[7]), float(input_lines[8])
@@ -932,9 +936,11 @@ def collectx0(
             # build pandas series of a priori values + uncertainties
             values = [
                 transform.hms2rad(
-                    [int(input_lines[64:66]),
-                    int(input_lines[67:69]),
-                    float(input_lines[70:79])],
+                    [
+                        int(input_lines[64:66]),
+                        int(input_lines[67:69]),
+                        float(input_lines[70:79]),
+                    ],
                 ),
                 transform.deg2rad(
                     int(input_lines[81:84]),

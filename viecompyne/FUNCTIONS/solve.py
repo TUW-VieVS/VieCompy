@@ -105,15 +105,11 @@ def solveGLOBS(N_global, b_global, x0_global):
     except np.linalg.LinAlgError as e:
         if "Singular matrix" in str(e):
             LOG.error(
-                ERROR_COLOR[0]
-                + "solveGLOBS: N-matrix is singular!"
-                + ERROR_COLOR[1]
+                ERROR_COLOR[0] + "solveGLOBS: N-matrix is singular!" + ERROR_COLOR[1]
             )
             exit()
     except Exception:
-        LOG.error(
-            ERROR_COLOR[0] + "solveGLOBS: an error occured!" + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "solveGLOBS: an error occured!" + ERROR_COLOR[1])
         exit()
 
 
@@ -197,9 +193,7 @@ def solveBWS(GLOB_sessions, dx_global, Q_global):
 
         return GLOB_sessions
     except Exception:
-        LOG.error(
-            ERROR_COLOR[0] + "solveBWS: an error occured!" + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "solveBWS: an error occured!" + ERROR_COLOR[1])
         exit()
 
 
@@ -316,7 +310,5 @@ def solveCOVAR(
         )
 
     except Exception:
-        LOG.error(
-            ERROR_COLOR[0] + "solveCOVAR: an error occured!" + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "solveCOVAR: an error occured!" + ERROR_COLOR[1])
         exit()

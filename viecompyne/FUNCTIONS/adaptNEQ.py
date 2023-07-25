@@ -368,12 +368,18 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
                         t0, ti = (
                             sess_station.aprRF_ref_epoch,
                             # sess_station.aprRF_ref_epoch,
-                            int(sess_station.SINEX_obs_epoch),  # midnight of beginning of session day
+                            int(
+                                sess_station.SINEX_obs_epoch
+                            ),  # midnight of beginning of session day
                         )
                         # S[idx, idx_vel] = ti - t0  # time in [years]
             q0_indices = pd.MultiIndex.from_tuples(q0_indices, names=MULTIINDEX_LEVELS)
-            delta_t = [(ti-t0) / 365]
-            S = pd.DataFrame(np.diag(delta_t*len(coor_indices)), index=coor_indices, columns=coor_indices)
+            delta_t = [(ti - t0) / 365]
+            S = pd.DataFrame(
+                np.diag(delta_t * len(coor_indices)),
+                index=coor_indices,
+                columns=coor_indices,
+            )
             Nx = N.filter(coor_indices, axis=0)
             Nx = Nx.filter(coor_indices, axis=1)
             Nv_ = S.dot(Nx.dot(S))
@@ -391,7 +397,6 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
             q0 = pd.DataFrame(q0, index=q0_indices)  # vector of additional parameters
             x0_tilde = pd.concat([x0, q0.squeeze()])
 
-
             #######################################################################################
 
             # S = np.zeros([u, u_add])  # transformation matrix S
@@ -406,7 +411,7 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
             #        sess_station = GLOB_sessions[sess].stations[
             #             line[1]
             #         ]  # current station object
-                    ## generate new indices
+            ## generate new indices
             #         if line[0] == "STAX":
             #             t_type = "VELX"
             #         elif line[0] == "STAY":
@@ -416,14 +421,14 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
             #         value = sess_station.aprRF_x0.loc[t_type, line[1], line[2]]
             #         coor_indices.append(line)
 
-                    ## calculate S-matrix
+            ## calculate S-matrix
             #         idx_vel = idx_vel + 1 if "idx_vel" in locals() else 0
             #         if line[1] in stations_in_sess:
             #             q0_indices.append((t_type, line[1], line[2]))  # indices for q0
             #             q0[idx] = value
             #             t0, ti = (
             #                 sess_station.aprRF_ref_epoch,
-                            # sess_station.aprRF_ref_epoch,
+            # sess_station.aprRF_ref_epoch,
             #                 int(sess_station.SINEX_obs_epoch),  # midnight of beginning of session day
             #             )
             #             S[idx, idx_vel] = ti - t0  # time in [years]
@@ -485,9 +490,7 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
         return glob_N_tilde, glob_b_tilde, glob_x0_tilde
 
     except Exception:
-        LOG.error(
-            ERROR_COLOR[0] + "addVEL: an error occured!" + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "addVEL: an error occured!" + ERROR_COLOR[1])
         print(traceback.format_exc())
         exit()
 
@@ -611,11 +614,7 @@ def reduceNEQ(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, Pa
             )
             exit()
     except Exception:
-        LOG.error(
-            ERROR_COLOR[0]
-            + "reduceNEQ: an error occured!"
-            + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "reduceNEQ: an error occured!" + ERROR_COLOR[1])
         print(traceback.format_exc())
         exit()
 
@@ -657,10 +656,6 @@ def stackNEQ(red_N, red_b, red_lTPl):
 
         return stacked_N, stacked_b, stacked_lTPl
     except Exception:
-        LOG.error(
-            ERROR_COLOR[0]
-            + "stackNEQ: an error occured!"
-            + ERROR_COLOR[1]
-        )
+        LOG.error(ERROR_COLOR[0] + "stackNEQ: an error occured!" + ERROR_COLOR[1])
         print(traceback.format_exc())
         exit()
