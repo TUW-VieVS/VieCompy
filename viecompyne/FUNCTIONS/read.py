@@ -1356,11 +1356,13 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
         exit()
 
 
-def readCRF(crf_file, source_in_SNX_IERS):
+def readCRF(file_path: str, crf_file, source_in_SNX_IERS):
     """This function reads CRF files and returns a list with relevant information on selected sources.
 
     :param crf_file: name of TRF file
     :type crf_file: string
+    :param file_path: path of all files
+    :type file_path: string
     :param source_in_SNX_IERS: list of IERS designations of sources observed in session
     :type source_in_SNX_IERS: list
 
@@ -1389,7 +1391,7 @@ def readCRF(crf_file, source_in_SNX_IERS):
         exit()
 
     # open file
-    path = os.path.join("viecompyne/DATA/GLOB/CRF", crffile)
+    path = os.path.join(file_path, crffile)
     file = open(path, "r")
     aprioriCRF = dict()
     missing_sources = []
@@ -1508,7 +1510,7 @@ def readCRF(crf_file, source_in_SNX_IERS):
         )
 
         # open file
-        path = "viecompyne/DATA/GLOB/CRF/IVS_SrcNamesTable.txt"
+        path = os.path.join(file_path, "IVS_SrcNamesTable.txt")
         file = open(path, "r")
         data = file.readlines()
         file.close()
