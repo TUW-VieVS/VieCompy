@@ -1425,7 +1425,7 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS):
                 idx_source = sources_in_file_IERS.index(source)
                 line = sources_in_file[idx_source].split()
                 ### extract coordinates at right epoch and bulid pandas series with a priori
-                start_mjd, end_mjd = float(line[13]), float(line[14])
+                start_mjd, end_mjd = float(line[-5]), float(line[-4])
                 (
                     aprioriCRF[source],
                     index_t,
