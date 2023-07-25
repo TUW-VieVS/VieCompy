@@ -1391,33 +1391,26 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS):
         exit()
 
     # open file
-    path = os.path.join(file_path, crffile)
-    file = open(path, "r")
     aprioriCRF = dict()
     missing_sources = []
     index_t, index_c, index_re, val, unc = [], [], [], [], []
 
+    path = os.path.join(file_path, crffile)
+    with open(path, "r") as file:
+        data = file.readlines()
+
     ################################################ ICRF3S/X #####################################################
     if crffile == "icrf3sx.txt":
-        data = file.readlines()
-        file.close()
-
         ### extract block of information
+        # skip header lines
         for i, line in enumerate(data):
-            if line.startswith("ICRF"):
-                line = line.split()
-                if re.match("^J[0-9]{6}\.[0-9]-[0-9]{6}$", line[1]) or re.match(
-                    "^J[0-9]{6}\.[0-9]+[0-9]{6}$", line[1]
-                ):  # search for line with certain format: ICRF JHHMMSS.s+DDMMSS or ICRF JHHMMSS.s-DDMMSS
-                    idx_start = i
-                    break
+            # search for line with certain format: ICRF JHHMMSS.s+DDMMSS or ICRF JHHMMSS.s-DDMMSS
+            if re.match(r"ICRF J[0-9]{6}\.[0-9][+-][0-9]{6}", line):
+                sources_in_file = data[i:]
+                break
 
-        sources_in_file = data[
-            idx_start:
-        ]  # extract block with source information - skip header lines
-        sources_in_file_IERS = [
-            t.split()[2] for t in sources_in_file
-        ]  # list of IERS designation of sources in CRF file
+        # list of IERS designation of sources in CRF file
+        sources_in_file_IERS = [t.split()[2] for t in sources_in_file]
 
         ### find sources and generate a dictionary
         for source in source_in_SNX_IERS:
@@ -1452,21 +1445,14 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS):
 
     ################################################ VIEVSCRF #####################################################
     elif crffile == "vievsCrf.txt":
-        data = file.readlines()
-        file.close()
-
         ### extract block of information
         for i, line in enumerate(data):
-            if line.startswith("*"):  # skip comments/ headerlines
-                continue
-            else:
-                idx_start = i
+            if not line.startswith("*"):  # skip comments/ headerlines
+                sources_in_file = data[i:]
                 break
 
-        sources_in_file = data[idx_start:]
-        sources_in_file_IERS = [
-            t.split()[0] for t in sources_in_file
-        ]  # list of IERS designations
+        # list of IERS designations
+        sources_in_file_IERS = [t.split()[0] for t in sources_in_file]
 
         ### find sources and generate dictionary
         for source in source_in_SNX_IERS:
@@ -1511,22 +1497,17 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS):
 
         # open file
         path = os.path.join(file_path, "IVS_SrcNamesTable.txt")
-        file = open(path, "r")
-        data = file.readlines()
-        file.close()
+        with open(path, "r") as file:
+            data = file.readlines()
 
         ### extract block of information
         for i, line in enumerate(data):
-            if line.startswith("#"):  # skip comments/ headerlines
-                continue
-            else:
-                idx_start = i
+            if not line.startswith("#"):  # skip comments/ headerlines
+                sources_in_IVSfile = data[i:]
                 break
 
-        sources_in_IVSfile = data[idx_start:]
-        sources_in_IVSfile_IERS = [
-            t.split()[0] for t in sources_in_IVSfile
-        ]  # list of IERS designations
+        # list of IERS designations
+        sources_in_IVSfile_IERS = [t.split()[0] for t in sources_in_IVSfile]
 
         ### find source
         for source in missing_sources:
