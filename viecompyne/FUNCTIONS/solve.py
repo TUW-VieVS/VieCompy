@@ -1,5 +1,8 @@
 import numpy as np
 import pandas as pd
+import logging
+
+LOG = logging.getLogger(__name__)
 
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
@@ -95,21 +98,21 @@ def solveGLOBS(N_global, b_global, x0_global):
                 + str(cond_N)
                 + "!"
             )
-            print(WARNING_COLOR[0] + out + WARNING_COLOR[1])
+            LOG.warning(WARNING_COLOR[0] + out + WARNING_COLOR[1])
 
         return dx_global.sort_index(), x_global.sort_index(), Q_global
 
     except np.linalg.LinAlgError as e:
         if "Singular matrix" in str(e):
-            print(
+            LOG.error(
                 ERROR_COLOR[0]
-                + "solve.py - solveGLOBS: N-matrix is singular!"
+                + "solveGLOBS: N-matrix is singular!"
                 + ERROR_COLOR[1]
             )
             exit()
     except Exception:
-        print(
-            ERROR_COLOR[0] + "solve.py - solveGLOBS: an error occured!" + ERROR_COLOR[1]
+        LOG.error(
+            ERROR_COLOR[0] + "solveGLOBS: an error occured!" + ERROR_COLOR[1]
         )
         exit()
 
@@ -194,8 +197,8 @@ def solveBWS(GLOB_sessions, dx_global, Q_global):
 
         return GLOB_sessions
     except Exception:
-        print(
-            ERROR_COLOR[0] + "solve.py - solveBWS: an error occured!" + ERROR_COLOR[1]
+        LOG.error(
+            ERROR_COLOR[0] + "solveBWS: an error occured!" + ERROR_COLOR[1]
         )
         exit()
 
@@ -281,7 +284,7 @@ def solveCOVAR(
         # caclulate covariance matrix / standard deviation of session-wise parameters
         if hasattr(GLOB_sessions[sess].BWS, "Q"):
             if 1:
-                print(ERROR_COLOR[0] + "CHECK COVAR 4 BWS!" + ERROR_COLOR[1])
+                LOG.error(ERROR_COLOR[0] + "CHECK COVAR 4 BWS!" + ERROR_COLOR[1])
             else:
                 for sess in iter_sessions:
                     b2 = GLOB_sessions[sess].BWS.b2
@@ -313,7 +316,7 @@ def solveCOVAR(
         )
 
     except Exception:
-        print(
-            ERROR_COLOR[0] + "solve.py - solveCOVAR: an error occured!" + ERROR_COLOR[1]
+        LOG.error(
+            ERROR_COLOR[0] + "solveCOVAR: an error occured!" + ERROR_COLOR[1]
         )
         exit()

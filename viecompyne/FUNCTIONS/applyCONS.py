@@ -1,9 +1,8 @@
 import concurrent
 import itertools
-import logging.config
+import logging
 import math
 import re
-import os.path
 
 import numpy as np
 import pandas as pd
@@ -12,8 +11,6 @@ import warnings
 import traceback
 
 warnings.simplefilter("error", np.VisibleDeprecationWarning)
-
-logging.config.fileConfig(os.path.join("viecompyne", "logging.conf"))
 
 LOG = logging.getLogger(__name__)
 
@@ -138,15 +135,15 @@ def formCONSMatrix4SOFT(parameter, constraint, N_index, sorting_order, type_cons
         h = np.zeros([len(H), 1])
         return H, Ph, h, sorting_order
     except NameError:
-        print(
+        LOG.error(
             ERROR_COLOR[0]
-            + 'applyCONS.py - formCONSMatrix4SOFT: Define type of constraint as "rel" or "abs"!'
+            + 'formCONSMatrix4SOFT: Define type of constraint as "rel" or "abs"!'
             + ERROR_COLOR[1]
         )
     except Exception:
-        print(
+        LOG.error(
             ERROR_COLOR[0]
-            + "applyCONS.py - formCONSMatrix4SOFT: an error occured!"
+            + "formCONSMatrix4SOFT: an error occured!"
             + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -180,9 +177,9 @@ def checkCONSUnit(param, input_cons_unit, input_cons_value):
         elif input_cons_unit == "m":
             used_cons_value = input_cons_value
         else:
-            print(
+            LOG.error(
                 ERROR_COLOR[0]
-                + "Constraints for station coordinates and atmospheric parameters need to be specified in [cm] or [m]!"
+                + "checkCONSUnit: Constraints for station coordinates and atmospheric parameters need to be specified in [cm] or [m]!"
                 + ERROR_COLOR[1]
             )
 
@@ -195,9 +192,9 @@ def checkCONSUnit(param, input_cons_unit, input_cons_value):
         elif input_cons_unit == "ms":
             used_cons_value = input_cons_value
         else:
-            print(
+            LOG.error(
                 ERROR_COLOR[0]
-                + "Constraints for UT need to be specified in [mas] or [ms]!"
+                + "checkCONSUnit: Constraints for UT need to be specified in [mas] or [ms]!"
                 + ERROR_COLOR[1]
             )
 
@@ -210,9 +207,9 @@ def checkCONSUnit(param, input_cons_unit, input_cons_value):
         elif input_cons_unit == "rad":
             used_cons_value = input_cons_value
         else:
-            print(
+            LOG.error(
                 ERROR_COLOR[0]
-                + "Constraints for source coordinates need to be specified in [mas] or [rad]!"
+                + "checkCONSUnit: Constraints for source coordinates need to be specified in [mas] or [rad]!"
                 + ERROR_COLOR[1]
             )
 
@@ -221,9 +218,9 @@ def checkCONSUnit(param, input_cons_unit, input_cons_value):
         if input_cons_unit == "mas":
             used_cons_value = input_cons_value
         else:
-            print(
+            LOG.error(
                 ERROR_COLOR[0]
-                + "Constraints for polar motion and nutation need to be specified in [mas]!"
+                + "checkCONSUnit: Constraints for polar motion and nutation need to be specified in [mas]!"
                 + ERROR_COLOR[1]
             )
 
@@ -232,9 +229,9 @@ def checkCONSUnit(param, input_cons_unit, input_cons_value):
         if input_cons_unit == "cm":
             used_cons_value = input_cons_value
         else:
-            print(
+            LOG.error(
                 ERROR_COLOR[0]
-                + "Constraints for piecewise linear clock offsets need to be specified in [cm]!"
+                + "checkCONSUnit: Constraints for piecewise linear clock offsets need to be specified in [cm]!"
                 + ERROR_COLOR[1]
             )
 
@@ -526,14 +523,14 @@ def applySOFT(
                 applied_cons[param] = {}
             if rel_constraint_of_cur_param:
                 constr: str = rel_constraint_of_cur_param[0]
-                print(
+                LOG.info(
                     f" - applying rel. constraint on {param}: {constr} = {ParamGS[constr]}"
                 )
                 unit = rel_constraint_of_cur_param[0].split("_")[-1]
                 applied_cons[param]["rel"] = f"{ParamGS[constr]} {unit}"
             if abs_constraint_of_cur_param:
                 constr: str = abs_constraint_of_cur_param[0]
-                print(
+                LOG.info(
                     f" - applying abs. constraint on {param}: {constr} = {ParamGS[constr]}"
                 )
                 unit = constr.split("_")[-1]
@@ -636,7 +633,7 @@ def _get_constraint_matrices_per_parameter(
     ####################################### absolute constraints ##########################################
     key_abs = "cons_" + param + "_abs"  # key name of absolute constraint
     if any((match := item).startswith(key_abs) for item in ParamGS.keys()):
-        print("Check if absolute constraints are applied correctly!")
+        LOG.info("Check if absolute constraints are applied correctly!")
         exit()
         cons_unit = match.split("_")[-1]
 
@@ -751,7 +748,7 @@ def applyDATUM(
             f"Selected method {method_datum} for TRF/ CRF datum application not implemented! Please select one of the following: "
             f"{', '.join(allowed_methods_with_description)}"
         )
-    print("Method for geodetic datum application: " + method_datum)
+    LOG.info("Method for geodetic datum application: " + method_datum)
 
     ## TRF
     if "NNT" in apply_datum_cond["TRF"]:
@@ -788,29 +785,29 @@ def applyDATUM(
         [t[0] for t in N_index]
     )  # check if velocities are to be estimated
 
-    print("Terrestrial reference frame:")
-    print(" - applying constraints for: ", end="")
-    print("station coordinates", end=" ")
+    LOG.info("Terrestrial reference frame:")
+    LOG.info(" - applying constraints for: ")
+    LOG.info("station coordinates")
     if est_vel:
-        print("and velocities", end=" ")
-    print("(" + apply_datum_cond["TRF"] + ")")
+        LOG.info("station velocities")
+    LOG.info("(" + apply_datum_cond["TRF"] + ")")
     if "NNT" in apply_datum_cond["TRF"] and "NNR" in apply_datum_cond["TRF"]:
-        print(
-            " - method for scaling constraint matrix (NNT/NNR): "
+        LOG.info(
+            f" - method for scaling constraint matrix (NNT/NNR): "
             + method_scaling_TRF[0]
             + "/ "
             + method_scaling_TRF[1]
         )
     else:
-        print(" - method for scaling constraint matrix (NNT): " + method_scaling_TRF[0])
+        LOG.info(f" - method for scaling constraint matrix (NNT): " + method_scaling_TRF[0])
 
     ## CRF
     if apply_datum_cond["CRF"] != "":
-        print("Celestial reference frame:")
-        print(" - applying constraints for: ", end="")
-        print("source coordinates", end=" ")
-        print("(" + apply_datum_cond["CRF"] + ")")
-        print(" - method for scaling constraint matrix: " + method_scaling_CRF)
+        LOG.info("Celestial reference frame:")
+        LOG.info(" - applying constraints for: ")
+        LOG.info("source coordinates")
+        LOG.info(f"(" + apply_datum_cond["CRF"] + ")")
+        LOG.info(f" - method for scaling constraint matrix: " + method_scaling_CRF)
 
     ############################################## form condition matrix ##############################################
     number_of_applied_DatumCONS = 0
@@ -1040,9 +1037,9 @@ def applyDATUM(
         ## CRF
         if apply_datum_cond["CRF"] != "":
             if method_scaling_CRF != "None":
-                print(
+                LOG.error(
                     ERROR_COLOR[0]
-                    + "Scaling of constraint matrix for CRF datum definition has not been implemtned yet!"
+                    + "applyDATUM: Scaling of constraint matrix for CRF datum definition has not been implemtned yet!"
                     + ERROR_COLOR[1]
                 )
 
@@ -1073,8 +1070,8 @@ def applyDATUM(
         ## NNT/NNR using constraints with covariances (form Moore-Penrose Pseudoinverse and perform matrix addition)
         elif method_datum == "Constraints with Covariances (H)":
             weight_datum = 1 / (pow(covar_datum_TRF / 1000, 2))  # w = 1/(sigma^2)
-            print(
-                "Selected covariances for TRF datum conditions: "
+            LOG.info(
+                f"Selected covariances for TRF datum conditions: "
                 + str(covar_datum_TRF)
                 + " mm"
             )
@@ -1094,8 +1091,8 @@ def applyDATUM(
         ## form BTPB and perform matrix addition (see Angermann et al. 2004)
         elif method_datum == "Constraints with Covariances (B)":
             weight_datum = 1 / (pow(covar_datum_TRF / 1000, 2))  # w = 1/(sigma^2)
-            print(
-                "Selected covariances for TRF datum conditions: "
+            LOG.info(
+                f"Selected covariances for TRF datum conditions: "
                 + str(covar_datum_TRF)
                 + " mm"
             )
@@ -1114,9 +1111,9 @@ def applyDATUM(
         return N_datum, b_datum, B, ref_coord, number_of_applied_DatumCONS
 
     except Exception:
-        print(
+        LOG.error(
             ERROR_COLOR[0]
-            + "\napplyCONS.py - applyDATUM.py: an error occured!"
+            + "applyDATUM.py: an error occured!"
             + ERROR_COLOR[1]
         )
         print(traceback.format_exc())

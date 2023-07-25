@@ -1,7 +1,10 @@
 import numpy as np
 import datetime
 import traceback
+import logging
 from . import transform
+
+LOG = logging.getLogger(__name__)
 
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
@@ -446,9 +449,9 @@ def writeGLOBALdx(
                 file.write("-CRF/COORDINATES\n")
                 file.write(block_separator)
     except:
-        print(
+        LOG.error(
             ERROR_COLOR[0]
-            + "write.py - writeGLOBALdx: an error occured!"
+            + "writeGLOBALdx: an error occured!"
             + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -605,9 +608,9 @@ def writeBACKWARDdx(
                 file.write(block_separator)
 
     except:
-        print(
+        LOG.error(
             ERROR_COLOR[0]
-            + "write.py - writeBACKWARDdx: an error occured!"
+            + "writeBACKWARDdx: an error occured!"
             + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -718,9 +721,9 @@ def writeCatalog(DX, MX, GLOB_stations, GLOB_sources, x0, out_folder):
                 file.write(block_SOURADE_end)
                 file.write(block_separator)
     except:
-        print(
+        LOG.error(
             ERROR_COLOR[0]
-            + "write.py - writeCatalog: an error occured!"
+            + "writeCatalog: an error occured!"
             + ERROR_COLOR[1]
         )
         print(traceback.format_exc())

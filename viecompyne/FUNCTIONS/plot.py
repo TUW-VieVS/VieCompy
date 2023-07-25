@@ -1,5 +1,5 @@
 import os
-import matplotlib.patches as mpatches
+import logging
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -7,6 +7,8 @@ import pygmt
 import seaborn as sns
 
 from .transform import xyz2ell
+
+LOG = logging.getLogger(__name__)
 
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
@@ -81,9 +83,9 @@ def plotActivity(
         plt.close()
 
     except Exception:
-        print(
+        LOG.error(
             ERROR_COLOR[0]
-            + "plot.py - plotActivity: an error occured!"
+            + "plotActivity: an error occured!"
             + ERROR_COLOR[1]
         )
         exit()
@@ -228,8 +230,8 @@ def plotNetwork(
         fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
 
     except Exception:
-        print(
-            ERROR_COLOR[0] + "plot.py - plotNetwork: an error occured!" + ERROR_COLOR[1]
+        LOG.error(
+            ERROR_COLOR[0] + "plotNetwork: an error occured!" + ERROR_COLOR[1]
         )
         exit()
 

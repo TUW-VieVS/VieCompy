@@ -1,10 +1,7 @@
 import numpy as np
 import pandas as pd
-import logging.config
-import os.path
+import logging
 import traceback
-
-logging.config.fileConfig(os.path.join("viecompyne", "logging.conf"))
 
 LOG = logging.getLogger(__name__)
 
@@ -32,7 +29,7 @@ def checkInputParameter(ParamGS):
 
     # check if station coordinates are estimated
     if ParamGS["STAX"] == 0:
-        print(WARNING_COLOR[0] + "Station coordinates are fixed!" + WARNING_COLOR[1])
+        LOG.warning(WARNING_COLOR[0] + "Station coordinates are fixed!" + WARNING_COLOR[1])
         ## change TRF related input
         (
             ParamGS["cons_datum_TRF_method"],
@@ -44,7 +41,7 @@ def checkInputParameter(ParamGS):
     # check if station velocities AND coordinates are estimated (otherwise velocities are fixed)
     if (ParamGS["STAX"] == 0) and (ParamGS["VELX"] == 1):
         ParamGS["VELX"], ParamGS["VELY"], ParamGS["VELZ"] = 0, 0, 0
-        print(
+        LOG.warning(
             WARNING_COLOR[0]
             + "Station velocities cannot be estimated without station coordinates! Station "
             "velocities will be fixed!" + WARNING_COLOR[1]
@@ -62,7 +59,7 @@ def checkInputParameter(ParamGS):
         ParamGS["ACR"], ParamGS["ASR"] = 0, 0
         ParamGS["ACE"], ParamGS["ASE"] = 0, 0
         ParamGS["ACN"], ParamGS["ASN"] = 0, 0
-        print(
+        LOG.warning(
             WARNING_COLOR[0]
             + "Seasonal variations of station position cannot be estimated if the station "
             "coordinates are fixed! Seasonal variations will be fixed!"
@@ -81,7 +78,7 @@ def checkInputParameter(ParamGS):
     # check if source velocities AND source coordinates are estimated (otherwise velocities are fixed)
     if (ParamGS["RS_RA"] == 0) and (ParamGS["RS_VRA"] == 1):
         ParamGS["RS_VRA"], ParamGS["RS_VDE"] = 0, 0
-        print(
+        LOG.warning(
             WARNING_COLOR[0]
             + "Source velocities cannot be estimated without source coordinates! Source velocities "
             "will be fixed!" + WARNING_COLOR[1]
@@ -102,7 +99,7 @@ def checkInputParameter(ParamGS):
             ParamGS["TGNTOT"],
             ParamGS["TGETOT"],
         ) = (2, 2, 2, 2, 2)
-        print(
+        LOG.warning(
             WARNING_COLOR[0]
             + "Clock parameters, ZWDs and gradients will be reduced!"
             + WARNING_COLOR[1]
@@ -217,11 +214,7 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
             set(GLOB_info_stations["reduced"]) & set(GLOB_info_stations["datum"])
         )
         if len(checkreddat) != 0:
-            print(
-                WARNING_COLOR[0]
-                + "Some stations are reduced AND selected as datum station! They will be reduced ..."
-                + WARNING_COLOR[1]
-            )
+            LOG.warning("Some stations are reduced AND selected as datum station! They will be reduced ...")
         check4sta = list(
             set(GLOB_info_stations["datum"]) & set(stations_combined_names)
         )
@@ -252,9 +245,9 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
 
         return GLOB_info_stations
     except Exception:
-        print(
+        LOG.error(
             ERROR_COLOR[0]
-            + "check.py - checkStationNetwork: an error occured!"
+            + "checkStationNetwork: an error occured!"
             + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -359,7 +352,7 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
             & set(GLOB_info_sources["datum"])
         )
         if len(checkreddat) != 0:
-            print(
+            LOG.warning(
                 WARNING_COLOR[0]
                 + "Some sources are fixed/reduced AND selected as datum station! They will be fixed/reduced ..."
                 + WARNING_COLOR[1]
@@ -369,9 +362,9 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
 
         return GLOB_info_sources
     except Exception:
-        print(
+        LOG.error(
             ERROR_COLOR[0]
-            + "check.py - checkSourceNetwork: an error occured!"
+            + "checkSourceNetwork: an error occured!"
             + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -424,7 +417,7 @@ def checkNEQ(list_of_sessions, GLOB_sessions, ParamGS):
             )
     red_param_missing_in_N = set(red_param_missing_in_N)
     if red_param_missing_in_N:
-        print(
+        LOG.warning(
             WARNING_COLOR[0]
             + f"The following to be session-wise reduced parameters are not included "
             f"in some/ all NEQs: {', '.join(red_param_missing_in_N)}"
@@ -633,9 +626,9 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
             ]
         ### velocities
         if ParamGS["RS_VRA"] == 1:
-            print(
+            LOG.error(
                 ERROR_COLOR[0]
-                + "Source velocities estimated - not implemented yet!"
+                + "checkParameterization: Source velocities estimated - not implemented yet!"
                 + ERROR_COLOR[1]
             )
 
@@ -679,12 +672,12 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
     nest["TIDPM"], nest["TIDUT"] = 0, 0
     x = [1]
     if ParamGS["TIDPM"] == 1:
-        print("Estimation of tidal ERP variations not implemented yet")
+        LOG.error("Estimation of tidal ERP variations not implemented yet")
         exit()
         nest["TIDPM"] = len(x) * 2 + len(x) * 2
         index_est = [*index_est, ("TIDPM", None, None)]
     if ParamGS["TIDUT"] == 1:
-        print("Estimation of tidal ERP variations not implemented yet")
+        LOG.error("Estimation of tidal ERP variations not implemented yet")
         exit()
         nest["TIDUT"] = len(x) * 2
         index_est = [*index_est, ("TIDUT", None, None)]
@@ -702,12 +695,12 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
     ### love and shida numbers
     nest["LOVE"], nest["SHIDA"] = 0, 0
     if ParamGS["LOVE"] == 1:
-        print("Estimation of Love and Shida numbers not implemented yet")
+        LOG.error("Estimation of Love and Shida numbers not implemented yet")
         exit()
         nest["LOVE"] = 1
         index_est = [*index_est, ("LOVE", None, None)]
     if ParamGS["SHIDA"] == 1:
-        print("Estimation of Love and Shida numbers not implemented yet")
+        LOG.error("Estimation of Love and Shida numbers not implemented yet")
         exit()
         nest["SHIDA"] = 1
         index_est = [*index_est, ("SHIDA", None, None)]
@@ -823,15 +816,15 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
     if ParamGS["STAX"] == 1:
         if len(GLOB_info["stations"]["datum"]) > 0:
             t = [sta for sta in GLOB_info["stations"]["datum"]]
-            print(
-                f"\nThe following stations are used in the NNT/NNR adjustment: {', '.join(t)}"
+            LOG.info(
+                f"The following stations are used in the NNT/NNR adjustment: {', '.join(t)}"
             )
         if len(GLOB_info["stations"]["reduced"]) > 0:
             t = [sta for sta in GLOB_info["stations"]["reduced"]]
-            print(f"The following stations are session-wise reduced: {', '.join(t)}")
+            LOG.info(f"The following stations are session-wise reduced: {', '.join(t)}")
         if len(GLOB_info["stations"]["fixed"]) > 0:
             t = [sta for sta in GLOB_info["stations"]["fixed"]]
-            print(f"The following stations are fixed: {', '.join(t)}")
+            LOG.info(f"The following stations are fixed: {', '.join(t)}")
     return list(set(index_est)), list(set(index_red)), list(set(index_fix))
 
 
@@ -850,7 +843,7 @@ def checkRankDefect(matrix):
     elif isinstance(matrix, pd.DataFrame):
         eigenvalues = np.linalg.eig(matrix.values)[0]
     else:
-        raise TypeError("check.py - checkRankDefect: wrong input type!")
+        raise TypeError("checkRankDefect: wrong input type!")
 
     # detect jump
     eigenvalues = np.sort(eigenvalues)
@@ -863,10 +856,10 @@ def checkRankDefect(matrix):
     )  # eigenvalues are not exactly zero
 
     if rank_defect == 0:
-        print("... stacked N-matrix is regular (no rank defect) - check NEQ!")
+        LOG.error("... stacked N-matrix is regular (no rank defect) - check NEQ!")
         exit()
     else:
-        print(
+        LOG.info(
             "... stacked N-matrix has a calculated rank defect of "
             + str(rank_defect)
             + "!"
@@ -905,8 +898,7 @@ def checkForApplicationOfDatumCONS(
     """
 
     apply_datum_cond = {"TRF": "NNT", "CRF": ""}
-    print("Apply minimum constraints: ", end="")
-    print("True") if flag_apply_MC else print("False")
+    print(f"Apply minimum constraints: " + "True" if flag_apply_MC else "False")
 
     # TRF
     if flag_apply_MC:  # if MC should be applied, check for estimation of EOP
@@ -978,14 +970,14 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond):
             )
 
         if any(abs(TRF_NNT) > 1e-9):
-            print(
+            LOG.error(
                 ERROR_COLOR[0]
-                + "TRF NNT conditions are not fulfilled (>1e-9)!"
+                + "checkFulfillmentOfDatumCONS: TRF NNT conditions are not fulfilled (>1e-9)!"
                 + ERROR_COLOR[1]
             )
             print(TRF_NNT)
         else:
-            print("TRF NNT conditions are fulfilled (<1e-9)!")
+            LOG.info("TRF NNT conditions are fulfilled (<1e-9)!")
 
         ## check NNR condition fulfillment
         if "NNR" in apply_datum_cond["TRF"]:
@@ -1017,14 +1009,14 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond):
             )
 
             if any(abs(TRF_NNR) > 1e-9):
-                print(
+                LOG.error(
                     ERROR_COLOR[0]
-                    + "TRF NNR conditions are not fulfilled (>1e-9)!"
+                    + "checkFulfillmentOfDatumCONS: TRF NNR conditions are not fulfilled (>1e-9)!"
                     + ERROR_COLOR[1]
                 )
                 print(TRF_NNR)
             else:
-                print("TRF NNR conditions are fulfilled (<1e-9)!")
+                LOG.info("TRF NNR conditions are fulfilled (<1e-9)!")
 
     # CRF
     if apply_datum_cond["CRF"] != "":
@@ -1043,11 +1035,11 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond):
             CRF_NNR = pd.Series([0, 0, 0,], index=CRF_NNR_levels,)
 
         if any(abs(CRF_NNR) > 1e-9):
-            print(
+            LOG.error(
                 ERROR_COLOR[0]
-                + "CRF NNR conditions are not fulfilled (>1e-9)!"
+                + "checkFulfillmentOfDatumCONS: CRF NNR conditions are not fulfilled (>1e-9)!"
                 + ERROR_COLOR[1]
             )
             print(CRF_NNR)
         else:
-            print("CRF NNR conditions are fulfilled (<1e-9)!")
+            LOG.info("CRF NNR conditions are fulfilled (<1e-9)!")

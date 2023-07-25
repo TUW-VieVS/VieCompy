@@ -101,7 +101,7 @@ def adaptEOP(x0_used, x0_eop_wanted_file, x0_wanted):
         == list(nut_x_ep)
         == list(nut_y_ep)
     ):
-        print(
+        LOG.error(
             ERROR_COLOR[0]
             + "Error: Reference epochs of a priori values of EOPs are not consistent!"
             + ERROR_COLOR[1]
@@ -225,7 +225,7 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
             sessionInfo["apriori_parameterization"]["ATM_parameterization"]
             != default_aprParameterization["ATM"]
         ):
-            print(
+            LOG.info(
                 "Adjusting parameterization of atmospheric parameters of session "
                 + sess
                 + " !"
@@ -247,20 +247,20 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
                 continue
             else:
                 if aprModel == "EOP" and set(est_EOP.values()) != {0}:
-                    print("Adjusting a priori EOP values of session " + sess + "!")
+                    LOG.info("Adjusting a priori EOP values of session " + sess + "!")
                     x0_ = adaptEOP(x0, default_aprModels["EOP"], x0_)
                 elif aprModel == "TRF" and est_STA:
-                    print("Adjusting a priori TRF of session " + sess + "!")  # TODO
-                    print("Not implemented yet!")
+                    LOG.info("Adjusting a priori TRF of session " + sess + "!")  # TODO
+                    LOG.error("Not implemented yet!")
                     exit()
                     # x0_ = adaptTRF(x0, default_aprModels['TRF'], x0_)
                 elif aprModel == "CRF" and est_RS:
-                    print("Adjusting a priori CRF of session " + sess + "!")  # TODO
-                    print("Not implemented yet!")
+                    LOG.info("Adjusting a priori CRF of session " + sess + "!")  # TODO
+                    LOG.error("Not implemented yet!")
                     exit()
                     # x0_ = adaptCRF(x0, default_aprModels['CRF'], x0_)
                 else:
-                    print(
+                    LOG.error(
                         ERROR_COLOR[0]
                         + "The used a priori model for "
                         + aprModel
@@ -300,7 +300,7 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
     )
 
     # except Exception:
-    #    print(ERROR_COLOR[0] + 'adaptAPR.py: an error occured!' + ERROR_COLOR[1])
+    #    LOG.error((ERROR_COLOR[0] + 'adaptAPR.py: an error occured!' + ERROR_COLOR[1])
     #    print(traceback.format_exc())
     #    exit()
 
@@ -332,13 +332,14 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
         for sess in glob_N:
             N, b, x0 = glob_N[sess], glob_b[sess], glob_x0[sess]
             stations_in_sess = list(GLOB_sessions[sess].stations.keys())
-            num_old = len(N)  # size of N
-            num_add = (
+            u = len(N)  # size of N
+            u_add = (
                 len(N.loc[("STAX", slice(None), slice(None))]) * 3
             )  # number of added parameters
 
-            S = np.zeros([num_old, num_add])  # transformation matrix S
-            q0 = np.zeros([num_add, 1])  # additional parameters = velocities at t0
+            #######################################################################################
+            S = np.zeros([u_add, u_add])  # transformation matrix S
+            q0 = np.zeros([u_add, 1])  # additional parameters = velocities at t0
 
             q0_indices, coor_indices = [], []
 
@@ -366,55 +367,99 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
                         q0[idx] = value
                         t0, ti = (
                             sess_station.aprRF_ref_epoch,
-                            int(
-                                sess_station.SINEX_obs_epoch
-                            ),  # midnight of beginning of session day
+                            # sess_station.aprRF_ref_epoch,
+                            int(sess_station.SINEX_obs_epoch),  # midnight of beginning of session day
                         )
-                        S[idx, idx_vel] = ti - t0  # time in [years]
+                        # S[idx, idx_vel] = ti - t0  # time in [years]
+            q0_indices = pd.MultiIndex.from_tuples(q0_indices, names=MULTIINDEX_LEVELS)
+            delta_t = [(ti-t0) / 365]
+            S = pd.DataFrame(np.diag(delta_t*len(coor_indices)), index=coor_indices, columns=coor_indices)
+            Nx = N.filter(coor_indices, axis=0)
+            Nx = Nx.filter(coor_indices, axis=1)
+            Nv_ = S.dot(Nx.dot(S))
+            Nv = pd.DataFrame(Nv_.values, index=q0_indices, columns=q0_indices)
+            N_tilde = pd.concat([N, Nv])
+            N_tilde = N_tilde.fillna(0)
 
-            del (
-                stations_in_sess,
-                idx,
-                line,
-                N_indices,
-                t_type,
-                idx_vel,
-                t0,
-                ti,
-                num_add,
-                num_old,
-            )
+            bx = b.filter(coor_indices, axis=0)
+            bv = S.dot(bx)
+            bv = pd.Series(bv.values, index=q0_indices)
+            b_tilde = pd.concat([b, bv.squeeze()])
+            b_tilde = b_tilde.fillna(0)
 
             q0_indices = pd.MultiIndex.from_tuples(q0_indices, names=MULTIINDEX_LEVELS)
-            coor_indices = pd.MultiIndex.from_tuples(
-                coor_indices, names=MULTIINDEX_LEVELS
-            )
+            q0 = pd.DataFrame(q0, index=q0_indices)  # vector of additional parameters
+            x0_tilde = pd.concat([x0, q0.squeeze()])
+
+
+            #######################################################################################
+
+            # S = np.zeros([u, u_add])  # transformation matrix S
+            # q0 = np.zeros([u_add, 1])  # additional parameters = velocities at t0
+
+            # q0_indices, coor_indices = [], []
+
+            # form S-matrix to adapt N-, b- and x0-matrix
+            # N_indices = N.columns.to_list()
+            # for idx, line in enumerate(N_indices):
+            #     if line[0] in ["STAX", "STAY", "STAZ"]:
+            #        sess_station = GLOB_sessions[sess].stations[
+            #             line[1]
+            #         ]  # current station object
+                    ## generate new indices
+            #         if line[0] == "STAX":
+            #             t_type = "VELX"
+            #         elif line[0] == "STAY":
+            #             t_type = "VELY"
+            #         elif line[0] == "STAZ":
+            #             t_type = "VELZ"
+            #         value = sess_station.aprRF_x0.loc[t_type, line[1], line[2]]
+            #         coor_indices.append(line)
+
+                    ## calculate S-matrix
+            #         idx_vel = idx_vel + 1 if "idx_vel" in locals() else 0
+            #         if line[1] in stations_in_sess:
+            #             q0_indices.append((t_type, line[1], line[2]))  # indices for q0
+            #             q0[idx] = value
+            #             t0, ti = (
+            #                 sess_station.aprRF_ref_epoch,
+                            # sess_station.aprRF_ref_epoch,
+            #                 int(sess_station.SINEX_obs_epoch),  # midnight of beginning of session day
+            #             )
+            #             S[idx, idx_vel] = ti - t0  # time in [years]
+
+            # del (stations_in_sess, idx, line, N_indices, t_type, idx_vel, t0, ti, u_add, u)
+
+            # q0_indices = pd.MultiIndex.from_tuples(q0_indices, names=MULTIINDEX_LEVELS)
+            # coor_indices = pd.MultiIndex.from_tuples(
+            #     coor_indices, names=MULTIINDEX_LEVELS
+            # )
 
             # adjust and extend matrices
-            S = pd.DataFrame(S, index=N.columns, columns=q0_indices)  # S-matrix
-            q0 = pd.DataFrame(q0, index=q0_indices)  # vector of additional parameters
+            #  S = pd.DataFrame(S, index=N.columns, columns=q0_indices)  # S-matrix
+            # q0 = pd.DataFrame(q0, index=q0_indices)  # vector of additional parameters
 
-            indices_extended = pd.MultiIndex.from_tuples(
-                N.index.to_list() + q0.index.to_list(), names=MULTIINDEX_LEVELS
-            )  # extract new indices (old + additional)
-            Sq0 = S.dot(q0)
-            x0_tilde = x0.subtract(Sq0.squeeze(), fill_value=0)
+            # indices_extended = pd.MultiIndex.from_tuples(
+            #     N.index.to_list() + q0.index.to_list(), names=MULTIINDEX_LEVELS
+            # )  # extract new indices (old + additional)
+            # Sq0 = S.dot(q0)
+            # x0_tilde = x0.subtract(Sq0.squeeze(), fill_value=0)
 
             ## N
-            N_tilde = pd.DataFrame(
-                np.block(
-                    [
-                        [N, N.dot(S)],
-                        [np.transpose(S).dot(N), np.transpose(S).dot(N).dot(S)],
-                    ]
-                ),
-                index=indices_extended,
-                columns=indices_extended,
-            )
+            # N_tilde = pd.DataFrame(
+            #     np.block(
+            #         [
+            #             [N, N.dot(S)],
+            #             [np.transpose(S).dot(N), np.transpose(S).dot(N).dot(S)],
+            #         ]
+            #     ),
+            #     index=indices_extended,
+            #     columns=indices_extended,
+            # )
 
             ## b
-            Stb = np.transpose(S).dot(b)
-            b_tilde = pd.concat([b, Stb])
+            # Stb = np.transpose(S).dot(b)
+            # b_tilde = pd.concat([b, Stb])
 
             # save new matrices
             glob_N_tilde[sess], glob_b_tilde[sess], glob_x0_tilde[sess] = (
@@ -430,18 +475,18 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
                 S,
                 q0_indices,
                 q0,
-                indices_extended,
+                # indices_extended,
                 N_tilde,
                 b_tilde,
-                Sq0,
+                # Sq0,
                 x0_tilde,
             )
 
         return glob_N_tilde, glob_b_tilde, glob_x0_tilde
 
     except Exception:
-        print(
-            ERROR_COLOR[0] + "adaptNEQ.py - addVEL: an error occured!" + ERROR_COLOR[1]
+        LOG.error(
+            ERROR_COLOR[0] + "addVEL: an error occured!" + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
         exit()
@@ -521,7 +566,7 @@ def reduceNEQ(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, Pa
             else:
                 ## check condition number of N22
                 if np.linalg.cond(N22) > 1e16:  # threshold [Angermann et al. (2004)]
-                    print(
+                    LOG.warning(
                         WARNING_COLOR[0]
                         + "Warning: N22 of session "
                         + sess
@@ -557,18 +602,18 @@ def reduceNEQ(glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, Pa
 
     except np.linalg.LinAlgError as err:
         if "Singular matrix" in str(err):
-            print(
+            LOG.error(
                 ERROR_COLOR[0]
-                + "adaptNEQ.py - reducedNEQs: N22 is singular for session "
+                + "reducedNEQs: N22 is singular for session "
                 + sess
                 + " and can not be inverted!"
                 + ERROR_COLOR[1]
             )
             exit()
     except Exception:
-        print(
+        LOG.error(
             ERROR_COLOR[0]
-            + "adaptNEQ.py - reduceNEQ: an error occured!"
+            + "reduceNEQ: an error occured!"
             + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -612,9 +657,9 @@ def stackNEQ(red_N, red_b, red_lTPl):
 
         return stacked_N, stacked_b, stacked_lTPl
     except Exception:
-        print(
+        LOG.error(
             ERROR_COLOR[0]
-            + "adaptNEQ.py - stackNEQ: an error occured!"
+            + "stackNEQ: an error occured!"
             + ERROR_COLOR[1]
         )
         print(traceback.format_exc())

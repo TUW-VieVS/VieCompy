@@ -1,6 +1,9 @@
 import pandas as pd
 import numpy as np
+import logging
 from . import read
+
+LOG = logging.getLogger(__name__)
 
 MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
 
@@ -309,9 +312,9 @@ def filterDF(DF, index, value):
     """
     if isinstance(index, list):
         if not isinstance(value, list) and len(index) == len(value):
-            print(
+            LOG.error(
                 ERROR_COLOR[0]
-                + "SINEX2Session.py - filterDF: Please provide lists of indices and values which are of equal length!"
+                + "filterDF: Please provide lists of indices and values which are of equal length!"
                 + ERROR_COLOR[1]
             )
             exit()
@@ -370,8 +373,8 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, GLOB_info):
             for idx_sess, current_snx in enumerate(list_of_sinex_files):
                 SNX = all_SNX[idx_sess]
                 current_sess_name = current_snx.split("_")[0]
-                print(
-                    " - "
+                LOG.info(
+                    f" - "
                     + current_snx
                     + " ... "
                     + str(idx_sess + 1)
@@ -504,9 +507,9 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, GLOB_info):
                                 ] = station
                         del entries_with_cdp_in_SNX, station
                     else:
-                        print(
+                        LOG.error(
                             ERROR_COLOR[0]
-                            + "SINEX2Session.py: No entries for station "
+                            + f"SINEX2Session: No entries for station "
                             + GLOB_info["stations"]["codes"][cdp]
                             + " were found in the SINEX file of session "
                             + current_snx
@@ -689,9 +692,9 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, GLOB_info):
                 )
 
         else:  # error message if there are no SINEX files selected
-            print(
+            LOG.error(
                 ERROR_COLOR[0]
-                + "SINEX2Session.py: There are no files in the given "
+                + f"SINEX2Session: There are no files in the given "
                 + PathGS["in"]
                 + " directory!"
                 + ERROR_COLOR[1]
@@ -704,21 +707,21 @@ def SINEX2Session(list_of_sinex_files, ParamGS, PathGS, GLOB_info):
 
         # print skipped/ removed sessions due to high RMS
         if len(GLOB_sessions["removed"]) != 0:
-            print(
+            LOG.warning(
                 WARNING_COLOR[0]
                 + "\nThe following sessions are removed from the global solution due to a high RMS:"
                 + WARNING_COLOR[1]
             )
             for item in GLOB_sessions["removed"]:
-                print(" - " + item)
-        print("Finished reading SINEX files!")
+                LOG.warning(" - " + item)
+        LOG.info("Finished reading SINEX files!")
 
         return GLOB_sessions
 
     except Exception:
-        print(
+        LOG.error(
             ERROR_COLOR[0]
-            + "SINEX2Session.py - SINEX2Session: an error occured!"
+            + "SINEX2Session: an error occured!"
             + ERROR_COLOR[1]
         )
         exit()
