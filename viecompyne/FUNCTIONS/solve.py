@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 import logging
+import traceback
 
 LOG = logging.getLogger(__name__)
 
@@ -157,9 +158,14 @@ def solveBWS(GLOB_sessions, dx_global, Q_global):
             )
             index_reduced = N22.index
 
+            dx_global_filtered = dx_global.filter(N12.index)
+            Q_global_filtered = Q_global.filter(N12.index, axis=0).filter(
+                N12.index, axis=1
+            )
+
             # session-wise reduced estimates
             minuend = invN22.dot(b2)
-            subtrahend = invN22.dot(N21).dot(dx_global)
+            subtrahend = invN22.dot(N21).dot(dx_global_filtered)
             dx_bws = minuend.subtract(subtrahend)
 
             x0_sess = GLOB_sessions[sess].x0
@@ -173,7 +179,9 @@ def solveBWS(GLOB_sessions, dx_global, Q_global):
             )
 
             # cofaktormatrix Q
-            Q22 = invN22.add(invN22.dot(N21).dot(Q_global).dot(N12).dot(invN22))
+            Q22 = invN22.add(
+                invN22.dot(N21).dot(Q_global_filtered).dot(N12).dot(invN22)
+            )
             GLOB_sessions[sess].BWS.add_CofactorMatrix(Q22.sort_index())
 
             del (
@@ -194,6 +202,7 @@ def solveBWS(GLOB_sessions, dx_global, Q_global):
         return GLOB_sessions
     except Exception:
         LOG.error(ERROR_COLOR[0] + "solveBWS: an error occured!" + ERROR_COLOR[1])
+        print(traceback.format_exc())
         exit()
 
 

@@ -338,14 +338,16 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
             )  # number of added parameters
 
             #######################################################################################
-            S = np.zeros([u_add, u_add])  # transformation matrix S
-            q0 = np.zeros([u_add, 1])  # additional parameters = velocities at t0
-
-            q0_indices, coor_indices = [], []
-
             # form S-matrix to adapt N-, b- and x0-matrix
             N_indices = N.columns.to_list()
-            for idx, line in enumerate(N_indices):
+            S = pd.DataFrame(
+                np.zeros([u, u_add]), index=N.columns
+            )  # transformation matrix S
+            q0 = pd.Series(np.zeros(u_add))  # additional parameters = velocities at t0
+
+            q0_index, STA_index = [], []
+            idx_vel = 0
+            for line in N_indices:
                 if line[0] in ["STAX", "STAY", "STAZ"]:
                     sess_station = GLOB_sessions[sess].stations[
                         line[1]
@@ -357,114 +359,43 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
                         t_type = "VELY"
                     elif line[0] == "STAZ":
                         t_type = "VELZ"
-                    value = sess_station.aprRF_x0.loc[t_type, line[1], line[2]]
-                    coor_indices.append(line)
 
                     ## calculate S-matrix
-                    idx_vel = idx_vel + 1 if "idx_vel" in locals() else 0
                     if line[1] in stations_in_sess:
-                        q0_indices.append((t_type, line[1], line[2]))  # indices for q0
-                        q0[idx] = value
-                        t0, ti = (
-                            sess_station.aprRF_ref_epoch,
-                            # sess_station.aprRF_ref_epoch,
-                            int(
-                                sess_station.SINEX_obs_epoch
-                            ),  # midnight of beginning of session day
-                        )
-                        # S[idx, idx_vel] = ti - t0  # time in [years]
-            q0_indices = pd.MultiIndex.from_tuples(q0_indices, names=MULTIINDEX_LEVELS)
-            delta_t = [(ti - t0) / 365]
-            S = pd.DataFrame(
-                np.diag(delta_t * len(coor_indices)),
-                index=coor_indices,
-                columns=coor_indices,
+                        q0.loc[idx_vel] = sess_station.aprRF_x0.loc[
+                            t_type, line[1], line[2]
+                        ]
+                        q0_index.append(
+                            (t_type, line[1], line[2])
+                        )  # indices for q0 (additional parameter)
+                        t0 = sess_station.aprRF_ref_epoch
+                        ti = int(
+                            sess_station.SINEX_obs_epoch
+                        )  # midnight of beginning of session day
+                        S.loc[line][idx_vel] = (ti - t0) / 36525  # time in [years]
+                        STA_index.append(line)
+                        idx_vel = idx_vel + 1
+
+            q0_index = pd.MultiIndex.from_tuples(q0_index, names=MULTIINDEX_LEVELS)
+            q0 = q0.set_axis(q0_index)
+            S = S.set_axis(q0_index, axis=1)
+
+            # extend N, b and x0
+            NS = N.dot(S)
+            StN = S.transpose().dot(N)
+
+            Nx = N.filter(STA_index, axis=0).filter(STA_index, axis=1)
+            Sx = S.filter(STA_index, axis=0)
+            StNS = Sx.transpose().dot(Nx).dot(Sx)
+            N_tilde = pd.concat(
+                [pd.concat([N, NS], axis=1), pd.concat([StN, StNS], axis=1)], axis=0
             )
-            Nx = N.filter(coor_indices, axis=0)
-            Nx = Nx.filter(coor_indices, axis=1)
-            Nv_ = S.dot(Nx.dot(S))
-            Nv = pd.DataFrame(Nv_.values, index=q0_indices, columns=q0_indices)
-            N_tilde = pd.concat([N, Nv])
-            N_tilde = N_tilde.fillna(0)
 
-            bx = b.filter(coor_indices, axis=0)
-            bv = S.dot(bx)
-            bv = pd.Series(bv.values, index=q0_indices)
-            b_tilde = pd.concat([b, bv.squeeze()])
-            b_tilde = b_tilde.fillna(0)
+            bx = b.filter(STA_index, axis=0)
+            Stb = Sx.transpose().dot(bx)
+            b_tilde = pd.concat([b, Stb.squeeze()])
 
-            q0_indices = pd.MultiIndex.from_tuples(q0_indices, names=MULTIINDEX_LEVELS)
-            q0 = pd.DataFrame(q0, index=q0_indices)  # vector of additional parameters
             x0_tilde = pd.concat([x0, q0.squeeze()])
-
-            #######################################################################################
-
-            # S = np.zeros([u, u_add])  # transformation matrix S
-            # q0 = np.zeros([u_add, 1])  # additional parameters = velocities at t0
-
-            # q0_indices, coor_indices = [], []
-
-            # form S-matrix to adapt N-, b- and x0-matrix
-            # N_indices = N.columns.to_list()
-            # for idx, line in enumerate(N_indices):
-            #     if line[0] in ["STAX", "STAY", "STAZ"]:
-            #        sess_station = GLOB_sessions[sess].stations[
-            #             line[1]
-            #         ]  # current station object
-            ## generate new indices
-            #         if line[0] == "STAX":
-            #             t_type = "VELX"
-            #         elif line[0] == "STAY":
-            #             t_type = "VELY"
-            #         elif line[0] == "STAZ":
-            #             t_type = "VELZ"
-            #         value = sess_station.aprRF_x0.loc[t_type, line[1], line[2]]
-            #         coor_indices.append(line)
-
-            ## calculate S-matrix
-            #         idx_vel = idx_vel + 1 if "idx_vel" in locals() else 0
-            #         if line[1] in stations_in_sess:
-            #             q0_indices.append((t_type, line[1], line[2]))  # indices for q0
-            #             q0[idx] = value
-            #             t0, ti = (
-            #                 sess_station.aprRF_ref_epoch,
-            # sess_station.aprRF_ref_epoch,
-            #                 int(sess_station.SINEX_obs_epoch),  # midnight of beginning of session day
-            #             )
-            #             S[idx, idx_vel] = ti - t0  # time in [years]
-
-            # del (stations_in_sess, idx, line, N_indices, t_type, idx_vel, t0, ti, u_add, u)
-
-            # q0_indices = pd.MultiIndex.from_tuples(q0_indices, names=MULTIINDEX_LEVELS)
-            # coor_indices = pd.MultiIndex.from_tuples(
-            #     coor_indices, names=MULTIINDEX_LEVELS
-            # )
-
-            # adjust and extend matrices
-            #  S = pd.DataFrame(S, index=N.columns, columns=q0_indices)  # S-matrix
-            # q0 = pd.DataFrame(q0, index=q0_indices)  # vector of additional parameters
-
-            # indices_extended = pd.MultiIndex.from_tuples(
-            #     N.index.to_list() + q0.index.to_list(), names=MULTIINDEX_LEVELS
-            # )  # extract new indices (old + additional)
-            # Sq0 = S.dot(q0)
-            # x0_tilde = x0.subtract(Sq0.squeeze(), fill_value=0)
-
-            ## N
-            # N_tilde = pd.DataFrame(
-            #     np.block(
-            #         [
-            #             [N, N.dot(S)],
-            #             [np.transpose(S).dot(N), np.transpose(S).dot(N).dot(S)],
-            #         ]
-            #     ),
-            #     index=indices_extended,
-            #     columns=indices_extended,
-            # )
-
-            ## b
-            # Stb = np.transpose(S).dot(b)
-            # b_tilde = pd.concat([b, Stb])
 
             # save new matrices
             glob_N_tilde[sess], glob_b_tilde[sess], glob_x0_tilde[sess] = (
@@ -478,12 +409,17 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
                 b,
                 x0,
                 S,
-                q0_indices,
+                NS,
+                StN,
+                StNS,
+                Nx,
+                Sx,
+                bx,
+                Stb,
+                q0_index,
                 q0,
-                # indices_extended,
                 N_tilde,
                 b_tilde,
-                # Sq0,
                 x0_tilde,
             )
 
@@ -643,10 +579,14 @@ def stackNEQ(red_N, red_b, red_lTPl):
     try:
         for sess in red_N:
             stacked_N = (
-                stacked_N.add(red_N[sess]) if "stacked_N" in locals() else red_N[sess]
+                stacked_N.add(red_N[sess], fill_value=0)
+                if "stacked_N" in locals()
+                else red_N[sess]
             )
             stacked_b = (
-                stacked_b.add(red_b[sess]) if "stacked_b" in locals() else red_b[sess]
+                stacked_b.add(red_b[sess], fill_value=0)
+                if "stacked_b" in locals()
+                else red_b[sess]
             )
             stacked_lTPl = (
                 stacked_lTPl + red_lTPl[sess]

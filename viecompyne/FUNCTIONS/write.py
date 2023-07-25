@@ -89,7 +89,8 @@ def format_GLOBALdx(type, columns):
             columns[6],
             columns[7],
         )
-
+    else:
+        raise RuntimeError("format_GLOBALdx: An error occured!")
     return line
 
 
@@ -168,7 +169,8 @@ def format_BACKWARDdx(type, columns):
             round(mra0_dms[0], 3),
             round(mde0_dms, 3),
         )
-
+    else:
+        raise RuntimeError("format_BACKWARDdx: An error occured!")
     return line
 
 
@@ -335,7 +337,7 @@ def writeGLOBALdx(
                 if "VELX" in list_of_estimated_parameters:
                     file.write("+TRF/VELOCITIES\n")
                     file.write(
-                        "* station\tvx [cm/y]\t\t\tvy [cm/y]\t\t\tvz [cm/y]\t\t\tmvx [cm/y]\t\t\tmvy [cm/y]\t\t\tmvz [cm/y]\t\tepoch\t\tstart\t\tend\n"
+                        "* station\tvx [cm/y]\t\tvy [cm/y]\t\tvz [cm/y]\t\tmvx [cm/y]\t\tmvy [cm/y]\t\tmvz [cm/y]\t\tepoch\t\tstart\t\tend\n"
                     )
                     sort_sta = sorted(
                         [
@@ -347,17 +349,17 @@ def writeGLOBALdx(
                         cdp = list(GLOB_info["stations"]["codes"].keys())[
                             list(GLOB_info["stations"]["codes"].values()).index(sta)
                         ]
-                        for ref_epoch in DX.loc["STAX", cdp].keys():
+                        for ref_epoch in DX.loc["VELX", cdp].keys():
                             line = format_GLOBALdx(
                                 "TRF",
                                 [
                                     GLOB_stations[cdp][ref_epoch].name,
-                                    DX.loc["VELX", cdp, ref_epoch],
-                                    DX.loc["VElY", cdp, ref_epoch],
-                                    DX.loc["VElZ", cdp, ref_epoch],
-                                    MX.loc["VELX", cdp, ref_epoch],
-                                    MX.loc["VElY", cdp, ref_epoch],
-                                    MX.loc["VElZ", cdp, ref_epoch],
+                                    DX.loc["VELX", cdp, ref_epoch] / 100,
+                                    DX.loc["VELY", cdp, ref_epoch] / 100,
+                                    DX.loc["VELZ", cdp, ref_epoch] / 100,
+                                    MX.loc["VELX", cdp, ref_epoch] / 100,
+                                    MX.loc["VELY", cdp, ref_epoch] / 100,
+                                    MX.loc["VELZ", cdp, ref_epoch] / 100,
                                     ref_epoch,
                                     GLOB_stations[cdp][ref_epoch].aprRF_start_epoch,
                                     GLOB_stations[cdp][ref_epoch].aprRF_end_epoch,

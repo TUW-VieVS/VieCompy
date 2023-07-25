@@ -48,12 +48,12 @@ cons_NUT_Y_rel_mas = 0.0001
 # applied datum constraints/ scaling
 cons_datum_apply_MC = 0
 cons_datum_method = "Helmert Rendering"       # ["Helmert Rendering", "Constraints with Covariances (H)", "Constraints with Covariances (B)"]
-cons_datum_TRF_covar = 0.001  # [mm]          # only used when selecting CWC_H or CWC_B
+cons_datum_TRF_covar = 0.001  # [mm]          # only used when selecting "Constraints with Covariances (H)" or "Constraints with Covariances (B)"
 cons_datum_TRF_scaling_translation = "None"   # ["None", "sqrtN"]
 cons_datum_TRF_scaling_rotation = "RE_const"  # ["RE_const", "RE_calc", "None"]
 cons_datum_CRF_scaling_rotation = "None"
 # others
-reduce_stations = 0
+reduce_stations = 1
 reduce_sources = 0
 est_BWS = 1
 est_scale = 0

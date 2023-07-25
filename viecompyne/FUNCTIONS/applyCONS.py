@@ -316,42 +316,41 @@ def fillCONSMatrix4DATUM(ref_coord, TRFOrCRF):
     if TRFOrCRF == "TRF":
         B_entry = np.zeros([len(ref_coord), 14])
         x0, y0, z0 = ref_coord[0], ref_coord[1], ref_coord[2]
-        if len(ref_coord) == 3:  # only coordinates
-            B_entry[0] = np.array(  # x-coordinate
-                [
-                    1,  # Tx
-                    0,  # Ty
-                    0,  # Tz
-                    x0,  # m
-                    0,  # Rx
-                    z0,  # Ry
-                    -y0,  # Rz
-                    0,  # T_x_rate
-                    0,  # T_y_rate
-                    0,  # T_z_rate
-                    0,  # m_rate
-                    0,  # Rx_rate
-                    0,  # Ry_rate
-                    0,  # Rz_rate
-                ]
-            )
-            B_entry[1] = np.array(  # y-coordinate
-                [0, 1, 0, y0, -z0, 0, x0, 0, 0, 0, 0, 0, 0, 0,]
-            )
-            B_entry[2] = np.array(  # z-coordinate
-                [0, 0, 1, z0, y0, -x0, 0, 0, 0, 0, 0, 0, 0, 0,]
-            )
+        B_entry[0] = np.array(  # x-coordinate
+            [
+                1,  # Tx
+                0,  # Ty
+                0,  # Tz
+                x0,  # m
+                0,  # Rx
+                z0,  # Ry
+                -y0,  # Rz
+                0,  # T_x_rate
+                0,  # T_y_rate
+                0,  # T_z_rate
+                0,  # m_rate
+                0,  # Rx_rate
+                0,  # Ry_rate
+                0,  # Rz_rate
+            ]
+        )
+        B_entry[1] = np.array(  # y-coordinate
+            [0, 1, 0, y0, -z0, 0, x0, 0, 0, 0, 0, 0, 0, 0,]
+        )
+        B_entry[2] = np.array(  # z-coordinate
+            [0, 0, 1, z0, y0, -x0, 0, 0, 0, 0, 0, 0, 0, 0,]
+        )
 
-        elif len(ref_coord) == 6:  # coordinates and velocities
+        if len(ref_coord) == 6:  # coordinates and velocities
             vx0, vy0, vz0 = ref_coord[3], ref_coord[4], ref_coord[5]
             B_entry[3] = np.array(  # x-velocity
-                [0, 0, 0, vx0, 0, vz0, -vy0, 1, 0, 0, x0, 0, z0, -y0,]
+                [0, 0, 0, vx0, 0, vz0, -vy0, 1, 0, 0, x0, 0, z0, -y0]
             )
             B_entry[4] = np.array(  # y-velocity
-                [0, 0, 0, vy0, -vz0, 0, vx0, 0, 1, 0, y0, -z0, 0, x0,]
+                [0, 0, 0, vy0, -vz0, 0, vx0, 0, 1, 0, y0, -z0, 0, x0]
             )
             B_entry[5] = np.array(  # z-velocity
-                [0, 0, 0, vz0, vy0, -vx0, 0, 0, 0, 1, z0, y0, -x0, 0,]
+                [0, 0, 0, vz0, vy0, -vx0, 0, 0, 0, 1, z0, y0, -x0, 0]
             )
 
     elif TRFOrCRF == "CRF":  # for more details see C.S. Jacobs et al. 2010
@@ -367,7 +366,7 @@ def fillCONSMatrix4DATUM(ref_coord, TRFOrCRF):
                 0,  # dz
             ]
         )
-        B_entry[1] = np.array([sin_ra, -cos_ra, 0, -1,])  # declination  # dz
+        B_entry[1] = np.array([sin_ra, -cos_ra, 0, -1])  # declination  # dz
     return B_entry
 
 
