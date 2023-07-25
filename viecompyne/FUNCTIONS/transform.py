@@ -143,7 +143,7 @@ def ell2xyz(coord_ell):
         a = 6378137  # equatorial radius of the Earth in [m]
         f = 0.003352810681225  # flattening factor of the Earth
 
-        e2 = 2 * f - f ** 2
+        e2 = 2 * f - f**2
         ei2 = e2 / (1 - f) ** 2
 
         c = a / (1 - f)
@@ -247,7 +247,7 @@ def xyz2ell(coord_xyz):
         a = 6378136.6  # equatorial radius of the Earth in [m]
         f = 1 / 298.25642  # flattening factor of the Earth
 
-        e2 = 2 * f - f ** 2
+        e2 = 2 * f - f**2
         lat = cmath.phase(
             complex(math.sqrt(coord_xyz[0] ** 2 + coord_xyz[1] ** 2), coord_xyz[2])
         )

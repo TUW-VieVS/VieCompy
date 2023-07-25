@@ -335,10 +335,40 @@ def fillCONSMatrix4DATUM(ref_coord, TRFOrCRF):
             ]
         )
         B_entry[1] = np.array(  # y-coordinate
-            [0, 1, 0, y0, -z0, 0, x0, 0, 0, 0, 0, 0, 0, 0,]
+            [
+                0,
+                1,
+                0,
+                y0,
+                -z0,
+                0,
+                x0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+            ]
         )
         B_entry[2] = np.array(  # z-coordinate
-            [0, 0, 1, z0, y0, -x0, 0, 0, 0, 0, 0, 0, 0, 0,]
+            [
+                0,
+                0,
+                1,
+                z0,
+                y0,
+                -x0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+            ]
         )
 
         if len(ref_coord) == 6:  # coordinates and velocities
@@ -840,7 +870,8 @@ def applyDATUM(
         )
 
         ref_coord["TRF"] = pd.Series(  # empty a priori coordinate vector
-            np.zeros(len(B_TRF_rows)), index=B_TRF_rows,
+            np.zeros(len(B_TRF_rows)),
+            index=B_TRF_rows,
         )
 
         del STA_refep, B_TRF_column, B_TRF_rows
@@ -985,7 +1016,8 @@ def applyDATUM(
             )
 
             ref_coord["CRF"] = pd.Series(  # empty a priori coordinate vector
-                np.zeros(len(B_CRF_rows)), index=B_CRF_rows,
+                np.zeros(len(B_CRF_rows)),
+                index=B_CRF_rows,
             )
 
             del SOU, B_CRF_column, B_CRF_rows
