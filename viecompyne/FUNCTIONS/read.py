@@ -1356,7 +1356,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
         exit()
 
 
-def readCRF(file_path: str, crf_file, source_in_SNX_IERS):
+def readCRF(file_path: str, crf_file, source_in_SNX_IERS=None):
     """This function reads CRF files and returns a list with relevant information on selected sources.
 
     :param crf_file: name of TRF file
@@ -1392,7 +1392,6 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS):
 
     # open file
     aprioriCRF = dict()
-    missing_sources = []
     index_t, index_c, index_re, val, unc = [], [], [], [], []
 
     path = os.path.join(file_path, crffile)
@@ -1412,8 +1411,11 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS):
         # list of IERS designation of sources in CRF file
         sources_in_file_IERS = [t.split()[2] for t in sources_in_file]
 
+        sources_to_select = (
+            source_in_SNX_IERS if source_in_SNX_IERS else sources_in_file_IERS
+        )
         ### find sources and generate a dictionary
-        for source in source_in_SNX_IERS:
+        for source in sources_to_select:
             if source in sources_in_file_IERS:
                 idx_source = sources_in_file_IERS.index(source)
                 line = sources_in_file[idx_source].split()
@@ -1440,9 +1442,6 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS):
                     unc,
                 )
 
-            else:  # if coordinates are missing, collect them and afterwards search for them in IVS_SrcNamesTable.txt
-                missing_sources.append(source)
-
     ################################################ VIEVSCRF #####################################################
     elif crffile == "vievsCrf.txt":
         ### extract block of information
@@ -1454,8 +1453,11 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS):
         # list of IERS designations
         sources_in_file_IERS = [t.split()[0] for t in sources_in_file]
 
+        sources_to_select = (
+            source_in_SNX_IERS if source_in_SNX_IERS else sources_in_file_IERS
+        )
         ### find sources and generate dictionary
-        for source in source_in_SNX_IERS:
+        for source in sources_to_select:
             if source in sources_in_file_IERS:
                 idx_source = sources_in_file_IERS.index(source)
                 if idx_source:
@@ -1482,19 +1484,8 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS):
                         unc,
                     )
 
-                else:  # if coordinates are missing, collect them and afterwards search for them in IVS_SrcNamesTable.txt
-                    missing_sources.append(source)
-
-    if missing_sources:  # if there are missing sources, check IVS_SrcNamesTable.txt
-        LOG.warning(
-            WARNING_COLOR[0]
-            + "No "
-            + crf_file
-            + " coordinates found for the following sources (checking IVS_SrcNamesTable.txt ...): "
-            + ", ".join([t for t in missing_sources])
-            + WARNING_COLOR[1]
-        )
-
+    # check if we need backup CRF
+    if not source_in_SNX_IERS or any([s not in aprioriCRF for s in source_in_SNX_IERS]):
         # open file
         path = os.path.join(file_path, "IVS_SrcNamesTable.txt")
         with open(path, "r") as file:
@@ -1509,8 +1500,12 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS):
         # list of IERS designations
         sources_in_IVSfile_IERS = [t.split()[0] for t in sources_in_IVSfile]
 
+        sources_to_select = (
+            source_in_SNX_IERS if source_in_SNX_IERS else sources_in_IVSfile_IERS
+        )
+        sources_to_select = [s for s in sources_to_select if s not in aprioriCRF]
         ### find source
-        for source in missing_sources:
+        for source in sources_to_select:
             if source in sources_in_IVSfile_IERS:
                 idx_source = sources_in_IVSfile_IERS.index(source)
                 if idx_source:
@@ -1536,35 +1531,35 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS):
                         unc,
                     )
 
-            else:
-                (
-                    aprioriCRF[source],
-                    index_t,
-                    index_c,
-                    index_re,
-                    val,
-                    unc,
-                ) = collectx0(
-                    "CRF",
-                    "-",
-                    source,
-                    0,
-                    99999,
-                    [],
-                    index_t,
-                    index_c,
-                    index_re,
-                    val,
-                    unc,
-                )
+                else:
+                    (
+                        aprioriCRF[source],
+                        index_t,
+                        index_c,
+                        index_re,
+                        val,
+                        unc,
+                    ) = collectx0(
+                        "CRF",
+                        "-",
+                        source,
+                        0,
+                        99999,
+                        [],
+                        index_t,
+                        index_c,
+                        index_re,
+                        val,
+                        unc,
+                    )
 
-                LOG.error(
-                    ERROR_COLOR[0]
-                    + "readCRF: No coordinates found for source "
-                    + source
-                    + "! Coordinates are set to zero!"
-                    + ERROR_COLOR[1]
-                )
+                    LOG.error(
+                        ERROR_COLOR[0]
+                        + "readCRF: No coordinates found for source "
+                        + source
+                        + "! Coordinates are set to zero!"
+                        + ERROR_COLOR[1]
+                    )
 
     # form pandas series with a priori values and uncertainties per session
     multiIndex = pd.MultiIndex.from_arrays(
