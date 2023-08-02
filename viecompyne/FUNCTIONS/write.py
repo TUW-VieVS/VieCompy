@@ -62,8 +62,8 @@ def format_GLOBALdx(type, columns):
     Updates:
     """
 
-    format4TRF = " {:8s}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n"
-    format4CRF = " {:8s}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n"
+    format4TRF = " {:8s}\t{:<+14.4f}\t{:<+14.4f}\t{:<+14.4f}\t{:<+14.4f}\t{:<+14.4f}\t{:<+14.4f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n"
+    format4CRF = " {:8s}\t{:<+14.4f}\t{:<+14.4f}\t{:<+14.4f}\t{:<+14.4f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n"
     if type == "TRF":
         line = format4TRF.format(
             columns[0],
@@ -108,8 +108,8 @@ def format_BACKWARDdx(type, columns):
     Updates:
     """
 
-    format4TRF = " {:8s}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+8.5f}\t{:<+8.5f}\t{:<+8.5f}\t{:<10.3f}\t{:<10.3f}\t{:10s}\t{:<+14.5f}\t{:<+14.5f}\t{:<+14.5f}\t{:<+8.5f}\t{:<+8.5f}\t{:<+8.5f}\n"
-    format4CRF = " {:8s}\t{:<+2.0f}\t{:<+2.0f}\t{:<+2.5f}\t{:<+2.0f}\t{:<+2.0f}\t{:<+2.5f}\t{:<+2.5f}\t{:<+2.5f}\t{:<10.3f}\t{:<10.3f}\t{:10s}\t{:<+2.0f}\t{:<+2.0f}\t{:<+2.5f}\t{:<+2.0f}\t{:<+2.0f}\t{:<+2.5f}\t{:<+2.5f}\t{:<+2.5f}\n"
+    format4TRF = " {:8s}\t{:<+14.4f}\t{:<+14.4f}\t{:<+14.4f}\t{:<+8.4f}\t{:<+8.4f}\t{:<+8.4f}\t{:<10.3f}\t{:<10.3f}\t{:10s}\t{:<+14.4f}\t{:<+14.4f}\t{:<+14.4f}\t{:<+8.4f}\t{:<+8.4f}\t{:<+8.4f}\n"
+    format4CRF = " {:8s}\t{:<+2.0f}\t{:<+2.0f}\t{:<+2.4f}\t{:<+2.0f}\t{:<+2.0f}\t{:<+2.4f}\t{:<+2.4f}\t{:<+2.4f}\t{:<10.3f}\t{:<10.3f}\t{:10s}\t{:<+2.0f}\t{:<+2.0f}\t{:<+2.4f}\t{:<+2.0f}\t{:<+2.0f}\t{:<+2.4f}\t{:<+2.4f}\t{:<+2.4f}\n"
     if type == "TRF":
         line = format4TRF.format(
             columns[0],
@@ -300,8 +300,8 @@ def writeGLOBALdx(
             file.write(block_separator)
 
             # 3A: TRF/COORDINATES
+            file.write("+TRF/COORDINATES\n")
             if "STAX" in list_of_estimated_parameters:
-                file.write("+TRF/COORDINATES\n")
                 file.write(
                     "* station\tdx [cm]\t\t\tdy [cm]\t\t\tdz [cm]\t\t\tmx [cm]\t\t\tmy [cm]\t\t\tmz [cm]\t\t\tepoch\t\tstart\t\tend\n"
                 )
@@ -330,44 +330,41 @@ def writeGLOBALdx(
                             ],
                         )
                         file.write(line)
-                file.write("-TRF/COORDINATES\n")
-                file.write(block_separator)
+            file.write("-TRF/COORDINATES\n")
+            file.write(block_separator)
 
-                # 3B: TRF/VELOCITIES
-                if "VELX" in list_of_estimated_parameters:
-                    file.write("+TRF/VELOCITIES\n")
-                    file.write(
-                        "* station\tvx [cm/y]\t\tvy [cm/y]\t\tvz [cm/y]\t\tmvx [cm/y]\t\tmvy [cm/y]\t\tmvz [cm/y]\t\tepoch\t\tstart\t\tend\n"
-                    )
-                    sort_sta = sorted(
-                        [
-                            GLOB_info["stations"]["codes"][t[0]]
-                            for t in DX.loc["VELX"].index
-                        ]
-                    )
-                    for sta in sort_sta:
-                        cdp = list(GLOB_info["stations"]["codes"].keys())[
-                            list(GLOB_info["stations"]["codes"].values()).index(sta)
-                        ]
-                        for ref_epoch in DX.loc["VELX", cdp].keys():
-                            line = format_GLOBALdx(
-                                "TRF",
-                                [
-                                    GLOB_stations[cdp][ref_epoch].name,
-                                    DX.loc["VELX", cdp, ref_epoch] / 100,
-                                    DX.loc["VELY", cdp, ref_epoch] / 100,
-                                    DX.loc["VELZ", cdp, ref_epoch] / 100,
-                                    MX.loc["VELX", cdp, ref_epoch] / 100,
-                                    MX.loc["VELY", cdp, ref_epoch] / 100,
-                                    MX.loc["VELZ", cdp, ref_epoch] / 100,
-                                    ref_epoch,
-                                    GLOB_stations[cdp][ref_epoch].aprRF_start_epoch,
-                                    GLOB_stations[cdp][ref_epoch].aprRF_end_epoch,
-                                ],
-                            )
-                            file.write(line)
-                    file.write("-TRF/VELOCITIES\n")
-                    file.write(block_separator)
+            # 3B: TRF/VELOCITIES
+            file.write("+TRF/VELOCITIES\n")
+            if "VELX" in list_of_estimated_parameters:
+                file.write(
+                    "* station\tvx [cm/y]\t\tvy [cm/y]\t\tvz [cm/y]\t\tmvx [cm/y]\t\tmvy [cm/y]\t\tmvz [cm/y]\t\tepoch\t\tstart\t\tend\n"
+                )
+                sort_sta = sorted(
+                    [GLOB_info["stations"]["codes"][t[0]] for t in DX.loc["VELX"].index]
+                )
+                for sta in sort_sta:
+                    cdp = list(GLOB_info["stations"]["codes"].keys())[
+                        list(GLOB_info["stations"]["codes"].values()).index(sta)
+                    ]
+                    for ref_epoch in DX.loc["VELX", cdp].keys():
+                        line = format_GLOBALdx(
+                            "TRF",
+                            [
+                                GLOB_stations[cdp][ref_epoch].name,
+                                DX.loc["VELX", cdp, ref_epoch],
+                                DX.loc["VELY", cdp, ref_epoch],
+                                DX.loc["VELZ", cdp, ref_epoch],
+                                MX.loc["VELX", cdp, ref_epoch],
+                                MX.loc["VELY", cdp, ref_epoch],
+                                MX.loc["VELZ", cdp, ref_epoch],
+                                ref_epoch,
+                                GLOB_stations[cdp][ref_epoch].aprRF_start_epoch,
+                                GLOB_stations[cdp][ref_epoch].aprRF_end_epoch,
+                            ],
+                        )
+                        file.write(line)
+            file.write("-TRF/VELOCITIES\n")
+            file.write(block_separator)
 
             # 4: EOP/PARAMETERIZATION
             fer012 = {0: "fixed", 1: "estimated", 2: "reduced"}
@@ -390,9 +387,7 @@ def writeGLOBALdx(
             file.write(block_separator)
 
             # 4: EOP/CORRECTIONS - TODO
-            file.writelines(
-                ["+EOP/CORRECTIONS\n", "-EOP/CORRECTIONS\n",]
-            )
+            file.writelines(["+EOP/CORRECTIONS\n", "-EOP/CORRECTIONS\n"])
             file.write(block_separator)
 
             # 5: CRF/PARAMETERIZATION
@@ -426,8 +421,8 @@ def writeGLOBALdx(
             file.write(block_separator)
 
             # 6A: CRF/COORDINATES
+            file.write("+CRF/COORDINATES\n")
             if "RS_RA" in list_of_estimated_parameters:
-                file.write("+CRF/COORDINATES\n")
                 file.write(
                     "* source\tdra [ms]\t\tdde [mas]\t\tmra [ms]\t\tmde [mas]\t\tepoch\t\tstart\t\tend\n"
                 )
@@ -448,8 +443,35 @@ def writeGLOBALdx(
                             ],
                         )
                         file.write(line)
-                file.write("-CRF/COORDINATES\n")
-                file.write(block_separator)
+            file.write("-CRF/COORDINATES\n")
+            file.write(block_separator)
+
+            # 3B: CRF/VELOCITIES
+            file.write("+CRF/VELOCITIES\n")
+            if "RS_VRA" in list_of_estimated_parameters:
+                file.write(
+                    "* source\tvra [ms/y]\t\tvde [mas/y]\t\tmvra [ms/y]\t\tmvde [mas/y]\t\tepoch\t\tstart\t\tend\n"
+                )
+                sort_sou = sorted([t[0] for t in DX.loc["RS_VRA"].index])
+                for sou in sort_sou:
+                    for ref_epoch in DX.loc["RS_VRA", sou].keys():
+                        line = format_GLOBALdx(
+                            "CRF",
+                            [
+                                sou,
+                                DX.loc["RS_VRA", sou, ref_epoch],
+                                DX.loc["RS_VDE", sou, ref_epoch],
+                                MX.loc["RS_VRA", sou, ref_epoch],
+                                MX.loc["RS_VDE", sou, ref_epoch],
+                                ref_epoch,
+                                GLOB_sources[sou][ref_epoch].aprRF_start_epoch,
+                                GLOB_sources[sou][ref_epoch].aprRF_end_epoch,
+                            ],
+                        )
+                        file.write(line)
+            file.write("-CRF/VELOCITIES\n")
+            file.write(block_separator)
+
     except:
         LOG.error(ERROR_COLOR[0] + "writeGLOBALdx: an error occured!" + ERROR_COLOR[1])
         print(traceback.format_exc())
@@ -495,8 +517,8 @@ def writeBACKWARDdx(
             file.write(block_separator)
 
             # 1: TRF/COORDINATES
+            file.write("+TRF/COORDINATES\n")
             if "STAX" in list_of_reduced_parameter:
-                file.write("+TRF/COORDINATES\n")
                 file.write(
                     "* station\tx [m]\t\t\ty [m]\t\t\tz [m]\t\t\tmx [cm]\t\tmy [cm]\t\tmz [cm]\t\tepoch\tsession epoch\tsession\t\tx0 [m]\t\t\ty0 [m]\t\t\tz0 [m]\t\t\tmx0 [cm]\tmy0 [cm]\tmz0 [cm]\n"
                 )
@@ -544,22 +566,20 @@ def writeBACKWARDdx(
                                 file.write(line)
                             else:
                                 continue
-                file.write("-TRF/COORDINATES\n")
-                file.write(block_separator)
+            file.write("-TRF/COORDINATES\n")
+            file.write(block_separator)
 
             # 2: EOP/CORRECTIONS - TODO
-            file.writelines(
-                ["+EOP/CORRECTIONS\n", "-EOP/CORRECTIONS\n",]
-            )
+            file.writelines(["+EOP/CORRECTIONS\n", "-EOP/CORRECTIONS\n"])
             file.write(block_separator)
 
             # 3: CRF/COORDINATES
+            file.write("+CRF/COORDINATES\n")
             if "RS_RA" in list_of_reduced_parameter:
-                file.write("+CRF/COORDINATES\n")
                 file.writelines(
                     [
-                        "* station\tRa\t\t\t\t\tDe\t\t\t\t\tmRa\t\t\tmDe\t\t\tepoch\tsession epoch\tsession\t\tRa0\t\t\t\tDe0\t\t\t\tmRa0\t\tmDe0\n",
-                        '* \t\t\th\tm\ts\t\t\t°\t\'\t"\t\t\ts\t\t\t"\t\t\t\t\t\t\t\t\t\t\t\th\tm\ts\t\t\t°\t\'\t"\t\t\ts\t\t\t"\n',
+                        "* station\tRa\t\t\t\t\tDe\t\t\t\t\tmRa\t\tmDe\t\tepoch\tsession epoch\tsession\t\tRa0\t\t\t\t\tDe0\t\t\t\t\tmRa0\t\tmDe0\n",
+                        '* \t\t\th\tm\ts\t\t\t°\t\'\t"\t\t\ts\t\t"\t\t\t\t\t\t\t\t\t\t\th\tm\ts\t\t\t°\t\'\t"\t\t\ts\t\t"\n',
                     ]
                 )
 
@@ -602,8 +622,8 @@ def writeBACKWARDdx(
                                 file.write(line)
                             else:
                                 continue
-                file.write("-CRF/COORDINATES\n")
-                file.write(block_separator)
+            file.write("-CRF/COORDINATES\n")
+            file.write(block_separator)
 
     except:
         LOG.error(

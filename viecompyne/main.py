@@ -117,37 +117,56 @@ def main(args):
 
     ##################### reading SINEX files and extracting information for global solution ##########################
     LOG.info("A ... Reading session-wise SINEX files")
-    list_of_sinex_files = glob.glob(
+    list_of_sinex_files_in_folder_paths = glob.glob(
         os.path.join(PathGS["in"], "*.snx")
     )  # list of SINEX files in input folder
-    list_of_sinex_files = [
-        os.path.basename(file).split()[-1] for file in list_of_sinex_files
+    list_of_sinex_files_in_folder_files = [
+        os.path.basename(file).split()[-1]
+        for file in list_of_sinex_files_in_folder_paths
     ]
-    list_of_sessions = [line.split("_")[0] for line in list_of_sinex_files]
+    # save modification date
+    list_of_sinex_files_in_folder = {
+        file: time.ctime(os.path.getmtime(list_of_sinex_files_in_folder_paths[i]))
+        for i, file in enumerate(list_of_sinex_files_in_folder_files)
+    }
+    del list_of_sinex_files_in_folder_paths, list_of_sinex_files_in_folder_files
+
+    # check if there is a pickle file within the folder and check its content
     pickle_file = os.path.join(PathGS["in"], os.path.basename(PathGS["in"]) + ".pickle")
-    # check if there are is a pickle file within the folder
     if os.path.exists(pickle_file):
         with open(pickle_file, "rb") as file:
             GLOB_sessions = pickle.load(file)
-            # check if all sessions from folder are in pickle file
-            list_of_sessions_pickle = list(GLOB_sessions["all"]["sessions"].keys())
-            if sorted(list_of_sessions) != sorted(list_of_sessions_pickle):
-                LOG.error(
-                    ERROR_COLOR[0]
-                    + "Loaded .pickle file does not include alle sessions from folder!"
-                    + ERROR_COLOR[1]
+            sessions_missing_in_pickle = check.check4pickle(
+                GLOB_sessions, list_of_sinex_files_in_folder
+            )
+            if len(sessions_missing_in_pickle) != 0:
+                LOG.info(
+                    f" "
+                    + str(len(GLOB_sessions))
+                    + " sessions already saved in pickle file. "
+                    + str(len(sessions_missing_in_pickle))
+                    + " sessions are added!"
                 )
-            else:
-                LOG.warning(
-                    WARNING_COLOR[0]
-                    + " ... pickle file from input folder is used!"
-                    + WARNING_COLOR[1]
+
+                ## add sessions to existing GLOB_sessions
+                GLOB_sessions = SINEX2Session.SINEX2Session(
+                    GLOB_sessions,
+                    sessions_missing_in_pickle,
+                    ParamGS,
+                    PathGS,
+                    GLOB_info,
                 )
+
+                ## save updated pickle
+                with open(pickle_file, "wb") as file:
+                    pickle.dump(GLOB_sessions, file)
     else:
+        ## generate GLOB_sessions
         GLOB_sessions = SINEX2Session.SINEX2Session(
-            list_of_sinex_files, ParamGS, PathGS, GLOB_info
+            [], list_of_sinex_files_in_folder, ParamGS, PathGS, GLOB_info
         )
 
+        ## save pickle
         with open(pickle_file, "wb") as file:
             pickle.dump(GLOB_sessions, file)
 
@@ -169,7 +188,7 @@ def main(args):
         plot.plotActivity(
             "CRF",
             GLOB_info["sources"]["activity"],
-            list_of_sessions,
+            list(GLOB_sessions["all"]["sessions"].keys()),
             GLOB_info["sources"]["all"],
             GLOB_info["sources"]["datum"],
             GLOB_info["sources"]["reduced"],
@@ -180,7 +199,7 @@ def main(args):
         plot.plotActivity(
             "TRF",
             GLOB_info["stations"]["activity"],
-            list_of_sessions,
+            list(GLOB_sessions["all"]["sessions"].keys()),
             list(GLOB_info["stations"]["all"].keys()),
             GLOB_info["stations"]["datum"],
             GLOB_info["stations"]["reduced"],
@@ -212,7 +231,7 @@ def main(args):
     ########################################### analyse parameters ####################################################
     LOG.info("C ... Analyse parameters")
     ## check if parameters are in N-matrices
-    check.checkNEQ(list_of_sessions, GLOB_sessions, ParamGS)
+    check.checkNEQ(GLOB_sessions, ParamGS)
 
     ## analyse parameters to be estimated/ reduced/ fixed
     GLOB_solution = {"estimate": {}, "reduce": {}, "fix": {}}
@@ -239,7 +258,7 @@ def main(args):
     LOG.info("----------------------------------------------------------------")
 
     glob_N, glob_b, glob_x0 = {}, {}, {}
-    for sess in list_of_sessions:
+    for sess in list(GLOB_sessions["all"]["sessions"].keys()):
         glob_N[sess] = GLOB_sessions[sess].N
         glob_b[sess] = GLOB_sessions[sess].b
         glob_x0[sess] = GLOB_sessions[sess].x0
@@ -248,15 +267,29 @@ def main(args):
     ################################ adapting a priori values/ parametertization ######################################
     # LOG.info("\nA ... Adapting a priori values and parameterization - not fully implemented yet")
     # glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = adaptNEQ.adaptAPR(GLOB_solution["estimate"]["index"], glob_x0, glob_N, glob_b, [], [])
-    GLOB_solution["x0"] = glob_x0[list_of_sessions[0]]  # TODO
+    GLOB_solution["x0"] = glob_x0[
+        list(GLOB_sessions["all"]["sessions"].keys())[0]
+    ]  # TODO
 
     ################################### expansion of normal equation system ###########################################
     LOG.info("B ... Expansion of NEQs")
-    if ParamGS["VELX"]:
-        LOG.debug("adding station velocity information ...")
+    if ParamGS["VELXYZ"]:
+        LOG.debug("adding station velocity information to NEQs ...")
         glob_N, glob_b, glob_x0 = adaptNEQ.addVEL(
-            glob_N, glob_b, glob_x0, GLOB_sessions, GLOB_info["stations"]["codes"]
+            "TRF", glob_N, glob_b, glob_x0, GLOB_sessions, ParamGS["VELXYZ_refepoch"]
         )
+    elif ParamGS["RS_VRADE"]:
+        LOG.debug("adding source velocity information to NEQs ...")
+        glob_N, glob_b, glob_x0 = adaptNEQ.addVEL(
+            "CRF",
+            glob_N,
+            glob_b,
+            glob_x0,
+            GLOB_sessions,
+            2000,  # for sources take standard epoch 2000
+        )
+    else:
+        LOG.debug(" ... nothing to add ... continuing process")
 
     ############################## applying parameter constraints (absolute + relative) ###############################
     LOG.info("C ... Applying soft constraints")
@@ -297,7 +330,7 @@ def main(args):
     del red_N, red_b, red_lTPl
 
     ##################################### applying datum conditions ###################################################
-    if ParamGS["STAX"] == 1 or ParamGS["RS_RA"] == 1:
+    if ParamGS["STAXYZ"] == 1 or ParamGS["RS_RADE"] == 1:
         LOG.info("F ... Applying datum constraints")
         GLOB_solution["constraints"]["datum"] = {}
         GLOB_solution["constraints"]["datum"]["method"] = ParamGS["cons_datum_method"]
@@ -316,8 +349,8 @@ def main(args):
         apply_datum_cond = check.checkForApplicationOfDatumCONS(
             ParamGS["cons_datum_apply_MC"],
             ParamGS["est_scale"],
-            1 if ParamGS["VELX"] == 1 else 0,
-            1 if ParamGS["RS_RA"] == 1 else 0,
+            1 if ParamGS["VELXYZ"] == 1 else 0,
+            1 if ParamGS["RS_RADE"] == 1 else 0,
             ParamGS["est_dz"],
             ParamGS_EOP,
         )
@@ -332,7 +365,7 @@ def main(args):
                 "apply_minimum_constraints": ParamGS["cons_datum_apply_MC"],
                 "apply_conditions": apply_datum_cond["TRF"],
                 "estimate_scale": ParamGS["est_scale"],
-                "estimate_velocities": 1 if ParamGS["VELX"] == 1 else 0,
+                "estimate_velocities": 1 if ParamGS["VELXYZ"] == 1 else 0,
                 "selected_covariance4datum_constraints": ParamGS["cons_datum_TRF_covar"]
                 if ParamGS["cons_datum_method"] in ["CWC_H", "CWC_B"]
                 else [],
@@ -394,7 +427,7 @@ def main(args):
     )
 
     # check NNT/ NNR condition - TODO
-    if ParamGS["STAX"] == 1 or ParamGS["RS_RA"] == 1:
+    if ParamGS["STAXYZ"] == 1 or ParamGS["RS_RADE"] == 1:
         check.checkFulfillmentOfDatumCONS(
             GLOB_solution["dx"],
             GLOB_solution["reference_coordinates"],

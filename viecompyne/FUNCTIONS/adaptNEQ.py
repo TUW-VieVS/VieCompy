@@ -4,6 +4,8 @@ import numpy as np
 import pandas as pd
 import logging.config
 import traceback
+import datetime
+from . import transform
 
 logging.config.fileConfig(os.path.join("viecompyne", "logging.conf"))
 
@@ -305,9 +307,11 @@ def adaptAPR(index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo):
     #    exit()
 
 
-def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
+def addVEL(TRForCRF, glob_N, glob_b, glob_x0, GLOB_sessions, referenceEpoch):
     """This function is used to introduce/add the station velocity information to the N-, b-matrices and x0.
 
+    :param TRForCRF: "TRF" or "CRF"
+    :type TRForCRF: string
     :param glob_N: normal equation matrices per session
     :type glob_N: dictionary
     :param glob_b: right hand side vectors per session
@@ -316,8 +320,8 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
     :type glob_x0: dictionary
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
-    :param cdp2name: conversion CDP - station name
-    :type cdp2name: dictionary
+    :param referenceEpoch: reference epoch for velocitiy estimation [in years]
+    :type referenceEpoch: int
 
     :return: normal equation matrices, right hand side vectors and a priori values with added velocities
     :rtype: dictionary
@@ -328,53 +332,81 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
     """
 
     try:
+        if TRForCRF == "TRF":
+            search_index = ["STAX", "STAY", "STAZ"]
+            new_index = ["VELX", "VELY", "VELZ"]
+            referenceEpoch = transform.datetime2mjd(
+                datetime.datetime(referenceEpoch, 1, 1)
+            )
+        elif TRForCRF == "CRF":
+            search_index = ["RS_RA", "RS_DE"]
+            new_index = ["RS_VRA", "RS_VDE"]
+            referenceEpoch = transform.datetime2mjd(
+                datetime.datetime(referenceEpoch, 1, 1)
+            )
+        else:
+            raise RuntimeError
+
         glob_N_tilde, glob_b_tilde, glob_x0_tilde = {}, {}, {}
         for sess in glob_N:
             N, b, x0 = glob_N[sess], glob_b[sess], glob_x0[sess]
-            stations_in_sess = list(GLOB_sessions[sess].stations.keys())
+            N_indices = N.columns.to_list()
+            midnight_of_session_day = int(GLOB_sessions["all"]["sessions"][sess])
+
+            # get list of stations/sources in session
+            s_in_sess = (
+                list(GLOB_sessions[sess].stations.keys())
+                if TRForCRF == "TRF"
+                else list(GLOB_sessions[sess].sources.keys())
+            )
+
+            # number of unknowns and number of to be added parameters
             u = len(N)  # size of N
-            u_add = (
-                len(N.loc[("STAX", slice(None), slice(None))]) * 3
+            u_add = len(N.loc[(search_index[0], slice(None), slice(None))]) * len(
+                search_index
             )  # number of added parameters
 
-            #######################################################################################
-            # form S-matrix to adapt N-, b- and x0-matrix
-            N_indices = N.columns.to_list()
+            # form transformation matrix S and set up vector with a priori values of additional parameters q0
+            # to adapt N-, b- and x0-matrix
             S = pd.DataFrame(
                 np.zeros([u, u_add]), index=N.columns
             )  # transformation matrix S
             q0 = pd.Series(np.zeros(u_add))  # additional parameters = velocities at t0
 
-            q0_index, STA_index = [], []
-            idx_vel = 0
+            q0_index, ut_index = (
+                [],
+                [],
+            )  # set up list of indices for q0 and affected parameters ut (= coordinates)
+            add_index = 0  # temporary index of additional parameters (is then replaced with q0_index)
             for line in N_indices:
-                if line[0] in ["STAX", "STAY", "STAZ"]:
-                    sess_station = GLOB_sessions[sess].stations[
-                        line[1]
-                    ]  # current station object
-                    ## generate new indices
-                    if line[0] == "STAX":
-                        t_type = "VELX"
-                    elif line[0] == "STAY":
-                        t_type = "VELY"
-                    elif line[0] == "STAZ":
-                        t_type = "VELZ"
+                if line[0] in search_index:
+                    # get a priori information (station or source object)
+                    s = (
+                        GLOB_sessions[sess].stations[line[1]]
+                        if TRForCRF == "TRF"
+                        else GLOB_sessions[sess].sources[line[1]]
+                    )
 
-                    ## calculate S-matrix
-                    if line[1] in stations_in_sess:
-                        q0.loc[idx_vel] = sess_station.aprRF_x0.loc[
-                            t_type, line[1], line[2]
-                        ]
+                    ## generate new indices
+                    new_i = new_index[search_index.index(line[0])]
+
+                    ## collect q0 and set up S-matrix
+                    if line[1] in s_in_sess:
+                        q0.loc[add_index] = (
+                            s.aprRF_x0.loc[new_i, line[1], line[2]]
+                            if TRForCRF == "TRF"
+                            else 0
+                        )
                         q0_index.append(
-                            (t_type, line[1], line[2])
+                            (new_i, line[1], line[2])
                         )  # indices for q0 (additional parameter)
-                        t0 = sess_station.aprRF_ref_epoch
-                        ti = int(
-                            sess_station.SINEX_obs_epoch
-                        )  # midnight of beginning of session day
-                        S.loc[line][idx_vel] = (ti - t0) / 36525  # time in [years]
-                        STA_index.append(line)
-                        idx_vel = idx_vel + 1
+                        t0 = referenceEpoch
+                        ti = midnight_of_session_day  # midnight of beginning of session day
+                        S.loc[line][add_index] = (
+                            ti - t0
+                        ) / 365.25  # delta time in [years]
+                        ut_index.append(line)
+                        add_index = add_index + 1
 
             q0_index = pd.MultiIndex.from_tuples(q0_index, names=MULTIINDEX_LEVELS)
             q0 = q0.set_axis(q0_index)
@@ -384,14 +416,14 @@ def addVEL(glob_N, glob_b, glob_x0, GLOB_sessions, cdp2name):
             NS = N.dot(S)
             StN = S.transpose().dot(N)
 
-            Nx = N.filter(STA_index, axis=0).filter(STA_index, axis=1)
-            Sx = S.filter(STA_index, axis=0)
+            Nx = N.filter(ut_index, axis=0).filter(ut_index, axis=1)
+            Sx = S.filter(ut_index, axis=0)
             StNS = Sx.transpose().dot(Nx).dot(Sx)
             N_tilde = pd.concat(
                 [pd.concat([N, NS], axis=1), pd.concat([StN, StNS], axis=1)], axis=0
             )
 
-            bx = b.filter(STA_index, axis=0)
+            bx = b.filter(ut_index, axis=0)
             Stb = Sx.transpose().dot(bx)
             b_tilde = pd.concat([b, Stb.squeeze()])
 

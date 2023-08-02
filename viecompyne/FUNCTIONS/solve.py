@@ -24,10 +24,13 @@ TRANSFORMATION_PARAMETERS = [
     "TRF_Rx_rate",
     "TRF_Ry_rate",
     "TRF_Rz_rate",
+    "CRF_Tz",
     "CRF_Rx",
     "CRF_Ry",
     "CRF_Rz",
-    "CRF_Tz",
+    "CRF_Rx_rate",
+    "CRF_Ry_rate",
+    "CRF_Rz_rate",
 ]
 
 
@@ -268,9 +271,14 @@ def solveCOVAR(
             )  # number of previously applied constraints
             num_of_prev_red_sess = num_unk_sess - len(GLOB_sessions[sess].N)
 
-            num_obs_all = num_obs_all + num_obs_sess
-            num_unk_all = num_unk_all + num_of_prev_red_sess
-            num_cons_all = num_cons_all + num_of_prev_cons_sess
+            num_obs_all += num_obs_sess
+            num_unk_all += num_of_prev_red_sess
+            num_cons_all += num_of_prev_cons_sess
+
+            ###########################################################################################################
+            # LOG.error(ERROR_COLOR[0] + "Number of session-wise applied constraints is reduced by number of abs. cons. for Ra and De - issue/ bug in VieVS!!" + ERROR_COLOR[1])
+            # num_sou_cons = len(GLOB_sessions[sess].N.loc["RS_RA"]) * 2
+            # num_cons_all -= num_sou_cons
 
         # calculate covariance matrix / standard deviation of global parameters
         ## calculate variance factor a posteriori

@@ -277,8 +277,6 @@ def getGSparameter(filepath):
         parameterGS["SHIDA"] = 0
         parameterGS["FCNset"] = 0
         parameterGS["accSSB"] = 0
-        parameterGS["RS_VRA"] = 0
-        parameterGS["RS_VDE"] = 0
         parameterGS["GAMMA"] = 0
         parameterGS["BDCO"] = 2
 
@@ -530,7 +528,7 @@ def readGSParameterization(ParamGS, PathGS):
             GLOB_info["stations"]["reduced"],
             GLOB_info["stations"]["fixed"],
         ) = ([], [], [])
-        if ParamGS["STAX"] == 1:
+        if ParamGS["STAXYZ"] == 1:
             # path to file with station names for NNT/NNR condition
             if os.path.exists(PathGS["sta_datum"]):
                 GLOB_info["stations"]["datum"] = readFiles(PathGS["sta_datum"])
@@ -559,7 +557,7 @@ def readGSParameterization(ParamGS, PathGS):
             dict(),
             [],
         )  # dictionary with station names and intervals - TODO: intervals?
-        if ParamGS["VELX"] == 1:  # if station velocities are estimated ...
+        if ParamGS["VELXYZ"] == 1:  # if station velocities are estimated ...
             # ... check for which stations constant velocities should be estimated
             if os.path.exists(PathGS["sta_velconst"]):  # check if file exists
                 file = open(PathGS["sta_velconst"], "r")
@@ -704,7 +702,7 @@ def readGSParameterization(ParamGS, PathGS):
 
         ############################################ SORUCE INFORMATION ###############################################
 
-        if ParamGS["RS_RA"] == 1:
+        if ParamGS["RS_RADE"] == 1:
             # path to file with source names for NNT/NNR condition
             GLOB_info["sources"]["datum"] = []
             if os.path.exists(PathGS["sou_datum"]):

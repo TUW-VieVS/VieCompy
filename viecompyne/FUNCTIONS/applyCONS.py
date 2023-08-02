@@ -30,6 +30,8 @@ KNOWN_PARAMETERS = (
     "NUT_Y",
     "RS_RA",
     "RS_DE",
+    "RS_VRA",
+    "RS_VDE",
     "STAX",
     "STAY",
     "STAZ",
@@ -59,7 +61,15 @@ TRANSFORMATION_PARAMETERS_TRF = [
     "TRF_Rz_rate",
 ]
 
-TRANSFORMATION_PARAMETERS_CRF = ["CRF_Rx", "CRF_Ry", "CRF_Rz", "CRF_Tz"]
+TRANSFORMATION_PARAMETERS_CRF = [
+    "CRF_Rx",
+    "CRF_Ry",
+    "CRF_Rz",
+    "CRF_Tz",
+    "CRF_Rx_rate",
+    "CRF_Ry_rate",
+    "CRF_Rz_rate",
+]
 
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
@@ -325,9 +335,9 @@ def fillCONSMatrix4DATUM(ref_coord, TRFOrCRF):
                 0,  # Rx
                 z0,  # Ry
                 -y0,  # Rz
-                0,  # T_x_rate
-                0,  # T_y_rate
-                0,  # T_z_rate
+                0,  # Tx_rate
+                0,  # Ty_rate
+                0,  # Tz_rate
                 0,  # m_rate
                 0,  # Rx_rate
                 0,  # Ry_rate
@@ -335,10 +345,10 @@ def fillCONSMatrix4DATUM(ref_coord, TRFOrCRF):
             ]
         )
         B_entry[1] = np.array(  # y-coordinate
-            [0, 1, 0, y0, -z0, 0, x0, 0, 0, 0, 0, 0, 0, 0,]
+            [0, 1, 0, y0, -z0, 0, x0, 0, 0, 0, 0, 0, 0, 0]
         )
         B_entry[2] = np.array(  # z-coordinate
-            [0, 0, 1, z0, y0, -x0, 0, 0, 0, 0, 0, 0, 0, 0,]
+            [0, 0, 1, z0, y0, -x0, 0, 0, 0, 0, 0, 0, 0, 0]
         )
 
         if len(ref_coord) == 6:  # coordinates and velocities
@@ -354,19 +364,35 @@ def fillCONSMatrix4DATUM(ref_coord, TRFOrCRF):
             )
 
     elif TRFOrCRF == "CRF":  # for more details see C.S. Jacobs et al. 2010
-        B_entry = np.zeros([len(ref_coord), 4])
+        B_entry = np.zeros([len(ref_coord), 7])
         ra, de = ref_coord[0], ref_coord[1]
         sin_de, cos_de = math.sin(de), math.cos(de)
         sin_ra, cos_ra = math.sin(ra), math.cos(ra)
-        B_entry[0] = np.array(  # right ascension
+        B_entry[0] = np.array(
             [
                 -cos_ra * sin_de * cos_de,  # Rx
                 -sin_ra * sin_de * cos_de,  # Ry
                 cos_de * cos_de,  # Rz
                 0,  # dz
+                0,  # Rx_rate
+                0,  # Ry_rate
+                0,  # Rz_rate
             ]
         )
-        B_entry[1] = np.array([sin_ra, -cos_ra, 0, -1])  # declination  # dz
+        B_entry[1] = np.array([sin_ra, -cos_ra, 0, -1, 0, 0, 0])
+        if len(ref_coord) == 4:  # B_CRF = B_CRFVEL
+            B_entry[2] = np.array(  # VRA
+                [
+                    0,
+                    0,
+                    0,
+                    0,
+                    -cos_ra * sin_de * cos_de,
+                    -sin_ra * sin_de * cos_de,
+                    cos_de * cos_de,
+                ]
+            )
+            B_entry[3] = np.array([0, 0, 0, 0, sin_ra, -cos_ra, 0])  # VDE
     return B_entry
 
 
@@ -778,14 +804,14 @@ def applyDATUM(
     N_index = N_free.columns.to_list()
 
     ## TRF
-    est_vel = "VELX" in set(
+    est_VX = "VELX" in set(
         [t[0] for t in N_index]
     )  # check if velocities are to be estimated
 
     LOG.info("Terrestrial reference frame:")
     LOG.info(" - applying constraints for: ")
     LOG.info("station coordinates")
-    if est_vel:
+    if est_VX:
         LOG.info("station velocities")
     LOG.info("(" + apply_datum_cond["TRF"] + ")")
     if "NNT" in apply_datum_cond["TRF"] and "NNR" in apply_datum_cond["TRF"]:
@@ -801,10 +827,16 @@ def applyDATUM(
         )
 
     ## CRF
+    est_VRA = "RS_VRA" in set(
+        [t[0] for t in N_index]
+    )  # check if velocities are to be estimated
+
     if apply_datum_cond["CRF"] != "":
         LOG.info("Celestial reference frame:")
         LOG.info(" - applying constraints for: ")
         LOG.info("source coordinates")
+        if est_VRA:
+            LOG.info("source velocities")
         LOG.info(f"(" + apply_datum_cond["CRF"] + ")")
         LOG.info(f" - method for scaling constraint matrix: " + method_scaling_CRF)
 
@@ -861,7 +893,7 @@ def applyDATUM(
                     GLOB_STA[code][refep].aprRF_x0.loc[changeIndexType(line, "STAY")],
                     GLOB_STA[code][refep].aprRF_x0.loc[changeIndexType(line, "STAZ")],
                 )
-                if not est_vel:
+                if not est_VX:
                     #### fill condition matrix
                     (
                         B_TRF.loc[line],
@@ -880,7 +912,7 @@ def applyDATUM(
                         "TRF",
                     )
 
-                elif est_vel:  # if velocities are estimated - add columns/rows
+                elif est_VX:  # if velocities are estimated - add columns/rows
                     #### fill a priori coordinate vector
                     (
                         ref_coord["TRF"].loc[changeIndexType(line, "VELX")],
@@ -944,7 +976,7 @@ def applyDATUM(
                     "TRF_Rz_rate",
                 ]
             )
-        if not est_vel:  # drop all rates if no velocities estimated
+        if not est_VX:  # drop all rates if no velocities estimated
             if "VELX" in [t[0] for t in list(B_TRF.index)]:
                 B_TRF = B_TRF.drop(["VELX", "VELY", "VELZ"], axis=0, level="Type")
             drop_col.extend(
@@ -969,7 +1001,12 @@ def applyDATUM(
             ### prepare pandas Dataframe for condition matrix and a priori coordinate vector
             SOURA = [t[:] for t in N_index if t[0] == "RS_RA"]  # list with sources
             SOU = [
-                t[:] for t in N_index if t[0] == "RS_RA" or t[0] == "RS_DE"
+                t[:]
+                for t in N_index
+                if t[0] == "RS_RA"
+                or t[0] == "RS_DE"
+                or t[0] == "RS_VRA"
+                or t[0] == "RS_VDE"
             ]  # list with all entries of sources
 
             B_CRF_column = pd.MultiIndex.from_tuples(
@@ -1006,23 +1043,49 @@ def applyDATUM(
                             changeIndexType(line, "RS_DE")
                         ],
                     )
-                    #### fill condition matrix
-                    (
-                        B_CRF.loc[line],
-                        B_CRF.loc[changeIndexType(line, "RS_DE")],
-                    ) = fillCONSMatrix4DATUM(
-                        [
-                            GLOB_SOU[code][refep].aprRF_x0.loc[line],
-                            GLOB_SOU[code][refep].aprRF_x0.loc[
-                                changeIndexType(line, "RS_DE")
+
+                    if not est_VRA:
+                        #### fill condition matrix
+                        (
+                            B_CRF.loc[line],
+                            B_CRF.loc[changeIndexType(line, "RS_DE")],
+                        ) = fillCONSMatrix4DATUM(
+                            [
+                                GLOB_SOU[code][refep].aprRF_x0.loc[line],
+                                GLOB_SOU[code][refep].aprRF_x0.loc[
+                                    changeIndexType(line, "RS_DE")
+                                ],
                             ],
-                        ],
-                        "CRF",
-                    )
+                            "CRF",
+                        )
+                    elif est_VRA:
+                        #### fill condition matrix
+                        (
+                            B_CRF.loc[line],
+                            B_CRF.loc[changeIndexType(line, "RS_DE")],
+                            B_CRF.loc[changeIndexType(line, "RS_VRA")],
+                            B_CRF.loc[changeIndexType(line, "RS_VDE")],
+                        ) = fillCONSMatrix4DATUM(
+                            [
+                                GLOB_SOU[code][refep].aprRF_x0.loc[line],
+                                GLOB_SOU[code][refep].aprRF_x0.loc[
+                                    changeIndexType(line, "RS_DE")
+                                ],
+                                0,
+                                0,
+                            ],
+                            "CRF",
+                        )
 
             ### drop columns
+            drop_col = []
             if not "dz" in apply_datum_cond["CRF"]:  # drop d_z if no applied
-                B_CRF = B_CRF.drop("CRF_Tz", axis=1, level="Type")
+                drop_col.extend("CRF_Tz")
+            if not est_VRA:  # drop all rates if no velocities are estimated
+                drop_col.extend(
+                    ["CRF_Rx_rate", "CRF_Ry_rate", "CRF_Rz_rate",]
+                )
+                B_CRF = B_CRF.drop(drop_col, axis=1, level="Type")
             number_of_applied_DatumCONS = number_of_applied_DatumCONS + len(
                 B_CRF.columns
             )  # number of applied conditions

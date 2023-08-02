@@ -9,14 +9,10 @@ PARAM_GS = {
     "TROTOT": 2,
     "TGNTOT": 2,
     "TGETOT": 2,
-    "STAX": 1,
-    "STAY": 1,
-    "STAZ": 1,
-    "VELX": 0,
-    "VELY": 0,
-    "VELZ": 0,
-    "RS_RA": 0,
-    "RS_DE": 0,
+    "STAXYZ": 1,
+    "VELXYZ": 0,
+    "RS_RADE": 0,
+    "RS_VRADE": 0,
     "AO": 0,
     "ACR": 0,
     "ACE": 0,
@@ -51,16 +47,14 @@ PARAM_GS = {
     "est_dz": 1,
     "maxRMS": 2,
     "plot": 0,
+    "VELXYZ_refepoch": 2015,
     "reduce_stations": 1,
     "reduce_sources": 1,
     "LOVE": 0,
     "SHIDA": 0,
     "FCNset": 0,
     "accSSB": 0,
-    "RS_VRA": 0,
-    "RS_VDE": 0,
     "GAMMA": 0,
-    "BDCO": 2,
 }
 
 PATH_GS = {
@@ -86,6 +80,6 @@ def test_sinex_to_session():
     sinex_files = ["22FEB02XA_vie2023a.snx"]
     glob_info = read.readGSParameterization(PARAM_GS, PATH_GS)
     session = SINEX2Session.SINEX2Session(
-        sinex_files, ParamGS=PARAM_GS, PathGS=PATH_GS, GLOB_info=glob_info
+        [], sinex_files, ParamGS=PARAM_GS, PathGS=PATH_GS, GLOB_info=glob_info
     )
     assert isinstance(session, dict)
