@@ -1031,7 +1031,7 @@ def applyDATUM(
             for line in SOURA:
                 code, refep = line[1], line[2]
                 if (
-                        code in datum_CRF
+                    code in datum_CRF
                 ):  # check if current source is a datum source (partial-trace-minimum)
                     #### fill a priori coordinate vector
                     (
@@ -1083,7 +1083,7 @@ def applyDATUM(
                 drop_col.extend("CRF_Tz")
             if not est_VRA:  # drop all rates if no velocities are estimated
                 drop_col.extend(
-                    ["CRF_Rx_rate", "CRF_Ry_rate", "CRF_Rz_rate", ]
+                    ["CRF_Rx_rate", "CRF_Ry_rate", "CRF_Rz_rate"]
                 )
                 B_CRF = B_CRF.drop(drop_col, axis=1, level="Type")
             number_of_applied_DatumCONS = number_of_applied_DatumCONS + len(

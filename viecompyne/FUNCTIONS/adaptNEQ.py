@@ -5,6 +5,8 @@ import pandas as pd
 import logging.config
 import traceback
 import datetime
+import concurrent
+import itertools
 from . import transform
 
 logging.config.fileConfig(os.path.join("viecompyne", "logging.conf"))
@@ -331,136 +333,239 @@ def addVEL(TRForCRF, glob_N, glob_b, glob_x0, GLOB_sessions, referenceEpoch):
     Updates:
     """
 
-    try:
-        if TRForCRF == "TRF":
-            search_index = ["STAX", "STAY", "STAZ"]
-            new_index = ["VELX", "VELY", "VELZ"]
-            referenceEpoch = transform.datetime2mjd(
-                datetime.datetime(referenceEpoch, 1, 1)
-            )
-        elif TRForCRF == "CRF":
-            search_index = ["RS_RA", "RS_DE"]
-            new_index = ["RS_VRA", "RS_VDE"]
-            referenceEpoch = transform.datetime2mjd(
-                datetime.datetime(referenceEpoch, 1, 1)
-            )
-        else:
-            raise RuntimeError
+    if TRForCRF == "TRF":
+        search_index = ["STAX", "STAY", "STAZ"]
+        new_index = ["VELX", "VELY", "VELZ"]
+        referenceEpoch = transform.datetime2mjd(datetime.datetime(referenceEpoch, 1, 1))
+    elif TRForCRF == "CRF":
+        search_index = ["RS_RA", "RS_DE"]
+        new_index = ["RS_VRA", "RS_VDE"]
+        referenceEpoch = transform.datetime2mjd(datetime.datetime(referenceEpoch, 1, 1))
+    else:
+        raise RuntimeError
 
-        glob_N_tilde, glob_b_tilde, glob_x0_tilde = {}, {}, {}
-        for sess in glob_N:
-            N, b, x0 = glob_N[sess], glob_b[sess], glob_x0[sess]
-            N_indices = N.columns.to_list()
-            midnight_of_session_day = int(GLOB_sessions["all"]["sessions"][sess])
+    glob_N_tilde, glob_b_tilde, glob_x0_tilde = {}, {}, {}
+    for sess in glob_N:
+        N, b, x0 = glob_N[sess], glob_b[sess], glob_x0[sess]
+        N_indices = N.columns.to_list()
+        midnight_of_session_day = int(GLOB_sessions["all"]["sessions"][sess])
 
-            # get list of stations/sources in session
-            s_in_sess = (
-                list(GLOB_sessions[sess].stations.keys())
-                if TRForCRF == "TRF"
-                else list(GLOB_sessions[sess].sources.keys())
-            )
+        # get list of stations/sources in session
+        s_in_sess = (
+            list(GLOB_sessions[sess].stations.keys())
+            if TRForCRF == "TRF"
+            else list(GLOB_sessions[sess].sources.keys())
+        )
 
-            # number of unknowns and number of to be added parameters
-            u = len(N)  # size of N
-            u_add = len(N.loc[(search_index[0], slice(None), slice(None))]) * len(
-                search_index
-            )  # number of added parameters
+        # number of unknowns and number of to be added parameters
+        u = len(N)  # size of N
+        u_add = len(N.loc[(search_index[0], slice(None), slice(None))]) * len(
+            search_index
+        )  # number of added parameters
 
-            # form transformation matrix S and set up vector with a priori values of additional parameters q0
-            # to adapt N-, b- and x0-matrix
-            S = pd.DataFrame(
-                np.zeros([u, u_add]), index=N.columns
-            )  # transformation matrix S
-            q0 = pd.Series(np.zeros(u_add))  # additional parameters = velocities at t0
+        # form transformation matrix S and set up vector with a priori values of additional parameters q0
+        # to adapt N-, b- and x0-matrix
+        S = pd.DataFrame(
+            np.zeros([u, u_add]), index=N.columns
+        )  # transformation matrix S
+        q0 = pd.Series(np.zeros(u_add))  # additional parameters = velocities at t0
 
-            q0_index, ut_index = (
-                [],
-                [],
-            )  # set up list of indices for q0 and affected parameters ut (= coordinates)
-            add_index = 0  # temporary index of additional parameters (is then replaced with q0_index)
-            for line in N_indices:
-                if line[0] in search_index:
-                    # get a priori information (station or source object)
-                    s = (
-                        GLOB_sessions[sess].stations[line[1]]
+        q0_index, ut_index = (
+            [],
+            [],
+        )  # set up list of indices for q0 and affected parameters ut (= coordinates)
+        add_index = 0  # temporary index of additional parameters (is then replaced with q0_index)
+        for line in N_indices:
+            if line[0] in search_index:
+                # get a priori information (station or source object)
+                s = (
+                    GLOB_sessions[sess].stations[line[1]]
+                    if TRForCRF == "TRF"
+                    else GLOB_sessions[sess].sources[line[1]]
+                )
+
+                ## generate new indices
+                new_i = new_index[search_index.index(line[0])]
+
+                ## collect q0 and set up S-matrix
+                if line[1] in s_in_sess:
+                    q0.loc[add_index] = (
+                        s.aprRF_x0.loc[new_i, line[1], line[2]]
                         if TRForCRF == "TRF"
-                        else GLOB_sessions[sess].sources[line[1]]
+                        else 0
                     )
+                    q0_index.append(
+                        (new_i, line[1], line[2])
+                    )  # indices for q0 (additional parameter)
+                    t0 = referenceEpoch
+                    ti = midnight_of_session_day  # midnight of beginning of session day
+                    S.loc[line][add_index] = (ti - t0) / 365.25  # delta time in [years]
+                    ut_index.append(line)
+                    add_index = add_index + 1
 
-                    ## generate new indices
-                    new_i = new_index[search_index.index(line[0])]
+        q0_index = pd.MultiIndex.from_tuples(q0_index, names=MULTIINDEX_LEVELS)
+        q0 = q0.set_axis(q0_index)
+        S = S.set_axis(q0_index, axis=1)
 
-                    ## collect q0 and set up S-matrix
-                    if line[1] in s_in_sess:
-                        q0.loc[add_index] = (
-                            s.aprRF_x0.loc[new_i, line[1], line[2]]
-                            if TRForCRF == "TRF"
-                            else 0
-                        )
-                        q0_index.append(
-                            (new_i, line[1], line[2])
-                        )  # indices for q0 (additional parameter)
-                        t0 = referenceEpoch
-                        ti = midnight_of_session_day  # midnight of beginning of session day
-                        S.loc[line][add_index] = (
-                            ti - t0
-                        ) / 365.25  # delta time in [years]
-                        ut_index.append(line)
-                        add_index = add_index + 1
+        # extend N, b and x0
+        NS = N.dot(S)
+        StN = S.transpose().dot(N)
 
-            q0_index = pd.MultiIndex.from_tuples(q0_index, names=MULTIINDEX_LEVELS)
-            q0 = q0.set_axis(q0_index)
-            S = S.set_axis(q0_index, axis=1)
+        Nx = N.filter(ut_index, axis=0).filter(ut_index, axis=1)
+        Sx = S.filter(ut_index, axis=0)
+        StNS = Sx.transpose().dot(Nx).dot(Sx)
+        N_tilde = pd.concat(
+            [pd.concat([N, NS], axis=1), pd.concat([StN, StNS], axis=1)], axis=0
+        )
 
-            # extend N, b and x0
-            NS = N.dot(S)
-            StN = S.transpose().dot(N)
+        bx = b.filter(ut_index, axis=0)
+        Stb = Sx.transpose().dot(bx)
+        b_tilde = pd.concat([b, Stb.squeeze()])
 
-            Nx = N.filter(ut_index, axis=0).filter(ut_index, axis=1)
-            Sx = S.filter(ut_index, axis=0)
-            StNS = Sx.transpose().dot(Nx).dot(Sx)
-            N_tilde = pd.concat(
-                [pd.concat([N, NS], axis=1), pd.concat([StN, StNS], axis=1)], axis=0
+        x0_tilde = pd.concat([x0, q0.squeeze()])
+
+        # save new matrices
+        glob_N_tilde[sess], glob_b_tilde[sess], glob_x0_tilde[sess] = (
+            N_tilde,
+            b_tilde,
+            x0_tilde,
+        )
+
+        del (
+            N,
+            b,
+            x0,
+            S,
+            NS,
+            StN,
+            StNS,
+            Nx,
+            Sx,
+            bx,
+            Stb,
+            q0_index,
+            q0,
+            N_tilde,
+            b_tilde,
+            x0_tilde,
+        )
+
+    return glob_N_tilde, glob_b_tilde, glob_x0_tilde
+
+
+def addVEL_parallel(TRForCRF, glob_N, glob_b, glob_x0, GLOB_sessions, referenceEpoch):
+
+    # get reference epoch [mjd]
+    referenceEpoch = transform.datetime2mjd(datetime.datetime(referenceEpoch, 1, 1))
+
+    # expansion of NEQ
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        result = executor.map(
+            _transformation_matrix_per_session,
+            itertools.repeat(TRForCRF),
+            [x for x in glob_N.values()],
+            [x for x in glob_b.values()],
+            [x for x in glob_x0.values()],
+            itertools.repeat(GLOB_sessions["all"]["stations"]),
+            itertools.repeat(referenceEpoch),
+            [
+                int(GLOB_sessions["all"]["sessions"][x])
+                for x in GLOB_sessions["all"]["sessions"]
+            ],
+        )
+
+    # save new matrices
+    result = list(result)
+    glob_N_tilde = {sess: result_tuple[0] for sess, result_tuple in zip(glob_N, result)}
+    glob_b_tilde = {sess: result_tuple[1] for sess, result_tuple in zip(glob_N, result)}
+    glob_x0_tilde = np.sum((result_tuple[2] for result_tuple in result))
+
+    return glob_N_tilde, glob_b_tilde, glob_x0_tilde
+
+
+def _transformation_matrix_per_session(
+    TRForCRF: str,
+    N: pd.DataFrame,
+    b: pd.DataFrame,
+    x0: pd.DataFrame,
+    object_dict: pd.DataFrame,
+    t0: int,
+    ti: int,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Create transformation matrix for the expansion of NEQ by velocity for single session"""
+    # check if station or source velocities should be added (define indices and reference epoch)
+    if TRForCRF == "TRF":
+        search_index = ["STAX", "STAY", "STAZ"]
+        new_index = ["VELX", "VELY", "VELZ"]
+    elif TRForCRF == "CRF":
+        search_index = ["RS_RA", "RS_DE"]
+        new_index = ["RS_VRA", "RS_VDE"]
+    else:
+        raise RuntimeError
+
+    # get indices of N
+    N_indices = N.columns.to_list()
+
+    u = len(N)  # number of unknowns
+    u_add = len(N.loc[(search_index[0], slice(None), slice(None))]) * len(
+        search_index
+    )  # number of to be added parameters
+
+    # generate transformation matrix S and get a priori values of added parameters q0
+    S = pd.DataFrame(np.zeros([u, u_add]), index=N.columns)  # transformation matrix S
+    q0 = pd.Series(np.zeros(u_add))  # additional parameters = velocities at t0
+
+    q0_index, ut_index = (
+        [],
+        [],
+    )  # set up list of indices for q0 and affected parameters ut (= coordinates)
+    add_index = (
+        0  # temporary index of additional parameters (is then replaced with q0_index)
+    )
+    for line in N_indices:
+        if line[0] in search_index:
+            # get a priori information (station or source object)
+            s = object_dict[line[1]][line[2]]
+
+            ## generate new indices
+            new_i = new_index[search_index.index(line[0])]
+
+            ## collect q0 and set up S-matrix
+            q0.loc[add_index] = (
+                s.aprRF_x0.loc[new_i, line[1], line[2]] if TRForCRF == "TRF" else 0
             )
+            q0_index.append(
+                (new_i, line[1], line[2])
+            )  # indices for q0 (additional parameter)
+            S.loc[line][add_index] = (
+                ti - t0
+            ) / 365.25  # delta time in [years] (t0 = reference epoch selected by user, ti = midnight of beginning of session day)
+            ut_index.append(line)
+            add_index = add_index + 1
 
-            bx = b.filter(ut_index, axis=0)
-            Stb = Sx.transpose().dot(bx)
-            b_tilde = pd.concat([b, Stb.squeeze()])
+    # replace temporary indices with correct ones
+    q0_index = pd.MultiIndex.from_tuples(q0_index, names=MULTIINDEX_LEVELS)
+    q0 = q0.set_axis(q0_index)
+    S = S.set_axis(q0_index, axis=1)
 
-            x0_tilde = pd.concat([x0, q0.squeeze()])
+    # extend NEQ and x0
+    NS = N.dot(S)
+    StN = S.transpose().dot(N)
 
-            # save new matrices
-            glob_N_tilde[sess], glob_b_tilde[sess], glob_x0_tilde[sess] = (
-                N_tilde,
-                b_tilde,
-                x0_tilde,
-            )
+    Nx = N.filter(ut_index, axis=0).filter(ut_index, axis=1)
+    Sx = S.filter(ut_index, axis=0)
+    StNS = Sx.transpose().dot(Nx).dot(Sx)
+    N_tilde = pd.concat(
+        [pd.concat([N, NS], axis=1), pd.concat([StN, StNS], axis=1)], axis=0
+    )
 
-            del (
-                N,
-                b,
-                x0,
-                S,
-                NS,
-                StN,
-                StNS,
-                Nx,
-                Sx,
-                bx,
-                Stb,
-                q0_index,
-                q0,
-                N_tilde,
-                b_tilde,
-                x0_tilde,
-            )
+    bx = b.filter(ut_index, axis=0)
+    Stb = Sx.transpose().dot(bx)
+    b_tilde = pd.concat([b, Stb.squeeze()])
 
-        return glob_N_tilde, glob_b_tilde, glob_x0_tilde
+    x0_tilde = pd.concat([x0, q0.squeeze()])
 
-    except Exception:
-        LOG.error(ERROR_COLOR[0] + "addVEL: an error occured!" + ERROR_COLOR[1])
-        print(traceback.format_exc())
-        exit()
+    return N_tilde, b_tilde, x0_tilde
 
 
 def reduceNEQ(

@@ -275,12 +275,12 @@ def main(args):
     LOG.info("B ... Expansion of NEQs")
     if ParamGS["VELXYZ"]:
         LOG.debug("adding station velocity information to NEQs ...")
-        glob_N, glob_b, glob_x0 = adaptNEQ.addVEL(
+        glob_N, glob_b, glob_x0 = adaptNEQ.addVEL_parallel(
             "TRF", glob_N, glob_b, glob_x0, GLOB_sessions, ParamGS["VELXYZ_refepoch"]
         )
     elif ParamGS["RS_VRADE"]:
         LOG.debug("adding source velocity information to NEQs ...")
-        glob_N, glob_b, glob_x0 = adaptNEQ.addVEL(
+        glob_N, glob_b, glob_x0 = adaptNEQ.addVEL_parallel(
             "CRF",
             glob_N,
             glob_b,
