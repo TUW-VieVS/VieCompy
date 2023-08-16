@@ -1082,9 +1082,7 @@ def applyDATUM(
             if not "dz" in apply_datum_cond["CRF"]:  # drop d_z if no applied
                 drop_col.extend("CRF_Tz")
             if not est_VRA:  # drop all rates if no velocities are estimated
-                drop_col.extend(
-                    ["CRF_Rx_rate", "CRF_Ry_rate", "CRF_Rz_rate"]
-                )
+                drop_col.extend(["CRF_Rx_rate", "CRF_Ry_rate", "CRF_Rz_rate"])
                 B_CRF = B_CRF.drop(drop_col, axis=1, level="Type")
             number_of_applied_DatumCONS = number_of_applied_DatumCONS + len(
                 B_CRF.columns

@@ -238,7 +238,9 @@ def solveBWS_parallel(GLOB_sessions, dx_global, Q_global):
 
         result = list(result)
         for sess, result_tuple in zip(iter_sessions, result):
-            GLOB_sessions[sess].BWS.add_Results(result_tuple[0].sort_index(), result_tuple[1].sort_index())
+            GLOB_sessions[sess].BWS.add_Results(
+                result_tuple[0].sort_index(), result_tuple[1].sort_index()
+            )
             GLOB_sessions[sess].BWS.add_CofactorMatrix(result_tuple[2].sort_index())
 
         return GLOB_sessions
@@ -272,11 +274,7 @@ def _backward_solution_per_session(
     dx = minuend.subtract(subtrahend)
 
     # total values (x0 + dx)
-    x = (
-        x0.add(dx)
-        .sort_index(level=["Code", "Type"])
-        .filter(index_reduced)
-    )
+    x = x0.add(dx).sort_index(level=["Code", "Type"]).filter(index_reduced)
 
     # cofaktormatrix Q
     Q22 = invN22.add(invN22.dot(N21).dot(Q_global_filtered).dot(N12).dot(invN22))
