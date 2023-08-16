@@ -62,8 +62,8 @@ def format_GLOBALdx(type, columns):
     Updates:
     """
 
-    format4TRF = " {:8s}\t{:<+14.4f}\t{:<+14.4f}\t{:<+14.4f}\t{:<+14.4f}\t{:<+14.4f}\t{:<+14.4f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n"
-    format4CRF = " {:8s}\t{:<+14.4f}\t{:<+14.4f}\t{:<+14.4f}\t{:<+14.4f}\t{:<10.3f}\t{:<10.3f}\t{:<10.3f}\n"
+    format4TRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>10.3f}\t{:>10.3f}\t{:>10.3f}\n"
+    format4CRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>10.3f}\t{:>10.3f}\t{:>10.3f}\n"
     if type == "TRF":
         line = format4TRF.format(
             columns[0],
@@ -108,8 +108,8 @@ def format_BACKWARDdx(type, columns):
     Updates:
     """
 
-    format4TRF = " {:8s}\t{:<+14.4f}\t{:<+14.4f}\t{:<+14.4f}\t{:<+8.4f}\t{:<+8.4f}\t{:<+8.4f}\t{:<10.3f}\t{:<10.3f}\t{:10s}\t{:<+14.4f}\t{:<+14.4f}\t{:<+14.4f}\t{:<+8.4f}\t{:<+8.4f}\t{:<+8.4f}\n"
-    format4CRF = " {:8s}\t{:<+2.0f}\t{:<+2.0f}\t{:<+2.4f}\t{:<+2.0f}\t{:<+2.0f}\t{:<+2.4f}\t{:<+2.4f}\t{:<+2.4f}\t{:<10.3f}\t{:<10.3f}\t{:10s}\t{:<+2.0f}\t{:<+2.0f}\t{:<+2.4f}\t{:<+2.0f}\t{:<+2.0f}\t{:<+2.4f}\t{:<+2.4f}\t{:<+2.4f}\n"
+    format4TRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>10.3f}\t{:>10.3f}\t{:10s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>+8.4f}\n"
+    format4CRF = " {:8s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\t{:>10.3f}\t{:>10.3f}\t{:10s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\n"
     if type == "TRF":
         line = format4TRF.format(
             columns[0],
@@ -303,7 +303,7 @@ def writeGLOBALdx(
             file.write("+TRF/COORDINATES\n")
             if "STAX" in list_of_estimated_parameters:
                 file.write(
-                    "* station\tdx [cm]\t\t\tdy [cm]\t\t\tdz [cm]\t\t\tmx [cm]\t\t\tmy [cm]\t\t\tmz [cm]\t\t\tepoch\t\tstart\t\tend\n"
+                    "* station\t\t   dx [cm]\t\t   dy [cm]\t\t   dz [cm]\t\t   mx [cm]\t\t   my [cm]\t\t   mz [cm]\t   epoch\t   start\t   end\n"
                 )
 
                 sort_sta = sorted(
@@ -337,7 +337,7 @@ def writeGLOBALdx(
             file.write("+TRF/VELOCITIES\n")
             if "VELX" in list_of_estimated_parameters:
                 file.write(
-                    "* station\tvx [cm/y]\t\tvy [cm/y]\t\tvz [cm/y]\t\tmvx [cm/y]\t\tmvy [cm/y]\t\tmvz [cm/y]\t\tepoch\t\tstart\t\tend\n"
+                    "* station\t\t  vx [cm/y]\t\t  vy [cm/y]\t\t  vz [cm/y]\t\t  mvx [cm/y]\t  mvy [cm/y]\t  mvz [cm/y]\tepoch\t   start\t   end\n"
                 )
                 sort_sta = sorted(
                     [GLOB_info["stations"]["codes"][t[0]] for t in DX.loc["VELX"].index]
@@ -424,7 +424,7 @@ def writeGLOBALdx(
             file.write("+CRF/COORDINATES\n")
             if "RS_RA" in list_of_estimated_parameters:
                 file.write(
-                    "* source\tdra [ms]\t\tdde [mas]\t\tmra [ms]\t\tmde [mas]\t\tepoch\t\tstart\t\tend\n"
+                    "* source\t\t   dra [ms]\t\t   dde [mas]\t   mra [ms]\t\t   mde [mas]\tepoch\t   start\t   end\n"
                 )
                 sort_sou = sorted([t[0] for t in DX.loc["RS_RA"].index])
                 for sou in sort_sou:
@@ -520,7 +520,7 @@ def writeBACKWARDdx(
             file.write("+TRF/COORDINATES\n")
             if "STAX" in list_of_reduced_parameter:
                 file.write(
-                    "* station\tx [m]\t\t\ty [m]\t\t\tz [m]\t\t\tmx [cm]\t\tmy [cm]\t\tmz [cm]\t\tepoch\tsession epoch\tsession\t\tx0 [m]\t\t\ty0 [m]\t\t\tz0 [m]\t\t\tmx0 [cm]\tmy0 [cm]\tmz0 [cm]\n"
+                    "* station\t\t   x [m]\t\t   y [m]\t\t   z [m]\t mx [cm]\t my [cm]\t mz [cm]\t\tepoch  session epoch session\t\t  x0 [m]\t\t  y0 [m]\t\t  z0 [m]\t mx0 [cm]\t my0 [cm]\t mz0 [cm]\n"
                 )
 
                 list_of_reduced_STA = set(
@@ -578,8 +578,8 @@ def writeBACKWARDdx(
             if "RS_RA" in list_of_reduced_parameter:
                 file.writelines(
                     [
-                        "* station\tRa\t\t\t\t\tDe\t\t\t\t\tmRa\t\tmDe\t\tepoch\tsession epoch\tsession\t\tRa0\t\t\t\t\tDe0\t\t\t\t\tmRa0\t\tmDe0\n",
-                        '* \t\t\th\tm\ts\t\t\t°\t\'\t"\t\t\ts\t\t"\t\t\t\t\t\t\t\t\t\t\th\tm\ts\t\t\t°\t\'\t"\t\t\ts\t\t"\n',
+                        "* station\t Ra\t\t\t\t\t De\t\t\t\t\t mRa\t mDe\t\tepoch  session epoch session\t Ra0\t\t\t\t De0\t\t\t\t mRa0\t mDe0\n",
+                        '* \t\t\t h\t m\t\ts\t\t °\t \'\t\t"\t\t s\t\t "\t\t\t\t\t\t\t\t\t\t\t h\t m\t\ts\t\t °\t \'\t\t"\t\t s\t\t "\n',
                     ]
                 )
 

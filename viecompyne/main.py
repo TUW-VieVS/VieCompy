@@ -275,12 +275,12 @@ def main(args):
     LOG.info("B ... Expansion of NEQs")
     if ParamGS["VELXYZ"]:
         LOG.debug("adding station velocity information to NEQs ...")
-        glob_N, glob_b, glob_x0 = adaptNEQ.addVEL_parallel(
+        glob_N, glob_b, glob_x0 = adaptNEQ.addVEL(
             "TRF", glob_N, glob_b, glob_x0, GLOB_sessions, ParamGS["VELXYZ_refepoch"]
         )
     elif ParamGS["RS_VRADE"]:
         LOG.debug("adding source velocity information to NEQs ...")
-        glob_N, glob_b, glob_x0 = adaptNEQ.addVEL_parallel(
+        glob_N, glob_b, glob_x0 = adaptNEQ.addVEL(
             "CRF",
             glob_N,
             glob_b,
@@ -437,7 +437,7 @@ def main(args):
     ######################## backward solution - estimate session-wise reduced paramater ##############################
     LOG.info("B ... Backward solution: Estimating session-wise reduced parameters")
     if ParamGS["est_BWS"] == 1:
-        GLOB_sessions = solve.solveBWS(
+        GLOB_sessions = solve.solveBWS_parallel(
             GLOB_sessions, GLOB_solution["dx"], GLOB_solution["Q"]
         )
 
