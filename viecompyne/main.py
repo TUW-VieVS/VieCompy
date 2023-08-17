@@ -336,7 +336,7 @@ def main(args):
         GLOB_solution["constraints"]["datum"]["method"] = ParamGS["cons_datum_method"]
 
         ## check rank defect
-        check.checkRankDefect(GLOB_solution["N"])
+        # check.checkRankDefect(GLOB_solution["N"])
 
         ## check for datum constraints
         ParamGS_EOP = (

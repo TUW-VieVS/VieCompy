@@ -229,19 +229,12 @@ def solveBWS_parallel(GLOB_sessions, dx_global, Q_global):
         iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
         ## session-wise determination of reduced parameters
         with concurrent.futures.ThreadPoolExecutor() as executor:
-            result = executor.map(
+            executor.map(
                 _backward_solution_per_session,
                 [GLOB_sessions[x] for x in iter_sessions],
                 itertools.repeat(dx_global),
                 itertools.repeat(Q_global),
             )
-
-        result = list(result)
-        for sess, result_tuple in zip(iter_sessions, result):
-            GLOB_sessions[sess].BWS.add_Results(
-                result_tuple[0].sort_index(), result_tuple[1].sort_index()
-            )
-            GLOB_sessions[sess].BWS.add_CofactorMatrix(result_tuple[2].sort_index())
 
         return GLOB_sessions
     except Exception:
@@ -251,17 +244,17 @@ def solveBWS_parallel(GLOB_sessions, dx_global, Q_global):
 
 
 def _backward_solution_per_session(
-    sess: dict, dx_global: pd.Series, Q_global: pd.DataFrame
-) -> tuple[pd.Series, pd.Series, pd.DataFrame]:
+    sess_dict: dict, dx_global: pd.Series, Q_global: pd.DataFrame
+):
     """Calculate backward solution per session"""
 
-    x0 = sess.x0
+    x0 = sess_dict.x0
     N22, invN22, N21, N12, b2 = (
-        sess.BWS.N22,
-        sess.BWS.invN22,
-        sess.BWS.N21,
-        sess.BWS.N12,
-        sess.BWS.b2,
+        sess_dict.BWS.N22,
+        sess_dict.BWS.invN22,
+        sess_dict.BWS.N21,
+        sess_dict.BWS.N12,
+        sess_dict.BWS.b2,
     )
     # filter global solution
     index_reduced = N22.index
@@ -275,11 +268,11 @@ def _backward_solution_per_session(
 
     # total values (x0 + dx)
     x = x0.add(dx).sort_index(level=["Code", "Type"]).filter(index_reduced)
+    sess_dict.BWS.add_Results(dx.sort_index(), x.sort_index())
 
     # cofaktormatrix Q
     Q22 = invN22.add(invN22.dot(N21).dot(Q_global_filtered).dot(N12).dot(invN22))
-
-    return dx, x, Q22
+    sess_dict.BWS.add_CofactorMatrix(Q22.sort_index())
 
 
 def solveCOVAR(

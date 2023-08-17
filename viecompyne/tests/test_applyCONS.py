@@ -26,7 +26,11 @@ def test_change_unit(value, unit_in, unit_out, exp_value_out):
 
 
 @pytest.mark.parametrize(
-    "unit_in,unit_out", [("cm", "km"), ("km", "cm"),],
+    "unit_in,unit_out",
+    [
+        ("cm", "km"),
+        ("km", "cm"),
+    ],
 )
 def test_change_unit_raise(unit_in, unit_out):
     with pytest.raises(NotImplementedError):

@@ -67,7 +67,10 @@ def plotActivity(
         plt.yticks(list(range(0, num_sess, 1)), list_of_sessions, fontsize=7)
         plt.ylim([-1, num_sess + 1])
         plt.xticks(
-            list(range(0, num, 1)), list_of_names, rotation=90, fontsize=7,
+            list(range(0, num, 1)),
+            list_of_names,
+            rotation=90,
+            fontsize=7,
         )
         plt.xlim([-1, num + 1])
 
@@ -205,7 +208,10 @@ def plotNetwork(
 
             if len(ra_datum) != 0:
                 ax.scatter(
-                    ra_datum, de_datum, c="red", label="datum sources",
+                    ra_datum,
+                    de_datum,
+                    c="red",
+                    label="datum sources",
                 )
             if len(ra_reduced) != 0:
                 ax.scatter(
