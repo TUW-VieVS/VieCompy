@@ -1,5 +1,5 @@
-in="H:/VieVS/VLBI/DATA/SNX/R1R4_2023"
-out="R1R4_2023_estSTA_HR_None_REconst"
+in="viecompyne/DATA/SNX/CONT17XB"
+out="CONT17XB_estSTAX_new"
 sta_ao="viecompyne/DATA/GLOB/TRF/AO/test_ao.txt"
 sta_stseason="viecompyne/DATA/GLOB/TRF/STSEASON/test_stseason.txt"
 sta_aplrg="viecompyne/DATA/GLOB/TRF/APLRG/test_aplrg.txt"

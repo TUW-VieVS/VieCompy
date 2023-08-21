@@ -489,11 +489,24 @@ def readGSParameterization(ParamGS, PathGS):
             file = open(PathGS["ns_codes"], "r")
             for line in file:
                 if not line.startswith("*"):
-                    cdp, name = line[23:27], line[4:12]
+                    cdp, name, desc = (
+                        line[23:27],
+                        line[4:12].replace(" ", ""),
+                        line[28:].replace("\n", ""),
+                    )
                     if not cdp.startswith("--"):
-                        GLOB_info["stations"]["codes"][cdp] = name.replace(
-                            " ", ""
-                        )  # dictionary with CDP as key and station name as value
+                        if cdp == "7547":
+                            x = 0
+                        if cdp in GLOB_info["stations"]["codes"]:
+                            GLOB_info["stations"]["codes"][cdp] = [
+                                GLOB_info["stations"]["codes"][cdp],
+                                [name, desc],
+                            ]
+                        else:
+                            GLOB_info["stations"]["codes"][cdp] = [
+                                name,
+                                desc,
+                            ]  # dictionary with CDP as key and station name and description as value
             file.close()
         else:
             LOG.error(

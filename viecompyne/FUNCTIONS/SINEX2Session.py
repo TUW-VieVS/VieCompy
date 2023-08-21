@@ -263,8 +263,15 @@ def getSTAinfo(list_of_CDPs, dict_CDP2name, SNX_sites_dict):
     list_of_firstObsMJD = []
     list_of_lastObsMJD = []
 
-    for idx_sta, cdp in enumerate(list_of_CDPs):
-        list_of_names.append(dict_CDP2name[cdp])  # list with station names of session
+    for idx_sta, cdp in enumerate(SNX_sites_dict):
+        # get station name
+        find_cdp = dict_CDP2name[cdp]
+        if isinstance(find_cdp[0], str):
+            list_of_names.append(find_cdp[0])  # list with station names of session
+        else:
+            for sta in find_cdp:
+                if sta[1].strip() == SNX_sites_dict[cdp]["Description"]:
+                    list_of_names.append(sta[0])
         list_of_firstObsMJD.append(
             SNX_sites_dict[cdp]["first_obs"]
         )  # list of first observations per station [MJD]
@@ -435,7 +442,7 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
                 station_CDPs,
                 station_firstObsMJD,
             )  # extract information from apriori TRF
-            for cdp in station_CDPs:
+            for i, cdp in enumerate(station_CDPs):
                 ### get a priori coordinates from SINEX at session mid
                 entries_with_cdp_in_SNX = filterDF(SNX.Apriori, "Code", cdp)
                 if len(entries_with_cdp_in_SNX) != 0:
@@ -471,7 +478,7 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
 
                     ### generate new object
                     station = Station(
-                        GLOB_info["stations"]["codes"][cdp],
+                        station_names[i],
                         SNX.sites[cdp]["DOMES"],
                         apriori_reference_epoch,
                         SNX.sites[cdp]["first_obs"],
