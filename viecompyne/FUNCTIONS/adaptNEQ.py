@@ -458,7 +458,7 @@ def addVEL_parallel(TRForCRF, glob_N, glob_b, glob_x0, GLOB_sessions, referenceE
     referenceEpoch = transform.datetime2mjd(datetime.datetime(referenceEpoch, 1, 1))
 
     # expansion of NEQ
-    with concurrent.futures.ThreadPoolExecutor() as executor:
+    with concurrent.futures.ProcessPoolExecutor() as executor:
         result = executor.map(
             _transformation_matrix_per_session,
             itertools.repeat(TRForCRF),
@@ -698,7 +698,7 @@ def reduceNEQ_parallel(
 
     iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
     # session-wise reduction of N, b and lTPl
-    with concurrent.futures.ThreadPoolExecutor() as executor:
+    with concurrent.futures.ProcessPoolExecutor() as executor:
         result = executor.map(
             _reduction_per_session,
             list(glob_N.keys()),
@@ -714,6 +714,8 @@ def reduceNEQ_parallel(
     N_red = {sess: result_tuple[0] for sess, result_tuple in zip(glob_N, result)}
     b_red = {sess: result_tuple[1] for sess, result_tuple in zip(glob_b, result)}
     lTPl_red = {sess: result_tuple[2] for sess, result_tuple in zip(glob_N, result)}
+    for sess, result_tuple in zip(iter_sessions, result):
+        GLOB_sessions[sess] = result_tuple[3]
     number_reduced_parameters = np.sum((result_tuple[4] for result_tuple in result))
     number_fixed_parameters = np.sum((result_tuple[5] for result_tuple in result))
 

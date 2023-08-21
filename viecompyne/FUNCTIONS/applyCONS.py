@@ -561,7 +561,7 @@ def applySOFT(
 
         break  # we only want first
 
-    with concurrent.futures.ThreadPoolExecutor() as executor:
+    with concurrent.futures.ProcessPoolExecutor() as executor:
         result = executor.map(
             _constraint_matrix_per_session,
             [x for x in glob_N.values()],
@@ -872,8 +872,7 @@ def applyDATUM(
         )
 
         ref_coord["TRF"] = pd.Series(  # empty a priori coordinate vector
-            np.zeros(len(B_TRF_rows)),
-            index=B_TRF_rows,
+            np.zeros(len(B_TRF_rows)), index=B_TRF_rows,
         )
 
         del STA_refep, B_TRF_column, B_TRF_rows
@@ -1023,8 +1022,7 @@ def applyDATUM(
             )
 
             ref_coord["CRF"] = pd.Series(  # empty a priori coordinate vector
-                np.zeros(len(B_CRF_rows)),
-                index=B_CRF_rows,
+                np.zeros(len(B_CRF_rows)), index=B_CRF_rows,
             )
 
             del SOU, B_CRF_column, B_CRF_rows

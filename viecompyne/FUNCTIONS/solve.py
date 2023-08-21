@@ -229,13 +229,15 @@ def solveBWS_parallel(GLOB_sessions, dx_global, Q_global):
         iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
         ## session-wise determination of reduced parameters
         with concurrent.futures.ThreadPoolExecutor() as executor:
-            executor.map(
+            result = executor.map(
                 _backward_solution_per_session,
                 [GLOB_sessions[x] for x in iter_sessions],
                 itertools.repeat(dx_global),
                 itertools.repeat(Q_global),
             )
-
+        result = list(result)
+        for sess, result_dict in zip(iter_sessions, result):
+            GLOB_sessions[sess] = result_dict
         return GLOB_sessions
     except Exception:
         LOG.error(ERROR_COLOR[0] + "solveBWS: an error occured!" + ERROR_COLOR[1])
@@ -245,7 +247,7 @@ def solveBWS_parallel(GLOB_sessions, dx_global, Q_global):
 
 def _backward_solution_per_session(
     sess_dict: dict, dx_global: pd.Series, Q_global: pd.DataFrame
-):
+) -> tuple[dict]:
     """Calculate backward solution per session"""
 
     x0 = sess_dict.x0
@@ -273,6 +275,7 @@ def _backward_solution_per_session(
     # cofaktormatrix Q
     Q22 = invN22.add(invN22.dot(N21).dot(Q_global_filtered).dot(N12).dot(invN22))
     sess_dict.BWS.add_CofactorMatrix(Q22.sort_index())
+    return sess_dict
 
 
 def solveCOVAR(
@@ -340,11 +343,6 @@ def solveCOVAR(
             num_obs_all += num_obs_sess
             num_unk_all += num_of_prev_red_sess
             num_cons_all += num_of_prev_cons_sess
-
-            ###########################################################################################################
-            # LOG.error(ERROR_COLOR[0] + "Number of session-wise applied constraints is reduced by number of abs. cons. for Ra and De - issue/ bug in VieVS!!" + ERROR_COLOR[1])
-            # num_sou_cons = len(GLOB_sessions[sess].N.loc["RS_RA"]) * 2
-            # num_cons_all -= num_sou_cons
 
         # calculate covariance matrix / standard deviation of global parameters
         ## calculate variance factor a posteriori

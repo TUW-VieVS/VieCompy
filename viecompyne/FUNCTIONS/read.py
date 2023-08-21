@@ -993,14 +993,8 @@ def collectx0(
     multiIndex = pd.MultiIndex.from_arrays(
         [types, [code] * len(types), re_extend], names=MULTIINDEX_LEVELS
     )
-    x0_dict["x0"] = pd.Series(
-        values,
-        index=multiIndex,
-    )
-    x0_dict["x0_unc"] = pd.Series(
-        uncertanties,
-        index=multiIndex,
-    )
+    x0_dict["x0"] = pd.Series(values, index=multiIndex,)
+    x0_dict["x0_unc"] = pd.Series(uncertanties, index=multiIndex,)
 
     return x0_dict, t, c, re, val, unc
 
@@ -1033,7 +1027,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
         elif trf_file.lower() == "itrf2020":
             trffile = "ITRF2020-IVS-TRF.snx"
         elif trf_file.lower() == "vievstrf":
-            trffile = "vievsTrf.txt"
+            trffile = "vievsTrf_2020.txt"
         else:
             LOG.error(
                 ERROR_COLOR[0]
@@ -1161,7 +1155,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                 )
 
                 # open file
-                path = "viecompyne/DATA/GLOB/TRF/vievsTrf.txt"
+                path = "viecompyne/DATA/GLOB/TRF/vievsTrf_2020.txt"
                 file = open(path, "r")
                 data_vievsTrf = file.readlines()[1:]
                 file.close()
@@ -1254,7 +1248,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                         )
 
         ################################################ VIEVSTRF #####################################################
-        elif trffile == "vievsTrf.txt":
+        elif trffile == "vievsTrf_2020.txt":
             data = file.readlines()[1:]
             file.close()
             trf_name = [item[0:15].replace(" ", "") for item in data]  # extract names
@@ -1332,14 +1326,8 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
         multiIndex = pd.MultiIndex.from_arrays(
             [index_t, index_c, index_re], names=MULTIINDEX_LEVELS
         )
-        aprioriTRF["x0"] = pd.Series(
-            val,
-            index=multiIndex,
-        )
-        aprioriTRF["x0_unc"] = pd.Series(
-            unc,
-            index=multiIndex,
-        )
+        aprioriTRF["x0"] = pd.Series(val, index=multiIndex,)
+        aprioriTRF["x0_unc"] = pd.Series(unc, index=multiIndex,)
 
         return aprioriTRF
     except FileNotFoundError:
@@ -1588,14 +1576,8 @@ def readCRF(crf_file, source_in_SNX_IERS):
         multiIndex = pd.MultiIndex.from_arrays(
             [index_t, index_c, index_re], names=MULTIINDEX_LEVELS
         )
-        aprioriCRF["x0"] = pd.Series(
-            val,
-            index=multiIndex,
-        )
-        aprioriCRF["x0_unc"] = pd.Series(
-            unc,
-            index=multiIndex,
-        )
+        aprioriCRF["x0"] = pd.Series(val, index=multiIndex,)
+        aprioriCRF["x0_unc"] = pd.Series(unc, index=multiIndex,)
         return aprioriCRF
     except FileNotFoundError:
         LOG.error(

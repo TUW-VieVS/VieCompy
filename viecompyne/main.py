@@ -156,6 +156,7 @@ def main(args):
                     PathGS,
                     GLOB_info,
                 )
+                del sessions_missing_in_pickle
 
                 ## save updated pickle
                 with open(pickle_file, "wb") as file:
@@ -169,7 +170,7 @@ def main(args):
         ## save pickle
         with open(pickle_file, "wb") as file:
             pickle.dump(GLOB_sessions, file)
-
+    del pickle_file, file
     ######################################### checking stations and sources ###########################################
     LOG.info("B ... Checking stations and sources")
     ## Sources: get source participation in global adjustment
@@ -274,9 +275,14 @@ def main(args):
     ################################### expansion of normal equation system ###########################################
     LOG.info("B ... Expansion of NEQs")
     if ParamGS["VELXYZ"]:
+        start_time_addVEL = time.time()
         LOG.debug("adding station velocity information to NEQs ...")
         glob_N, glob_b, glob_x0 = adaptNEQ.addVEL(
             "TRF", glob_N, glob_b, glob_x0, GLOB_sessions, ParamGS["VELXYZ_refepoch"]
+        )
+        LOG.info(
+            f"--- The expansion of the NEQ per session took %s seconds! ---"
+            % ((time.time() - start_time_addVEL) / len(glob_N))
         )
     elif ParamGS["RS_VRADE"]:
         LOG.debug("adding source velocity information to NEQs ...")
@@ -295,15 +301,21 @@ def main(args):
     LOG.info("C ... Applying soft constraints")
     GLOB_solution["constraints"] = {}
     GLOB_solution["constraints"]["soft"] = {}
+    start_time_applySOFT = time.time()
     (
         glob_N,
         glob_b,
         GLOB_solution["constraints"]["soft"]["parameter"],
         GLOB_solution["constraints"]["soft"]["total_number_of_constraints"],
     ) = applyCONS.applySOFT(glob_N, glob_b, ParamGS, GLOB_info)
+    LOG.info(
+        f"--- The application of soft constraints per session took %s seconds! ---"
+        % ((time.time() - start_time_applySOFT) / len(glob_N))
+    )
 
     ################################### reduction of normal equation systems ##########################################
     LOG.info("D ... Session-wise reduction of NEQs")
+    start_time_reduceNEQ = time.time()
     (
         red_N,
         red_b,
@@ -312,7 +324,7 @@ def main(args):
         GLOB_solution["estimate"]["total_number_of_parameters"],
         GLOB_solution["reduce"]["total_number_of_parameters"],
         GLOB_solution["fix"]["total_number_of_parameters"],
-    ) = adaptNEQ.reduceNEQ(
+    ) = adaptNEQ.reduceNEQ_parallel(
         glob_N,
         glob_b,
         GLOB_sessions,
@@ -320,6 +332,10 @@ def main(args):
         GLOB_solution["reduce"]["parameter"],
         GLOB_solution["fix"]["parameter"],
         ParamGS,
+    )
+    LOG.info(
+        f"--- The reduction per session took %s seconds! ---"
+        % ((time.time() - start_time_reduceNEQ) / len(glob_N))
     )
 
     ################################## stacking of normal equation systems ############################################
@@ -437,8 +453,13 @@ def main(args):
     ######################## backward solution - estimate session-wise reduced paramater ##############################
     LOG.info("B ... Backward solution: Estimating session-wise reduced parameters")
     if ParamGS["est_BWS"] == 1:
+        start_time_solveBWS = time.time()
         GLOB_sessions = solve.solveBWS_parallel(
             GLOB_sessions, GLOB_solution["dx"], GLOB_solution["Q"]
+        )
+        LOG.info(
+            f"--- The backward solution per session took %s seconds! ---"
+            % ((time.time() - start_time_solveBWS) / len(glob_N))
         )
 
     ################## derivation of covariance information for global and session-wise parameter #####################
