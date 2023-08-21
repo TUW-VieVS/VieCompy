@@ -1,6 +1,7 @@
 import pathlib
 import pickle
 import pytest
+import time
 
 from viecompyne.FUNCTIONS import adaptNEQ
 from viecompyne.FUNCTIONS import SINEX2Session
@@ -8,8 +9,13 @@ from viecompyne.FUNCTIONS import SINEX2Session
 TEST_FILES_PATH = pathlib.Path("viecompyne/tests/test_files")
 
 
-@pytest.mark.xfail
-def test_reduceNEQ():
+def test_reduceNEQ(mocker, icrf3sx):
+    """Runtime of reduceNEQ (15 sessions)
+    1) Original: 23.3s
+    2) Parallel version: 19.8
+    """
+    mocker.patch("viecompyne.FUNCTIONS.read.readCRF", return_value=icrf3sx)
+
     def _load_pickle(f: str):
         with open(str(f), "rb") as pickle_file:
             content = pickle.load(pickle_file)
@@ -31,11 +37,14 @@ def test_reduceNEQ():
     PathGS = _load_pickle(TEST_FILES_PATH / "adapt_neq" / "PathGS.pickle")
     PathGS["in"] = pathlib.Path("viecompyne") / "tests" / "test_files" / "SINEX"
     GLOB_sessions = SINEX2Session.SINEX2Session(
+        GLOB_sessions=[],
         list_of_sinex_files=list_of_sinex_files,
         ParamGS=ParamGS,
         PathGS=PathGS,
         GLOB_info=GLOB_info,
     )
+
+    start_time = time.time()
     (
         N_red,
         b_red,
@@ -44,7 +53,7 @@ def test_reduceNEQ():
         number_estimated,
         number_reduced,
         number_fixed,
-    ) = adaptNEQ.reduceNEQ(
+    ) = adaptNEQ.reduceNEQ_parallel(
         glob_N=glob_N,
         glob_b=glob_b,
         GLOB_sessions=GLOB_sessions,
@@ -53,3 +62,11 @@ def test_reduceNEQ():
         index_fix=index_fix,
         ParamGS=ParamGS,
     )
+    print(f"time elapsed for reduceNEQ: {time.time()-start_time}")
+    assert number_estimated == 224
+    assert number_reduced == 13663
+    assert number_fixed == 0
+    assert len(N_red) == 15
+    assert len(b_red) == 15
+    assert len(lTPl_red) == 15
+    assert lTPl_red["17DEC01XB"] == 18413.35718634166
