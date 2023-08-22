@@ -437,62 +437,37 @@ def scaleCONSMatrix4DATUM(B, ref_coord, method_scaling):
 
     # scaling of conditions
     if "TRF_Tx_rate" in B:
-        B.loc[
-            :,
-            ["TRF_Tx", "TRF_Ty", "TRF_Tz", "TRF_Tx_rate", "TRF_Ty_rate", "TRF_Tz_rate"],
-        ] = (
-            B.loc[
-                :,
-                [
-                    "TRF_Tx",
-                    "TRF_Ty",
-                    "TRF_Tz",
-                    "TRF_Tx_rate",
-                    "TRF_Ty_rate",
-                    "TRF_Tz_rate",
-                ],
+        xyz_cols = [
+            "TRF_Tx",
+            "TRF_Ty",
+            "TRF_Tz",
+            "TRF_Tx_rate",
+            "TRF_Ty_rate",
+            "TRF_Tz_rate",
+        ]
+        B.loc[:, xyz_cols] = B.loc[:, xyz_cols] / scale_NNT
+        if "TRF_Rx" in B:
+            rot_cols = [
+                "TRF_Rx",
+                "TRF_Ry",
+                "TRF_Rz",
+                "TRF_Rx_rate",
+                "TRF_Ry_rate",
+                "TRF_Rz_rate",
             ]
-            / scale_NNT
-        )
-        if "TRF_Rx" in B:
-            B.loc[
-                :,
-                [
-                    "TRF_Rx",
-                    "TRF_Ry",
-                    "TRF_Rz",
-                    "TRF_Rx_rate",
-                    "TRF_Ry_rate",
-                    "TRF_Rz_rate",
-                ],
-            ] = (
-                B.loc[
-                    :,
-                    [
-                        "TRF_Rx",
-                        "TRF_Ry",
-                        "TRF_Rz",
-                        "TRF_Rx_rate",
-                        "TRF_Ry_rate",
-                        "TRF_Rz_rate",
-                    ],
-                ]
-                / scale_NNR
-            )
+            B.loc[:, rot_cols] = B.loc[:, rot_cols] / scale_NNR
     else:
-        B.loc[:, ["TRF_Tx", "TRF_Ty", "TRF_Tz"]] = (
-            B.loc[:, ["TRF_Tx", "TRF_Ty", "TRF_Tz"]] / scale_NNT
-        )
+        trans_cols = ["TRF_Tx", "TRF_Ty", "TRF_Tz"]
+        B.loc[:, trans_cols] = B.loc[:, trans_cols] / scale_NNT
         if "TRF_Rx" in B:
-            B.loc[:, ["TRF_Rx", "TRF_Ry", "TRF_Rz"]] = (
-                B.loc[:, ["TRF_Rx", "TRF_Ry", "TRF_Rz"]] / scale_NNR
-            )
+            rot_cols = ["TRF_Rx", "TRF_Ry", "TRF_Rz"]
+            B.loc[:, rot_cols] = B.loc[:, rot_cols] / scale_NNR
 
     # check column length (should be ~1)
     col_len = np.zeros(len(B.columns))
     for i, col in enumerate(B.columns):
         col_len[i] = np.sqrt(sum(np.power(B.loc[:, [col]].values, 2)))
-    check_column_length = pd.Series(col_len, B.columns)
+    # check_column_length = pd.Series(col_len, B.columns)
     return B
 
 
