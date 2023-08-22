@@ -415,8 +415,8 @@ def scaleCONSMatrix4DATUM(B, ref_coord, method_scaling):
     """
 
     # check scaling method
-    num_of_datum_TRF = (B.loc[:, ["TRF_Tx"]] == 1).sum()[0]
     if method_scaling[0] == "sqrtN":
+        num_of_datum_TRF = (B.loc[:, ["TRF_Tx"]] == 1).sum()[0]
         scale_NNT = np.sqrt(num_of_datum_TRF)
     elif method_scaling[0] == "None":
         scale_NNT = 1
@@ -603,11 +603,11 @@ def _constraint_matrix_per_session(
 
     # stack matrices of parameter of current session
     H = block_diag(*Hi)
-    Ph = block_diag(*Phi)
-    h = np.concatenate([hii for hii in hi if max(hii.shape) > 0])
 
     # calculate complete normal equation system for constrained solution
     if max(H.shape) > 0:
+        Ph = block_diag(*Phi)
+        h = np.concatenate([hii for hii in hi if max(hii.shape) > 0])
         sorting_order = pd.MultiIndex.from_tuples(
             sorting_order, names=MULTIINDEX_LEVELS
         )
