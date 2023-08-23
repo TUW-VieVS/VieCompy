@@ -383,7 +383,11 @@ def main(args):
                 "estimate_scale": ParamGS["est_scale"],
                 "estimate_velocities": 1 if ParamGS["VELXYZ"] == 1 else 0,
                 "selected_covariance4datum_constraints": ParamGS["cons_datum_TRF_covar"]
-                if ParamGS["cons_datum_method"] in ["CWC_H", "CWC_B"]
+                if ParamGS["cons_datum_method"]
+                in [
+                    "Constraints with Covariances (H)",
+                    "Constraints with Covariances (B)",
+                ]
                 else [],
             }
         )
@@ -448,6 +452,7 @@ def main(args):
             GLOB_solution["dx"],
             GLOB_solution["reference_coordinates"],
             apply_datum_cond,
+            OUT_PATH / PathGS["out"],
         )
 
     ######################## backward solution - estimate session-wise reduced paramater ##############################

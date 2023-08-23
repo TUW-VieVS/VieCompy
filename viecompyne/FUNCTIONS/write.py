@@ -110,24 +110,26 @@ def format_BACKWARDdx(type, columns):
 
     format4TRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>10.3f}\t{:>10.3f}\t{:10s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>+8.4f}\n"
     format4CRF = " {:8s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\t{:>10.3f}\t{:>10.3f}\t{:10s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\n"
+    format4EOP = " {:8s}\t{:>+10.6f}\t{:>+10.6f}\t{:>10.3f}\t{:10s}\n"
+
     if type == "TRF":
         line = format4TRF.format(
             columns[0],
-            round(columns[1], 5),
-            round(columns[2], 5),
-            round(columns[3], 5),
-            round(columns[4], 5) * 100,  # m -> cm
-            round(columns[5], 5) * 100,
-            round(columns[6], 5) * 100,
+            round(columns[1], 4),
+            round(columns[2], 4),
+            round(columns[3], 4),
+            round(columns[4], 4) * 100,  # m -> cm
+            round(columns[5], 4) * 100,
+            round(columns[6], 4) * 100,
             round(columns[7], 3),
             round(columns[8], 3),
             columns[9],
-            round(columns[10], 5),
-            round(columns[11], 5),
-            round(columns[12], 5),
-            round(columns[13], 5) * 100,
-            round(columns[14], 5) * 100,
-            round(columns[15], 5) * 100,
+            round(columns[10], 4),
+            round(columns[11], 4),
+            round(columns[12], 4),
+            round(columns[13], 4) * 100,
+            round(columns[14], 4) * 100,
+            round(columns[15], 4) * 100,
         )
 
     elif type == "CRF":
@@ -151,23 +153,32 @@ def format_BACKWARDdx(type, columns):
             columns[0],
             ra_dms[0],
             ra_dms[1],
-            round(ra_dms[2], 5),
+            round(ra_dms[2], 4),
             de_dms[0],
             de_dms[1],
-            round(de_dms[2], 5),
-            round(mra_dms, 3),
-            round(mde_dms, 3),
+            round(de_dms[2], 4),
+            round(mra_dms, 4),
+            round(mde_dms, 4),
             round(columns[5], 3),
             round(columns[6], 3),
             columns[7],
             ra0_dms[0],
             ra0_dms[1],
-            round(ra0_dms[2], 5),
+            round(ra0_dms[2], 4),
             de0_dms[0],
             de0_dms[1],
-            round(de0_dms[2], 5),
-            round(mra0_dms[0], 3),
-            round(mde0_dms, 3),
+            round(de0_dms[2], 4),
+            round(mra0_dms[0], 4),
+            round(mde0_dms, 4),
+        )
+
+    elif type == "EOP":
+        line = format4EOP.format(
+            columns[0],
+            round(columns[1], 6),
+            round(columns[2], 6),
+            round(columns[3], 3),
+            columns[4],
         )
     else:
         raise RuntimeError("format_BACKWARDdx: An error occured!")
@@ -268,7 +279,9 @@ def writeGLOBALdx(
                     info_constraints["datum"]["TRF"]["apply_conditions"]
                     + " ("
                     + info_constraints["datum"]["method"]
-                    + ")",
+                    + ", variance = "
+                    + str(ParamGS["cons_datum_TRF_covar"])
+                    + " mm)",
                 )
                 list_of_datum_stations = format_list(
                     "datum stations", sorted(GLOB_info["stations"]["datum"])
@@ -572,8 +585,40 @@ def writeBACKWARDdx(
             file.write(block_separator)
 
             # 2: EOP/CORRECTIONS - TODO
-            file.writelines(["+EOP/CORRECTIONS\n", "-EOP/CORRECTIONS\n"])
+            file.write("+EOP/CORRECTIONS\n")
+            EOP = ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]
+            check4EOP = set(set(EOP) & list_of_reduced_parameter)
+            if len(check4EOP) != 0:
+                file.writelines(
+                    [
+                        "* Units are [mas] for XPO, YPO, NUT_X, NUT_Y and [ms] for UT\n",
+                        "* parameter\t\tvalue\t\tstddev\t\tepoch\t\tsession\n",
+                    ],
+                )
+
+                for red_eop in check4EOP:
+                    for sess in list_of_sessions_sorted:
+                        dx = GLOB_sessions[sess].BWS.dx
+                        std = GLOB_sessions[sess].BWS.std
+
+                        find_red_eop = set([t[0] for t in dx.index])
+                        if red_eop in find_red_eop:
+                            for ref_epoch in dx.loc[red_eop, "----"].keys():
+                                line = format_BACKWARDdx(
+                                    "EOP",
+                                    [
+                                        red_eop,
+                                        dx.loc[red_eop, "----", ref_epoch],
+                                        0,
+                                        ref_epoch,
+                                        sess,
+                                    ],
+                                )
+                                file.write(line)
+                            else:
+                                continue
             file.write(block_separator)
+            file.write("-EOP/CORRECTIONS\n")
 
             # 3: CRF/COORDINATES
             file.write("+CRF/COORDINATES\n")

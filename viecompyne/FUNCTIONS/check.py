@@ -1026,7 +1026,7 @@ def checkForApplicationOfDatumCONS(
     return apply_datum_cond
 
 
-def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond):
+def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond, out_folder):
     """This function is used to check the NNT/NNR conditions.
 
     :param dx_global: corrections/ estimates of global parameters
@@ -1120,6 +1120,26 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond):
                 print(TRF_NNR)
             else:
                 LOG.info("TRF NNR conditions are fulfilled (<1e-9)!")
+
+        # print fulfillment of constraints
+        out_path = out_folder / "fulfillment_datum_constraints.txt"
+        with open(out_path, "w") as file:
+            file.write("TRF NNT\n")
+            file.writelines(
+                [
+                    "Tx: " + str(TRF_NNT[0]) + "\n",
+                    "Ty: " + str(TRF_NNT[1]) + "\n",
+                    "Tz: " + str(TRF_NNT[2]) + "\n",
+                ]
+            )
+            file.write("TRF NNR\n")
+            file.writelines(
+                [
+                    "Rx: " + str(TRF_NNR[0]) + "\n",
+                    "Ry: " + str(TRF_NNR[1]) + "\n",
+                    "Rz: " + str(TRF_NNR[2]) + "\n",
+                ]
+            )
 
     # CRF
     if apply_datum_cond["CRF"] != "":

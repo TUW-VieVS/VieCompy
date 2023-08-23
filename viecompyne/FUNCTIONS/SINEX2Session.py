@@ -523,7 +523,7 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
 
             ########################################### Source object #################################################
             source_names = [SNX.sources[sou][0] for sou in SNX.sources]
-            dict_sources = dict()
+            sess_sources = dict()
             if len(source_names) != 0:
                 file_path_crf = "viecompyne/DATA/GLOB/CRF"
                 aprioriCRF = read.readCRF(
@@ -535,7 +535,7 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
                         SNX.sources[sou][1],
                         aprioriCRF[SNX.sources[sou][0]],
                     )
-                    dict_sources[sou] = source
+                    sess_sources[sou] = source
                     if SNX.sources[sou][0] not in GLOB_sessions["all"]["sources"]:
                         GLOB_sessions["all"]["sources"][SNX.sources[sou][0]] = dict()
                         if (
