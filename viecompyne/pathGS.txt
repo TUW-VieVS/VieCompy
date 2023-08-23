@@ -1,5 +1,5 @@
-in="H:/VieVS/VLBI/DATA/SNX/CONT17XB_BDCOfromOPT"
-out="CONT17XB_BDCOfromOPT_CWCB1mm_common"
+in="H:/VieVS/VLBI/DATA/SNX/R1R4_2022_2023"
+out="R1R4_2022_2023_HR_common"
 sta_ao="viecompyne/DATA/GLOB/TRF/AO/test_ao.txt"
 sta_stseason="viecompyne/DATA/GLOB/TRF/STSEASON/test_stseason.txt"
 sta_aplrg="viecompyne/DATA/GLOB/TRF/APLRG/test_aplrg.txt"

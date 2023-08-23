@@ -67,12 +67,12 @@ def format_GLOBALdx(type, columns):
     if type == "TRF":
         line = format4TRF.format(
             columns[0],
-            round(columns[1] * 100, 5),  # m -> cm
-            round(columns[2] * 100, 5),
-            round(columns[3] * 100, 5),
-            round(columns[4] * 100, 5),
-            round(columns[5] * 100, 5),
-            round(columns[6] * 100, 5),
+            round(columns[1] * 100, 4),  # m -> cm
+            round(columns[2] * 100, 4),
+            round(columns[3] * 100, 4),
+            round(columns[4] * 100, 4),
+            round(columns[5] * 100, 4),
+            round(columns[6] * 100, 4),
             columns[7],
             columns[8],
             columns[9],
@@ -81,10 +81,10 @@ def format_GLOBALdx(type, columns):
     elif type == "CRF":
         line = format4CRF.format(
             columns[0],
-            round(np.rad2deg(columns[1]) * 3600 * 1000 / 15, 7),  # rad -> ms
-            round(np.rad2deg(columns[2]) * 3600 * 1000, 7),  # rad -> mas
-            round(np.rad2deg(columns[3]) * 3600 * 1000 / 15, 7),
-            round(np.rad2deg(columns[4]) * 3600 * 1000, 7),
+            round(np.rad2deg(columns[1]) * 3600 * 1000 / 15, 4),  # rad -> ms
+            round(np.rad2deg(columns[2]) * 3600 * 1000, 4),  # rad -> mas
+            round(np.rad2deg(columns[3]) * 3600 * 1000 / 15, 4),
+            round(np.rad2deg(columns[4]) * 3600 * 1000, 4),
             columns[5],
             columns[6],
             columns[7],
@@ -274,15 +274,27 @@ def writeGLOBALdx(
             # 2: TRF/PARAMETERIZATION
             file.write("+TRF/PARAMETERIZATION\n")
             if info_constraints["datum"]["TRF"]["apply_conditions"]:
-                datum_definition = format_value(
-                    "datum definition",
-                    info_constraints["datum"]["TRF"]["apply_conditions"]
-                    + " ("
-                    + info_constraints["datum"]["method"]
-                    + ", variance = "
-                    + str(ParamGS["cons_datum_TRF_covar"])
-                    + " mm)",
-                )
+                if ParamGS["cons_datum_method"] in [
+                    "Constraints with Covariances (H)",
+                    "Constraints with Covariances (B)",
+                ]:
+                    datum_definition = format_value(
+                        "datum definition",
+                        info_constraints["datum"]["TRF"]["apply_conditions"]
+                        + " ("
+                        + info_constraints["datum"]["method"]
+                        + ", variance = "
+                        + str(ParamGS["cons_datum_TRF_covar"])
+                        + " mm)",
+                    )
+                else:
+                    datum_definition = format_value(
+                        "datum definition",
+                        info_constraints["datum"]["TRF"]["apply_conditions"]
+                        + " ("
+                        + info_constraints["datum"]["method"]
+                        + ")",
+                    )
                 list_of_datum_stations = format_list(
                     "datum stations", sorted(GLOB_info["stations"]["datum"])
                 )
@@ -584,7 +596,7 @@ def writeBACKWARDdx(
             file.write("-TRF/COORDINATES\n")
             file.write(block_separator)
 
-            # 2: EOP/CORRECTIONS - TODO
+            # 2: EOP/CORRECTIONS
             file.write("+EOP/CORRECTIONS\n")
             EOP = ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]
             check4EOP = set(set(EOP) & list_of_reduced_parameter)
