@@ -21,6 +21,7 @@ import glob
 import warnings
 
 warnings.simplefilter(action="ignore", category=FutureWarning)
+logging.getLogger("matplotlib").setLevel(logging.WARNING)
 logging.config.fileConfig(
     os.path.join("viecompyne", "logging.conf"), disable_existing_loggers=False
 )
