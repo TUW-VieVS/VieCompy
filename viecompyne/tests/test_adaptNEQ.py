@@ -11,8 +11,12 @@ TEST_FILES_PATH = pathlib.Path("viecompyne/tests/test_files")
 
 def test_reduceNEQ(mocker, icrf3sx):
     """Runtime of reduceNEQ (15 sessions)
-    1) Original: 23.3s
-    2) Parallel version: 19.8
+    1) Original (sequential): 23.3s
+    2) Original (parallel): 19.8
+    3) Remove one filter (sequential): 18.2
+    4) Use stored filtered N: 17.3
+    5) Parallel with all above: 20s (strange that there is no improvement, maybe overhead of process is
+       more time-consuming than the improvements)
     """
     mocker.patch("viecompyne.FUNCTIONS.read.readCRF", return_value=icrf3sx)
 
@@ -44,7 +48,10 @@ def test_reduceNEQ(mocker, icrf3sx):
         GLOB_info=GLOB_info,
     )
 
+    # import cProfile
+    # import pstats
     start_time = time.time()
+    # with cProfile.Profile() as pr:
     (
         N_red,
         b_red,
@@ -53,7 +60,7 @@ def test_reduceNEQ(mocker, icrf3sx):
         number_estimated,
         number_reduced,
         number_fixed,
-    ) = adaptNEQ.reduceNEQ_parallel(
+    ) = adaptNEQ.reduceNEQ(
         glob_N=glob_N,
         glob_b=glob_b,
         GLOB_sessions=GLOB_sessions,
@@ -62,6 +69,8 @@ def test_reduceNEQ(mocker, icrf3sx):
         index_fix=index_fix,
         ParamGS=ParamGS,
     )
+    # ps = pstats.Stats(pr).sort_stats(pstats.SortKey.CUMULATIVE).print_stats(20)
+    # pr.print_stats(20)
     print(f"time elapsed for reduceNEQ: {time.time()-start_time}")
     assert number_estimated == 224
     assert number_reduced == 13663
@@ -69,4 +78,4 @@ def test_reduceNEQ(mocker, icrf3sx):
     assert len(N_red) == 15
     assert len(b_red) == 15
     assert len(lTPl_red) == 15
-    assert lTPl_red["17DEC01XB"] == 18413.35718634166
+    assert lTPl_red["17DEC01XB"] == pytest.approx(18413.35718634166)

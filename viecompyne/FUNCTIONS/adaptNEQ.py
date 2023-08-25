@@ -612,11 +612,13 @@ def reduceNEQ(
         N, b = glob_N[sess], glob_b[sess]
 
         # splitting matrices for reduction
-        N11 = N.filter(index_est, axis=0).filter(index_est, axis=1)
+        N_filter_est_0 = N.filter(index_est, axis=0)
+        N11 = N_filter_est_0.filter(index_est, axis=1)
         N22 = N.filter(index_red, axis=0).filter(index_red, axis=1)
         b1 = b.filter(index_est, axis=0)
         number_reduced_parameters += len(N22)
-        number_fixed_parameters += len(b.filter(index_fix, axis=0))
+        b_index = b.index
+        number_fixed_parameters += sum((1 for ind in index_fix if ind in b_index))
 
         # reduction
         if N22.empty:  # no parameters are reduced
@@ -637,7 +639,7 @@ def reduceNEQ(
             b2 = b.filter(index_red, axis=0)
             ## reduce N11
             invN22 = pd.DataFrame(np.linalg.inv(N22.values), N22.columns, N22.index)
-            N12 = N.filter(index_est, axis=0).filter(index_red, axis=1)
+            N12 = N_filter_est_0.filter(index_red, axis=1)
             N21 = N12.transpose()
             N_red[sess] = N11.subtract(N12.dot(invN22).dot(N21))
             b_red[sess] = b1.subtract(N12.dot(invN22).dot(b2))
@@ -743,11 +745,13 @@ def _reduction_per_session(
     """Reduce NEQ per single session"""
 
     # splitting matrices for reduction
-    N11 = N.filter(index_est, axis=0).filter(index_est, axis=1)
+    N_filter_est_0 = N.filter(index_est, axis=0)
+    N11 = N_filter_est_0.filter(index_est, axis=1)
     N22 = N.filter(index_red, axis=0).filter(index_red, axis=1)
     b1 = b.filter(index_est, axis=0)
     number_reduced_parameters = len(N22)
-    number_fixed_parameters = len(b.filter(index_fix, axis=0))
+    b_index = b.index
+    number_fixed_parameters = sum((1 for ind in index_fix if ind in b_index))
 
     # reduction
     if N22.empty:  # no parameters are reduced
@@ -768,7 +772,7 @@ def _reduction_per_session(
         b2 = b.filter(index_red, axis=0)
         ## reduce N11
         invN22 = pd.DataFrame(np.linalg.inv(N22.values), N22.columns, N22.index)
-        N12 = N.filter(index_est, axis=0).filter(index_red, axis=1)
+        N12 = N_filter_est_0.filter(index_red, axis=1)
         N21 = N12.transpose()
         N_red = N11.subtract(N12.dot(invN22).dot(N21))
         b_red = b1.subtract(N12.dot(invN22).dot(b2))
