@@ -1,8 +1,8 @@
-# viecompyne - Vienna Global Solution
+# viecompy - Vienna Global Solution
 Written in python. 2023.
 ## Install
     git clone ...
-    cd viecompyne  # enter project directory (where this README.md is)
+    cd viecompy  # enter project directory (where this README.md is)
     python -m venv venv  # create virtual environment
 
     # Activate virtual environment
@@ -31,21 +31,21 @@ case, try following:
 * (In any case, 'gmt --version' must be callable from command prompt, ie on Windows the bin folder must be on PATH)
 
 ## Run
-viecompyne/main.py is an argparse script: If in the (most upper) project path, do
+viecompy/main.py is an argparse script: If in the (most upper) project path, do
 following to get the script's documentation.
 
-    python viecompyne/main.py --help
+    python viecompy/main.py --help
 
 ### Run GUI
 
-    python viecompyne/start_gui.py
+    python viecompy/start_gui.py
 
 # Developer docs
 
 ## GUI
 
 The current settings (values of gui widgets) are saved in a file, defined in 
-`gui.configs.gui.GUI_SETTINGS_FILE` (default: `viecompyne/.gui_settings`).
+`gui.configs.gui.GUI_SETTINGS_FILE` (default: `viecompy/.gui_settings`).
 
 ### Add GUI object (pyqt5 widget)
 For saving the gui state and allowing defaults, the object name (full variable) must be

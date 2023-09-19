@@ -1,4 +1,4 @@
-""" viecompyne - This script is used to estimate parameters, including station coordinates and velocities, EOPs and source
+""" viecompy - This script is used to estimate parameters, including station coordinates and velocities, EOPs and source
 coordinates from a common adjustment of many VLBI sessions. The input are datum-free and unconstrained NEQs from
 SINEX files.
 Input: - SINEX files (v2.10)
@@ -23,7 +23,7 @@ import warnings
 warnings.simplefilter(action="ignore", category=FutureWarning)
 logging.getLogger("matplotlib").setLevel(logging.WARNING)
 logging.config.fileConfig(
-    os.path.join("viecompyne", "logging.conf"), disable_existing_loggers=False
+    os.path.join("viecompy", "logging.conf"), disable_existing_loggers=False
 )
 
 from FUNCTIONS import adaptNEQ
@@ -37,7 +37,7 @@ from FUNCTIONS import write
 
 LOG = logging.getLogger(__name__)
 
-OUT_PATH = pathlib.Path("viecompyne/DATA/OUT")
+OUT_PATH = pathlib.Path("viecompy/DATA/OUT")
 
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
@@ -46,9 +46,9 @@ WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 def main(args):
     start_time_main = time.time()
-    LOG.info("----------------------------------------------------------------")
-    LOG.info("|        viecompyne - Vienna Combination Software (v1.0)       |")
-    LOG.info("----------------------------------------------------------------")
+    LOG.info("--------------------------------------------------------------")
+    LOG.info("|        VieCompy - Vienna Combination Software (v1.0)       |")
+    LOG.info("--------------------------------------------------------------")
     ###################################################################################################################
     #                                              1. Initialization                                                  #
     ###################################################################################################################
@@ -546,13 +546,13 @@ def get_parser():
         "--parameter_file",
         type=file_path,
         help="Parameter file",
-        default="viecompyne/parameterGS.txt",
+        default="viecompy/parameterGS.txt",
     )
     parser.add_argument(
         "--paths_file",
         type=file_path,
         help="Path parameter file",
-        default="viecompyne/pathGS.txt",
+        default="viecompy/pathGS.txt",
     )
     return parser
 

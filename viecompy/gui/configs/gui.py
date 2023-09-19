@@ -1,4 +1,4 @@
-AUTOSAVE_FOLDER = "viecompyne"
+AUTOSAVE_FOLDER = "viecompy"
 
 GUI_DEFAULTS = {
     "QCheckBox": {
@@ -36,11 +36,11 @@ GUI_DEFAULTS = {
         "self.tab_datum.constraints.crf_scale_rot": "None",
     },
     "QLineEdit": {
-        "self.tab_datum.crf.path_datum.edit": "viecompyne/DATA/GLOB/CRF/DATUM/test_datum.txt",
-        "self.tab_datum.crf.path_reduced.edit": "viecompyne/DATA/GLOB/CRF/REDUCE/test_reduced.txt",
-        "self.tab_datum.trf.path_datum_stations.edit": "viecompyne/DATA/GLOB/TRF/DATUM/test_datum.txt",
-        "self.tab_datum.trf.path_reduced_stations.edit": "viecompyne/DATA/GLOB/TRF/REDUCE/test_reduce.txt",
-        "self.tab_input.input.path_sinex.edit": "viecompyne/DATA/SNX",
+        "self.tab_datum.crf.path_datum.edit": "viecompy/DATA/GLOB/CRF/DATUM/test_datum.txt",
+        "self.tab_datum.crf.path_reduced.edit": "viecompy/DATA/GLOB/CRF/REDUCE/test_reduced.txt",
+        "self.tab_datum.trf.path_datum_stations.edit": "viecompy/DATA/GLOB/TRF/DATUM/test_datum.txt",
+        "self.tab_datum.trf.path_reduced_stations.edit": "viecompy/DATA/GLOB/TRF/REDUCE/test_reduce.txt",
+        "self.tab_input.input.path_sinex.edit": "viecompy/DATA/SNX",
         "self.tab_input.input.max_variance": "",
         "self.tab_param.soft.trop.le_rel": "",
         "self.tab_param.soft.trop.le_abs": "",
@@ -85,7 +85,7 @@ GUI_DEFAULTS = {
         "self.tab_param.general.rb_grad_red": True,
     },
 }
-GUI_SETTINGS_FILE = "viecompyne/.gui_settings"
+GUI_SETTINGS_FILE = "viecompy/.gui_settings"
 
 GUI_TO_PARAMS = {
     "constants": {
@@ -283,15 +283,15 @@ GUI_TO_PARAMS = {
 GUI_TO_PATHS = {
     "constants": (
         ("out", "CONT17XB"),
-        ("sta_ao", "viecompyne/DATA/GLOB/TRF/AO/test_ao.txt"),
-        ("sta_stseason", "viecompyne/DATA/GLOB/TRF/STSEASON/test_stseason.txt"),
-        ("sta_aplrg", "viecompyne/DATA/GLOB/TRF/APLRG/test_aplrg.txt"),
-        ("sta_fixed", "viecompyne/DATA/GLOB/TRF/FIXED/test_fix.txt"),
-        ("sta_discont", "viecompyne/DATA/GLOB/TRF/DISCONT/VLBI-DISCONT.txt"),
-        ("sta_velconst", "viecompyne/DATA/GLOB/TRF/VELOC/test_velconst.txt"),
-        ("sta_velties", "viecompyne/DATA/GLOB/TRF/VELOC/TIES/test_velties.txt"),
-        ("sou_fixed", "viecompyne/DATA/GLOB/CRF/FIXED/empty.txt"),
-        ("ns_codes", "viecompyne/DATA/GLOB/TRF/ns-codes.txt"),
+        ("sta_ao", "viecompy/DATA/GLOB/TRF/AO/test_ao.txt"),
+        ("sta_stseason", "viecompy/DATA/GLOB/TRF/STSEASON/test_stseason.txt"),
+        ("sta_aplrg", "viecompy/DATA/GLOB/TRF/APLRG/test_aplrg.txt"),
+        ("sta_fixed", "viecompy/DATA/GLOB/TRF/FIXED/test_fix.txt"),
+        ("sta_discont", "viecompy/DATA/GLOB/TRF/DISCONT/VLBI-DISCONT.txt"),
+        ("sta_velconst", "viecompy/DATA/GLOB/TRF/VELOC/test_velconst.txt"),
+        ("sta_velties", "viecompy/DATA/GLOB/TRF/VELOC/TIES/test_velties.txt"),
+        ("sou_fixed", "viecompy/DATA/GLOB/CRF/FIXED/empty.txt"),
+        ("ns_codes", "viecompy/DATA/GLOB/TRF/ns-codes.txt"),
     ),
     "lineedits": (
         ("in", "tab_input.input.path_sinex.edit"),

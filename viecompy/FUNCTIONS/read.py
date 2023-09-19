@@ -656,7 +656,7 @@ def readGSParameterization(ParamGS, PathGS):
         # get reference pressure and APL regression coefficient
         ## APL_RC_vievs1.txt
         GLOB_info["stations"]["vie_aplrc"] = dict()
-        path2apl = os.path.join("viecompyne/DATA/GLOB/TRF/APL_RC_vievs1.txt")
+        path2apl = os.path.join("viecompy/DATA/GLOB/TRF/APL_RC_vievs1.txt")
         if os.path.exists(path2apl):
             file = open(path2apl, "r")
             for line in file:
@@ -679,7 +679,7 @@ def readGSParameterization(ParamGS, PathGS):
 
         ## GPT3
         GLOB_info["stations"]["gpt3"] = []
-        path2gpt3 = os.path.join("viecompyne/DATA/GLOB/TRF/gpt3_5.grd")
+        path2gpt3 = os.path.join("viecompy/DATA/GLOB/TRF/gpt3_5.grd")
         if os.path.exists(path2gpt3):
             file = open(path2gpt3, "r")
             for line in file:
@@ -707,7 +707,7 @@ def readGSParameterization(ParamGS, PathGS):
         #         if line in vie_aplrc:
         #             sess_sta[line]['ref_pressure'], sess_sta[line]['reg_coeff'] = vie_aplrc[line][0], vie_aplrc[line][1]
         #         else:
-        #             print('No atmosphere pressure loading for station ' + line + ' found in file: ' + os.path.basename(os.path.join('viecompyne/DATA/GLOB/TRF/APLRG', PathGS['sta_aplrg'])))
+        #             print('No atmosphere pressure loading for station ' + line + ' found in file: ' + os.path.basename(os.path.join('viecompy/DATA/GLOB/TRF/APLRG', PathGS['sta_aplrg'])))
         #     elif use_GPT3 == 1:  # TODO: coordinates used here are at reference epoch of given reference frame not at observation epoch
         #         ell = xyz2ell([sess_sta[line]['STAX'], sess_sta[line]['STAY'], sess_sta[line]['STAZ']])  # get ellipsoidal coordinates of station [rad]
         #         sess_sta[line]['ref_pressure'], sess_sta[line]['reg_coeff'] = getgpt3_5(sta_firstObs[i], ell[0], ell[1], ell[2], 0, gpt3), 0
@@ -1045,7 +1045,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
             exit()
 
         # open file
-        path = os.path.join("viecompyne/DATA/GLOB/TRF", trffile)
+        path = os.path.join("viecompy/DATA/GLOB/TRF", trffile)
         file = open(path, "r")
         aprioriTRF = dict()
         missing_stations, missing_cdp = [], []
@@ -1161,7 +1161,7 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                 )
 
                 # open file
-                path = "viecompyne/DATA/GLOB/TRF/vievsTrf_2020.txt"
+                path = "viecompy/DATA/GLOB/TRF/vievsTrf_2020.txt"
                 file = open(path, "r")
                 data_vievsTrf = file.readlines()[1:]
                 file.close()

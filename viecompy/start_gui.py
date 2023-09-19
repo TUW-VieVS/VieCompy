@@ -57,7 +57,7 @@ if __name__ == "__main__":
             super().__init__()
 
             self.setGeometry(300, 200, 1000, 800)
-            self.setWindowTitle("Vienna VLBI Software - VieCompyne")
+            self.setWindowTitle("Vienna VLBI Software - viecompy")
             self.current_gui_settings = copy.deepcopy(gui.configs.gui.GUI_DEFAULTS)
             self.tab_input = file_inputs.Main(self.write_gui_settings)
             self.tab_param = parameters.Main(self.write_gui_settings)

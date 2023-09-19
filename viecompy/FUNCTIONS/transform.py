@@ -243,7 +243,7 @@ def xyz2ell(coord_xyz):
     """
 
     try:
-        # in this version the parameter a and f are defined explicitly to make viecompyne independent of global parameter!
+        # in this version the parameter a and f are defined explicitly to make viecompy independent of global parameter!
         a = 6378136.6  # equatorial radius of the Earth in [m]
         f = 1 / 298.25642  # flattening factor of the Earth
 

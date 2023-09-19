@@ -9,7 +9,7 @@ import concurrent
 import itertools
 from . import transform
 
-logging.config.fileConfig(os.path.join("viecompyne", "logging.conf"))
+logging.config.fileConfig(os.path.join("viecompy", "logging.conf"))
 
 LOG = logging.getLogger(__name__)
 
