@@ -14,6 +14,7 @@ Written in python. 2023.
 
     # Install dependencies
     pip install -r requirements.txt  # Ensure active virtual environment
+    pip install -e .
 
     # Install GMT
     # See below 'Install GMT' for details
