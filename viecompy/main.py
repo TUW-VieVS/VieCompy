@@ -30,14 +30,25 @@ logging.config.fileConfig(
     os.path.join("viecompy", "logging.conf"), disable_existing_loggers=False
 )
 
-from FUNCTIONS import adaptNEQ
-from FUNCTIONS import applyCONS
-from FUNCTIONS import check
-from FUNCTIONS import plot
-from FUNCTIONS import read
-from FUNCTIONS import SINEX2Session
-from FUNCTIONS import solve
-from FUNCTIONS import write
+try:
+    from FUNCTIONS import adaptNEQ
+    from FUNCTIONS import applyCONS
+    from FUNCTIONS import check
+    from FUNCTIONS import plot
+    from FUNCTIONS import read
+    from FUNCTIONS import SINEX2Session
+    from FUNCTIONS import solve
+    from FUNCTIONS import write
+except ModuleNotFoundError:
+    from viecompy.FUNCTIONS import adaptNEQ
+    from viecompy.FUNCTIONS import applyCONS
+    from viecompy.FUNCTIONS import check
+    from viecompy.FUNCTIONS import plot
+    from viecompy.FUNCTIONS import read
+    from viecompy.FUNCTIONS import SINEX2Session
+    from viecompy.FUNCTIONS import solve
+    from viecompy.FUNCTIONS import write
+
 
 LOG = logging.getLogger(__name__)
 
