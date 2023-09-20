@@ -22,6 +22,10 @@ import warnings
 
 warnings.simplefilter(action="ignore", category=FutureWarning)
 logging.getLogger("matplotlib").setLevel(logging.WARNING)
+logging.getLogger("rasterio").setLevel(logging.WARNING)
+logging.getLogger("urllib3").setLevel(logging.WARNING)
+logging.getLogger("numexpr").setLevel(logging.WARNING)
+logging.getLogger("PIL").setLevel(logging.WARNING)
 logging.config.fileConfig(
     os.path.join("viecompy", "logging.conf"), disable_existing_loggers=False
 )
@@ -70,10 +74,11 @@ def main(args):
 
     ## save final parameterization of global solution
     os.makedirs(OUT_PATH / PathGS["out"], exist_ok=True)
-    out_file_params = OUT_PATH / PathGS["out"] / "paramGS.txt"
+    out_file_params = OUT_PATH / PathGS["out"] / "parameterization.txt"
     with open(out_file_params, "w") as file:
         toml.dump(ParamGS, file)
-    LOG.debug(f"Parameters used in the global solution are saved in {out_file_params}!")
+        toml.dump(PathGS, file)
+    LOG.debug(f"Parameters and Paths used in the global solution are saved in {out_file_params}!")
 
     ## create output folder for backward solution of session-wise reduced parameters
     if ParamGS["est_BWS"] == 1:

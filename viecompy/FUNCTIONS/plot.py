@@ -3,7 +3,6 @@ import logging
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import pygmt
 import seaborn as sns
 
 from .transform import xyz2ell
@@ -115,6 +114,7 @@ def plotNetwork(
     Updates:"""
 
     try:
+        import pygmt
         if TRForCRF == "TRF":
             region = [-180, 180, -90, 90]
             fig = pygmt.Figure()
