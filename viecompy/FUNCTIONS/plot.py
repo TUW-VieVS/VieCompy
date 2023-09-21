@@ -115,6 +115,7 @@ def plotNetwork(
 
     try:
         import pygmt
+
         if TRForCRF == "TRF":
             region = [-180, 180, -90, 90]
             fig = pygmt.Figure()

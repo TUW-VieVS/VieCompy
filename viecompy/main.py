@@ -78,7 +78,9 @@ def main(args):
     with open(out_file_params, "w") as file:
         toml.dump(ParamGS, file)
         toml.dump(PathGS, file)
-    LOG.debug(f"Parameters and Paths used in the global solution are saved in {out_file_params}!")
+    LOG.debug(
+        f"Parameters and Paths used in the global solution are saved in {out_file_params}!"
+    )
 
     ## create output folder for backward solution of session-wise reduced parameters
     if ParamGS["est_BWS"] == 1:
