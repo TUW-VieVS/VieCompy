@@ -3,13 +3,12 @@ AUTOSAVE_FOLDER = "viecompy"
 GUI_DEFAULTS = {
     "QCheckBox": {
         "self.tab_datum.crf.reduce_sources": True,
+        "self.tab_datum.crf.fix_sources": False,
         "self.tab_datum.trf.estimate_scale": False,
         "self.tab_datum.trf.reduce_stations": True,
         "self.tab_datum.constraints.apply_mc": False,
-        "self.tab_input.input.cb_backward": False,
         "self.tab_input.input.cb_max_variance": True,
         "self.tab_input.others.bws": False,
-        "self.tab_input.others.scale": False,
         "self.tab_input.others.dz": True,
         "self.tab_input.others.plot": False,
         "self.tab_param.soft.trop.cb_rel": True,
@@ -36,11 +35,13 @@ GUI_DEFAULTS = {
         "self.tab_datum.constraints.crf_scale_rot": "None",
     },
     "QLineEdit": {
-        "self.tab_datum.crf.path_datum.edit": "viecompy/DATA/GLOB/CRF/DATUM/test_datum.txt",
-        "self.tab_datum.crf.path_reduced.edit": "viecompy/DATA/GLOB/CRF/REDUCE/test_reduced.txt",
+        "self.tab_datum.crf.path_datum_sources.edit": "viecompy/DATA/GLOB/CRF/DATUM/test_datum.txt",
+        "self.tab_datum.crf.path_reduced_sources.edit": "viecompy/DATA/GLOB/CRF/REDUCE/test_reduced.txt",
+        "self.tab_datum.crf.path_fixed_sources.edit": "viecompy/DATA/GLOB/CRF/FIXED/test_reduced.txt",
         "self.tab_datum.trf.path_datum_stations.edit": "viecompy/DATA/GLOB/TRF/DATUM/test_datum.txt",
         "self.tab_datum.trf.path_reduced_stations.edit": "viecompy/DATA/GLOB/TRF/REDUCE/test_reduce.txt",
-        "self.tab_input.input.path_sinex.edit": "viecompy/DATA/SNX",
+        "self.tab_input.input.path_in.edit": "viecompy/DATA/SNX",
+        "self.tab_input.input.path_out": "viecompy/DATA/OUT",
         "self.tab_input.input.max_variance": "",
         "self.tab_param.soft.trop.le_rel": "",
         "self.tab_param.soft.trop.le_abs": "",
@@ -268,6 +269,7 @@ GUI_TO_PARAMS = {
         ("plot", "tab_input.others.plot"),
         ("reduce_stations", "tab_datum.trf.reduce_stations"),
         ("reduce_sources", "tab_datum.crf.reduce_sources"),
+        ("fix_sources", "tab_datum.crf.fix_sources"),
     ),
     "dropdowns": (
         ("cons_datum_method", "tab_datum.constraints.method"),
@@ -282,7 +284,6 @@ GUI_TO_PARAMS = {
 
 GUI_TO_PATHS = {
     "constants": (
-        ("out", "CONT17XB"),
         ("sta_ao", "viecompy/DATA/GLOB/TRF/AO/test_ao.txt"),
         ("sta_stseason", "viecompy/DATA/GLOB/TRF/STSEASON/test_stseason.txt"),
         ("sta_aplrg", "viecompy/DATA/GLOB/TRF/APLRG/test_aplrg.txt"),
@@ -290,14 +291,15 @@ GUI_TO_PATHS = {
         ("sta_discont", "viecompy/DATA/GLOB/TRF/DISCONT/VLBI-DISCONT.txt"),
         ("sta_velconst", "viecompy/DATA/GLOB/TRF/VELOC/test_velconst.txt"),
         ("sta_velties", "viecompy/DATA/GLOB/TRF/VELOC/TIES/test_velties.txt"),
-        ("sou_fixed", "viecompy/DATA/GLOB/CRF/FIXED/empty.txt"),
         ("ns_codes", "viecompy/DATA/GLOB/TRF/ns-codes.txt"),
     ),
     "lineedits": (
-        ("in", "tab_input.input.path_sinex.edit"),
+        ("in", "tab_input.input.path_in.edit"),
+        ("out", "tab_input.input.path_out"),
         ("sta_datum", "tab_datum.trf.path_datum_stations.edit"),
         ("sta_reduced", "tab_datum.trf.path_reduced_stations.edit"),
-        ("sou_datum", "tab_datum.crf.path_datum.edit"),
-        ("sou_reduced", "tab_datum.crf.path_reduced.edit"),
+        ("sou_datum", "tab_datum.crf.path_datum_sources.edit"),
+        ("sou_reduced", "tab_datum.crf.path_reduced_sources.edit"),
+        ("sou_fixed", "tab_datum.crf.path_fixed_sources.edit"),
     ),
 }

@@ -24,7 +24,7 @@ LOGGER = logging.getLogger(__name__)
 class Main(QWidget):
     def __init__(self, write_gui_settings: Callable):
         super().__init__()
-        self.input = InputFiles(write_gui_settings)
+        self.input = InputOutputFiles(write_gui_settings)
         self.others = Others(write_gui_settings)
         vbox = QVBoxLayout()
         vbox.addWidget(self.input)
@@ -38,20 +38,33 @@ class Main(QWidget):
         return errors
 
 
-class InputFiles(QGroupBox):
+class InputOutputFiles(QGroupBox):
     def __init__(self, write_gui_settings: Callable):
-        super().__init__("Input files")
+        super().__init__("Input/ Output folder")
         vbox = QVBoxLayout()
 
-        widget_sinex = QWidget()
-        hbox_sinex = QHBoxLayout()
-        hbox_sinex.setContentsMargins(0, 0, 0, 0)
-        label_path_sinex = QLabel("Path to folder with SINEX files")
-        self.path_sinex = FileSelect(write_gui_settings, get_function=get_folder)
-        hbox_sinex.addWidget(label_path_sinex)
-        hbox_sinex.addWidget(self.path_sinex)
-        widget_sinex.setLayout(hbox_sinex)
+        # input
+        widget_path_in = QWidget()
+        hbox_in = QHBoxLayout()
+        hbox_in.setContentsMargins(0, 0, 0, 0)
+        label_path_in = QLabel("Input folder (path to folder with SINEX files):")
+        self.path_in = FileSelect(write_gui_settings, get_function=get_folder)
+        hbox_in.addWidget(label_path_in)
+        hbox_in.addWidget(self.path_in)
+        widget_path_in.setLayout(hbox_in)
 
+        # output
+        widget_path_out = QWidget()
+        hbox_out = QHBoxLayout()
+        hbox_out.setContentsMargins(0, 0, 0, 0)
+        label_path_out = QLabel("Output folder:")
+        self.path_out = QLineEdit()
+        self.path_out.textChanged.connect(lambda: write_gui_settings())
+        hbox_out.addWidget(label_path_out)
+        hbox_out.addWidget(self.path_out)
+        widget_path_out.setLayout(hbox_out)
+
+        # max a posteriori variance
         widget_max_variance = QWidget()
         hbox_max_variance = QHBoxLayout()
         hbox_max_variance.setContentsMargins(0, 0, 0, 0)
@@ -69,21 +82,19 @@ class InputFiles(QGroupBox):
         hbox_max_variance.addWidget(self.max_variance)
         widget_max_variance.setLayout(hbox_max_variance)
 
-        self.cb_backward = QCheckBox(
-            "Perform backward solution for session-wise reduced parameters"
-        )
-        self.cb_backward.toggled.connect(lambda: write_gui_settings())
-
-        vbox.addWidget(widget_sinex)
+        # add widgets
+        vbox.addWidget(widget_path_in)
+        vbox.addWidget(widget_path_out)
         vbox.addWidget(widget_max_variance)
-        vbox.addWidget(self.cb_backward)
 
         self.setLayout(vbox)
 
     def check(self) -> List[str]:
         errors = []
-        if not os.path.isdir(self.path_sinex.edit.text()):
-            errors.append("sinex path is not a directory")
+        if not os.path.isdir(self.path_in.edit.text()):
+            errors.append("Input path is not a directory")
+        if self.path_out.text() == "":
+            errors.append("Output folder is not defined")
         if self.cb_max_variance.isChecked():
             err_msg = "Invalid value for max variance"
             try:
@@ -99,18 +110,16 @@ class InputFiles(QGroupBox):
 class Others(QGroupBox):
     def __init__(self, write_gui_settings: Callable):
         super().__init__("Others")
-        self.bws = QCheckBox("Estimate BWS")
-        self.scale = QCheckBox("Estimate scale")
+        self.bws = QCheckBox("Perform a backward solution (calculate session-wise reduced parameters)")
         self.dz = QCheckBox("Estimate dz")
-        self.plot = QCheckBox("Create plots")
+        self.plot = QCheckBox("Create plots (activity and network)")
 
         add_connect_radiobutton(
-            write_gui_settings, self.bws, self.scale, self.dz, self.plot
+            write_gui_settings, self.bws, self.dz, self.plot
         )
 
         vbox = QVBoxLayout()
         vbox.addWidget(self.bws)
-        vbox.addWidget(self.scale)
         vbox.addWidget(self.dz)
         vbox.addWidget(self.plot)
 

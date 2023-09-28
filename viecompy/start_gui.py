@@ -6,13 +6,15 @@ import os
 
 import toml
 from PyQt5.QtWidgets import QApplication, QMainWindow, QTabWidget, QVBoxLayout, QWidget
+from PyQt5 import QtGui
 import sys
 
 import gui.configs.gui
 import gui.configs.logs
 import main
 from gui import common
-from gui import file_inputs
+from gui import start
+from gui import general
 from gui import parameters
 from gui import run
 
@@ -55,15 +57,18 @@ if __name__ == "__main__":
     class Window(QMainWindow):
         def __init__(self):
             super().__init__()
+            self.setWindowTitle("VieCompy")
+            self.setWindowIcon(QtGui.QIcon(QtGui.QPixmap('viecompy/gui/VieCompy_signet.png')))
+            self.setGeometry(300, 200, 1000, 600)
 
-            self.setGeometry(300, 200, 1000, 800)
-            self.setWindowTitle("Vienna VLBI Software - viecompy")
             self.current_gui_settings = copy.deepcopy(gui.configs.gui.GUI_DEFAULTS)
-            self.tab_input = file_inputs.Main(self.write_gui_settings)
+            self.tab_start = start.Main()
+            self.tab_input = general.Main(self.write_gui_settings)
             self.tab_param = parameters.Main(self.write_gui_settings)
             self.tab_datum = parameters.Datum(self.write_gui_settings)
 
             self.tabs = QTabWidget()
+            self.tabs.addTab(self.tab_start, "Start")
             self.tabs.addTab(self.tab_input, "General settings")
             self.tabs.addTab(self.tab_param, "Parameterization/General")
             self.tabs.addTab(self.tab_datum, "Parameterization/Datum")
