@@ -110,13 +110,13 @@ class InputOutputFiles(QGroupBox):
 class Others(QGroupBox):
     def __init__(self, write_gui_settings: Callable):
         super().__init__("Others")
-        self.bws = QCheckBox("Perform a backward solution (calculate session-wise reduced parameters)")
+        self.bws = QCheckBox(
+            "Perform a backward solution (calculate session-wise reduced parameters)"
+        )
         self.dz = QCheckBox("Estimate dz")
         self.plot = QCheckBox("Create plots (activity and network)")
 
-        add_connect_radiobutton(
-            write_gui_settings, self.bws, self.dz, self.plot
-        )
+        add_connect_radiobutton(write_gui_settings, self.bws, self.dz, self.plot)
 
         vbox = QVBoxLayout()
         vbox.addWidget(self.bws)

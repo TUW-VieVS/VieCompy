@@ -239,7 +239,9 @@ class AdditionalParameter(QGroupBox):
         widget_ant_vel_est = QWidget()
         hbox_ant_vel_est = QHBoxLayout()
         hbox_ant_vel_est.setContentsMargins(0, 0, 0, 0)
-        self.cb_ant_vel_est = QCheckBox("Estimate station velocitiy (select reference spoch in years)")
+        self.cb_ant_vel_est = QCheckBox(
+            "Estimate station velocitiy (select reference spoch in years)"
+        )
         self.cb_ant_vel_est.toggled.connect(lambda: write_gui_settings())
         self.le_ant_vel_est = QLineEdit()
         self.le_ant_vel_est.textChanged.connect(lambda: write_gui_settings())
@@ -258,7 +260,7 @@ class AdditionalParameter(QGroupBox):
 
         self.setLayout(vbox)
 
-    #def check(self) -> List[str]:
+    # def check(self) -> List[str]:
     #    errors = []
     #    if not
     #    return errors
@@ -428,8 +430,6 @@ class Crf(QGroupBox):
 
         self.setLayout(vbox)
 
-
-
     def check(self) -> List[str]:
         errors = []
         if not os.path.isfile(self.path_datum.edit.text()):
@@ -456,7 +456,9 @@ class DatumConstraints(QGroupBox):
         self.method.activated.connect(write_gui_settings)
 
         self.trf_scale_transl = QComboBox()
-        self.trf_scale_transl.addItems(("None", "square root of number of datum stations"))
+        self.trf_scale_transl.addItems(
+            ("None", "square root of number of datum stations")
+        )
         self.trf_scale_transl.activated.connect(write_gui_settings)
 
         self.trf_scale_rot = QComboBox()

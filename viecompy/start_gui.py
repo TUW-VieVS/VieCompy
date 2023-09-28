@@ -59,7 +59,9 @@ if __name__ == "__main__":
         def __init__(self):
             super().__init__()
             self.setWindowTitle("VieCompy")
-            self.setWindowIcon(QtGui.QIcon(QtGui.QPixmap('viecompy/gui/VieCompy_signet.png')))
+            self.setWindowIcon(
+                QtGui.QIcon(QtGui.QPixmap("viecompy/gui/VieCompy_signet.png"))
+            )
             self.setGeometry(300, 200, 1000, 600)
 
             self.current_gui_settings = copy.deepcopy(gui.configs.gui.GUI_DEFAULTS)

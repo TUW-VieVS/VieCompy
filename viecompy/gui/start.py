@@ -35,7 +35,9 @@ class Logo(QGroupBox):
         vbox = QVBoxLayout()
         labelImage = QLabel(self)
         original_pixmap = QtGui.QPixmap("viecompy/gui/VieCompy_logo.png")
-        pixmap = original_pixmap.scaled(1000, 600, QtCore.Qt.KeepAspectRatio, QtCore.Qt.FastTransformation)
+        pixmap = original_pixmap.scaled(
+            1000, 600, QtCore.Qt.KeepAspectRatio, QtCore.Qt.FastTransformation
+        )
         labelImage.setPixmap(pixmap)
         labelImage.setScaledContents(True)
         # self.setCentralWidget(label)
@@ -50,8 +52,12 @@ class Info(QGroupBox):
         super().__init__("")
 
         vbox = QVBoxLayout()
-        text = "Software version v" + str(main.VieCompy["version"]) + "\nworks for SINEX files v" + str(
-            main.VieCompy["SINEX version"])
+        text = (
+            "Software version v"
+            + str(main.VieCompy["version"])
+            + "\nworks for SINEX files v"
+            + str(main.VieCompy["SINEX version"])
+        )
         label = QLabel(text)
         font = label.font()
         # font.setPointSize(30)
@@ -60,4 +66,3 @@ class Info(QGroupBox):
         vbox.addWidget(label)
 
         self.setLayout(vbox)
-
