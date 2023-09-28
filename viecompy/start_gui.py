@@ -2,6 +2,7 @@ import copy
 import itertools
 import logging
 import logging.config
+import multiprocessing
 import os
 
 import toml
@@ -142,7 +143,9 @@ if __name__ == "__main__":
             common.write_to_toml(autosave_paths_file, paths)
             LOGGER.info(f"Auto-saved '{autosave_paths_file}'")
 
-            run_main_script(autosave_params_file, autosave_paths_file)
+            multiprocessing.Process(
+                target=run_main_script, args=(autosave_params_file, autosave_paths_file)
+            ).start()
 
         def write_gui_settings(self):
             for widget_type, vals in self.current_gui_settings.items():
