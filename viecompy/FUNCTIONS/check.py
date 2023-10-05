@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import logging
 import traceback
-import pickle
+import datetime
 
 LOG = logging.getLogger(__name__)
 
@@ -52,17 +52,23 @@ def checkInputParameter(ParamGS):
 
     # check reference epoch for station velocity estimation
     if ParamGS["VELXYZ"] == 1:
-        if not isinstance(ParamGS["VELXYZ_refepoch"], int):
+        if not (
+            isinstance(ParamGS["VELXYZ_refepoch"], float)
+            or isinstance(ParamGS["VELXYZ_refepoch"], int)
+        ):
             LOG.error(
                 ERROR_COLOR[0]
-                + "Please use an integer value for the reference epoch for station velocity estimation!"
+                + "Invalid value for the station velocity reference epoch!"
                 + ERROR_COLOR[1]
             )
             exit()
-        if 0 > ParamGS["VELXYZ_refepoch"]:
+        if (
+            1975 > ParamGS["VELXYZ_refepoch"]
+            or ParamGS["VELXYZ_refepoch"] > datetime.datetime.now().year + 1
+        ):
             LOG.error(
                 ERROR_COLOR[0]
-                + "Please check the value for the reference epoch for station velocity estimation!"
+                + "Invalid value for the station velocity reference epoch!"
                 + ERROR_COLOR[1]
             )
             exit()
@@ -87,7 +93,7 @@ def checkInputParameter(ParamGS):
         )
 
     # check if source coordinates are estimated
-    if ParamGS["RS_RADE"] == 0:
+    if ParamGS["SOURADE"] == 0:
         ## change CRF related input
         (
             ParamGS["cons_datum_CRF_method"],
@@ -96,8 +102,8 @@ def checkInputParameter(ParamGS):
         ) = ("", "", 0)
 
     # check if source velocities AND source coordinates are estimated (otherwise velocities are fixed)
-    if (ParamGS["RS_RADE"] == 0) and (ParamGS["RS_VRADE"] == 1):
-        ParamGS["RS_VRADE"], ParamGS["RS_VDE"] = 0, 0
+    if (ParamGS["SOURADE"] == 0) and (ParamGS["VELRADE"] == 1):
+        ParamGS["VELRADE"] = 0
         LOG.warning(
             WARNING_COLOR[0]
             + "Source velocities cannot be estimated without source coordinates! Source velocities "
@@ -517,9 +523,9 @@ def checkNEQ(GLOB_sessions, ParamGS):
             if ParamGS[param] == 1 and param not in N_type:
                 if param == "STAXYZ" and "STAX" in N_type:
                     continue
-                elif param == "RS_RADE" and "RS_RA" in N_type:
+                elif param == "SOURADE" and "RS_RA" in N_type:
                     continue
-                elif param in ["VELXYZ", "RS_VRADE"]:
+                elif param in ["VELXYZ", "VELRADE"]:
                     continue
                 else:
                     est_param_missing_in_N.append(param)
@@ -700,11 +706,11 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
             ("RS_VDE", sou, ref_ep),
         ]
         #### all sources are fixed
-        if ParamGS["RS_RADE"] == 0:
+        if ParamGS["SOURADE"] == 0:
             nfix["RS"] = nfix["RS"] + 2
             index_fix = [*index_fix, *new_index]
         #### sources are estimated - check if some are reduced/fixed
-        elif ParamGS["RS_RADE"] == 1:
+        elif ParamGS["SOURADE"] == 1:
             ##### source is estimated (= not reduced or fixed)
             if (
                 sou
@@ -715,7 +721,7 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
                         "There is more than one reference epoch for source " + sou
                     )
                 nest["RS"] = nest["RS"] + 2
-                if ParamGS["RS_VRADE"] == 1:
+                if ParamGS["VELRADE"] == 1:
                     index_est = [*index_est, *new_index]
                     nest["RS_VEL"] = nest["RS_VEL"] + 2
                 else:

@@ -50,7 +50,7 @@ class SingleSoftConstraint(QWidget):
                 f"({self.parameter_name})"
             )
             try:
-                cur_val = int(self.le_rel.text())
+                cur_val = float(self.le_rel.text())
             except ValueError:
                 errors.append(err_msg)
             else:
@@ -63,7 +63,7 @@ class SingleSoftConstraint(QWidget):
                 f"({self.parameter_name})"
             )
             try:
-                cur_val = int(self.le_rel.text())
+                cur_val = float(self.le_abs.text())
             except ValueError:
                 errors.append(err_msg)
             else:
@@ -90,7 +90,7 @@ def exact_one_selected_of(*args):
 
 
 def get_file(lineedit: QLineEdit):
-    initial_directory = str(pathlib.Path(lineedit.text()).parent)
+    initial_directory = str(pathlib.Path(lineedit.text()))
     filename = QFileDialog.getOpenFileName(None, "Select a file", initial_directory, "")
 
     if filename[0]:
@@ -135,6 +135,11 @@ def disable_on_button_checked(val, *args):
     """Sets all a in args to setEnabled(false) or (true)"""
     for a in args:
         a.setEnabled(val)
+
+
+def display_warning_button_checked(cb, gl):
+    """Displays label if checkbox is enabled."""
+    gl.setVisible(cb)
 
 
 def connect_checkbox_to_widgets(cb: QCheckBox, *args: QWidget):

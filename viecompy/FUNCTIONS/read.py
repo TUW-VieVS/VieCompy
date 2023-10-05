@@ -18,22 +18,21 @@ LOG = logging.getLogger(__name__)
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
 
-
 # blocks in SINEX file
 BLOCK_NAMES = [
-    "+FILE/REFERENCE",
-    "+FILE/COMMENT",
-    "+NUTATION/DATA",
-    "+PRECESSION/DATA",
-    "+SOURCE/ID",
-    "+SITE/ID",
-    "+SITE/ECCENTRICITY",
-    "+SOLUTION/EPOCHS",
-    "+SOLUTION/STATISTICS",
-    "+SOLUTION/ESTIMATES",
-    "+SOLUTION/APRIORI",
-    "+SOLUTION/NORMAL_EQUATION_VECTOR",
-    "+SOLUTION/NORMAL_EQUATION_MATRIX L",
+    "FILE/REFERENCE",
+    "FILE/COMMENT",
+    "NUTATION/DATA",
+    "PRECESSION/DATA",
+    "SOURCE/ID",
+    "SITE/ID",
+    "SITE/ECCENTRICITY",
+    "SOLUTION/EPOCHS",
+    "SOLUTION/STATISTICS",
+    "SOLUTION/ESTIMATES",
+    "SOLUTION/APRIORI",
+    "SOLUTION/NORMAL_EQUATION_VECTOR",
+    "SOLUTION/NORMAL_EQUATION_MATRIX L",
 ]
 
 MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
@@ -715,7 +714,7 @@ def readGSParameterization(ParamGS, PathGS):
 
         ############################################ SORUCE INFORMATION ###############################################
 
-        if ParamGS["RS_RADE"] == 1:
+        if ParamGS["SOURADE"] == 1:
             # path to file with source names for NNT/NNR condition
             GLOB_info["sources"]["datum"] = []
             if os.path.exists(PathGS["sou_datum"]):
@@ -1005,17 +1004,19 @@ def collectx0(
     return x0_dict, t, c, re, val, unc
 
 
-def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
+def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD):
     """This function reads TRF files and returns a list with relevant information on selected antennas.
 
+    :param TRF_PATH: path to TRF file
+    :type TRF_PATH: string
     :param trf_file: name of TRF file
     :type trf_file: string
-    :param station_names: list of stations participating in session
-    :type station_names: list
-    :param station_CDP: list of station cdps participating in session
-    :type station_CDP: list
-    :param station_firstObsMJD: list of MJDs of observations
-    :type station_firstObsMJD: list
+    :param STA_names: list of stations participating in session
+    :type STA_names: list
+    :param STA_CDP: list of station cdps participating in session
+    :type STA_CDP: list
+    :param STA_firstObsMJD: list of MJDs of observations
+    :type STA_firstObsMJD: list
 
     :return: dictionary with station information [keys: ref_frame, CDP, obs_epoch, start_epoch, end_epoch, ref_epoch,
     STAXYZ_m, VXYZ_m_y, STAXYZ_unc_m, VXYZ_unc_m_y] per station
@@ -1030,10 +1031,13 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
         # check selected reference frame
         if trf_file.lower() == "itrf2014":
             trffile = "ITRF2014-IVS-TRF.snx"
+            case = "ITRF_formatted"
         elif trf_file.lower() == "itrf2020":
             trffile = "ITRF2020-IVS-TRF.snx"
+            case = "ITRF_formatted"
         elif trf_file.lower() == "vievstrf":
             trffile = "vievsTrf_2020.txt"
+            case = "VieVS_formatted"
         else:
             LOG.error(
                 ERROR_COLOR[0]
@@ -1045,16 +1049,15 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
             exit()
 
         # open file
-        path = os.path.join("viecompy/DATA/GLOB/TRF", trffile)
-        file = open(path, "r")
+        path = os.path.join(TRF_PATH, trffile)
+        with open(path, "r") as file:
+            data = file.readlines()
+
         aprioriTRF = dict()
         missing_stations, missing_cdp = [], []
         index_t, index_c, index_re, val, unc = [], [], [], [], []
         ################################ ITRF2014/ ITRF2020 (SNX data format) #########################################
-        if trffile == "ITRF2014-IVS-TRF.snx" or trffile == "ITRF2020-IVS-TRF.snx":
-            data = file.readlines()
-            file.close()
-
+        if case == "ITRF_formatted":
             ### extract blocks of information
             for i, line in enumerate(data):
                 if line.startswith("+SOLUTION/EPOCHS"):
@@ -1074,47 +1077,61 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                 item.split()[0] for item in sol_epochs
             ]  # CDPs in a priori TRF
 
-            for i_sta, cdp in enumerate(station_CDP):
+            for i_sta, cdp in enumerate(STA_CDP):
                 ### check which epoch of coordinates needed
-                current_mjd = station_firstObsMJD[i_sta]
+                current_mjd = STA_firstObsMJD[i_sta]
                 num_epochs = trf_cdp_ep.count(cdp)  # number of available epochs
-                station = station_names[i_sta]
+                station = STA_names[i_sta]
 
-                if num_epochs != 0:
+                if num_epochs != 0:  # station is in file
                     ind_cdp_ep = [
                         i for i, x in enumerate(trf_cdp_ep) if x == cdp
                     ]  # find indices of epochs
                     epn = [int(sol_epochs[i].split()[2]) for i in ind_cdp_ep]
-                    for i_ep, ep in enumerate(epn):
-                        current_line = sol_epochs[ind_cdp_ep[i_ep]].split()
-                        #### extract epochs and adjust if necessary
-                        if ep == min(
-                            epn
-                        ):  # if there is only one epoch, set start_mjd to 0
-                            start_mjd = 0
-                            end_mjd = transform.datetime2mjd(
-                                transform.yydoysssss2datetime(current_line[5])
-                            )
-                            if (
-                                num_epochs == 1
-                            ):  # if there is only one epoch, set end_mjd to 99999
-                                end_mjd = 99999
-                        else:
+
+                    if len(epn) == 1:  # if there is only one epoch, set start_mjd to 0
+                        ep = epn[0]
+                        current_line = sol_epochs[ind_cdp_ep[0]].split()
+                        ### extract start and end MJD
+                        start_mjd = 0
+                        end_mjd = transform.datetime2mjd(
+                            transform.yydoysssss2datetime(current_line[5])
+                        )
+                        mean_mjd = transform.datetime2mjd(
+                            transform.yydoysssss2datetime(current_line[6])
+                        )
+                        #### check if observation MJD is within current epoch
+                        if (start_mjd <= current_mjd) & (current_mjd < end_mjd):
+                            selected_epn = str(ep)
+
+                    else:  # if there are several epoch, find right one
+                        for i_ep, ep in enumerate(epn):
+                            current_line = sol_epochs[ind_cdp_ep[i_ep]].split()
+                            ### extract start and end MJD
                             start_mjd = transform.datetime2mjd(
                                 transform.yydoysssss2datetime(current_line[4])
                             )
                             end_mjd = transform.datetime2mjd(
                                 transform.yydoysssss2datetime(current_line[5])
                             )
-                            if ep == max(
-                                epn
-                            ):  # if last epoch is reached, set end_mjd to 99999
-                                end_mjd = 99999
+                            mean_mjd = transform.datetime2mjd(
+                                transform.yydoysssss2datetime(current_line[6])
+                            )
+                            #### check if observation MJD is within current epoch
+                            if (start_mjd <= current_mjd) & (current_mjd < end_mjd):
+                                selected_epn = str(ep)
+                                break
 
-                        #### check if observation MJD is within current epoch
-                        if (start_mjd <= current_mjd) & (current_mjd < end_mjd):
-                            selected_epn = str(ep)
-                            break
+                    if "selected_epn" not in locals():
+                        LOG.error(
+                            ERROR_COLOR[0]
+                            + "No a priori coordinates for station "
+                            + cdp
+                            + " at epoch "
+                            + current_mjd
+                            + " found!"
+                        )
+                        exit()
 
                     ### extract coordinates and velocities at right epoch
                     trf_cdp_est = [item.split()[2] for item in sol_estimate]
@@ -1144,11 +1161,11 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                         unc,
                     )
 
-                    del selected_epn
+                    del start_mjd, end_mjd, coord_vel_at_ep, selected_epn
 
                 else:  # if coordinates are missing, collect them and afterwards search for them in vievsTRF
                     missing_stations.append(station)
-                    missing_cdp.append(station_CDP[i_sta])
+                    missing_cdp.append(STA_CDP[i_sta])
 
             if missing_stations:  # if there are missing stations, check vievsTRF
                 LOG.warning(
@@ -1161,10 +1178,10 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                 )
 
                 # open file
-                path = "viecompy/DATA/GLOB/TRF/vievsTrf_2020.txt"
-                file = open(path, "r")
-                data_vievsTrf = file.readlines()[1:]
-                file.close()
+                path = os.path.join(TRF_PATH, "vievsTrf_2020.txt")
+                with open(path, "r") as file:
+                    data_vievsTrf = file.readlines()[1:]  # skip header line
+
                 vievstrf_name = [
                     item[0:15].replace(" ", "") for item in data_vievsTrf
                 ]  # extract names
@@ -1254,19 +1271,18 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
                         )
 
         ################################################ VIEVSTRF #####################################################
-        elif trffile == "vievsTrf_2020.txt":
-            data = file.readlines()[1:]
-            file.close()
+        elif case == "VieVS_formatted":
+            data = data[1:]  # skip header line
             trf_name = [item[0:15].replace(" ", "") for item in data]  # extract names
 
-            for i_sta, station in enumerate(station_names):
+            for i_sta, station in enumerate(STA_names):
                 ### check which epoch of coordinates needed
-                current_mjd = station_firstObsMJD[i_sta]
+                current_mjd = STA_firstObsMJD[i_sta]
                 num_epochs = trf_name.count(station)
 
                 if num_epochs != 0:
                     ind_name = [i for i, x in enumerate(trf_name) if x == station]
-                    cdp = station_CDP[i_sta]
+                    cdp = STA_CDP[i_sta]
                     for ep in ind_name:
                         current_line = data[ep].split()
                         start_mjd = float(current_line[8])
@@ -1356,15 +1372,19 @@ def readTRF(trf_file, station_names, station_CDP, station_firstObsMJD):
         exit()
 
 
-def readCRF(file_path: str, crf_file, source_in_SNX_IERS=None):
+def readCRF(
+    CRF_PATH, crf_file, SOU_in_SNX_IERS_designator=None, SOU_in_SNX_ICRF_designator=None
+):
     """This function reads CRF files and returns a list with relevant information on selected sources.
 
+    :param CRF_PATH: path to CRF file
+    :type CRF_PATH: string
     :param crf_file: name of TRF file
     :type crf_file: string
-    :param file_path: path of all files
-    :type file_path: string
-    :param source_in_SNX_IERS: list of IERS designations of sources observed in session
-    :type source_in_SNX_IERS: list
+    :param SOU_in_SNX_IERS_designator: list of IERS designations of sources observed in session
+    :type SOU_in_SNX_IERS_designator: list
+    :param SOU_in_SNX_ICRF_designator: list of ICRF designations of sources observed in session
+    :type SOU_in_SNX_ICRF_designator: list
 
     :return: dictionary with source information [keys: ref_frame, epoch, ref_RADE, ICRF_designation, defining_source,
      mean_epoch, start_epoch, end_epoch, ref_RADE_unc] per source
@@ -1375,54 +1395,69 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS=None):
     Updates:
     """
 
-    # check selected reference frame
-    if crf_file.lower() == "icrf3sx":
-        crffile = "icrf3sx.txt"
-    elif crf_file.lower() == "vievscrf":
-        crffile = "vievsCrf.txt"
-    else:
-        LOG.error(
-            ERROR_COLOR[0]
-            + "readCRF: The selected CRF file "
-            + crf_file
-            + " has not been implemented yet! Please use ICRF3SX or vievsCrf!"
-            + ERROR_COLOR[1]
-        )
-        exit()
+    crffile = crf_file + ".txt"
 
     # open file
-    aprioriCRF = dict()
-    index_t, index_c, index_re, val, unc = [], [], [], [], []
-
-    path = os.path.join(file_path, crffile)
+    path = os.path.join(CRF_PATH, crffile)
     with open(path, "r") as file:
         data = file.readlines()
 
+    for i, line in enumerate(data):
+        # search for line with certain format:
+        if line.startswith("#") or line.startswith("*") or line.startswith("\n"):
+            continue
+        elif re.match(
+            r"ICRF J[0-9]{6}\.[0-9][+-][0-9]{6}    [0-9]{4}[+-][0-9]{3}", line
+        ):  # [ICRF designator  IERS designator ...]
+            case = "ICRF_formatted"
+            sources_in_file = data[i:]
+            break
+        elif re.match(
+            r"[0-9]{4}[+-][0-9]{3}  J[0-9]{6}\.[0-9][+-][0-9]{6}", line
+        ):  # [IERS designator  ICRF designator ...]
+            case = "IVS_SrcNamesTable"
+            sources_in_file = data[i:]
+        elif re.match(
+            r"[0-9]{4}[+-][0-9]{3}      [0-9]{2} [0-9]{2} [0-9]{2}\.[0-9]{6}", line
+        ):  # [IERS designator  hh mm ss.ssssss ...]
+            case = "VieVS_formatted"
+            sources_in_file = data[i:]
+        elif i > 100:  # first 100 lines are not matching any format
+            LOG.error(
+                ERROR_COLOR[0]
+                + "readCRF: The format of the selected CRF file "
+                + crf_file
+                + " has not been implemented yet!"
+                + ERROR_COLOR[1]
+            )
+            exit()
+
+    aprioriCRF = dict()
+    missing_sources = []
+    index_t, index_c, index_re, val, unc = [], [], [], [], []
+
     ################################################ ICRF3S/X #####################################################
-    if crffile == "icrf3sx.txt":
-        ### extract block of information
-        # skip header lines
-        for i, line in enumerate(data):
-            # search for line with certain format: ICRF JHHMMSS.s+DDMMSS or ICRF JHHMMSS.s-DDMMSS
-            if re.match(r"ICRF J[0-9]{6}\.[0-9][+-][0-9]{6}", line):
-                sources_in_file = data[i:]
-                break
+    if case == "ICRF_formatted":
+        # list of sources in CRF file
+        SOU_in_CRF_IERS_designator = [
+            t.split()[2] for t in sources_in_file
+        ]  # IERS designator
+        SOU_in_CRF_ICRF_designator = [
+            t.split()[1] for t in sources_in_file
+        ]  # ICRF designator
 
-        # list of IERS designation of sources in CRF file
-        sources_in_file_IERS = [t.split()[2] for t in sources_in_file]
-
-        sources_to_select = (
-            source_in_SNX_IERS if source_in_SNX_IERS else sources_in_file_IERS
-        )
         ### find sources and generate a dictionary
-        for source in sources_to_select:
-            if source in sources_in_file_IERS:
-                idx_source = sources_in_file_IERS.index(source)
+        if SOU_in_SNX_IERS_designator is None:
+            SOU_in_SNX_IERS_designator = SOU_in_CRF_IERS_designator
+
+        for i_sou, sou in enumerate(SOU_in_SNX_IERS_designator):
+            if sou in SOU_in_CRF_IERS_designator:  # check if IERS designator is found
+                idx_source = SOU_in_CRF_IERS_designator.index(sou)
                 line = sources_in_file[idx_source].split()
                 ### extract coordinates at right epoch and bulid pandas series with a priori
                 start_mjd, end_mjd = float(line[-5]), float(line[-4])
                 (
-                    aprioriCRF[source],
+                    aprioriCRF[sou],
                     index_t,
                     index_c,
                     index_re,
@@ -1431,7 +1466,7 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS=None):
                 ) = collectx0(
                     "CRF",
                     crf_file.lower(),
-                    source,
+                    sou,
                     start_mjd,
                     end_mjd,
                     line,
@@ -1441,9 +1476,38 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS=None):
                     val,
                     unc,
                 )
+            elif (
+                SOU_in_SNX_ICRF_designator[i_sou] in SOU_in_CRF_ICRF_designator
+            ):  # check if ICRF designator is found
+                idx_source = SOU_in_CRF_ICRF_designator.index(sou)
+                line = sources_in_file[idx_source].split()
+                ### extract coordinates at right epoch and bulid pandas series with a priori
+                start_mjd, end_mjd = float(line[-5]), float(line[-4])
+                (
+                    aprioriCRF[sou],
+                    index_t,
+                    index_c,
+                    index_re,
+                    val,
+                    unc,
+                ) = collectx0(
+                    "CRF",
+                    crf_file.lower(),
+                    sou,
+                    start_mjd,
+                    end_mjd,
+                    line,
+                    index_t,
+                    index_c,
+                    index_re,
+                    val,
+                    unc,
+                )
+            else:  # if coordinates are missing, collect them and afterwards search for them in vievsCRF
+                missing_sources.append([sou, SOU_in_SNX_ICRF_designator[i_sou]])
 
     ################################################ VIEVSCRF #####################################################
-    elif crffile == "vievsCrf.txt":
+    if case == "VieVS_formatted":
         ### extract block of information
         for i, line in enumerate(data):
             if not line.startswith("*"):  # skip comments/ headerlines
@@ -1451,20 +1515,17 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS=None):
                 break
 
         # list of IERS designations
-        sources_in_file_IERS = [t.split()[0] for t in sources_in_file]
+        SOU_in_CRF_IERS_designator = [t.split()[0] for t in sources_in_file]
 
-        sources_to_select = (
-            source_in_SNX_IERS if source_in_SNX_IERS else sources_in_file_IERS
-        )
         ### find sources and generate dictionary
-        for source in sources_to_select:
-            if source in sources_in_file_IERS:
-                idx_source = sources_in_file_IERS.index(source)
+        for i_sou, sou in enumerate(SOU_in_SNX_IERS_designator):
+            if sou in SOU_in_CRF_IERS_designator:
+                idx_source = SOU_in_CRF_IERS_designator.index(sou)
                 if idx_source:
                     line = sources_in_file[idx_source]
                     entry = line.split()
                     (
-                        aprioriCRF[source],
+                        aprioriCRF[sou],
                         index_t,
                         index_c,
                         index_re,
@@ -1473,7 +1534,7 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS=None):
                     ) = collectx0(
                         "CRF",
                         crf_file.lower(),
-                        source,
+                        sou,
                         0,
                         99999,
                         entry,
@@ -1483,11 +1544,22 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS=None):
                         val,
                         unc,
                     )
+            else:  # if coordinates are missing, collect them and afterwards search for them in IVS_SrcNamesTable
+                missing_sources.append([sou, SOU_in_SNX_ICRF_designator[i_sou]])
 
     # check if we need backup CRF
-    if not source_in_SNX_IERS or any([s not in aprioriCRF for s in source_in_SNX_IERS]):
+    if missing_sources:
+        LOG.warning(
+            WARNING_COLOR[0]
+            + "No "
+            + crf_file
+            + " coordinates found for the following sources (IVS_SrcNamesTable coordinates are used ...): "
+            + ", ".join([t[0] for t in missing_sources])
+            + WARNING_COLOR[1]
+        )
+
         # open file
-        path = os.path.join(file_path, "IVS_SrcNamesTable.txt")
+        path = os.path.join(CRF_PATH, "IVS_SrcNamesTable.txt")
         with open(path, "r") as file:
             data = file.readlines()
 
@@ -1497,69 +1569,89 @@ def readCRF(file_path: str, crf_file, source_in_SNX_IERS=None):
                 sources_in_IVSfile = data[i:]
                 break
 
-        # list of IERS designations
-        sources_in_IVSfile_IERS = [t.split()[0] for t in sources_in_IVSfile]
+        # list of designators
+        SOU_in_CRF_IERS_designator = [t.split()[0] for t in sources_in_IVSfile]
+        SOU_in_CRF_ICRF_designator = [t.split()[1] for t in sources_in_IVSfile]
 
-        sources_to_select = (
-            source_in_SNX_IERS if source_in_SNX_IERS else sources_in_IVSfile_IERS
-        )
-        sources_to_select = [s for s in sources_to_select if s not in aprioriCRF]
         ### find source
-        for source in sources_to_select:
-            if source in sources_in_IVSfile_IERS:
-                idx_source = sources_in_IVSfile_IERS.index(source)
-                if idx_source:
-                    line = sources_in_IVSfile[idx_source]
-                    (
-                        aprioriCRF[source],
-                        index_t,
-                        index_c,
-                        index_re,
-                        val,
-                        unc,
-                    ) = collectx0(
-                        "CRF",
-                        "IVS_SrcNamesTable",
-                        source,
-                        0,
-                        99999,
-                        line,
-                        index_t,
-                        index_c,
-                        index_re,
-                        val,
-                        unc,
-                    )
+        for i_sou, sou in enumerate(missing_sources):
+            sou_iers, sou_icrf = sou[0], sou[1]
+            if sou_iers in SOU_in_CRF_IERS_designator:
+                idx_source = SOU_in_CRF_IERS_designator.index(sou_iers)
+                line = sources_in_IVSfile[idx_source]
+                (
+                    aprioriCRF[sou_iers],
+                    index_t,
+                    index_c,
+                    index_re,
+                    val,
+                    unc,
+                ) = collectx0(
+                    "CRF",
+                    "IVS_SrcNamesTable",
+                    sou_iers,
+                    0,
+                    99999,
+                    line,
+                    index_t,
+                    index_c,
+                    index_re,
+                    val,
+                    unc,
+                )
 
-                else:
-                    (
-                        aprioriCRF[source],
-                        index_t,
-                        index_c,
-                        index_re,
-                        val,
-                        unc,
-                    ) = collectx0(
-                        "CRF",
-                        "-",
-                        source,
-                        0,
-                        99999,
-                        [],
-                        index_t,
-                        index_c,
-                        index_re,
-                        val,
-                        unc,
-                    )
+            elif sou_icrf in SOU_in_CRF_ICRF_designator:
+                idx_source = SOU_in_CRF_ICRF_designator.index(sou_icrf)
+                line = sources_in_IVSfile[idx_source]
+                (
+                    aprioriCRF[sou_iers],
+                    index_t,
+                    index_c,
+                    index_re,
+                    val,
+                    unc,
+                ) = collectx0(
+                    "CRF",
+                    "IVS_SrcNamesTable",
+                    sou_iers,
+                    0,
+                    99999,
+                    line,
+                    index_t,
+                    index_c,
+                    index_re,
+                    val,
+                    unc,
+                )
+            else:
+                (
+                    aprioriCRF[sou_iers],
+                    index_t,
+                    index_c,
+                    index_re,
+                    val,
+                    unc,
+                ) = collectx0(
+                    "CRF",
+                    "-",
+                    sou_iers,
+                    0,
+                    99999,
+                    [],
+                    index_t,
+                    index_c,
+                    index_re,
+                    val,
+                    unc,
+                )
 
-                    LOG.error(
-                        ERROR_COLOR[0]
-                        + "readCRF: No coordinates found for source "
-                        + source
-                        + "! Coordinates are set to zero!"
-                        + ERROR_COLOR[1]
-                    )
+                LOG.error(
+                    ERROR_COLOR[0]
+                    + "readCRF: No coordinates found for source "
+                    + sou_iers
+                    + "! Coordinates are set to zero!"
+                    + ERROR_COLOR[1]
+                )
 
     # form pandas series with a priori values and uncertainties per session
     multiIndex = pd.MultiIndex.from_arrays(
@@ -1627,10 +1719,11 @@ def readSNX(filepath, filename) -> SINEX:
     file = []
     for line in data:
         if not line.startswith("*"):
+            line = line.removesuffix("\n").strip()
             file.append(line)
-            if line.startswith("+"):  # block starts with "+"
+            if line in ["+" + bn for bn in BLOCK_NAMES]:  # block starts with "+"
                 start_block_idx.append(idx)  # save indices of block start
-            elif line.startswith("-"):  # block ends with "-"
+            elif line in ["-" + bn for bn in BLOCK_NAMES]:  # block ends with "-"
                 end_block_idx.append(idx)  # save indices of block start
             idx += 1
 
@@ -1830,28 +1923,28 @@ def readSNX(filepath, filename) -> SINEX:
             elif BLOCK_NAMES[4] in file[start]:
                 sources = dict()
                 for row in block:
-                    row = row.split()
-                    sources[row[0]] = [row[1], row[2], int(row[3])]
+                    id = row[0:4]
+                    sources[id] = [row[5:13], row[14:30], int(row[31:end])]
 
             ########################################### +SITE/ID ##################################################
             elif BLOCK_NAMES[5] in file[start]:
                 for row in block:
-                    cdp = row[1:5]
+                    cdp = row[0:4]
                     sites[cdp] = dict()
-                    sites[cdp]["DOMES"] = row[9:18]
-                    sites[cdp]["Description"] = row[21:43].strip()
+                    sites[cdp]["DOMES"] = row[8:17]
+                    sites[cdp]["Description"] = row[20:42].strip()
                     sites[cdp]["approx_lon"] = (
-                        float(row[44:47])
-                        + float(row[48:50]) / 60
-                        + float(row[51:55]) / 3600
+                        float(row[43:46])
+                        + float(row[47:49]) / 60
+                        + float(row[50:54]) / 3600
                     )
                     sites[cdp]["approx_lat"] = math.copysign(
-                        abs(float(row[56:59]))
-                        + float(row[60:62]) / 60
-                        + float(row[63:67]) / 3600,
-                        float(row[56:59]),
+                        abs(float(row[55:58]))
+                        + float(row[59:61]) / 60
+                        + float(row[62:66]) / 3600,
+                        float(row[55:58]),
                     )
-                    sites[cdp]["approx_h"] = float(row[68:75])
+                    sites[cdp]["approx_h"] = float(row[67:74])
 
             ###################################### +SITE/ECCENTRICITY #############################################
             elif BLOCK_NAMES[6] in file[start]:
@@ -1946,8 +2039,6 @@ def readSNX(filepath, filename) -> SINEX:
                         float(entry[8]),
                     )
                     b.append(entry)
-                    if entry[1] == "TROTOT":
-                        x = 0
                 b = pd.DataFrame(
                     b,
                     columns=[
@@ -1967,8 +2058,6 @@ def readSNX(filepath, filename) -> SINEX:
             elif BLOCK_NAMES[12] in file[start]:
                 N_array = np.zeros([len(b), len(b)])
                 for row in block:
-                    if "e+19" in row:
-                        x = 0
                     entry = row.split()
                     r, c = int(entry[0]) - 1, int(entry[1]) - 1  # row and column
                     if len(entry) == 3:
@@ -1988,15 +2077,22 @@ def readSNX(filepath, filename) -> SINEX:
                             float(entry[4]),
                         ]
                 N = pd.DataFrame(N_array)
-        except:  # new/ not implemented block
-            LOG.warning(
-                WARNING_COLOR[0]
-                + "readSNX.py: There is a unknown block in the SINEX file "
+            else:  # new/ not implemented block
+                LOG.warning(
+                    WARNING_COLOR[0]
+                    + "readSNX.py: There is a unknown block in the SINEX file "
+                    + filename
+                    + " available which has not been implemented yet! The information is skipped!"
+                    + WARNING_COLOR[1]
+                )
+                continue
+        except:
+            LOG.error(
+                ERROR_COLOR[0]
+                + "readSNX.py: an error occured! "
                 + filename
-                + " available which has not been implemented yet! The information is skipped!"
-                + WARNING_COLOR[1]
+                + ERROR_COLOR[1]
             )
-            continue
 
     apr_param = Parametrization(
         combl["NutationModel"],

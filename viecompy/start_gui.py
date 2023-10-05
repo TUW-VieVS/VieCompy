@@ -18,6 +18,7 @@ from gui import start
 from gui import general
 from gui import parameters
 from gui import run
+import main
 
 logging.config.dictConfig(gui.configs.logs.LOGGING_CONFIG)
 LOGGER = logging.getLogger(__name__)
@@ -50,7 +51,7 @@ def run_main_script(parameter_file: str, paths_file: str):
         ]
     )
     LOGGER.info(f"Calling main script with arguments: {args}")
-    main.main(args)
+    main.main(args, main.VieCompy)
 
 
 if __name__ == "__main__":
@@ -85,14 +86,16 @@ if __name__ == "__main__":
 
             self.setCentralWidget(central_widget)
 
-            try:
-                gui_settings = toml.load(gui.configs.gui.GUI_SETTINGS_FILE)
-            except FileNotFoundError:
-                gui_settings = {}
+            # gui_settings = toml.load(gui.configs.gui.GUI_SETTINGS_FILE)
+            gui_settings = {}
             self.load_gui_settings(gui_settings, defaults=gui.configs.gui.GUI_DEFAULTS)
 
         def load_gui_settings(self, settings: dict, defaults: dict = None):
-            LOGGER.debug("Loading gui settings")
+            if len(settings) == 0:
+                LOGGER.debug("Loading default GUI settings")
+            else:
+                LOGGER.debug("Loading custom GUI settings")
+
             # make empty settings (if gui settings file not exist) work -> add defaults
             dict_with_defaults = {**defaults, **settings}
             for widget_type, settings_to_call in SETTINGS_TO_CALL.items():
@@ -102,7 +105,7 @@ if __name__ == "__main__":
                         eval(call)
                     except Exception as e:
                         LOGGER.debug(
-                            f"Failing to assign gui setting {k} on {v} with {call}. "
+                            f"Failing to assign GUI setting {k} on {v} with {call}. "
                             f"Try defaults? {'Yes' if defaults else 'No'}"
                         )
                         if defaults:
@@ -117,11 +120,13 @@ if __name__ == "__main__":
         def get_errors(self) -> list:
             errors = []
             for tab_ind in range(self.tabs.count()):
-                errors.append(self.tabs.widget(tab_ind).check())
+                if hasattr(self.tabs.widget(0), "check"):
+                    errors.append(self.tabs.widget(tab_ind).check())
             errors_flat = list(itertools.chain.from_iterable(errors))
             return errors_flat
 
         def run(self):
+            # perform checks
             LOGGER.info("Start checking GUI settings")
             errors = self.get_errors()
             LOGGER.info(f"Checks finished: {len(errors)} errors")
@@ -131,6 +136,7 @@ if __name__ == "__main__":
                 LOGGER.info("Returning from run since errors found")
                 return
 
+            # transform gui input to parameter
             params: dict = run.gui_to_parameters(self)
             autosave_params_file = os.path.join(
                 gui.configs.gui.AUTOSAVE_FOLDER, run.filename_autosave()

@@ -15,6 +15,7 @@ from .common import add_connect_radiobutton
 from .common import add_connect_lineedit
 from .common import FileSelect
 from .common import disable_on_button_checked
+from .common import display_warning_button_checked
 from .common import get_folder
 
 
@@ -68,18 +69,38 @@ class InputOutputFiles(QGroupBox):
         widget_max_variance = QWidget()
         hbox_max_variance = QHBoxLayout()
         hbox_max_variance.setContentsMargins(0, 0, 0, 0)
-        self.cb_max_variance = QCheckBox("Maximal a posteriori variance")
+
+        self.cb_max_variance = QCheckBox(
+            "Exclude sessions with high a posteriori variances (select maximum value)"
+        )
         self.cb_max_variance.toggled.connect(lambda: write_gui_settings())
         self.max_variance = QLineEdit()
         self.max_variance.textChanged.connect(lambda: write_gui_settings())
+
         self.cb_max_variance.stateChanged.connect(
             lambda: disable_on_button_checked(
                 self.cb_max_variance.isChecked(),
                 self.max_variance,
             )
         )
+
+        # warning label
+        max_variance_warning = (
+            "Warning! It is not recommened to exclude sessions due to high RMS!"
+        )
+        self.max_variance_warning = QLabel(max_variance_warning, self)
+        self.max_variance_warning.setStyleSheet("color: red")
+        self.max_variance_warning.setVisible(False)
+
+        self.cb_max_variance.stateChanged.connect(
+            lambda: display_warning_button_checked(
+                self.cb_max_variance.isChecked(), self.max_variance_warning
+            )
+        )
+
         hbox_max_variance.addWidget(self.cb_max_variance)
         hbox_max_variance.addWidget(self.max_variance)
+        hbox_max_variance.addWidget(self.max_variance_warning)
         widget_max_variance.setLayout(hbox_max_variance)
 
         # add widgets
@@ -110,18 +131,16 @@ class InputOutputFiles(QGroupBox):
 class Others(QGroupBox):
     def __init__(self, write_gui_settings: Callable):
         super().__init__("Others")
-        self.bws = QCheckBox(
+        self.cb_bws = QCheckBox(
             "Perform a backward solution (calculate session-wise reduced parameters)"
         )
-        self.dz = QCheckBox("Estimate dz")
-        self.plot = QCheckBox("Create plots (activity and network)")
+        self.cb_plot = QCheckBox("Create plots (activity and network)")
 
-        add_connect_radiobutton(write_gui_settings, self.bws, self.dz, self.plot)
+        add_connect_radiobutton(write_gui_settings, self.cb_bws, self.cb_plot)
 
         vbox = QVBoxLayout()
-        vbox.addWidget(self.bws)
-        vbox.addWidget(self.dz)
-        vbox.addWidget(self.plot)
+        vbox.addWidget(self.cb_bws)
+        vbox.addWidget(self.cb_plot)
 
         self.setLayout(vbox)
 

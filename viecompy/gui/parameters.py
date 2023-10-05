@@ -1,5 +1,6 @@
 import inspect
 import os.path
+import datetime
 from typing import Callable
 from typing import List
 
@@ -76,10 +77,6 @@ class General(QGroupBox):
         self.rb_ant_coords_fix = QRadioButton("")
         group_together(self, self.rb_ant_coords_est, self.rb_ant_coords_fix)
 
-        self.rb_ant_vel_est = QRadioButton("")
-        self.rb_ant_vel_fix = QRadioButton("")
-        group_together(self, self.rb_ant_vel_est, self.rb_ant_vel_fix)
-
         # CRF
         self.rb_source_coords_est = QRadioButton("")
         self.rb_source_coords_fix = QRadioButton("")
@@ -122,8 +119,6 @@ class General(QGroupBox):
             write_gui_settings,
             self.rb_ant_coords_est,
             self.rb_ant_coords_fix,
-            self.rb_ant_vel_est,
-            self.rb_ant_vel_fix,
             self.rb_source_coords_est,
             self.rb_source_coords_fix,
             self.rb_xpo_est,
@@ -151,12 +146,9 @@ class General(QGroupBox):
         layout.addWidget(QLabel("reduce"), 0, 4)
 
         layout.addWidget(QLabel("TRF"), 1, 0)
-        layout.addWidget(QLabel("Antenna coordinates"), 1, 1)
+        layout.addWidget(QLabel("Station coordinates"), 1, 1)
         layout.addWidget(self.rb_ant_coords_est, 1, 2)
         layout.addWidget(self.rb_ant_coords_fix, 1, 3)
-        layout.addWidget(QLabel("Antenna velocities"), 2, 1)
-        layout.addWidget(self.rb_ant_vel_est, 2, 2)
-        layout.addWidget(self.rb_ant_vel_fix, 2, 3)
 
         layout.addWidget(QLabel("CRF"), 3, 0)
         layout.addWidget(QLabel("Source coordinates"), 3, 1)
@@ -202,8 +194,6 @@ class General(QGroupBox):
         errors = []
         if not exact_one_selected_of(self.rb_ant_coords_est, self.rb_ant_coords_fix):
             errors.append("Antenna coords either est or fix")
-        if not exact_one_selected_of(self.rb_ant_vel_est, self.rb_ant_vel_fix):
-            errors.append("Antenna velocities either est or fix")
         if not exact_one_selected_of(
             self.rb_source_coords_est, self.rb_source_coords_fix
         ):
@@ -236,34 +226,47 @@ class AdditionalParameter(QGroupBox):
         vbox = QVBoxLayout()
 
         # TRF - VEL
-        widget_ant_vel_est = QWidget()
-        hbox_ant_vel_est = QHBoxLayout()
-        hbox_ant_vel_est.setContentsMargins(0, 0, 0, 0)
-        self.cb_ant_vel_est = QCheckBox(
-            "Estimate station velocitiy (select reference spoch in years)"
+        widget_estimate_STAVEL = QWidget()
+        hbox_estimate_STAVEL = QHBoxLayout()
+        hbox_estimate_STAVEL.setContentsMargins(0, 0, 0, 0)
+        self.cb_estimate_STAVEL = QCheckBox(
+            "Estimate station velocitiy (select reference spoch [years])"
         )
-        self.cb_ant_vel_est.toggled.connect(lambda: write_gui_settings())
-        self.le_ant_vel_est = QLineEdit()
-        self.le_ant_vel_est.textChanged.connect(lambda: write_gui_settings())
-        self.cb_ant_vel_est.stateChanged.connect(
+        self.cb_estimate_STAVEL.toggled.connect(lambda: write_gui_settings())
+        self.le_estimate_STAVEL = QLineEdit()
+        self.le_estimate_STAVEL.textChanged.connect(lambda: write_gui_settings())
+        self.cb_estimate_STAVEL.stateChanged.connect(
             lambda: disable_on_button_checked(
-                self.cb_ant_vel_est.isChecked(),
-                self.le_ant_vel_est,
+                self.cb_estimate_STAVEL.isChecked(),
+                self.le_estimate_STAVEL,
             )
         )
-        hbox_ant_vel_est.addWidget(self.cb_ant_vel_est)
-        hbox_ant_vel_est.addWidget(self.le_ant_vel_est)
-        widget_ant_vel_est.setLayout(hbox_ant_vel_est)
+        hbox_estimate_STAVEL.addWidget(self.cb_estimate_STAVEL)
+        hbox_estimate_STAVEL.addWidget(self.le_estimate_STAVEL)
+        widget_estimate_STAVEL.setLayout(hbox_estimate_STAVEL)
+
+        # CRF - VEL
+        self.cb_estimate_SOUVEL = QCheckBox("Estimate source velocitiy")
 
         # add widgets
-        vbox.addWidget(widget_ant_vel_est)
+        vbox.addWidget(widget_estimate_STAVEL)
+        vbox.addWidget(self.cb_estimate_SOUVEL)
 
         self.setLayout(vbox)
 
-    # def check(self) -> List[str]:
-    #    errors = []
-    #    if not
-    #    return errors
+    def check(self) -> List[str]:
+        errors = []
+        if self.cb_estimate_STAVEL.isChecked():
+            try:
+                if (
+                    1975 > float(self.le_estimate_STAVEL.text())
+                    or float(self.le_estimate_STAVEL.text())
+                    > datetime.datetime.now().year + 1
+                ):
+                    errors.append("Invalid value for station velocity epoch")
+            except:
+                errors.append("Invalid value for station velocity epoch")
+        return errors
 
 
 class SoftConstraints(QGroupBox):
@@ -271,26 +274,26 @@ class SoftConstraints(QGroupBox):
         super().__init__("Soft constraints")
         grid_layout = QGridLayout()
         self.trop = SingleSoftConstraint(
-            "Troposphere total (cm)", grid_layout, 0, write_gui_settings
+            "Troposphere total [cm]", grid_layout, 0, write_gui_settings
         )
         self.grad_e = SingleSoftConstraint(
-            "Tropospheric gradient east (cm)", grid_layout, 1, write_gui_settings
+            "Tropospheric gradient east [cm]", grid_layout, 1, write_gui_settings
         )
         self.grad_n = SingleSoftConstraint(
-            "Tropospheric gradient north (cm)", grid_layout, 2, write_gui_settings
+            "Tropospheric gradient north [cm]", grid_layout, 2, write_gui_settings
         )
         self.xpo = SingleSoftConstraint(
-            "X-Pole (mas)", grid_layout, 3, write_gui_settings
+            "X-Pole [mas]", grid_layout, 3, write_gui_settings
         )
         self.ypo = SingleSoftConstraint(
-            "Y-Pole (mas)", grid_layout, 4, write_gui_settings
+            "Y-Pole [mas]", grid_layout, 4, write_gui_settings
         )
-        self.ut = SingleSoftConstraint("UT (mas)", grid_layout, 5, write_gui_settings)
+        self.ut = SingleSoftConstraint("UT [mas]", grid_layout, 5, write_gui_settings)
         self.nutx = SingleSoftConstraint(
-            "Nutation X (mas)", grid_layout, 6, write_gui_settings
+            "Nutation X [mas]", grid_layout, 6, write_gui_settings
         )
         self.nuty = SingleSoftConstraint(
-            "Nutation Y (mas)", grid_layout, 7, write_gui_settings
+            "Nutation Y [mas]", grid_layout, 7, write_gui_settings
         )
 
         self.setLayout(grid_layout)
@@ -310,8 +313,8 @@ class Trf(QGroupBox):
         vbox = QVBoxLayout()
 
         # estimate scale
-        self.estimate_scale = QCheckBox("Estimate scale")
-        self.estimate_scale.toggled.connect(lambda: write_gui_settings())
+        self.cb_estimate_scale = QCheckBox("Estimate scale")
+        self.cb_estimate_scale.toggled.connect(lambda: write_gui_settings())
 
         # datum stations
         widget_datum_stations = QWidget()
@@ -327,16 +330,16 @@ class Trf(QGroupBox):
         widget_reduced_stations = QWidget()
         hbox_reduced_stations = QHBoxLayout()
         hbox_reduced_stations.setContentsMargins(0, 0, 0, 0)
-        self.reduce_stations = QCheckBox("Session-wise reduce stations")
-        self.reduce_stations.toggled.connect(lambda: write_gui_settings())
+        self.cb_reduce_stations = QCheckBox("Session-wise reduce stations")
+        self.cb_reduce_stations.toggled.connect(lambda: write_gui_settings())
         label_reduced_stations = QLabel("Path to file with reduced stations")
         self.path_reduced_stations = FileSelect(write_gui_settings)
         hbox_reduced_stations.addWidget(label_reduced_stations)
         hbox_reduced_stations.addWidget(self.path_reduced_stations)
         widget_reduced_stations.setLayout(hbox_reduced_stations)
-        self.reduce_stations.stateChanged.connect(
+        self.cb_reduce_stations.stateChanged.connect(
             lambda: disable_on_button_checked(
-                self.reduce_stations.isChecked(),
+                self.cb_reduce_stations.isChecked(),
                 self.path_reduced_stations.edit,
                 self.path_reduced_stations.load,
                 label_reduced_stations,
@@ -344,9 +347,9 @@ class Trf(QGroupBox):
         )
 
         # add widgets
-        vbox.addWidget(self.estimate_scale)
+        vbox.addWidget(self.cb_estimate_scale)
         vbox.addWidget(widget_datum_stations)
-        vbox.addWidget(self.reduce_stations)
+        vbox.addWidget(self.cb_reduce_stations)
         vbox.addWidget(widget_reduced_stations)
 
         self.setLayout(vbox)
@@ -355,7 +358,7 @@ class Trf(QGroupBox):
         errors = []
         if not os.path.isfile(self.path_datum_stations.edit.text()):
             errors.append("File with datum stations does not exist")
-        if self.reduce_stations.isChecked():
+        if self.cb_reduce_stations.isChecked():
             if not os.path.isfile(self.path_reduced_stations.edit.text()):
                 errors.append("File with reduced stations does not exist")
         return errors
@@ -367,8 +370,8 @@ class Crf(QGroupBox):
         vbox = QVBoxLayout()
 
         # estimate dz
-        self.estimate_dz = QCheckBox("Estimate dz")
-        self.estimate_dz.toggled.connect(lambda: write_gui_settings())
+        self.cb_estimate_dz = QCheckBox("Estimate dz")
+        self.cb_estimate_dz.toggled.connect(lambda: write_gui_settings())
 
         # datum sources
         widget_datum_sources = QWidget()
@@ -384,16 +387,16 @@ class Crf(QGroupBox):
         widget_reduced_sources = QWidget()
         hbox_reduced_sources = QHBoxLayout()
         hbox_reduced_sources.setContentsMargins(0, 0, 0, 0)
-        self.reduce_sources = QCheckBox("Session-wise reduce sources")
-        self.reduce_sources.toggled.connect(lambda: write_gui_settings())
+        self.cb_reduce_sources = QCheckBox("Session-wise reduce sources")
+        self.cb_reduce_sources.toggled.connect(lambda: write_gui_settings())
         label_reduced_sources = QLabel("Path to file with reduced sources")
         self.path_reduced_sources = FileSelect(write_gui_settings)
         hbox_reduced_sources.addWidget(label_reduced_sources)
         hbox_reduced_sources.addWidget(self.path_reduced_sources)
         widget_reduced_sources.setLayout(hbox_reduced_sources)
-        self.reduce_sources.stateChanged.connect(
+        self.cb_reduce_sources.stateChanged.connect(
             lambda: disable_on_button_checked(
-                self.reduce_sources.isChecked(),
+                self.cb_reduce_sources.isChecked(),
                 self.path_reduced_sources.edit,
                 self.path_reduced_sources.load,
                 label_reduced_sources,
@@ -404,16 +407,16 @@ class Crf(QGroupBox):
         widget_fixed_sources = QWidget()
         hbox_fixed_sources = QHBoxLayout()
         hbox_fixed_sources.setContentsMargins(0, 0, 0, 0)
-        self.fix_sources = QCheckBox("Fixed sources")
-        self.fix_sources.toggled.connect(lambda: write_gui_settings())
+        self.cb_fix_sources = QCheckBox("Fixed sources")
+        self.cb_fix_sources.toggled.connect(lambda: write_gui_settings())
         label_fixed_sources = QLabel("Path to file with fixed sources")
         self.path_fixed_sources = FileSelect(write_gui_settings)
         hbox_fixed_sources.addWidget(label_fixed_sources)
         hbox_fixed_sources.addWidget(self.path_fixed_sources)
         widget_fixed_sources.setLayout(hbox_fixed_sources)
-        self.fix_sources.stateChanged.connect(
+        self.cb_fix_sources.stateChanged.connect(
             lambda: disable_on_button_checked(
-                self.fix_sources.isChecked(),
+                self.cb_fix_sources.isChecked(),
                 self.path_fixed_sources.edit,
                 self.path_fixed_sources.load,
                 label_fixed_sources,
@@ -421,21 +424,21 @@ class Crf(QGroupBox):
         )
 
         # add widgets
-        vbox.addWidget(self.estimate_dz)
+        vbox.addWidget(self.cb_estimate_dz)
         vbox.addWidget(widget_datum_sources)
-        vbox.addWidget(self.reduce_sources)
+        vbox.addWidget(self.cb_reduce_sources)
         vbox.addWidget(widget_reduced_sources)
-        vbox.addWidget(self.fix_sources)
+        vbox.addWidget(self.cb_fix_sources)
         vbox.addWidget(widget_fixed_sources)
 
         self.setLayout(vbox)
 
     def check(self) -> List[str]:
         errors = []
-        if not os.path.isfile(self.path_datum.edit.text()):
-            errors.append("File with datum sources does not exist")
-        if self.reduce_sources.isChecked():
-            if not os.path.isfile(self.path_reduced.edit.text()):
+        # if not os.path.isfile(self.path_datum_sources.edit.text()):
+        #     errors.append("File with datum sources does not exist")
+        if self.cb_reduce_sources.isChecked():
+            if not os.path.isfile(self.path_reduced_sources.edit.text()):
                 errors.append("File with reduced sources does not exist")
         return errors
 
@@ -443,7 +446,7 @@ class Crf(QGroupBox):
 class DatumConstraints(QGroupBox):
     def __init__(self, write_gui_settings):
         super().__init__("Others")
-        self.apply_mc = QCheckBox("Apply minimum constraints")
+        self.cb_apply_mc = QCheckBox("Apply minimum constraints")
 
         self.method = QComboBox()
         self.method.addItems(
@@ -469,10 +472,10 @@ class DatumConstraints(QGroupBox):
         self.crf_scale_rot.addItems(("None",))
         self.crf_scale_rot.activated.connect(write_gui_settings)
 
-        add_connect_radiobutton(write_gui_settings, self.apply_mc)
+        add_connect_radiobutton(write_gui_settings, self.cb_apply_mc)
 
         grid_layout = QGridLayout()
-        grid_layout.addWidget(self.apply_mc, 0, 0)
+        grid_layout.addWidget(self.cb_apply_mc, 0, 0)
 
         grid_layout.addWidget(QLabel("Method"), 1, 0)
         grid_layout.addWidget(self.method, 1, 1)

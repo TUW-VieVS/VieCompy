@@ -11,6 +11,9 @@ MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
 
+TRF_PATH = "viecompy/DATA/GLOB/TRF"
+CRF_PATH = "viecompy/DATA/GLOB/CRF"
+
 
 class SessionInfo:
     """Class with infomation on session
@@ -182,8 +185,8 @@ class Parameter:
 class Session:
     """Class with infomation on session
 
-    :param sess_stations: gathered information on stations
-    :type sess_stations: dictionary of Station objects
+    :param sess_STA: gathered information on stations
+    :type sess_STA: dictionary of Station objects
     :param sess_sources: gathered information on sources
     :type sess_sources: dictionary of Source objects
     :param session_info: gathered information on session (statistics, models, ...)
@@ -210,7 +213,7 @@ class Session:
 
     def __init__(
         self,
-        sess_stations,
+        sess_STA,
         sess_sources,
         session_info,
         dict_parameter,
@@ -222,7 +225,7 @@ class Session:
         b,
         lTPl,
     ):
-        self.stations = sess_stations  # gathered information on stations
+        self.stations = sess_STA  # gathered information on stations
         self.sources = sess_sources  # gathered information on sources
         self.info = session_info  # gathered information on session
         self.parameter = dict_parameter  # gathered information on parameters
@@ -270,8 +273,9 @@ def getSTAinfo(list_of_CDPs, dict_CDP2name, SNX_sites_dict):
             list_of_names.append(find_cdp[0])  # list with station names of session
         else:
             for sta in find_cdp:
-                if sta[1].strip() == SNX_sites_dict[cdp]["Description"]:
+                if SNX_sites_dict[cdp]["Description"] in sta[1].strip():
                     list_of_names.append(sta[0])
+                    break
         list_of_firstObsMJD.append(
             SNX_sites_dict[cdp]["first_obs"]
         )  # list of first observations per station [MJD]
@@ -410,10 +414,10 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
 
             ## get station information (names, first and last observations)
             (
-                station_names,
-                station_firstObsMJD,
-                station_lastObsMJD,
-                station_CDPs,
+                STA_names,
+                STA_firstObsMJD,
+                STA_lastObsMJD,
+                STA_CDPs,
             ) = getSTAinfo(
                 list(SNX.sites.keys()), GLOB_info["stations"]["codes"], SNX.sites
             )
@@ -429,20 +433,21 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
                 SNX.statistics["SQUARE_SUM_OF_RESIDUALS_(VTPV)"],
                 SNX.statistics["WEIGHTED_SQUARE_SUM_OF_O-C"],
                 SNX.statistics["VARIANCE_FACTOR"],
-                min(station_firstObsMJD),
-                max(station_lastObsMJD),
+                min(STA_firstObsMJD),
+                max(STA_lastObsMJD),
             )
 
             ######################################### Station object ##################################################
             ############### get information of current session
-            sess_stations = dict()
+            sess_STA = dict()
             aprioriTRF = read.readTRF(
+                TRF_PATH,
                 SNX.Parametrization.TRF,
-                station_names,
-                station_CDPs,
-                station_firstObsMJD,
+                STA_names,
+                STA_CDPs,
+                STA_firstObsMJD,
             )  # extract information from apriori TRF
-            for i, cdp in enumerate(station_CDPs):
+            for i, cdp in enumerate(STA_CDPs):
                 ### get a priori coordinates from SINEX at session mid
                 entries_with_cdp_in_SNX = filterDF(SNX.Apriori, "Code", cdp)
                 if len(entries_with_cdp_in_SNX) != 0:
@@ -478,7 +483,7 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
 
                     ### generate new object
                     station = Station(
-                        station_names[i],
+                        STA_names[i],
                         SNX.sites[cdp]["DOMES"],
                         apriori_reference_epoch,
                         SNX.sites[cdp]["first_obs"],
@@ -494,7 +499,7 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
                     del apriori_reference_epoch, apriori_xyz
 
                     ############### collect information of all sessions
-                    sess_stations[cdp] = station
+                    sess_STA[cdp] = station
                     if cdp not in GLOB_sessions["all"]["stations"]:  # new station
                         GLOB_sessions["all"]["stations"][cdp] = dict()
                         GLOB_sessions["all"]["stations"][cdp][
@@ -519,15 +524,22 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
                         + ERROR_COLOR[1]
                     )
                     exit()
-            del station_names, station_firstObsMJD, station_lastObsMJD
+            del STA_names, STA_firstObsMJD, STA_lastObsMJD
 
             ########################################### Source object #################################################
-            source_names = [SNX.sources[sou][0] for sou in SNX.sources]
-            sess_sources = dict()
-            if len(source_names) != 0:
-                file_path_crf = "viecompy/DATA/GLOB/CRF"
+            SOU_IERS_designator = [
+                SNX.sources[sou][0] for sou in SNX.sources
+            ]  # IERS designator
+            SOU_ICRF_designator = [
+                SNX.sources[sou][1] for sou in SNX.sources
+            ]  # ICRF designator
+            sess_SOU = dict()
+            if len(SOU_IERS_designator) != 0:
                 aprioriCRF = read.readCRF(
-                    file_path_crf, SNX.Parametrization.CRF, source_names
+                    CRF_PATH,
+                    SNX.Parametrization.CRF,
+                    SOU_IERS_designator,
+                    SOU_ICRF_designator,
                 )
                 for sou in SNX.sources:
                     source = Source(
@@ -535,7 +547,7 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
                         SNX.sources[sou][1],
                         aprioriCRF[SNX.sources[sou][0]],
                     )
-                    sess_sources[sou] = source
+                    sess_SOU[sou] = source
                     if SNX.sources[sou][0] not in GLOB_sessions["all"]["sources"]:
                         GLOB_sessions["all"]["sources"][SNX.sources[sou][0]] = dict()
                         if (
@@ -546,7 +558,7 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
                                 aprioriCRF[SNX.sources[sou][0]]["mean_epoch"]
                             ] = source
                     del source
-                del source_names, sou
+                del SOU_IERS_designator, sou
 
             ########################################### Parameter object ##############################################
             ############### get information of current session
@@ -654,8 +666,8 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
 
             ## Session object
             session = Session(
-                sess_stations,
-                sess_sources,
+                sess_STA,
+                sess_SOU,
                 sessioninfo,
                 sess_parameter,
                 x0,
@@ -682,8 +694,8 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
                 N,
                 x0_SINEX,
                 x0_aprRF,
-                sess_stations,
-                sess_sources,
+                sess_STA,
+                sess_SOU,
                 sess_parameter,
                 session,
                 aprioriTRF,

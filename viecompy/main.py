@@ -101,10 +101,7 @@ def main(args, VieCompy):
 
     ## create output folder for backward solution of session-wise reduced parameters
     if ParamGS["est_BWS"] == 1:
-        backward_out_folder = OUT_PATH / PathGS["out"] / "BACKWARD_DATA"
-        os.makedirs(backward_out_folder, exist_ok=True)
-        LOG.debug(f"Data for backward solution will be saved to {backward_out_folder}!")
-    del file, out_file_params
+        LOG.debug(f"Results of backward solution will be saved!")
 
     ############################################# read input files ####################################################
     LOG.info("B ... Reading input files")
@@ -309,7 +306,7 @@ def main(args, VieCompy):
             f"--- The expansion of the NEQ per session took %s seconds! ---"
             % ((time.time() - start_time_addVEL) / len(glob_N))
         )
-    elif ParamGS["RS_VRADE"]:
+    elif ParamGS["VELRADE"]:
         LOG.debug("adding source velocity information to NEQs ...")
         glob_N, glob_b, glob_x0 = adaptNEQ.addVEL(
             "CRF",
@@ -371,7 +368,7 @@ def main(args, VieCompy):
     del red_N, red_b, red_lTPl
 
     ##################################### applying datum conditions ###################################################
-    if ParamGS["STAXYZ"] == 1 or ParamGS["RS_RADE"] == 1:
+    if ParamGS["STAXYZ"] == 1 or ParamGS["SOURADE"] == 1:
         LOG.info("F ... Applying datum constraints")
         GLOB_solution["constraints"]["datum"] = {}
         GLOB_solution["constraints"]["datum"]["method"] = ParamGS["cons_datum_method"]
@@ -391,7 +388,7 @@ def main(args, VieCompy):
             ParamGS["cons_datum_apply_MC"],
             ParamGS["est_scale"],
             1 if ParamGS["VELXYZ"] == 1 else 0,
-            1 if ParamGS["RS_RADE"] == 1 else 0,
+            1 if ParamGS["SOURADE"] == 1 else 0,
             ParamGS["est_dz"],
             ParamGS_EOP,
         )
@@ -472,7 +469,7 @@ def main(args, VieCompy):
     )
 
     # check NNT/ NNR condition - TODO
-    if ParamGS["STAXYZ"] == 1 or ParamGS["RS_RADE"] == 1:
+    if ParamGS["STAXYZ"] == 1 or ParamGS["SOURADE"] == 1:
         check.checkFulfillmentOfDatumCONS(
             GLOB_solution["dx"],
             GLOB_solution["reference_coordinates"],

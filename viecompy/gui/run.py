@@ -16,28 +16,36 @@ class Run(QPushButton):
 def gui_to_parameters(self) -> dict:
     """Create dict of parameterGS.txt file (that is needed for main run script)."""
     params = {}
+
+    # add constants
     params.update(GUI_TO_PARAMS["constants"])
+
+    # check estimation - reduction - fix
     for param_name, rb_fix, rb_est, rb_red in GUI_TO_PARAMS["fix_est_red"]:
         params[param_name] = common.radiobuttons_to_fix_est_red(
             None if not rb_fix else eval(f"self.{rb_fix}"),
             None if not rb_est else eval(f"self.{rb_est}"),
             None if not rb_red else eval(f"self.{rb_red}"),
         )
+
+    # check soft constraints
     for param_name, checkbox_field, lineedit_field in GUI_TO_PARAMS["soft_constraints"]:
         if eval(f"self.{checkbox_field}").isChecked():
-            params[param_name] = eval(f"self.{lineedit_field}").text()
+            params[param_name] = float(eval(f"self.{lineedit_field}").text())
+
+    # others
     for param_name, checkbox_field in GUI_TO_PARAMS["checkboxes"]:
         val = eval(f"self.{checkbox_field}").isChecked()
         params[param_name] = int(val)
     for param_name, dropdown_field in GUI_TO_PARAMS["dropdowns"]:
         val: str = eval(f"self.{dropdown_field}").currentText()
         params[param_name] = val
-
-    # maxRMS: quite manual since this is a special case
-    val = 9e99
-    if self.tab_input.input.cb_max_variance.isChecked():
-        val = float(self.tab_input.input.max_variance.text())
-    params["maxRMS"] = val
+    for param_name, checkbox_field, lineedit_field in GUI_TO_PARAMS["lineedits"]:
+        if eval(f"self.{checkbox_field}").isChecked():
+            val = float(eval(f"self.{lineedit_field}").text())
+        elif param_name == "maxRMS":
+            val = 9e99
+        params[param_name] = val
 
     return params
 

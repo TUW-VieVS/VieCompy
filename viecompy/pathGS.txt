@@ -1,5 +1,5 @@
 in="H:/VieVS/VLBI/DATA/SNX/CONT17XB_BDCOfromOPT"
-out="test"
+out="test2"
 sta_ao="viecompy/DATA/GLOB/TRF/AO/test_ao.txt"
 sta_stseason="viecompy/DATA/GLOB/TRF/STSEASON/test_stseason.txt"
 sta_aplrg="viecompy/DATA/GLOB/TRF/APLRG/test_aplrg.txt"

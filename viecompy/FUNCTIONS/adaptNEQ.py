@@ -336,7 +336,13 @@ def addVEL(TRForCRF, glob_N, glob_b, glob_x0, GLOB_sessions, referenceEpoch):
     if TRForCRF == "TRF":
         search_index = ["STAX", "STAY", "STAZ"]
         new_index = ["VELX", "VELY", "VELZ"]
-        referenceEpoch = transform.datetime2mjd(datetime.datetime(referenceEpoch, 1, 1))
+        year = int(referenceEpoch)
+        rem = referenceEpoch - year
+        base = datetime.datetime(year, 1, 1)
+        referenceEpoch_dt = base + datetime.timedelta(
+            seconds=(base.replace(year=base.year + 1) - base).total_seconds() * rem
+        )
+        referenceEpoch = transform.datetime2mjd(referenceEpoch_dt)
     elif TRForCRF == "CRF":
         search_index = ["RS_RA", "RS_DE"]
         new_index = ["RS_VRA", "RS_VDE"]
