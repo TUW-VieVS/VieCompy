@@ -729,23 +729,6 @@ def applyDATUM(
     Updates:
     """
 
-    ################################################### check input ###################################################
-    allowed_methods = (
-        "Helmert Rendering",
-        "Constraints with Covariances (H)",
-        "Constraints with Covariances (B)",
-    )
-    allowed_methods_with_description = (
-        "Helmert Rendering",
-        "Constraints with covariances using H-matrix",
-        "Constraints with covariances using B-matrix",
-    )
-
-    if method_datum not in allowed_methods:
-        raise NotImplementedError(
-            f"Selected method {method_datum} for TRF/ CRF datum application not implemented! Please select one of the following: "
-            f"{', '.join(allowed_methods_with_description)}"
-        )
     LOG.info("Method for geodetic datum application: " + method_datum)
 
     ## TRF
@@ -773,7 +756,6 @@ def applyDATUM(
             raise NotImplementedError(
                 f"Only NNR conditions and conditions on translation in declination (dz) can be applied for sources."
             )
-    del allowed_methods
 
     ################################################## print summary ##################################################
     N_index = N_free.columns.to_list()

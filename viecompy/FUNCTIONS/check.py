@@ -131,6 +131,39 @@ def checkInputParameter(ParamGS):
             + WARNING_COLOR[1]
         )
 
+    # check datum settings
+    allowed_methods = (
+        "Helmert Rendering",
+        "Constraints with Covariances (H)",
+        "Constraints with Covariances (B)",
+    )
+    selected_method = ParamGS["cons_datum_method"]
+    if selected_method not in allowed_methods:
+        raise NotImplementedError(
+            f"Selected method {selected_method} for TRF/ CRF datum application not implemented! Please select one of the following: "
+            f"{', '.join(allowed_methods)}"
+        )
+
+    # check if formal error for datum constraints is selected
+    if selected_method != "Helmert Rendering":
+        try:
+            val = ParamGS["cons_datum_TRF_covar"]
+        except:
+            LOG.error(
+                ERROR_COLOR[0]
+                + "Formal error for datum constraints is not selected!"
+                + ERROR_COLOR[1]
+            )
+            exit()
+        else:
+            if val <= 0:
+                LOG.error(
+                    ERROR_COLOR[0]
+                    + "Invalid value for formal error for datum constraints!"
+                    + ERROR_COLOR[1]
+                )
+                exit()
+
     return ParamGS
 
 
@@ -512,6 +545,7 @@ def checkNEQ(GLOB_sessions, ParamGS):
                     "plot",
                     "reduce_stations",
                     "reduce_sources",
+                    "fix_sources",
                     "VELXYZ_refepoch",
                 )
             )

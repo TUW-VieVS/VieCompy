@@ -17,10 +17,12 @@ from PyQt5.QtWidgets import QWidget
 
 from .common import add_connect_radiobutton
 from .common import disable_on_button_checked
+from .common import display_warning_button_checked
 from .common import exact_one_selected_of
 from .common import group_together
 from .common import FileSelect
 from .common import SingleSoftConstraint
+from .common import toggle_label_le_visibility
 
 
 class Main(QWidget):
@@ -139,8 +141,8 @@ class General(QGroupBox):
             self.rb_zwd_red,
             self.rb_grad_red,
         )
-        # Set layout (ie put the objects to proper position
-        # =================================================
+        # Set layout (ie put the objects to proper position)
+        # ==================================================
         layout.addWidget(QLabel("estimate"), 0, 2)
         layout.addWidget(QLabel("fix"), 0, 3)
         layout.addWidget(QLabel("reduce"), 0, 4)
@@ -241,6 +243,8 @@ class AdditionalParameter(QGroupBox):
                 self.le_estimate_STAVEL,
             )
         )
+        self.le_estimate_STAVEL.setEnabled(False)
+
         hbox_estimate_STAVEL.addWidget(self.cb_estimate_STAVEL)
         hbox_estimate_STAVEL.addWidget(self.le_estimate_STAVEL)
         widget_estimate_STAVEL.setLayout(hbox_estimate_STAVEL)
@@ -313,16 +317,16 @@ class Trf(QGroupBox):
         vbox = QVBoxLayout()
 
         # estimate scale
-        self.cb_estimate_scale = QCheckBox("Estimate scale")
+        self.cb_estimate_scale = QCheckBox("Estimate scale (NNT/NNR + NNS)")
         self.cb_estimate_scale.toggled.connect(lambda: write_gui_settings())
 
         # datum stations
         widget_datum_stations = QWidget()
         hbox_datum_stations = QHBoxLayout()
         hbox_datum_stations.setContentsMargins(0, 0, 0, 0)
-        label_path_datum_stations = QLabel("Path to file with datum stations")
+        self.label_path_datum_stations = QLabel("Path to file with datum stations")
         self.path_datum_stations = FileSelect(write_gui_settings)
-        hbox_datum_stations.addWidget(label_path_datum_stations)
+        hbox_datum_stations.addWidget(self.label_path_datum_stations)
         hbox_datum_stations.addWidget(self.path_datum_stations)
         widget_datum_stations.setLayout(hbox_datum_stations)
 
@@ -330,34 +334,38 @@ class Trf(QGroupBox):
         widget_reduced_stations = QWidget()
         hbox_reduced_stations = QHBoxLayout()
         hbox_reduced_stations.setContentsMargins(0, 0, 0, 0)
-        self.cb_reduce_stations = QCheckBox("Session-wise reduce stations")
+
+        self.cb_reduce_stations = QCheckBox(
+            "Session-wise reduce stations (select file with list of stations)"
+        )
         self.cb_reduce_stations.toggled.connect(lambda: write_gui_settings())
-        label_reduced_stations = QLabel("Path to file with reduced stations")
+        hbox_reduced_stations.addWidget(self.cb_reduce_stations)
+
         self.path_reduced_stations = FileSelect(write_gui_settings)
-        hbox_reduced_stations.addWidget(label_reduced_stations)
-        hbox_reduced_stations.addWidget(self.path_reduced_stations)
-        widget_reduced_stations.setLayout(hbox_reduced_stations)
         self.cb_reduce_stations.stateChanged.connect(
             lambda: disable_on_button_checked(
                 self.cb_reduce_stations.isChecked(),
                 self.path_reduced_stations.edit,
                 self.path_reduced_stations.load,
-                label_reduced_stations,
             )
         )
+        self.path_reduced_stations.edit.setEnabled(False)
+        self.path_reduced_stations.load.setEnabled(False)
+        hbox_reduced_stations.addWidget(self.path_reduced_stations)
+        widget_reduced_stations.setLayout(hbox_reduced_stations)
 
         # add widgets
         vbox.addWidget(self.cb_estimate_scale)
         vbox.addWidget(widget_datum_stations)
-        vbox.addWidget(self.cb_reduce_stations)
         vbox.addWidget(widget_reduced_stations)
 
         self.setLayout(vbox)
 
     def check(self) -> List[str]:
         errors = []
-        if not os.path.isfile(self.path_datum_stations.edit.text()):
-            errors.append("File with datum stations does not exist")
+        if self.path_datum_stations.isEnabled():
+            if not os.path.isfile(self.path_datum_stations.edit.text()):
+                errors.append("File with datum stations does not exist")
         if self.cb_reduce_stations.isChecked():
             if not os.path.isfile(self.path_reduced_stations.edit.text()):
                 errors.append("File with reduced stations does not exist")
@@ -370,16 +378,16 @@ class Crf(QGroupBox):
         vbox = QVBoxLayout()
 
         # estimate dz
-        self.cb_estimate_dz = QCheckBox("Estimate dz")
+        self.cb_estimate_dz = QCheckBox("Estimate dz (NNR + dz)")
         self.cb_estimate_dz.toggled.connect(lambda: write_gui_settings())
 
         # datum sources
         widget_datum_sources = QWidget()
         hbox_datum_sources = QHBoxLayout()
         hbox_datum_sources.setContentsMargins(0, 0, 0, 0)
-        label_path_datum_sources = QLabel("Path to file with datum sources")
+        self.label_path_datum_sources = QLabel("Path to file with datum sources")
         self.path_datum_sources = FileSelect(write_gui_settings)
-        hbox_datum_sources.addWidget(label_path_datum_sources)
+        hbox_datum_sources.addWidget(self.label_path_datum_sources)
         hbox_datum_sources.addWidget(self.path_datum_sources)
         widget_datum_sources.setLayout(hbox_datum_sources)
 
@@ -387,56 +395,63 @@ class Crf(QGroupBox):
         widget_reduced_sources = QWidget()
         hbox_reduced_sources = QHBoxLayout()
         hbox_reduced_sources.setContentsMargins(0, 0, 0, 0)
-        self.cb_reduce_sources = QCheckBox("Session-wise reduce sources")
+
+        self.cb_reduce_sources = QCheckBox(
+            "Session-wise reduce sources (select file with list of sources)"
+        )
         self.cb_reduce_sources.toggled.connect(lambda: write_gui_settings())
-        label_reduced_sources = QLabel("Path to file with reduced sources")
+        hbox_reduced_sources.addWidget(self.cb_reduce_sources)
+
         self.path_reduced_sources = FileSelect(write_gui_settings)
-        hbox_reduced_sources.addWidget(label_reduced_sources)
-        hbox_reduced_sources.addWidget(self.path_reduced_sources)
-        widget_reduced_sources.setLayout(hbox_reduced_sources)
         self.cb_reduce_sources.stateChanged.connect(
             lambda: disable_on_button_checked(
                 self.cb_reduce_sources.isChecked(),
                 self.path_reduced_sources.edit,
                 self.path_reduced_sources.load,
-                label_reduced_sources,
             )
         )
+        self.path_reduced_sources.edit.setEnabled(False)
+        self.path_reduced_sources.load.setEnabled(False)
+        hbox_reduced_sources.addWidget(self.path_reduced_sources)
+        widget_reduced_sources.setLayout(hbox_reduced_sources)
 
         # fixed sources
         widget_fixed_sources = QWidget()
         hbox_fixed_sources = QHBoxLayout()
         hbox_fixed_sources.setContentsMargins(0, 0, 0, 0)
-        self.cb_fix_sources = QCheckBox("Fixed sources")
+
+        self.cb_fix_sources = QCheckBox(
+            "Fixed sources (select file with list of sources)"
+        )
         self.cb_fix_sources.toggled.connect(lambda: write_gui_settings())
-        label_fixed_sources = QLabel("Path to file with fixed sources")
+        hbox_fixed_sources.addWidget(self.cb_fix_sources)
+
         self.path_fixed_sources = FileSelect(write_gui_settings)
-        hbox_fixed_sources.addWidget(label_fixed_sources)
-        hbox_fixed_sources.addWidget(self.path_fixed_sources)
-        widget_fixed_sources.setLayout(hbox_fixed_sources)
         self.cb_fix_sources.stateChanged.connect(
             lambda: disable_on_button_checked(
                 self.cb_fix_sources.isChecked(),
                 self.path_fixed_sources.edit,
                 self.path_fixed_sources.load,
-                label_fixed_sources,
             )
         )
+        self.path_fixed_sources.edit.setEnabled(False)
+        self.path_fixed_sources.load.setEnabled(False)
+        hbox_fixed_sources.addWidget(self.path_fixed_sources)
+        widget_fixed_sources.setLayout(hbox_fixed_sources)
 
         # add widgets
         vbox.addWidget(self.cb_estimate_dz)
         vbox.addWidget(widget_datum_sources)
-        vbox.addWidget(self.cb_reduce_sources)
         vbox.addWidget(widget_reduced_sources)
-        vbox.addWidget(self.cb_fix_sources)
         vbox.addWidget(widget_fixed_sources)
 
         self.setLayout(vbox)
 
     def check(self) -> List[str]:
         errors = []
-        # if not os.path.isfile(self.path_datum_sources.edit.text()):
-        #     errors.append("File with datum sources does not exist")
+        if self.path_datum_sources.isEnabled():
+            if not os.path.isfile(self.path_datum_sources.edit.text()):
+                errors.append("File with datum sources does not exist")
         if self.cb_reduce_sources.isChecked():
             if not os.path.isfile(self.path_reduced_sources.edit.text()):
                 errors.append("File with reduced sources does not exist")
@@ -445,22 +460,53 @@ class Crf(QGroupBox):
 
 class DatumConstraints(QGroupBox):
     def __init__(self, write_gui_settings):
-        super().__init__("Others")
+        super().__init__("Datum constraints & scaling methods")
+        # apply minimum constraints
         self.cb_apply_mc = QCheckBox("Apply minimum constraints")
 
-        self.method = QComboBox()
-        self.method.addItems(
+        ## warning label
+        apply_mc_warning = "Not working!"
+        self.apply_mc_warning = QLabel(apply_mc_warning, self)
+        self.apply_mc_warning.setStyleSheet("color: red")
+        self.apply_mc_warning.setVisible(False)
+
+        self.cb_apply_mc.stateChanged.connect(
+            lambda: display_warning_button_checked(
+                self.cb_apply_mc.isChecked(), self.apply_mc_warning
+            )
+        )
+
+        # select datum method
+        ## Dropdown menu
+        self.dd_method = QComboBox()
+        self.dd_method.addItems(
             (
                 "Helmert Rendering",
                 "Constraints with Covariances (H)",
                 "Constraints with Covariances (B)",
             )
         )
-        self.method.activated.connect(write_gui_settings)
+        self.dd_method.activated.connect(write_gui_settings)
 
+        ## Label and Lineedit
+        self.label_selectFE = QLabel("Select formal error [mm]:")
+        self.le_selectFE = QLineEdit()
+        self.label_selectFE.setVisible(False)
+        self.le_selectFE.setVisible(False)
+
+        self.dd_method.currentIndexChanged.connect(
+            lambda: toggle_label_le_visibility(
+                self.dd_method,
+                "Helmert Rendering",
+                self.label_selectFE,
+                self.le_selectFE,
+            )
+        )
+
+        # TRF scaling
         self.trf_scale_transl = QComboBox()
         self.trf_scale_transl.addItems(
-            ("None", "square root of number of datum stations")
+            ("None", "sqrtN")  # square root of number of datum stations
         )
         self.trf_scale_transl.activated.connect(write_gui_settings)
 
@@ -468,28 +514,42 @@ class DatumConstraints(QGroupBox):
         self.trf_scale_rot.addItems(("RE_const", "RE_calc", "None"))
         self.trf_scale_rot.activated.connect(write_gui_settings)
 
+        # CRF scaling
         self.crf_scale_rot = QComboBox()
         self.crf_scale_rot.addItems(("None",))
         self.crf_scale_rot.activated.connect(write_gui_settings)
 
         add_connect_radiobutton(write_gui_settings, self.cb_apply_mc)
 
+        # layout
         grid_layout = QGridLayout()
         grid_layout.addWidget(self.cb_apply_mc, 0, 0)
+        grid_layout.addWidget(self.apply_mc_warning, 0, 1)
 
         grid_layout.addWidget(QLabel("Method"), 1, 0)
-        grid_layout.addWidget(self.method, 1, 1)
+        grid_layout.addWidget(self.dd_method, 1, 1)
+        grid_layout.addWidget(self.label_selectFE, 1, 2)
+        grid_layout.addWidget(self.le_selectFE, 1, 3)
 
-        grid_layout.addWidget(QLabel("TRF scaling translation"), 2, 0)
+        grid_layout.addWidget(QLabel("TRF scaling translation/ rotation"), 2, 0)
         grid_layout.addWidget(self.trf_scale_transl, 2, 1)
+        grid_layout.addWidget(self.trf_scale_rot, 2, 2)
 
-        grid_layout.addWidget(QLabel("TRF scaling rotation"), 3, 0)
-        grid_layout.addWidget(self.trf_scale_rot, 3, 1)
+        grid_layout.addWidget(QLabel("CRF scaling rotation"), 3, 0)
+        grid_layout.addWidget(self.crf_scale_rot, 3, 1)
 
-        grid_layout.addWidget(QLabel("CRF scaling rotation"), 4, 0)
-        grid_layout.addWidget(self.crf_scale_rot, 4, 1)
-
+        grid_layout.setColumnStretch(0, 1)
+        grid_layout.setColumnStretch(1, 1)
+        grid_layout.setColumnStretch(2, 1)
+        grid_layout.setColumnStretch(3, 1)
         self.setLayout(grid_layout)
 
     def check(self) -> List[str]:
-        return []
+        errors = []
+        if self.dd_method.currentText() != "Helmert Rendering":
+            err_msg = "Please select formal error for datum constraints!"
+            try:
+                datum_fe = float(self.le_selectFE.text())
+            except ValueError:
+                errors.append(err_msg)
+        return errors

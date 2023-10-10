@@ -65,18 +65,92 @@ if __name__ == "__main__":
             )
             self.setGeometry(300, 200, 1000, 600)
 
+            # generate tabs
             self.current_gui_settings = copy.deepcopy(gui.configs.gui.GUI_DEFAULTS)
             self.tab_start = start.Main()
-            self.tab_input = general.Main(self.write_gui_settings)
-            self.tab_param = parameters.Main(self.write_gui_settings)
-            self.tab_datum = parameters.Datum(self.write_gui_settings)
+            self.tab_general = general.Main(self.write_gui_settings)
+            self.tab_param_general = parameters.Main(self.write_gui_settings)
+            self.tab_param_datum = parameters.Datum(self.write_gui_settings)
 
             self.tabs = QTabWidget()
             self.tabs.addTab(self.tab_start, "Start")
-            self.tabs.addTab(self.tab_input, "General settings")
-            self.tabs.addTab(self.tab_param, "Parameterization/General")
-            self.tabs.addTab(self.tab_datum, "Parameterization/Datum")
+            self.tabs.addTab(self.tab_general, "General settings")
+            self.tabs.addTab(self.tab_param_general, "Parameterization/General")
+            self.tabs.addTab(self.tab_param_datum, "Parameterization/Datum")
 
+            ## connect input of tabs
+            ### check if station coordinates are estimated + estimate velocites
+            self.tab_param_general.general.rb_ant_coords_est.toggled.connect(
+                lambda: common.disable_on_button_checked(
+                    self.tab_param_general.general.rb_ant_coords_est.isChecked(),
+                    self.tab_param_general.additional.cb_estimate_STAVEL,
+                    self.tab_param_general.additional.le_estimate_STAVEL,
+                )
+            )
+
+            ### check if source coordinates are estimated + estimate velocites
+            self.tab_param_general.general.rb_source_coords_est.toggled.connect(
+                lambda: common.disable_on_button_checked(
+                    self.tab_param_general.general.rb_source_coords_est.isChecked(),
+                    self.tab_param_general.additional.cb_estimate_SOUVEL,
+                )
+            )
+            self.tab_param_general.additional.cb_estimate_SOUVEL.setEnabled(False)
+
+            ### check if station coordinates are estimated + select datum stations + reduce
+            self.tab_param_general.general.rb_ant_coords_est.toggled.connect(
+                lambda: common.disable_on_button_checked(
+                    self.tab_param_general.general.rb_ant_coords_est.isChecked(),
+                    self.tab_param_datum.trf.cb_estimate_scale,
+                    self.tab_param_datum.trf.label_path_datum_stations,
+                    self.tab_param_datum.trf.path_datum_stations,
+                    self.tab_param_datum.trf.cb_reduce_stations,
+                    self.tab_param_datum.constraints.trf_scale_transl,
+                    self.tab_param_datum.constraints.trf_scale_rot,
+                )
+            )
+
+            ### check if source coordinates are estimated + select datum sources + reduce/fix
+            self.tab_param_general.general.rb_source_coords_est.toggled.connect(
+                lambda: common.disable_on_button_checked(
+                    self.tab_param_general.general.rb_source_coords_est.isChecked(),
+                    self.tab_param_datum.crf.cb_estimate_dz,
+                    self.tab_param_datum.crf.label_path_datum_sources,
+                    self.tab_param_datum.crf.path_datum_sources,
+                    self.tab_param_datum.crf.cb_reduce_sources,
+                    self.tab_param_datum.crf.path_reduced_sources,
+                    self.tab_param_datum.crf.cb_fix_sources,
+                    self.tab_param_datum.crf.path_fixed_sources,
+                    self.tab_param_datum.constraints.crf_scale_rot,
+                )
+            )
+            self.tab_param_datum.crf.cb_estimate_dz.setEnabled(False)
+            self.tab_param_datum.crf.label_path_datum_sources.setEnabled(False)
+            self.tab_param_datum.crf.path_datum_sources.setEnabled(False)
+            self.tab_param_datum.crf.cb_reduce_sources.setEnabled(False)
+            self.tab_param_datum.crf.path_reduced_sources.setEnabled(False)
+            self.tab_param_datum.crf.cb_fix_sources.setEnabled(False)
+            self.tab_param_datum.crf.path_fixed_sources.setEnabled(False)
+            self.tab_param_datum.constraints.crf_scale_rot.setEnabled(False)
+
+            ### check if station or source coordinates are estimated + datum definition
+            self.tab_param_general.general.rb_ant_coords_est.toggled.connect(
+                lambda: common.disable_on_2buttons_checked(
+                    self.tab_param_general.general.rb_ant_coords_est.isChecked(),
+                    self.tab_param_general.general.rb_source_coords_est.isChecked(),
+                    self.tab_param_datum.constraints.dd_method,
+                )
+            )
+
+            self.tab_param_general.general.rb_source_coords_est.toggled.connect(
+                lambda: common.disable_on_2buttons_checked(
+                    self.tab_param_general.general.rb_source_coords_est.isChecked(),
+                    self.tab_param_general.general.rb_ant_coords_est.isChecked(),
+                    self.tab_param_datum.constraints.dd_method,
+                )
+            )
+
+            # define layout
             vbox_main = QVBoxLayout()
             vbox_main.addWidget(self.tabs)
             vbox_main.addWidget(run.Run(self.run))

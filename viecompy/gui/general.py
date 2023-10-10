@@ -2,6 +2,7 @@ import logging
 import os
 from typing import Callable
 from typing import List
+import glob
 
 from PyQt5.QtWidgets import QCheckBox
 from PyQt5.QtWidgets import QGroupBox
@@ -83,8 +84,9 @@ class InputOutputFiles(QGroupBox):
                 self.max_variance,
             )
         )
+        self.max_variance.setEnabled(False)
 
-        # warning label
+        ## warning label
         max_variance_warning = (
             "Warning! It is not recommened to exclude sessions due to high RMS!"
         )
@@ -112,7 +114,10 @@ class InputOutputFiles(QGroupBox):
 
     def check(self) -> List[str]:
         errors = []
-        if not os.path.isdir(self.path_in.edit.text()):
+        if os.path.isdir(self.path_in.edit.text()):
+            if len(glob.glob(self.path_in.edit.text() + "/*.snx")) == 0:
+                errors.append("Input path includes no SINEX files!")
+        else:
             errors.append("Input path is not a directory")
         if self.path_out.text() == "":
             errors.append("Output folder is not defined")

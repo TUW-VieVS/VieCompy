@@ -35,6 +35,8 @@ class SingleSoftConstraint(QWidget):
         connect_checkbox_to_widgets(self.cb_abs, self.le_abs)
         add_connect_radiobutton(write_gui_settings, self.cb_rel, self.cb_abs)
         add_connect_lineedit(write_gui_settings, self.le_rel, self.le_abs)
+        self.le_rel.setEnabled(False)
+        self.le_abs.setEnabled(False)
 
         grid_layout.addWidget(label, desired_row, 0)
         grid_layout.addWidget(self.cb_rel, desired_row, 1)
@@ -137,9 +139,26 @@ def disable_on_button_checked(val, *args):
         a.setEnabled(val)
 
 
+def disable_on_2buttons_checked(val1, val2, *args):
+    """Sets all a in args to setEnabled(false) or (true) if one of the two val are true"""
+    val = val1 or val2
+    for a in args:
+        a.setEnabled(val)
+
+
 def display_warning_button_checked(cb, gl):
     """Displays label if checkbox is enabled."""
     gl.setVisible(cb)
+
+
+def toggle_label_le_visibility(dd, text, la, le):
+    """If certain option in dropdown menu is selected, make label and lineedit file visible."""
+    if dd.currentText() != text:
+        la.setVisible(True)
+        le.setVisible(True)
+    else:
+        la.setVisible(False)
+        le.setVisible(False)
 
 
 def connect_checkbox_to_widgets(cb: QCheckBox, *args: QWidget):

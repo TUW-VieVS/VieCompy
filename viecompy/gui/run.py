@@ -40,13 +40,21 @@ def gui_to_parameters(self) -> dict:
     for param_name, dropdown_field in GUI_TO_PARAMS["dropdowns"]:
         val: str = eval(f"self.{dropdown_field}").currentText()
         params[param_name] = val
-    for param_name, checkbox_field, lineedit_field in GUI_TO_PARAMS["lineedits"]:
+    for param_name, checkbox_field, lineedit_field in GUI_TO_PARAMS[
+        "checkbox_lineedits"
+    ]:
         if eval(f"self.{checkbox_field}").isChecked():
             val = float(eval(f"self.{lineedit_field}").text())
         elif param_name == "maxRMS":
             val = 9e99
         params[param_name] = val
-
+    for param_name, dropdown_field, lineedit_field in GUI_TO_PARAMS[
+        "dropdown_lineedits"
+    ]:
+        field: str = eval(f"self.{dropdown_field}").currentText()
+        if field != "Helmert Rendering":
+            val = float(eval(f"self.{lineedit_field}").text())
+            params[param_name] = val
     return params
 
 

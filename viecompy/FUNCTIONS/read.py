@@ -733,7 +733,7 @@ def readGSParameterization(ParamGS, PathGS):
 
             # path to file with sources that will be fixed to apriori values
             GLOB_info["sources"]["fixed"] = []
-            if os.path.exists(PathGS["sou_fixed"]):
+            if ParamGS["fix_sources"] and os.path.exists(PathGS["sou_fixed"]):
                 GLOB_info["sources"]["fixed"] = readFiles(PathGS["sou_fixed"])
 
             # path to file with sources that will be session-wise reduced
