@@ -527,12 +527,15 @@ def writeGLOBALdx(
 
 def writeBACKWARDdx(
     GLOB_sessions,
+    list_of_reduced_parameter,
     out_folder,
 ):
     """This function is used to write corrections to a priori values (results of global solution) to a file.
 
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
+    :param list_of_reduced_parameter: list of reduced parameters [type, code]
+    :type list_of_reduced_parameter: list of tuples
     :param out_folder: full path of output file
     :type out_folder: string
 
@@ -548,9 +551,7 @@ def writeBACKWARDdx(
         sort_index = sorted(range(len(list_of_epochs)), key=lambda k: list_of_epochs[k])
         list_of_sessions_sorted = [list_of_sessions[i] for i in sort_index]
 
-        list_of_reduced_parameter = set(
-            [t[0] for t in GLOB_sessions[list_of_sessions[0]].BWS.dx.index]
-        )
+        list_of_reduced_parameter_types = set([t[0] for t in list_of_reduced_parameter])
 
         # create file
         with open(out_path, "w") as file:
@@ -566,18 +567,13 @@ def writeBACKWARDdx(
 
             # 1: TRF/COORDINATES
             file.write("+TRF/COORDINATES\n")
-            if "STAX" in list_of_reduced_parameter:
+            if "STAX" in list_of_reduced_parameter_types:
                 file.write(
                     "* station\t\t   x [m]\t\t   y [m]\t\t   z [m]\t mx [cm]\t my [cm]\t mz [cm]\t\tepoch  session epoch session\t\t  x0 [m]\t\t  y0 [m]\t\t  z0 [m]\t mx0 [cm]\t my0 [cm]\t mz0 [cm]\n"
                 )
 
                 list_of_reduced_STA = set(
-                    [
-                        t[0]
-                        for t in GLOB_sessions[list_of_sessions[0]]
-                        .BWS.dx.loc["STAX"]
-                        .index
-                    ]
+                    [t[1] for t in list_of_reduced_parameter if t[0] == "STAX"]
                 )
 
                 for cdp_red_sta in list_of_reduced_STA:
@@ -679,7 +675,7 @@ def writeBACKWARDdx(
             # 2: EOP/CORRECTIONS
             file.write("+EOP/CORRECTIONS\n")
             EOP = ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]
-            check4EOP = set(set(EOP) & list_of_reduced_parameter)
+            check4EOP = set(set(EOP) & list_of_reduced_parameter_types)
             if len(check4EOP) != 0:
                 file.writelines(
                     [
@@ -725,7 +721,7 @@ def writeBACKWARDdx(
 
             # 3: CRF/COORDINATES
             file.write("+CRF/COORDINATES\n")
-            if "RS_RA" in list_of_reduced_parameter:
+            if "RS_RA" in list_of_reduced_parameter_types:
                 file.writelines(
                     [
                         "* station\t Ra\t\t\t\t\t De\t\t\t\t\t mRa\t mDe\t\tepoch  session epoch session\t Ra0\t\t\t\t De0\t\t\t\t mRa0\t mDe0\n",
@@ -734,12 +730,7 @@ def writeBACKWARDdx(
                 )
 
                 list_of_reduced_SOU = set(
-                    [
-                        t[0]
-                        for t in GLOB_sessions[list_of_sessions[0]]
-                        .BWS.dx.loc["RS_RA"]
-                        .index
-                    ]
+                    [t[1] for t in list_of_reduced_parameter if t[0] == "RS_RA"]
                 )
 
                 for name_red_sou in list_of_reduced_SOU:
@@ -819,7 +810,7 @@ def writeBACKWARDdx(
             # 4: ATM/CORRECTIONS
             file.write("+ATM/CORRECTIONS\n")
             ATM = ["TROTOT", "TGETOT", "TGNTOT"]
-            check4ATM = set(set(ATM) & list_of_reduced_parameter)
+            check4ATM = set(set(ATM) & list_of_reduced_parameter_types)
             if len(check4ATM) != 0:
                 file.writelines(
                     [
@@ -854,7 +845,8 @@ def writeBACKWARDdx(
                                                 ref_epoch,
                                                 start_epoch,
                                                 end_epoch,
-                                            ],
+                                            ]
+                                            * 100,  # m -> cm
                                             0,
                                             ref_epoch,
                                             sess,

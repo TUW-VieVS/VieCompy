@@ -57,11 +57,12 @@ def getSTD(Covar):
     else:
         raise TypeError("Input matrix must be a pandas DataFrame!")
 
-    if all(var.values > 0):
-        std = pd.Series(np.sqrt(var.values), var.index)
-    else:
-        raise ValueError(
-            "The covariance matrix C contains negative variances - standard deviations can not be calculated!"
+    std = pd.Series(np.sqrt(var.values), var.index)
+    if not all(var.values > 0):
+        LOG.warning(
+            WARNING_COLOR[0]
+            + "The covariance matrix contains large/ negative variances due to possible numerical issues - the solution may not be reasonable!"
+            + WARNING_COLOR[1]
         )
     return std
 

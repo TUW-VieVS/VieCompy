@@ -544,7 +544,12 @@ def main(args, VieCompy):
 
     # write estimates and standard deviations of reduced parameters to file
     if ParamGS["est_BWS"] == 1:
-        write.writeBACKWARDdx(GLOB_sessions, OUT_PATH / PathGS["out"])
+        list_of_reduced_parameter = set(
+            [(t[0], t[1]) for t in GLOB_solution["reduce"]["parameter"]]
+        )
+        write.writeBACKWARDdx(
+            GLOB_sessions, list_of_reduced_parameter, OUT_PATH / PathGS["out"]
+        )
     LOG.info(
         f"--- The processing took %s seconds! ---" % (time.time() - start_time_main)
     )

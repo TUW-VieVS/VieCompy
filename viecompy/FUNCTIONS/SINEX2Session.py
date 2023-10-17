@@ -409,7 +409,11 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
             else:
                 GLOB_sessions["all"]["sessions"][
                     current_sess_name
-                ] = SNX.referenceEpoch_MJD  # list of sessions in global solution
+                ] = (
+                    int(SNX.startTime_MJD)
+                    if (SNX.startTime_MJD - int(SNX.startTime_MJD)) < 0.5
+                    else int(SNX.startTime_MJD) + 1
+                )  # list of sessions in global solution (midnight of session)
             del sigma0_2, sigma0
 
             ## get station information (names, first and last observations)

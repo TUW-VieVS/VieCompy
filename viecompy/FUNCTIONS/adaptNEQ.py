@@ -366,7 +366,7 @@ def addVEL(TRForCRF, glob_N, glob_b, glob_x0, GLOB_sessions, referenceEpoch):
     for sess in glob_N:
         N, b, x0 = glob_N[sess], glob_b[sess], glob_x0[sess]
         N_indices = N.columns.to_list()
-        midnight_of_session_day = int(GLOB_sessions["all"]["sessions"][sess])
+        midnight_of_session_day = GLOB_sessions["all"]["sessions"][sess]
 
         # get list of stations/sources in session
         s_in_sess = (
@@ -486,7 +486,7 @@ def addVEL_parallel(TRForCRF, glob_N, glob_b, glob_x0, GLOB_sessions, referenceE
             itertools.repeat(GLOB_sessions["all"]["stations"]),
             itertools.repeat(referenceEpoch),
             [
-                int(GLOB_sessions["all"]["sessions"][x])
+                GLOB_sessions["all"]["sessions"][x]
                 for x in GLOB_sessions["all"]["sessions"]
             ],
         )

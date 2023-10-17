@@ -1,35 +1,10 @@
-%=SNX 2.01 IVS 05:098:00000 NGS 79:215:58976 05:098:00000 R 00000 1 X        
+%=SNX 2.02 VIE 05:098:00000 NGS 79:215:58976 05:098:00000 R 00000 1 X        
 *-------------------------------------------------------------------------------
 +FILE/REFERENCE                                                                 
 -FILE/REFERENCE                                                                 
 *-------------------------------------------------------------------------------
 +FILE/COMMENT                                                                   
-
- VLBI position discontinuities                   Status: 2011-03-20
- -----------------------------
- The SITE/ID block was taken from the GSFC accumulated solution 2005b.
- The information in the SOLUTION/DISCONTINUITY block was derived from the
- GSFC file esm2005a of episodic site motions together with additional
- information in the technical solution description for 2005b.  Note that
- the epoch of the Denali earthquake at Gilcreek was corrected to 2002.
-
- 2005-04-08 compiled by Jim Ray
- 2005-05-13 DSS65 modified by Axel Nothnagel
- 2005-07-11 modified by Axel Nothnagel (NRAO85_3, questionable discontinuity taken out)
- 2005-12-05 DSS65A introduced by AN
- 2010-05-10 Zelenchukskaya ID and discontinuity added by AN
- 2010-05-10 Yebes40m ID added by AN
- 2010-05-10 TIGOCONC 2010.02.27 earthquake added
- 2010-05-10 Ussurisk, VERAOGSW, VERAIRIK, VERAISGK, YAMAGUCH - IDs added by AN
- 2011-03-17 2011.02.12 earthquake added for TIGOCONC 
- 2011-03-17 2011.03.11 M8.9 Tuhoku earthquake added for TSUKUB32, AIRA, KASHIMA34, MIZUSGSI, MIZNAO10
- 2011-03-20 2011.03.11 M8.9 Tuhoku earthquake added for VERAIRIK, VERAOGSW, VERAMZSW, VERAISGK, CHICHI10, SINTOTU3
- -FILE/COMMENT                                                                   
-*-------------------------------------------------------------------------------
-+INPUT/ACKNOWLEDGMENTS                                                          
-*AGY ______________FULL_DESCRIPTION_____________________________________________
- GSF  NASA Goddard Space Flight Center, VLBI analysis group
--INPUT/ACKNOWLEDGMENTS                                                          
+-FILE/COMMENT                                                                   
 *-------------------------------------------------------------------------------
 +SITE/ID                                                                        
 *Code PT Domes____ T Station description___ Approx_lon_ Approx_lat_ App_h__
