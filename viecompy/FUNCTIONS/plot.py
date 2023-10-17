@@ -128,15 +128,17 @@ def plotNetwork(
             for cdp in list(GLOB_sessions["all"]["stations"].keys()):
                 station_dict = GLOB_sessions["all"]["stations"][cdp]
                 first_ref_epoch = list(GLOB_sessions["all"]["stations"][cdp].keys())[0]
-                x, y, z = station_dict[first_ref_epoch].SINEX_x0
+                x = station_dict[first_ref_epoch]["aprRF_x0"].loc["STAX"].values[0]
+                y = station_dict[first_ref_epoch]["aprRF_x0"].loc["STAY"].values[0]
+                z = station_dict[first_ref_epoch]["aprRF_x0"].loc["STAZ"].values[0]
 
                 ell = xyz2ell([x, y, z])
                 lat, lon = float(np.degrees(ell[0])), float(np.degrees(ell[1]))
 
-                if station_dict[first_ref_epoch].name in datum:
+                if station_dict[first_ref_epoch]["name"] in datum:
                     lon_datum.append(lon)
                     lat_datum.append(lat)
-                elif station_dict[first_ref_epoch].name in reduced:
+                elif station_dict[first_ref_epoch]["name"] in reduced:
                     lon_reduced.append(lon)
                     lat_reduced.append(lat)
                 else:
@@ -144,7 +146,7 @@ def plotNetwork(
                     lat_remaining.append(lat)
 
                 fig.text(
-                    text=station_dict[first_ref_epoch].name,
+                    text=station_dict[first_ref_epoch]["name"],
                     x=lon + 13,
                     y=lat,
                     font="5p",

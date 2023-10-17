@@ -111,6 +111,7 @@ def format_BACKWARDdx(type, columns):
     format4TRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>10.3f}\t{:>10.3f}\t{:10s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>+8.4f}\n"
     format4CRF = " {:8s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\t{:>10.3f}\t{:>10.3f}\t{:10s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\n"
     format4EOP = " {:8s}\t{:>+10.6f}\t{:>+10.6f}\t{:>10.3f}\t{:10s}\n"
+    format4ATM = " {:8s}\t{:8s}\t{:>+10.6f}\t{:>+10.6f}\t{:>10.3f}\t{:10s}\n"
 
     if type == "TRF":
         line = format4TRF.format(
@@ -179,6 +180,16 @@ def format_BACKWARDdx(type, columns):
             round(columns[2], 6),
             round(columns[3], 3),
             columns[4],
+        )
+
+    elif type == "ATM":
+        line = format4ATM.format(
+            columns[0],
+            columns[1],
+            round(columns[2], 6),
+            round(columns[3], 6),
+            round(columns[4], 3),
+            columns[5],
         )
     else:
         raise RuntimeError("format_BACKWARDdx: An error occured!")
@@ -333,29 +344,37 @@ def writeGLOBALdx(
                 )
 
                 sort_sta = sorted(
-                    [GLOB_info["stations"]["codes"][t[0]] for t in DX.loc["STAX"].index]
+                    set(
+                        [
+                            GLOB_info["stations"]["codes"][t[0]]
+                            for t in DX.loc["STAX"].index
+                        ]
+                    )
                 )
+
                 for sta in sort_sta:
                     cdp = list(GLOB_info["stations"]["codes"].keys())[
                         list(GLOB_info["stations"]["codes"].values()).index(sta)
                     ]
-                    for ref_epoch in DX.loc["STAX", cdp].keys():
+                    for epoch in DX.loc["STAX", cdp].keys():
+                        ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
                         line = format_GLOBALdx(
                             "TRF",
                             [
                                 sta,
-                                DX.loc["STAX", cdp, ref_epoch],
-                                DX.loc["STAY", cdp, ref_epoch],
-                                DX.loc["STAZ", cdp, ref_epoch],
-                                MX.loc["STAX", cdp, ref_epoch],
-                                MX.loc["STAY", cdp, ref_epoch],
-                                MX.loc["STAZ", cdp, ref_epoch],
+                                DX.loc["STAX", cdp, ref_epoch, start_epoch, end_epoch],
+                                DX.loc["STAY", cdp, ref_epoch, start_epoch, end_epoch],
+                                DX.loc["STAZ", cdp, ref_epoch, start_epoch, end_epoch],
+                                MX.loc["STAX", cdp, ref_epoch, start_epoch, end_epoch],
+                                MX.loc["STAY", cdp, ref_epoch, start_epoch, end_epoch],
+                                MX.loc["STAZ", cdp, ref_epoch, start_epoch, end_epoch],
                                 ref_epoch,
-                                GLOB_stations[cdp][ref_epoch].aprRF_start_epoch,
-                                GLOB_stations[cdp][ref_epoch].aprRF_end_epoch,
+                                start_epoch,
+                                end_epoch,
                             ],
                         )
                         file.write(line)
+
             file.write("-TRF/COORDINATES\n")
             file.write(block_separator)
 
@@ -372,20 +391,21 @@ def writeGLOBALdx(
                     cdp = list(GLOB_info["stations"]["codes"].keys())[
                         list(GLOB_info["stations"]["codes"].values()).index(sta)
                     ]
-                    for ref_epoch in DX.loc["VELX", cdp].keys():
+                    for epoch in DX.loc["VELX", cdp].keys():
+                        ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
                         line = format_GLOBALdx(
                             "TRF",
                             [
-                                GLOB_stations[cdp][ref_epoch].name,
-                                DX.loc["VELX", cdp, ref_epoch],
-                                DX.loc["VELY", cdp, ref_epoch],
-                                DX.loc["VELZ", cdp, ref_epoch],
-                                MX.loc["VELX", cdp, ref_epoch],
-                                MX.loc["VELY", cdp, ref_epoch],
-                                MX.loc["VELZ", cdp, ref_epoch],
+                                sta,
+                                DX.loc["VELX", cdp, ref_epoch, start_epoch, end_epoch],
+                                DX.loc["VELY", cdp, ref_epoch, start_epoch, end_epoch],
+                                DX.loc["VELZ", cdp, ref_epoch, start_epoch, end_epoch],
+                                MX.loc["VELX", cdp, ref_epoch, start_epoch, end_epoch],
+                                MX.loc["VELY", cdp, ref_epoch, start_epoch, end_epoch],
+                                MX.loc["VELZ", cdp, ref_epoch, start_epoch, end_epoch],
                                 ref_epoch,
-                                GLOB_stations[cdp][ref_epoch].aprRF_start_epoch,
-                                GLOB_stations[cdp][ref_epoch].aprRF_end_epoch,
+                                start_epoch,
+                                end_epoch,
                             ],
                         )
                         file.write(line)
@@ -454,18 +474,19 @@ def writeGLOBALdx(
                 )
                 sort_sou = sorted([t[0] for t in DX.loc["RS_RA"].index])
                 for sou in sort_sou:
-                    for ref_epoch in DX.loc["RS_RA", sou].keys():
+                    for epoch in DX.loc["RS_RA", sou].keys():
+                        ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
                         line = format_GLOBALdx(
                             "CRF",
                             [
                                 sou,
-                                DX.loc["RS_RA", sou, ref_epoch],
-                                DX.loc["RS_DE", sou, ref_epoch],
-                                MX.loc["RS_RA", sou, ref_epoch],
-                                MX.loc["RS_DE", sou, ref_epoch],
+                                DX.loc["RS_RA", sou, ref_epoch, start_epoch, end_epoch],
+                                DX.loc["RS_DE", sou, ref_epoch, start_epoch, end_epoch],
+                                MX.loc["RS_RA", sou, ref_epoch, start_epoch, end_epoch],
+                                MX.loc["RS_DE", sou, ref_epoch, start_epoch, end_epoch],
                                 ref_epoch,
-                                GLOB_sources[sou][ref_epoch].aprRF_start_epoch,
-                                GLOB_sources[sou][ref_epoch].aprRF_end_epoch,
+                                start_epoch,
+                                end_epoch,
                             ],
                         )
                         file.write(line)
@@ -568,26 +589,85 @@ def writeBACKWARDdx(
 
                         find_red_sta = set([t[1] for t in x.index])
                         if cdp_red_sta in find_red_sta:
-                            for ref_epoch in x.loc["STAX", cdp_red_sta].keys():
+                            for epoch in x.loc["STAX", cdp_red_sta].keys():
+                                ref_epoch, start_epoch, end_epoch = (
+                                    epoch[0],
+                                    epoch[1],
+                                    epoch[2],
+                                )
                                 line = format_BACKWARDdx(
                                     "TRF",
                                     [
                                         GLOB_sessions[sess].stations[cdp_red_sta].name,
-                                        x.loc["STAX", cdp_red_sta, ref_epoch],
-                                        x.loc["STAY", cdp_red_sta, ref_epoch],
-                                        x.loc["STAZ", cdp_red_sta, ref_epoch],
+                                        x.loc[
+                                            "STAX",
+                                            cdp_red_sta,
+                                            ref_epoch,
+                                            start_epoch,
+                                            end_epoch,
+                                        ],
+                                        x.loc[
+                                            "STAY",
+                                            cdp_red_sta,
+                                            ref_epoch,
+                                            start_epoch,
+                                            end_epoch,
+                                        ],
+                                        x.loc[
+                                            "STAZ",
+                                            cdp_red_sta,
+                                            ref_epoch,
+                                            start_epoch,
+                                            end_epoch,
+                                        ],
                                         0,
                                         0,
                                         0,
                                         ref_epoch,
                                         GLOB_sessions["all"]["sessions"][sess],
                                         sess,
-                                        x0.loc["STAX", cdp_red_sta, ref_epoch],
-                                        x0.loc["STAY", cdp_red_sta, ref_epoch],
-                                        x0.loc["STAZ", cdp_red_sta, ref_epoch],
-                                        x0_unc.loc["STAX", cdp_red_sta, ref_epoch],
-                                        x0_unc.loc["STAY", cdp_red_sta, ref_epoch],
-                                        x0_unc.loc["STAZ", cdp_red_sta, ref_epoch],
+                                        x0.loc[
+                                            "STAX",
+                                            cdp_red_sta,
+                                            ref_epoch,
+                                            start_epoch,
+                                            end_epoch,
+                                        ],
+                                        x0.loc[
+                                            "STAY",
+                                            cdp_red_sta,
+                                            ref_epoch,
+                                            start_epoch,
+                                            end_epoch,
+                                        ],
+                                        x0.loc[
+                                            "STAZ",
+                                            cdp_red_sta,
+                                            ref_epoch,
+                                            start_epoch,
+                                            end_epoch,
+                                        ],
+                                        x0_unc.loc[
+                                            "STAX",
+                                            cdp_red_sta,
+                                            ref_epoch,
+                                            start_epoch,
+                                            end_epoch,
+                                        ],
+                                        x0_unc.loc[
+                                            "STAY",
+                                            cdp_red_sta,
+                                            ref_epoch,
+                                            start_epoch,
+                                            end_epoch,
+                                        ],
+                                        x0_unc.loc[
+                                            "STAZ",
+                                            cdp_red_sta,
+                                            ref_epoch,
+                                            start_epoch,
+                                            end_epoch,
+                                        ],
                                     ],
                                 )
                                 file.write(line)
@@ -604,7 +684,7 @@ def writeBACKWARDdx(
                 file.writelines(
                     [
                         "* Units are [mas] for XPO, YPO, NUT_X, NUT_Y and [ms] for UT\n",
-                        "* parameter\t\tvalue\t\tstddev\t\tepoch\t\tsession\n",
+                        "* parameter\t\tvalue\t\tstddev\t\tepoch\t session\n",
                     ],
                 )
 
@@ -615,12 +695,23 @@ def writeBACKWARDdx(
 
                         find_red_eop = set([t[0] for t in dx.index])
                         if red_eop in find_red_eop:
-                            for ref_epoch in dx.loc[red_eop, "----"].keys():
+                            for epoch in dx.loc[red_eop, "----"].keys():
+                                ref_epoch, start_epoch, end_epoch = (
+                                    epoch[0],
+                                    epoch[1],
+                                    epoch[2],
+                                )
                                 line = format_BACKWARDdx(
                                     "EOP",
                                     [
                                         red_eop,
-                                        dx.loc[red_eop, "----", ref_epoch],
+                                        dx.loc[
+                                            red_eop,
+                                            "----",
+                                            ref_epoch,
+                                            start_epoch,
+                                            end_epoch,
+                                        ],
                                         0,
                                         ref_epoch,
                                         sess,
@@ -629,8 +720,8 @@ def writeBACKWARDdx(
                                 file.write(line)
                             else:
                                 continue
-            file.write(block_separator)
             file.write("-EOP/CORRECTIONS\n")
+            file.write(block_separator)
 
             # 3: CRF/COORDINATES
             file.write("+CRF/COORDINATES\n")
@@ -660,22 +751,63 @@ def writeBACKWARDdx(
 
                         find_red_sou = set([t[1] for t in x.index])
                         if name_red_sou in find_red_sou:
-                            for ref_epoch in x.loc["RS_RA", name_red_sou].keys():
+                            for epoch in x.loc["RS_RA", name_red_sou].keys():
+                                ref_epoch, start_epoch, end_epoch = (
+                                    epoch[0],
+                                    epoch[1],
+                                    epoch[2],
+                                )
                                 line = format_BACKWARDdx(
                                     "CRF",
                                     [
                                         name_red_sou,
-                                        x.loc["RS_RA", name_red_sou, ref_epoch],
-                                        x.loc["RS_DE", name_red_sou, ref_epoch],
+                                        x.loc[
+                                            "RS_RA",
+                                            name_red_sou,
+                                            ref_epoch,
+                                            start_epoch,
+                                            end_epoch,
+                                        ],
+                                        x.loc[
+                                            "RS_DE",
+                                            name_red_sou,
+                                            ref_epoch,
+                                            start_epoch,
+                                            end_epoch,
+                                        ],
                                         0,
                                         0,
                                         ref_epoch,
                                         GLOB_sessions["all"]["sessions"][sess],
                                         sess,
-                                        x0.loc["RS_RA", name_red_sou, ref_epoch],
-                                        x0.loc["RS_DE", name_red_sou, ref_epoch],
-                                        x0_unc.loc["RS_RA", name_red_sou, ref_epoch],
-                                        x0_unc.loc["RS_DE", name_red_sou, ref_epoch],
+                                        x0.loc[
+                                            "RS_RA",
+                                            name_red_sou,
+                                            ref_epoch,
+                                            start_epoch,
+                                            end_epoch,
+                                        ],
+                                        x0.loc[
+                                            "RS_DE",
+                                            name_red_sou,
+                                            ref_epoch,
+                                            start_epoch,
+                                            end_epoch,
+                                        ],
+                                        x0_unc.loc[
+                                            "RS_RA",
+                                            name_red_sou,
+                                            ref_epoch,
+                                            start_epoch,
+                                            end_epoch,
+                                        ],
+                                        x0_unc.loc[
+                                            "RS_DE",
+                                            name_red_sou,
+                                            ref_epoch,
+                                            start_epoch,
+                                            end_epoch,
+                                        ],
                                     ],
                                 )
                                 file.write(line)
@@ -684,6 +816,55 @@ def writeBACKWARDdx(
             file.write("-CRF/COORDINATES\n")
             file.write(block_separator)
 
+            # 4: ATM/CORRECTIONS
+            file.write("+ATM/CORRECTIONS\n")
+            ATM = ["TROTOT", "TGETOT", "TGNTOT"]
+            check4ATM = set(set(ATM) & list_of_reduced_parameter)
+            if len(check4ATM) != 0:
+                file.writelines(
+                    [
+                        "* Units are [cm] for TROTOT, TGETOT, TGNTOT\n",
+                        "* parameter\tstation\t\t\tvalue\t\tstddev\t\tepoch\t session\n",
+                    ],
+                )
+
+                for red_atm in check4ATM:
+                    for sess in list_of_sessions_sorted:
+                        dx = GLOB_sessions[sess].BWS.dx
+                        std = GLOB_sessions[sess].BWS.std
+
+                        find_red_atm = set([t[0] for t in dx.index])
+                        if red_atm in find_red_atm:
+                            for sta in dx.loc[red_atm].keys():
+                                cdp = sta[0]
+                                for epoch in dx.loc[red_atm, cdp].keys():
+                                    ref_epoch, start_epoch, end_epoch = (
+                                        epoch[0],
+                                        epoch[1],
+                                        epoch[2],
+                                    )
+                                    line = format_BACKWARDdx(
+                                        "ATM",
+                                        [
+                                            red_atm,
+                                            GLOB_sessions[sess].stations[cdp].name,
+                                            dx.loc[
+                                                red_atm,
+                                                cdp,
+                                                ref_epoch,
+                                                start_epoch,
+                                                end_epoch,
+                                            ],
+                                            0,
+                                            ref_epoch,
+                                            sess,
+                                        ],
+                                    )
+                                    file.write(line)
+                            else:
+                                continue
+            file.write("-ATM/CORRECTIONS\n")
+            file.write(block_separator)
     except:
         LOG.error(
             ERROR_COLOR[0] + "writeBACKWARDdx: an error occured!" + ERROR_COLOR[1]

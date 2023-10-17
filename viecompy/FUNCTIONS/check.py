@@ -275,17 +275,26 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
     try:
         # make a list of all stations and epochs and mask the activity of each station in every session
         iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
-
         stations_sess1 = GLOB_sessions[iter_sessions[0]].stations
-        stations_sess1_names = [stations_sess1[t].name for t in stations_sess1]
-        stations_sess1_cdps = [t for t in stations_sess1]
-        stations_sess1_refepochs = [
-            [stations_sess1[t].aprRF_ref_epoch] for t in stations_sess1
-        ]
+
+        # first session
+        stations_sess1_names, stations_sess1_cdps = [], []
+        GLOB_info_stations["all"] = dict()
+        for cdp in stations_sess1:
+            name = stations_sess1[cdp].name
+            refepoch = stations_sess1[cdp].aprRF_ref_epoch
+            stations_sess1_names.append(name)
+            stations_sess1_cdps.append(cdp)
+            GLOB_info_stations["all"][name] = {refepoch: []}
+            GLOB_info_stations["all"][name][refepoch].append(
+                [
+                    stations_sess1[cdp].aprRF_start_epoch,
+                    stations_sess1[cdp].aprRF_end_epoch,
+                ]
+            )
+
         stations_combined_names = stations_sess1_names
-        GLOB_info_stations["all"] = dict(
-            zip(stations_sess1_names, stations_sess1_refepochs)
-        )  # stations of first session in list
+
         if len(iter_sessions) > 1:
             GLOB_info_stations["activity"] = np.concatenate(
                 (
@@ -313,6 +322,7 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
             for code in GLOB_sessions[sess].stations:
                 sta = GLOB_sessions[sess].stations[code].name
                 refepoch = GLOB_sessions[sess].stations[code].aprRF_ref_epoch
+                startepoch = GLOB_sessions[sess].stations[code].aprRF_start_epoch
                 if sta in GLOB_info_stations["all"]:
                     GLOB_info_stations["activity"][stations_combined_names.index(sta)][
                         i
@@ -320,15 +330,36 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
                     if refepoch not in list(
                         GLOB_info_stations["all"][sta]
                     ):  # check if reference epoch is already in dict
-                        GLOB_info_stations["all"][sta].append(
-                            refepoch
+                        GLOB_info_stations["all"][sta].update(
+                            {refepoch: []}
                         )  # dictionary per station and reference epoch
+                        GLOB_info_stations["all"][sta][refepoch].append(
+                            [
+                                GLOB_sessions[sess].stations[code].aprRF_start_epoch,
+                                GLOB_sessions[sess].stations[code].aprRF_end_epoch,
+                            ]
+                        )
+                    else:
+                        if startepoch not in [
+                            t[0] for t in GLOB_info_stations["all"][sta][refepoch]
+                        ]:
+                            GLOB_info_stations["all"][sta][refepoch].append(
+                                [
+                                    GLOB_sessions[sess]
+                                    .stations[code]
+                                    .aprRF_start_epoch,
+                                    GLOB_sessions[sess].stations[code].aprRF_end_epoch,
+                                ]
+                            )  # add reference epoch
                 else:
                     stations_combined_names.append(sta)
-                    GLOB_info_stations["all"][sta] = dict()  # add station
-                    GLOB_info_stations["all"][sta][
-                        refepoch
-                    ] = refepoch  # add reference epoch
+                    GLOB_info_stations["all"][sta] = {refepoch: []}
+                    GLOB_info_stations["all"][sta][refepoch].append(
+                        [
+                            GLOB_sessions[sess].stations[code].aprRF_start_epoch,
+                            GLOB_sessions[sess].stations[code].aprRF_end_epoch,
+                        ]
+                    )  # add reference epoch
                     GLOB_info_stations["codes"][code] = sta
                     if len(stations_combined_names) >= len(
                         GLOB_info_stations["activity"]
@@ -344,7 +375,7 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
                             i
                         ] = 1
             del i, sess, code, sta, refepoch
-        del stations_sess1_names, stations_sess1_refepochs
+        del stations_sess1_names
 
         # reduced stations
         check4sta = list(
@@ -420,15 +451,18 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
     try:
         # make a list of all sources + mask of activity of each source in every session
         iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
-
         sources_sess1 = GLOB_sessions[iter_sessions[0]].sources
-        GLOB_info_sources["all"] = [sources_sess1[t].name for t in sources_sess1]
-        GLOB_info_sources["all"] = dict(
-            zip(
-                [sources_sess1[t].name for t in sources_sess1],
-                [[sources_sess1[t].aprRF_mean_epoch] for t in sources_sess1],
+
+        # first session
+        GLOB_info_sources["all"] = dict()
+        for t in sources_sess1:
+            name = sources_sess1[t].name
+            refepoch = sources_sess1[t].aprRF_mean_epoch
+            GLOB_info_sources["all"][name] = {refepoch: []}
+            GLOB_info_sources["all"][name][refepoch].append(
+                [sources_sess1[t].aprRF_start_epoch, sources_sess1[t].aprRF_end_epoch]
             )
-        )
+
         if len(iter_sessions) > 1:
             GLOB_info_sources["activity"] = np.concatenate(
                 (
@@ -453,14 +487,41 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
             for j, code in enumerate(GLOB_sessions[sess].sources):
                 sou = GLOB_sessions[sess].sources[code].name
                 refepoch = GLOB_sessions[sess].sources[code].aprRF_mean_epoch
+                startepoch = GLOB_sessions[sess].sources[code].aprRF_start_epoch
                 if sou in GLOB_info_sources["all"]:
                     GLOB_info_sources["activity"][
                         list(GLOB_info_sources["all"].keys()).index(sou)
                     ][i] = 1
                     if refepoch not in list(GLOB_info_sources["all"][sou]):
-                        GLOB_info_sources["all"][sou].append(refepoch)
+                        GLOB_info_sources["all"][sou].update(
+                            {refepoch: []}
+                        )  # dictionary per source and reference epoch
+                        GLOB_info_sources["all"][sou][refepoch].append(
+                            [
+                                GLOB_sessions[sess].sources[code].aprRF_start_epoch,
+                                GLOB_sessions[sess].sources[code].aprRF_end_epoch,
+                            ]
+                        )
+                    else:
+                        if startepoch not in [
+                            t[0] for t in GLOB_info_sources["all"][sou][refepoch]
+                        ]:
+                            GLOB_info_sources["all"][sou][refepoch].append(
+                                [
+                                    GLOB_sessions[sess].sources[code].aprRF_start_epoch,
+                                    GLOB_sessions[sess].sources[code].aprRF_end_epoch,
+                                ]
+                            )  # add reference epoch
                 else:
-                    GLOB_info_sources["all"].update({sou: [refepoch]})
+                    GLOB_info_sources["all"].update(
+                        {sou: {refepoch: []}}
+                    )  # dictionary per source and reference epoch
+                    GLOB_info_sources["all"][sou][refepoch].append(
+                        [
+                            GLOB_sessions[sess].sources[code].aprRF_start_epoch,
+                            GLOB_sessions[sess].sources[code].aprRF_end_epoch,
+                        ]
+                    )
                     if len(GLOB_info_sources["all"]) > len(sources_sess1):
                         new_sou = np.zeros(len(iter_sessions))
                         new_sou[i] = 1
@@ -627,51 +688,52 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
 
     for sta in GLOB_info["stations"]["all"]:
         for ref_ep in GLOB_info["stations"]["all"][sta]:
-            cdp = name2cdp[sta]
-            new_index = [
-                ("STAX", cdp, ref_ep),
-                ("STAY", cdp, ref_ep),
-                ("STAZ", cdp, ref_ep),
-                ("VELX", cdp, ref_ep),
-                ("VELY", cdp, ref_ep),
-                ("VELZ", cdp, ref_ep),
-            ]
-            #### all stations are fixed
-            if ParamGS["STAXYZ"] == 0:
-                nfix["STA"] = nfix["STA"] + 3
-                nfix["STA_VEL"] = nfix["STA_VEL"] + 3
-                index_fix = [*index_fix, *new_index]
-            #### stations are estimated - check if some are reduced/fixed
-            elif ParamGS["STAXYZ"] == 1:
-                ##### station is estimated (= not reduced or fixed)
-                if (
-                    sta not in GLOB_info["stations"]["reduced"]
-                    and sta not in GLOB_info["stations"]["fixed"]
-                ):
-                    if new_index[0] not in index_est:
-                        nest["STA"] = nest["STA"] + 3
-                        index_est = [*index_est, *new_index[0:3]]
-                        if ParamGS["VELXYZ"] == 1:
-                            nest["STA_VEL"] = nest["STA_VEL"] + 3
-                            index_est = [*index_est, *new_index[3:]]
-                        elif ParamGS["VELXYZ"] == 0:
-                            index_fix = [*index_fix, *new_index[3:]]
+            for ep in GLOB_info["stations"]["all"][sta][ref_ep]:
+                cdp = name2cdp[sta]
+                new_index = [
+                    ("STAX", cdp, ref_ep, ep[0], ep[1]),
+                    ("STAY", cdp, ref_ep, ep[0], ep[1]),
+                    ("STAZ", cdp, ref_ep, ep[0], ep[1]),
+                    ("VELX", cdp, ref_ep, ep[0], ep[1]),
+                    ("VELY", cdp, ref_ep, ep[0], ep[1]),
+                    ("VELZ", cdp, ref_ep, ep[0], ep[1]),
+                ]
+                #### all stations are fixed
+                if ParamGS["STAXYZ"] == 0:
+                    nfix["STA"] = nfix["STA"] + 3
+                    nfix["STA_VEL"] = nfix["STA_VEL"] + 3
+                    index_fix = [*index_fix, *new_index]
+                #### stations are estimated - check if some are reduced/fixed
+                elif ParamGS["STAXYZ"] == 1:
+                    ##### station is estimated (= not reduced or fixed)
+                    if (
+                        sta not in GLOB_info["stations"]["reduced"]
+                        and sta not in GLOB_info["stations"]["fixed"]
+                    ):
+                        if new_index[0] not in index_est:
+                            nest["STA"] = nest["STA"] + 3
+                            index_est = [*index_est, *new_index[0:3]]
+                            if ParamGS["VELXYZ"] == 1:
+                                nest["STA_VEL"] = nest["STA_VEL"] + 3
+                                index_est = [*index_est, *new_index[3:]]
+                            elif ParamGS["VELXYZ"] == 0:
+                                index_fix = [*index_fix, *new_index[3:]]
 
-                ##### station is reduced (= velocity is fixed to a priori value)
-                elif sta in GLOB_info["stations"]["reduced"]:
-                    if new_index[0] not in index_red:
-                        nred["STA"] = nred["STA"] + 3
-                        index_red = [*index_red, *new_index[0:3]]
-                        if ParamGS["VELXYZ"] == 1:
-                            nfix["STA_VEL"] = nfix["STA_VEL"] + 3
-                            index_fix = [*index_fix, *new_index[3:]]
+                    ##### station is reduced (= velocity is fixed to a priori value)
+                    elif sta in GLOB_info["stations"]["reduced"]:
+                        if new_index[0] not in index_red:
+                            nred["STA"] = nred["STA"] + 3
+                            index_red = [*index_red, *new_index[0:3]]
+                            if ParamGS["VELXYZ"] == 1:
+                                nfix["STA_VEL"] = nfix["STA_VEL"] + 3
+                                index_fix = [*index_fix, *new_index[3:]]
 
-                ##### station is fixed
-                elif sta in GLOB_info["stations"]["fixed"]:
-                    if new_index[0] not in index_fix:
-                        nfix["STA"] = nfix["STA"] + 3
-                        index_fix = [*index_fix, *new_index]
-            del new_index
+                    ##### station is fixed
+                    elif sta in GLOB_info["stations"]["fixed"]:
+                        if new_index[0] not in index_fix:
+                            nfix["STA"] = nfix["STA"] + 3
+                            index_fix = [*index_fix, *new_index]
+                del new_index
 
     ### seasonal variations of station positions
     nest["Ar"], nest["Ae"], nest["An"] = 0, 0, 0
@@ -732,44 +794,47 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
     nest["RS"], nred["RS"], nfix["RS"] = 0, 0, 0
     nest["RS_VEL"], nfix["RS_VEL"] = 0, 0
     for sou in GLOB_info["sources"]["all"]:
-        ref_ep = GLOB_info["sources"]["all"][sou][0]
-        new_index = [
-            ("RS_RA", sou, ref_ep),
-            ("RS_DE", sou, ref_ep),
-            ("RS_VRA", sou, ref_ep),
-            ("RS_VDE", sou, ref_ep),
-        ]
-        #### all sources are fixed
-        if ParamGS["SOURADE"] == 0:
-            nfix["RS"] = nfix["RS"] + 2
-            index_fix = [*index_fix, *new_index]
-        #### sources are estimated - check if some are reduced/fixed
-        elif ParamGS["SOURADE"] == 1:
-            ##### source is estimated (= not reduced or fixed)
-            if (
-                sou
-                not in GLOB_info["sources"]["reduced"] + GLOB_info["sources"]["fixed"]
-            ):
-                if len(GLOB_info["sources"]["all"][sou]) > 1:
-                    raise RuntimeError(
-                        "There is more than one reference epoch for source " + sou
-                    )
-                nest["RS"] = nest["RS"] + 2
-                if ParamGS["VELRADE"] == 1:
-                    index_est = [*index_est, *new_index]
-                    nest["RS_VEL"] = nest["RS_VEL"] + 2
-                else:
-                    index_est = [*index_est, *new_index[0:2]]
-            #### source is reduced
-            elif sou in GLOB_info["sources"]["reduced"]:  # station is reduced
-                nred["RS"] = nred["RS"] + 2
-                nfix["RS_VEL"] = nfix["RS_VEL"] + 2
-                index_red = [*index_red, *new_index[0:2]]
-                index_fix = [*index_fix, *new_index[2:]]
-            #### source is fixed
-            elif sou in GLOB_info["sources"]["fixed"]:
-                nfix["RS"] = nfix["RS"] + 2
-                index_fix = [*index_fix, *new_index[0:2]]
+        for ref_ep in GLOB_info["sources"]["all"][sou]:
+            for ep in GLOB_info["sources"]["all"][sou][ref_ep]:
+                new_index = [
+                    ("RS_RA", sou, ref_ep, ep[0], ep[1]),
+                    ("RS_DE", sou, ref_ep, ep[0], ep[1]),
+                    ("RS_VRA", sou, ref_ep, ep[0], ep[1]),
+                    ("RS_VDE", sou, ref_ep, ep[0], ep[1]),
+                ]
+                #### all sources are fixed
+                if ParamGS["SOURADE"] == 0:
+                    nfix["RS"] = nfix["RS"] + 2
+                    index_fix = [*index_fix, *new_index]
+                #### sources are estimated - check if some are reduced/fixed
+                elif ParamGS["SOURADE"] == 1:
+                    ##### source is estimated (= not reduced or fixed)
+                    if (
+                        sou
+                        not in GLOB_info["sources"]["reduced"]
+                        + GLOB_info["sources"]["fixed"]
+                    ):
+                        if len(GLOB_info["sources"]["all"][sou]) > 1:
+                            raise RuntimeError(
+                                "There is more than one reference epoch for source "
+                                + sou
+                            )
+                        nest["RS"] = nest["RS"] + 2
+                        if ParamGS["VELRADE"] == 1:
+                            index_est = [*index_est, *new_index]
+                            nest["RS_VEL"] = nest["RS_VEL"] + 2
+                        else:
+                            index_est = [*index_est, *new_index[0:2]]
+                    #### source is reduced
+                    elif sou in GLOB_info["sources"]["reduced"]:  # station is reduced
+                        nred["RS"] = nred["RS"] + 2
+                        nfix["RS_VEL"] = nfix["RS_VEL"] + 2
+                        index_red = [*index_red, *new_index[0:2]]
+                        index_fix = [*index_fix, *new_index[2:]]
+                    #### source is fixed
+                    elif sou in GLOB_info["sources"]["fixed"]:
+                        nfix["RS"] = nfix["RS"] + 2
+                        index_fix = [*index_fix, *new_index[0:2]]
 
     ## EOP, ZWD, tropo gradients - time steps
     nest["EOP"], nred["EOP"], nfix["EOP"] = 0, 0, 0
@@ -780,17 +845,17 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
             if ParamGS[param] == 0:
                 nfix["EOP"] = nfix["EOP"] + len(global_parameters[param].epochs)
                 for mjd in global_parameters[param].epochs:
-                    index_fix = [*index_fix, (param, "----", mjd)]
+                    index_fix = [*index_fix, (param, "----", mjd, 0.0, 0.0)]
             ### EOPs are estimated
             if ParamGS[param] == 1:
                 nest["EOP"] = nest["EOP"] + len(global_parameters[param].epochs)
                 for mjd in global_parameters[param].epochs:
-                    index_est = [*index_est, (param, "----", mjd)]
+                    index_est = [*index_est, (param, "----", mjd, 0.0, 0.0)]
             # EOPs are reduced
             elif ParamGS[param] == 2:
                 nred["EOP"] = nred["EOP"] + len(global_parameters[param].epochs)
                 for mjd in global_parameters[param].epochs:
-                    index_red = [*index_red, (param, "----", mjd)]
+                    index_red = [*index_red, (param, "----", mjd, 0.0, 0.0)]
         ### Tropospheric parameters are always reduced
         elif param in {"TGETOT", "TGNTOT"}:
             for cdp in global_parameters[param].epochs:
@@ -798,14 +863,14 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
                     global_parameters[param].epochs[cdp]
                 )
                 for mjd in global_parameters[param].epochs[cdp]:
-                    index_red = [*index_red, (param, cdp, mjd)]
+                    index_red = [*index_red, (param, cdp, mjd, 0.0, 0.0)]
         elif param == "TROTOT":
             for cdp in global_parameters[param].epochs:
                 nred["TROTOT"] = nred["TROTOT"] + len(
                     global_parameters[param].epochs[cdp]
                 )
                 for mjd in global_parameters[param].epochs[cdp]:
-                    index_red = [*index_red, (param, cdp, mjd)]
+                    index_red = [*index_red, (param, cdp, mjd, 0.0, 0.0)]
 
     ## tidal ERP variations TODO: implement numpar_next.m line 113
     nest["TIDPM"], nest["TIDUT"] = 0, 0
@@ -1094,21 +1159,13 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond, out_fo
             # x_TRF = dx_global.loc[["STAX", "STAY", "STAZ"], slice(None), slice(None)]
             # TRF_NNT = B_TRF_NNT.mul(x_TRF, axis=0).sum(axis=0)
 
-            TRF_NNT_levels = pd.MultiIndex.from_tuples(
-                [
-                    ("TRF_Tx", "----", 99999),
-                    ("TRF_Ty", "----", 99999),
-                    ("TRF_Tz", "----", 99999),
-                ],
-                names=MULTIINDEX_LEVELS,
-            )
             TRF_NNT = pd.Series(
                 [
                     sum(dx_global["STAX"]),
                     sum(dx_global["STAY"]),
                     sum(dx_global["STAZ"]),
                 ],
-                index=TRF_NNT_levels,
+                index=["TRF_Tx", "TRF_Ty", "TRF_Tz"],
             )
 
         if any(abs(TRF_NNT) > 1e-9):
@@ -1123,32 +1180,24 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond, out_fo
 
         ## check NNR condition fulfillment
         if "NNR" in apply_datum_cond["TRF"]:
-            TRF_NNR_levels = pd.MultiIndex.from_tuples(
-                [
-                    ("TRF_Rx", "----", 99999),
-                    ("TRF_Ry", "----", 99999),
-                    ("TRF_Rz", "----", 99999),
-                ],
-                names=MULTIINDEX_LEVELS,
-            )
             TRF_NNR = np.zeros(3)
             for idx, stax in enumerate(STAX):
                 TRF_NNR = TRF_NNR + np.cross(
                     [
                         ref_TRF_CRF["TRF"][stax],
-                        ref_TRF_CRF["TRF"]["STAY", stax[1], stax[2]],
-                        ref_TRF_CRF["TRF"]["STAZ", stax[1], stax[2]],
+                        ref_TRF_CRF["TRF"]["STAY", stax[1], stax[2], stax[3], stax[4]],
+                        ref_TRF_CRF["TRF"]["STAZ", stax[1], stax[2], stax[3], stax[4]],
                     ],
                     [
                         dx_global[stax],
-                        dx_global["STAY", stax[1], stax[2]],
-                        dx_global["STAZ", stax[1], stax[2]],
+                        dx_global["STAY", stax[1], stax[2], stax[3], stax[4]],
+                        dx_global["STAZ", stax[1], stax[2], stax[3], stax[4]],
                     ],
                 )
 
             TRF_NNR = pd.Series(
                 [TRF_NNR[0], TRF_NNR[1], TRF_NNR[2]],
-                index=TRF_NNR_levels,
+                index=["TRF_Rx", "TRF_Ry", "TRF_Rz"],
             )
 
             if any(abs(TRF_NNR) > 1e-9):
@@ -1187,17 +1236,9 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond, out_fo
 
         ## check NNR condition fulfillment
         if "NNR" in apply_datum_cond["CRF"]:
-            CRF_NNR_levels = pd.MultiIndex.from_tuples(
-                [
-                    ("CRF_Rx", "----", 99999),
-                    ("CRF_Ry", "----", 99999),
-                    ("CRF_Rz", "----", 99999),
-                ],
-                names=MULTIINDEX_LEVELS,
-            )
             CRF_NNR = pd.Series(
                 [0, 0, 0],
-                index=CRF_NNR_levels,
+                index=["CRF_Rx", "CRF_Ry", "CRF_Rz"],
             )
 
         if any(abs(CRF_NNR) > 1e-9):

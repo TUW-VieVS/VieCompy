@@ -13,7 +13,7 @@ logging.config.fileConfig(os.path.join("viecompy", "logging.conf"))
 
 LOG = logging.getLogger(__name__)
 
-MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
+MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch", "Start_Epoch", "End_Epoch"]
 
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
@@ -350,6 +350,18 @@ def addVEL(TRForCRF, glob_N, glob_b, glob_x0, GLOB_sessions, referenceEpoch):
     else:
         raise RuntimeError
 
+    # check time span of global solution
+    sess_epochs = np.array(list(GLOB_sessions["all"]["sessions"].values()))
+    time_span = (max(sess_epochs) - min(sess_epochs)) / 365  # in years
+
+    if time_span < 2:
+        LOG.warning(
+            WARNING_COLOR[0]
+            + "Warning! Solution is not covering a reasonable time span for estimating station velocities! Reconsider estimating velocities ..."
+            + WARNING_COLOR[1]
+        )
+
+    # session-wise expansion of NEQ
     glob_N_tilde, glob_b_tilde, glob_x0_tilde = {}, {}, {}
     for sess in glob_N:
         N, b, x0 = glob_N[sess], glob_b[sess], glob_x0[sess]
@@ -365,7 +377,7 @@ def addVEL(TRForCRF, glob_N, glob_b, glob_x0, GLOB_sessions, referenceEpoch):
 
         # number of unknowns and number of to be added parameters
         u = len(N)  # size of N
-        u_add = len(N.loc[(search_index[0], slice(None), slice(None))]) * len(
+        u_add = len(N.loc[(search_index[0])]) * len(
             search_index
         )  # number of added parameters
 
@@ -396,12 +408,12 @@ def addVEL(TRForCRF, glob_N, glob_b, glob_x0, GLOB_sessions, referenceEpoch):
                 ## collect q0 and set up S-matrix
                 if line[1] in s_in_sess:
                     q0.loc[add_index] = (
-                        s.aprRF_x0.loc[new_i, line[1], line[2]]
+                        s.aprRF_x0.loc[new_i, line[1], line[2], line[3], line[4]]
                         if TRForCRF == "TRF"
                         else 0
                     )
                     q0_index.append(
-                        (new_i, line[1], line[2])
+                        (new_i, line[1], line[2], line[3], line[4])
                     )  # indices for q0 (additional parameter)
                     t0 = referenceEpoch
                     ti = midnight_of_session_day  # midnight of beginning of session day

@@ -5,7 +5,7 @@ from . import read
 
 LOG = logging.getLogger(__name__)
 
-MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
+MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch", "Start_Epoch", "End_Epoch"]
 
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
@@ -504,14 +504,53 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
                         GLOB_sessions["all"]["stations"][cdp] = dict()
                         GLOB_sessions["all"]["stations"][cdp][
                             aprioriTRF[cdp]["ref_epoch"]
-                        ] = station
-                    elif (
-                        aprioriTRF[cdp]["ref_epoch"]
-                        not in GLOB_sessions["all"]["stations"][cdp]
-                    ):  # new reference epoch for station
-                        GLOB_sessions["all"]["stations"][cdp][
+                        ] = {
+                            "name": station.name,
+                            "aprRF_x0": station.aprRF_x0,
+                            "aprRF_x0_unc": station.aprRF_x0_unc,
+                        }
+                    else:
+                        if (
                             aprioriTRF[cdp]["ref_epoch"]
-                        ] = station
+                            not in GLOB_sessions["all"]["stations"][cdp]
+                        ):  # new reference epoch for station
+                            GLOB_sessions["all"]["stations"][cdp][
+                                aprioriTRF[cdp]["ref_epoch"]
+                            ] = {
+                                "name": station.name,
+                                "aprRF_x0": station.aprRF_x0,
+                                "aprRF_x0_unc": station.aprRF_x0_unc,
+                            }
+                        elif (
+                            aprioriTRF[cdp]["ref_epoch"]
+                            in GLOB_sessions["all"]["stations"][cdp]
+                            and not station.aprRF_x0.index[0]
+                            in GLOB_sessions["all"]["stations"][cdp][
+                                aprioriTRF[cdp]["ref_epoch"]
+                            ]["aprRF_x0"].index
+                        ):
+                            GLOB_sessions["all"]["stations"][cdp][
+                                aprioriTRF[cdp]["ref_epoch"]
+                            ]["aprRF_x0"] = pd.concat(
+                                [
+                                    GLOB_sessions["all"]["stations"][cdp][
+                                        aprioriTRF[cdp]["ref_epoch"]
+                                    ]["aprRF_x0"],
+                                    station.aprRF_x0,
+                                ],
+                                axis=0,
+                            )
+                            GLOB_sessions["all"]["stations"][cdp][
+                                aprioriTRF[cdp]["ref_epoch"]
+                            ]["aprRF_x0_unc"] = pd.concat(
+                                [
+                                    GLOB_sessions["all"]["stations"][cdp][
+                                        aprioriTRF[cdp]["ref_epoch"]
+                                    ]["aprRF_x0_unc"],
+                                    station.aprRF_x0_unc,
+                                ],
+                                axis=0,
+                            )
                     del entries_with_cdp_in_SNX, station
                 else:
                     LOG.error(
@@ -616,28 +655,55 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
             GLOB_sessions["all"]["parameter"] = all_parameter
 
             ## generate MultiIndex DataFrames for x0, N, b
-            t = list(SNX.NormalEquationVector["Type"])
-            c = list(SNX.NormalEquationVector["Code"])
-            re_x0 = list(SNX.NormalEquationVector["Ref_Epoch"])
-            re_NEQ = list(SNX.NormalEquationVector["Ref_Epoch"])
+            ### set up columns
+            col_type = list(SNX.NormalEquationVector["Type"])
+            col_code = list(SNX.NormalEquationVector["Code"])
+            col_refep_x0 = list(
+                SNX.NormalEquationVector["Ref_Epoch"]
+            )  # reference epoch x0 = mid-session
+            col_staep_x0 = [None] * len(col_refep_x0)
+            col_endep_x0 = [None] * len(col_refep_x0)
+            col_refep_NEQ = list(
+                SNX.NormalEquationVector["Ref_Epoch"]
+            )  # reference epoch NEQ = reference epoch of RF
+            col_staep_NEQ = [0] * len(col_refep_NEQ)  # start epoch of RF
+            col_endep_NEQ = [0] * len(col_refep_NEQ)  # end epoch of RF
 
             ### adjust reference epoch for station/ source coordinates and replace source code with IERS name
-            flag_sta = list(map(lambda x: x == "STAX" or x == "STAY" or x == "STAZ", t))
-            flag_sou = np.array(list(map(lambda x: x == "RS_RA" or x == "RS_DE", t)))
+            flag_sta = list(
+                map(lambda x: x == "STAX" or x == "STAY" or x == "STAZ", col_type)
+            )
+            flag_sou = np.array(
+                list(map(lambda x: x == "RS_RA" or x == "RS_DE", col_type))
+            )
             # re[flag_sou] = 99999.0  # set reference epoch of sources to 99999
-            for idx, item in enumerate(c):
+
+            for idx, item in enumerate(col_code):
                 if flag_sta[idx]:
-                    re_NEQ[idx] = aprioriTRF[item]["ref_epoch"]
+                    col_refep_NEQ[idx] = aprioriTRF[item]["ref_epoch"]
+                    col_staep_NEQ[idx] = aprioriTRF[item]["start_epoch"]
+                    col_endep_NEQ[idx] = aprioriTRF[item]["end_epoch"]
+
                 if flag_sou[idx]:
-                    c[idx] = SNX.sources[item][0]
-                    re_NEQ[idx] = aprioriCRF[c[idx]]["mean_epoch"]
-            re_x0, re_NEQ = np.array(re_x0), np.array(re_NEQ)
+                    col_code[idx] = SNX.sources[item][0]
+                    col_refep_NEQ[idx] = aprioriCRF[col_code[idx]]["mean_epoch"]
+                    col_staep_NEQ[idx] = aprioriCRF[col_code[idx]]["start_epoch"]
+                    col_endep_NEQ[idx] = aprioriCRF[col_code[idx]]["end_epoch"]
+
+            col_refep_x0, col_refep_NEQ = np.array(col_refep_x0), np.array(
+                col_refep_NEQ
+            )
+            col_staep_NEQ, col_endep_NEQ = np.array(col_staep_NEQ), np.array(
+                col_endep_NEQ
+            )
 
             multiIndex_x0 = pd.MultiIndex.from_arrays(
-                [t, c, re_x0], names=MULTIINDEX_LEVELS
+                [col_type, col_code, col_refep_x0, col_staep_x0, col_endep_x0],
+                names=MULTIINDEX_LEVELS,
             )
             multiIndex_NEQ = pd.MultiIndex.from_arrays(
-                [t, c, re_NEQ], names=MULTIINDEX_LEVELS
+                [col_type, col_code, col_refep_NEQ, col_staep_NEQ, col_endep_NEQ],
+                names=MULTIINDEX_LEVELS,
             )
             b = pd.Series(
                 SNX.NormalEquationVector["RightHandSideVector_b"].values,
@@ -683,10 +749,12 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
             del (
                 SNX,
                 current_sess_name,
-                t,
-                c,
-                re_NEQ,
-                re_x0,
+                col_type,
+                col_code,
+                col_refep_NEQ,
+                col_staep_NEQ,
+                col_endep_NEQ,
+                col_refep_x0,
                 flag_sou,
                 multiIndex_NEQ,
                 multiIndex_x0,

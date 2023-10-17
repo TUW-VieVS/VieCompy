@@ -35,7 +35,7 @@ BLOCK_NAMES = [
     "SOLUTION/NORMAL_EQUATION_MATRIX L",
 ]
 
-MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
+MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch", "Start_Epoch", "End_Epoch"]
 
 
 class SINEX:
@@ -762,7 +762,19 @@ def readGSParameterization(ParamGS, PathGS):
 
 
 def collectx0(
-    TRForCRF, reference_frame, code, start_mjd, end_mjd, input_lines, t, c, re, val, unc
+    TRForCRF,
+    reference_frame,
+    code,
+    start_mjd,
+    end_mjd,
+    input_lines,
+    t,
+    c,
+    re,
+    se,
+    ee,
+    val,
+    unc,
 ):
     """This function collects a priori information for the generation of a pandas series.
 
@@ -784,6 +796,10 @@ def collectx0(
     :type c: list
     :param re: list with reference epochs
     :type re: list
+    :param se: list with start epochs
+    :type se: list
+    :param ee: list with end epochs
+    :type ee: list
     :param val: list with a priori values
     :type val: list
     :param unc: list with a priori uncertainties
@@ -981,16 +997,23 @@ def collectx0(
     # station-wise pandas series
     t.extend(types)
     c.extend([code] * len(types))
+    val.extend(values)
+    unc.extend(uncertanties)
+
     if TRForCRF == "TRF":
         re_extend = [x0_dict["ref_epoch"]] * len(types)
     else:
         re_extend = [x0_dict["mean_epoch"]] * len(types)
-    val.extend(values)
-    unc.extend(uncertanties)
+    se_extend = [x0_dict["start_epoch"]] * len(types)
+    ee_extend = [x0_dict["end_epoch"]] * len(types)
 
     re.extend(re_extend)
+    se.extend(se_extend)
+    ee.extend(ee_extend)
+
     multiIndex = pd.MultiIndex.from_arrays(
-        [types, [code] * len(types), re_extend], names=MULTIINDEX_LEVELS
+        [types, [code] * len(types), re_extend, se_extend, ee_extend],
+        names=MULTIINDEX_LEVELS,
     )
     x0_dict["x0"] = pd.Series(
         values,
@@ -1001,7 +1024,7 @@ def collectx0(
         index=multiIndex,
     )
 
-    return x0_dict, t, c, re, val, unc
+    return x0_dict, t, c, re, se, ee, val, unc
 
 
 def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD):
@@ -1055,7 +1078,15 @@ def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD):
 
         aprioriTRF = dict()
         missing_stations, missing_cdp = [], []
-        index_t, index_c, index_re, val, unc = [], [], [], [], []
+        index_t, index_c, index_re, index_se, index_ee, val, unc = (
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+        )
         ################################ ITRF2014/ ITRF2020 (SNX data format) #########################################
         if case == "ITRF_formatted":
             ### extract blocks of information
@@ -1089,14 +1120,14 @@ def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD):
                     ]  # find indices of epochs
                     epn = [int(sol_epochs[i].split()[2]) for i in ind_cdp_ep]
 
-                    if len(epn) == 1:  # if there is only one epoch, set start_mjd to 0
+                    if (
+                        len(epn) == 1
+                    ):  # if there is only one epoch, set start_mjd to 0 and end_mjd to 99999
                         ep = epn[0]
                         current_line = sol_epochs[ind_cdp_ep[0]].split()
                         ### extract start and end MJD
                         start_mjd = 0
-                        end_mjd = transform.datetime2mjd(
-                            transform.yydoysssss2datetime(current_line[5])
-                        )
+                        end_mjd = 99999
                         mean_mjd = transform.datetime2mjd(
                             transform.yydoysssss2datetime(current_line[6])
                         )
@@ -1114,6 +1145,8 @@ def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD):
                             end_mjd = transform.datetime2mjd(
                                 transform.yydoysssss2datetime(current_line[5])
                             )
+                            if ep == max(epn):
+                                end_mjd = 99999
                             mean_mjd = transform.datetime2mjd(
                                 transform.yydoysssss2datetime(current_line[6])
                             )
@@ -1124,14 +1157,16 @@ def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD):
 
                     if "selected_epn" not in locals():
                         LOG.error(
-                            ERROR_COLOR[0]
+                            WARNING_COLOR[0]
                             + "No a priori coordinates for station "
                             + cdp
                             + " at epoch "
-                            + current_mjd
+                            + str(current_mjd)
                             + " found!"
+                            + WARNING_COLOR[1]
                         )
-                        exit()
+                        missing_stations.append(station)
+                        missing_cdp.append(STA_CDP[i_sta])
 
                     ### extract coordinates and velocities at right epoch
                     trf_cdp_est = [item.split()[2] for item in sol_estimate]
@@ -1147,16 +1182,27 @@ def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD):
                     coord_vel_at_ep = sol_estimate[ind_est[0] : ind_est[-1] + 1]
 
                     ### extract coordinates and velocities at right epoch and bulid pandas series with a priori
-                    aprioriTRF[cdp], index_t, index_c, index_re, val, unc = collectx0(
+                    (
+                        aprioriTRF[cdp],
+                        index_t,
+                        index_c,
+                        index_re,
+                        index_se,
+                        index_ee,
+                        val,
+                        unc,
+                    ) = collectx0(
                         "TRF",
                         trf_file.lower(),
                         cdp,
-                        start_mjd,
-                        end_mjd,
+                        round(start_mjd, 3),
+                        round(end_mjd, 3),
                         coord_vel_at_ep,
                         index_t,
                         index_c,
                         index_re,
+                        index_se,
+                        index_ee,
                         val,
                         unc,
                     )
@@ -1224,18 +1270,22 @@ def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD):
                             index_t,
                             index_c,
                             index_re,
+                            index_se,
+                            index_ee,
                             val,
                             unc,
                         ) = collectx0(
                             "TRF",
                             "vievsTrf",
                             cdp,
-                            start_mjd,
-                            end_mjd,
+                            round(start_mjd, 3),
+                            round(end_mjd, 3),
                             coord_vel_at_ep,
                             index_t,
                             index_c,
                             index_re,
+                            index_se,
+                            index_ee,
                             val,
                             unc,
                         )
@@ -1246,6 +1296,8 @@ def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD):
                             index_t,
                             index_c,
                             index_re,
+                            index_se,
+                            index_ee,
                             val,
                             unc,
                         ) = collectx0(
@@ -1258,6 +1310,8 @@ def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD):
                             index_t,
                             index_c,
                             index_re,
+                            index_se,
+                            index_ee,
                             val,
                             unc,
                         )
@@ -1308,7 +1362,16 @@ def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD):
                         )
 
                     ### extract coordinates and velocities at right epoch and bulid pandas series with a priori
-                    aprioriTRF[cdp], index_t, index_c, index_re, val, unc = collectx0(
+                    (
+                        aprioriTRF[cdp],
+                        index_t,
+                        index_c,
+                        index_re,
+                        index_se,
+                        index_ee,
+                        val,
+                        unc,
+                    ) = collectx0(
                         "TRF",
                         "vievsTrf",
                         cdp,
@@ -1318,11 +1381,22 @@ def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD):
                         index_t,
                         index_c,
                         index_re,
+                        index_se,
+                        index_ee,
                         val,
                         unc,
                     )
                 else:  # if coordinates are missing
-                    aprioriTRF[cdp], index_t, index_c, index_re, val, unc = collectx0(
+                    (
+                        aprioriTRF[cdp],
+                        index_t,
+                        index_c,
+                        index_re,
+                        index_se,
+                        index_ee,
+                        val,
+                        unc,
+                    ) = collectx0(
                         "TRF",
                         "-",
                         cdp,
@@ -1332,6 +1406,8 @@ def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD):
                         index_t,
                         index_c,
                         index_re,
+                        index_se,
+                        index_ee,
                         val,
                         unc,
                     )
@@ -1346,7 +1422,7 @@ def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD):
 
         # form pandas series with a priori values and uncertainties per session
         multiIndex = pd.MultiIndex.from_arrays(
-            [index_t, index_c, index_re], names=MULTIINDEX_LEVELS
+            [index_t, index_c, index_re, index_se, index_ee], names=MULTIINDEX_LEVELS
         )
         aprioriTRF["x0"] = pd.Series(
             val,
@@ -1434,7 +1510,15 @@ def readCRF(
 
     aprioriCRF = dict()
     missing_sources = []
-    index_t, index_c, index_re, val, unc = [], [], [], [], []
+    index_t, index_c, index_re, index_se, index_ee, val, unc = (
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+    )
 
     ################################################ ICRF3S/X #####################################################
     if case == "ICRF_formatted":
@@ -1461,6 +1545,8 @@ def readCRF(
                     index_t,
                     index_c,
                     index_re,
+                    index_se,
+                    index_ee,
                     val,
                     unc,
                 ) = collectx0(
@@ -1473,6 +1559,8 @@ def readCRF(
                     index_t,
                     index_c,
                     index_re,
+                    index_se,
+                    index_ee,
                     val,
                     unc,
                 )
@@ -1488,6 +1576,8 @@ def readCRF(
                     index_t,
                     index_c,
                     index_re,
+                    index_se,
+                    index_ee,
                     val,
                     unc,
                 ) = collectx0(
@@ -1500,6 +1590,8 @@ def readCRF(
                     index_t,
                     index_c,
                     index_re,
+                    index_se,
+                    index_ee,
                     val,
                     unc,
                 )
@@ -1529,6 +1621,8 @@ def readCRF(
                         index_t,
                         index_c,
                         index_re,
+                        index_se,
+                        index_ee,
                         val,
                         unc,
                     ) = collectx0(
@@ -1541,6 +1635,8 @@ def readCRF(
                         index_t,
                         index_c,
                         index_re,
+                        index_se,
+                        index_ee,
                         val,
                         unc,
                     )
@@ -1584,6 +1680,8 @@ def readCRF(
                     index_t,
                     index_c,
                     index_re,
+                    index_se,
+                    index_ee,
                     val,
                     unc,
                 ) = collectx0(
@@ -1596,6 +1694,8 @@ def readCRF(
                     index_t,
                     index_c,
                     index_re,
+                    index_se,
+                    index_ee,
                     val,
                     unc,
                 )
@@ -1608,6 +1708,8 @@ def readCRF(
                     index_t,
                     index_c,
                     index_re,
+                    index_se,
+                    index_ee,
                     val,
                     unc,
                 ) = collectx0(
@@ -1620,6 +1722,8 @@ def readCRF(
                     index_t,
                     index_c,
                     index_re,
+                    index_se,
+                    index_ee,
                     val,
                     unc,
                 )
@@ -1629,6 +1733,8 @@ def readCRF(
                     index_t,
                     index_c,
                     index_re,
+                    index_se,
+                    index_ee,
                     val,
                     unc,
                 ) = collectx0(
@@ -1641,6 +1747,8 @@ def readCRF(
                     index_t,
                     index_c,
                     index_re,
+                    index_se,
+                    index_ee,
                     val,
                     unc,
                 )
@@ -1655,7 +1763,7 @@ def readCRF(
 
     # form pandas series with a priori values and uncertainties per session
     multiIndex = pd.MultiIndex.from_arrays(
-        [index_t, index_c, index_re], names=MULTIINDEX_LEVELS
+        [index_t, index_c, index_re, index_se, index_ee], names=MULTIINDEX_LEVELS
     )
     aprioriCRF["x0"] = pd.Series(
         val,

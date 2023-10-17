@@ -14,7 +14,7 @@ warnings.simplefilter("error", np.VisibleDeprecationWarning)
 
 LOG = logging.getLogger(__name__)
 
-MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
+MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch", "Start_Epoch", "End_Epoch"]
 
 KNOWN_PARAMETERS = (
     "TROTOT",
@@ -816,7 +816,7 @@ def applyDATUM(
         ]
 
         B_TRF_column = pd.MultiIndex.from_tuples(
-            [(line, "----", 99999) for line in TRANSFORMATION_PARAMETERS_TRF],
+            [(line, "----", 99999, 0, 99999) for line in TRANSFORMATION_PARAMETERS_TRF],
             names=MULTIINDEX_LEVELS,
         )
 
@@ -847,9 +847,13 @@ def applyDATUM(
                     ref_coord["TRF"].loc[changeIndexType(line, "STAY")],
                     ref_coord["TRF"].loc[changeIndexType(line, "STAZ")],
                 ) = (
-                    GLOB_STA[code][refep].aprRF_x0.loc[line],
-                    GLOB_STA[code][refep].aprRF_x0.loc[changeIndexType(line, "STAY")],
-                    GLOB_STA[code][refep].aprRF_x0.loc[changeIndexType(line, "STAZ")],
+                    GLOB_STA[code][refep]["aprRF_x0"].loc[line],
+                    GLOB_STA[code][refep]["aprRF_x0"].loc[
+                        changeIndexType(line, "STAY")
+                    ],
+                    GLOB_STA[code][refep]["aprRF_x0"].loc[
+                        changeIndexType(line, "STAZ")
+                    ],
                 )
                 if not est_VX:
                     #### fill condition matrix
@@ -859,11 +863,11 @@ def applyDATUM(
                         B_TRF.loc[changeIndexType(line, "STAZ")],
                     ) = fillCONSMatrix4DATUM(
                         [
-                            GLOB_STA[code][refep].aprRF_x0.loc[line],
-                            GLOB_STA[code][refep].aprRF_x0.loc[
+                            GLOB_STA[code][refep]["aprRF_x0"].loc[line],
+                            GLOB_STA[code][refep]["aprRF_x0"].loc[
                                 changeIndexType(line, "STAY")
                             ],
-                            GLOB_STA[code][refep].aprRF_x0.loc[
+                            GLOB_STA[code][refep]["aprRF_x0"].loc[
                                 changeIndexType(line, "STAZ")
                             ],
                         ],
@@ -877,13 +881,13 @@ def applyDATUM(
                         ref_coord["TRF"].loc[changeIndexType(line, "VELY")],
                         ref_coord["TRF"].loc[changeIndexType(line, "VELZ")],
                     ) = (
-                        GLOB_STA[code][refep].aprRF_x0.loc[
+                        GLOB_STA[code][refep]["aprRF_x0"].loc[
                             changeIndexType(line, "VELX")
                         ],
-                        GLOB_STA[code][refep].aprRF_x0.loc[
+                        GLOB_STA[code][refep]["aprRF_x0"].loc[
                             changeIndexType(line, "VELY")
                         ],
-                        GLOB_STA[code][refep].aprRF_x0.loc[
+                        GLOB_STA[code][refep]["aprRF_x0"].loc[
                             changeIndexType(line, "VELZ")
                         ],
                     )
@@ -897,20 +901,20 @@ def applyDATUM(
                         B_TRF.loc[changeIndexType(line, "VELZ")],
                     ) = fillCONSMatrix4DATUM(
                         [
-                            GLOB_STA[code][refep].aprRF_x0.loc[line],
-                            GLOB_STA[code][refep].aprRF_x0.loc[
+                            GLOB_STA[code][refep]["aprRF_x0"].loc[line],
+                            GLOB_STA[code][refep]["aprRF_x0"].loc[
                                 changeIndexType(line, "STAY")
                             ],
-                            GLOB_STA[code][refep].aprRF_x0.loc[
+                            GLOB_STA[code][refep]["aprRF_x0"].loc[
                                 changeIndexType(line, "STAZ")
                             ],
-                            GLOB_STA[code][refep].aprRF_x0.loc[
+                            GLOB_STA[code][refep]["aprRF_x0"].loc[
                                 changeIndexType(line, "VELX")
                             ],
-                            GLOB_STA[code][refep].aprRF_x0.loc[
+                            GLOB_STA[code][refep]["aprRF_x0"].loc[
                                 changeIndexType(line, "VELY")
                             ],
-                            GLOB_STA[code][refep].aprRF_x0.loc[
+                            GLOB_STA[code][refep]["aprRF_x0"].loc[
                                 changeIndexType(line, "VELZ")
                             ],
                         ],
@@ -968,7 +972,10 @@ def applyDATUM(
             ]  # list with all entries of sources
 
             B_CRF_column = pd.MultiIndex.from_tuples(
-                [(line, "----", 99999) for line in TRANSFORMATION_PARAMETERS_CRF],
+                [
+                    (line, "----", 99999, 0, 99999)
+                    for line in TRANSFORMATION_PARAMETERS_CRF
+                ],
                 names=MULTIINDEX_LEVELS,
             )
             B_CRF_rows = pd.MultiIndex.from_tuples(SOU, names=MULTIINDEX_LEVELS)
