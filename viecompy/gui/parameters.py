@@ -465,7 +465,9 @@ class DatumConstraints(QGroupBox):
         self.cb_apply_mc = QCheckBox("Apply minimum constraints")
 
         ## warning label
-        apply_mc_warning = "Not working!"
+        apply_mc_warning = (
+            "If only station coordinates are estimated, solely NNT is applied!"
+        )
         self.apply_mc_warning = QLabel(apply_mc_warning, self)
         self.apply_mc_warning.setStyleSheet("color: red")
         self.apply_mc_warning.setVisible(False)

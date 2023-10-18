@@ -407,9 +407,7 @@ def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info
                 GLOB_sessions["removed"].append(current_snx)  # save removed sessions
                 continue  # skip session with high RMS
             else:
-                GLOB_sessions["all"]["sessions"][
-                    current_sess_name
-                ] = (
+                GLOB_sessions["all"]["sessions"][current_sess_name] = (
                     int(SNX.startTime_MJD)
                     if (SNX.startTime_MJD - int(SNX.startTime_MJD)) < 0.5
                     else int(SNX.startTime_MJD) + 1

@@ -470,11 +470,12 @@ def main(args, VieCompy):
 
     # check NNT/ NNR condition - TODO
     if ParamGS["STAXYZ"] == 1 or ParamGS["SOURADE"] == 1:
-        check.checkFulfillmentOfDatumCONS(
+        GLOB_solution["constraints"]["datum"][
+            "fulfillment_of_constraints"
+        ] = check.checkFulfillmentOfDatumCONS(
             GLOB_solution["dx"],
             GLOB_solution["reference_coordinates"],
             apply_datum_cond,
-            OUT_PATH / PathGS["out"],
         )
 
     ######################## backward solution - estimate session-wise reduced paramater ##############################
