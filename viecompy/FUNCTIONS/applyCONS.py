@@ -1134,6 +1134,7 @@ def applyDATUM(
             MULTIINDEX_LEVELS,
             MULTIINDEX_LEVELS,
         )
+        N_datum = N_datum.fillna(0)
         return N_datum, b_datum, B, ref_coord, number_of_applied_DatumCONS
 
     except Exception:

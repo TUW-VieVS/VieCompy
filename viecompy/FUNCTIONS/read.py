@@ -494,8 +494,6 @@ def readGSParameterization(ParamGS, PathGS):
                         line[28:].replace("\n", ""),
                     )
                     if not cdp.startswith("--"):
-                        if cdp == "7547":
-                            x = 0
                         if cdp in GLOB_info["stations"]["codes"]:
                             GLOB_info["stations"]["codes"][cdp] = [
                                 GLOB_info["stations"]["codes"][cdp],
@@ -568,7 +566,7 @@ def readGSParameterization(ParamGS, PathGS):
         GLOB_info["stations"]["velconst"], GLOB_info["stations"]["velties"] = (
             dict(),
             [],
-        )  # dictionary with station names and intervals - TODO: intervals?
+        )  # dictionary with station names and intervals
         if ParamGS["VELXYZ"] == 1:  # if station velocities are estimated ...
             # ... check for which stations constant velocities should be estimated
             if os.path.exists(PathGS["sta_velconst"]):  # check if file exists

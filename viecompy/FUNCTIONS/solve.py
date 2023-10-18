@@ -99,7 +99,7 @@ def solveGLOBS(N_global, b_global, x0_global):
 
         # check condition number of N
         cond_N = np.linalg.cond(N_global)
-        if cond_N > 1e5:  # TODO threshold?
+        if cond_N > 1e5:
             out = (
                 "N is badly scaled! The condition number of the normal equation matrix is: "
                 + str(cond_N)

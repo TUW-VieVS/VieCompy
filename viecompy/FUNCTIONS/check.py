@@ -872,55 +872,6 @@ def checkParameterization(ParamGS, GLOB_info, global_parameters):
                 for mjd in global_parameters[param].epochs[cdp]:
                     index_red = [*index_red, (param, cdp, mjd, 0.0, 0.0)]
 
-    ## tidal ERP variations TODO: implement numpar_next.m line 113
-    nest["TIDPM"], nest["TIDUT"] = 0, 0
-    x = [1]
-    if ParamGS["TIDPM"] == 1:
-        LOG.error("Estimation of tidal ERP variations not implemented yet")
-        exit()
-        nest["TIDPM"] = len(x) * 2 + len(x) * 2
-        index_est = [*index_est, ("TIDPM", None, None)]
-    if ParamGS["TIDUT"] == 1:
-        LOG.error("Estimation of tidal ERP variations not implemented yet")
-        exit()
-        nest["TIDUT"] = len(x) * 2
-        index_est = [*index_est, ("TIDUT", None, None)]
-
-    ## pole tide Love and Shida number
-    nest["LPOLE"], nest["HPOLE"] = 0, 0
-    if ParamGS["LPOLE"] == 1:
-        nest["LPOLE"] = 1
-        index_est = [*index_est, ("LPOLE", None, None)]
-    if ParamGS["HPOLE"] == 1:
-        nest["HPOLE"] = 1
-        index_est = [*index_est, ("HPOLE", None, None)]
-
-    ## other parameters
-    ### love and shida numbers
-    nest["LOVE"], nest["SHIDA"] = 0, 0
-    if ParamGS["LOVE"] == 1:
-        LOG.error("Estimation of Love and Shida numbers not implemented yet")
-        exit()
-        nest["LOVE"] = 1
-        index_est = [*index_est, ("LOVE", None, None)]
-    if ParamGS["SHIDA"] == 1:
-        LOG.error("Estimation of Love and Shida numbers not implemented yet")
-        exit()
-        nest["SHIDA"] = 1
-        index_est = [*index_est, ("SHIDA", None, None)]
-
-    ### FCNset, accSSB, gamma
-    nest["FCNset"], nest["accSSB"], nest["GAMMA"] = 0, 0, 0
-    if ParamGS["FCNset"] == 1:  # FCN period from solid Earth tides
-        nest["FCNset"] = 1
-        index_est = [*index_est, ("FCNset", None, None)]
-    if ParamGS["accSSB"] == 1:  # accelaration of solar system barycenter (SSB)
-        nest["accSSB"] = 1
-        index_est = [*index_est, ("accSSB", None, None)]
-    if ParamGS["GAMMA"] == 1:
-        nest["GAMMA"] = 1
-        index_est = [*index_est, ("GAMMA", None, None)]
-
     ## calculate dimensions for new N-matrix = number of estimated global parameters
     number_est = sum(nest.values())
     number_red = sum(nred.values())

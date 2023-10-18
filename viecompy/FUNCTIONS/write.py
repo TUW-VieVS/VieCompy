@@ -10,6 +10,8 @@ LOG = logging.getLogger(__name__)
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
 
+EOP = ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]
+
 
 def format_list(type, list):
     """This function is used to format a list for writing output file.
@@ -83,6 +85,8 @@ def format_GLOBALdx(type, columns):
 
     format4TRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>10.3f}\t{:>10.3f}\t{:>10.3f}\n"
     format4CRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>10.3f}\t{:>10.3f}\t{:>10.3f}\n"
+    format4EOP = " {:8s}\t{:>+10.4f}\t{:>+10.4f}\t{:>10.3f}\n"
+
     if type == "TRF":
         line = format4TRF.format(
             columns[0],
@@ -107,6 +111,13 @@ def format_GLOBALdx(type, columns):
             columns[5],
             columns[6],
             columns[7],
+        )
+    elif type == "EOP":
+        line = format4EOP.format(
+            columns[0],
+            round(columns[1], 4),
+            round(columns[2], 4),
+            columns[3],
         )
     else:
         raise RuntimeError("format_GLOBALdx: An error occured!")
@@ -260,7 +271,7 @@ def writeGLOBALdx(
 
     try:
         out_path = out_folder / "global_estimates.txt"
-        list_of_estimated_parameters = set([item[0] for item in DX.index])
+        list_of_estimated_parameter = set([item[0] for item in DX.index])
         with open(out_path, "w") as file:
             # 0: Headline
             block_separator = "* ----------------------------------------------------------------------------------------------------------------------------------------------\n"
@@ -381,7 +392,7 @@ def writeGLOBALdx(
 
             # 3A: TRF/COORDINATES
             file.write("+TRF/COORDINATES\n")
-            if "STAX" in list_of_estimated_parameters:
+            if "STAX" in list_of_estimated_parameter:
                 file.write(
                     "* station\t\t   dx [cm]\t\t   dy [cm]\t\t   dz [cm]\t\t   mx [cm]\t\t   my [cm]\t\t   mz [cm]\t   epoch\t   start\t   end\n"
                 )
@@ -423,7 +434,7 @@ def writeGLOBALdx(
 
             # 3B: TRF/VELOCITIES
             file.write("+TRF/VELOCITIES\n")
-            if "VELX" in list_of_estimated_parameters:
+            if "VELX" in list_of_estimated_parameter:
                 file.write(
                     "* station\t\t  vx [cm/y]\t\t  vy [cm/y]\t\t  vz [cm/y]\t\t  mvx [cm/y]\t  mvy [cm/y]\t  mvz [cm/y]\tepoch\t   start\t   end\n"
                 )
@@ -475,8 +486,32 @@ def writeGLOBALdx(
             )
             file.write(block_separator)
 
-            # 4: EOP/CORRECTIONS - TODO
-            file.writelines(["+EOP/CORRECTIONS\n", "-EOP/CORRECTIONS\n"])
+            # 4: EOP/CORRECTIONS
+            file.write("+EOP/CORRECTIONS\n")
+            check4EOP = list(set(EOP) & list_of_estimated_parameter)
+            check4EOP.sort()
+            if len(check4EOP) != 0:
+                file.write("* parameter dx [mas/ms] mx [mas/ms]\t\tepoch\n")
+                for est_eop in check4EOP:
+                    for epoch in DX.loc[est_eop, "----"].keys():
+                        ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
+                        line = format_GLOBALdx(
+                            "EOP",
+                            [
+                                est_eop,
+                                DX.loc[
+                                    est_eop,
+                                    "----",
+                                    ref_epoch,
+                                    start_epoch,
+                                    end_epoch,
+                                ],
+                                0,
+                                ref_epoch,
+                            ],
+                        )
+                        file.write(line)
+            file.write("-EOP/CORRECTIONS\n")
             file.write(block_separator)
 
             # 5: CRF/PARAMETERIZATION
@@ -525,7 +560,7 @@ def writeGLOBALdx(
 
             # 6A: CRF/COORDINATES
             file.write("+CRF/COORDINATES\n")
-            if "RS_RA" in list_of_estimated_parameters:
+            if "RS_RA" in list_of_estimated_parameter:
                 file.write(
                     "* source\t\t   dra [ms]\t\t   dde [mas]\t   mra [ms]\t\t   mde [mas]\tepoch\t   start\t   end\n"
                 )
@@ -552,7 +587,7 @@ def writeGLOBALdx(
 
             # 3B: CRF/VELOCITIES
             file.write("+CRF/VELOCITIES\n")
-            if "RS_VRA" in list_of_estimated_parameters:
+            if "RS_VRA" in list_of_estimated_parameter:
                 file.write(
                     "* source\tvra [ms/y]\t\tvde [mas/y]\t\tmvra [ms/y]\t\tmvde [mas/y]\t\tepoch\t\tstart\t\tend\n"
                 )
@@ -731,16 +766,14 @@ def writeBACKWARDdx(
 
             # 2: EOP/CORRECTIONS
             file.write("+EOP/CORRECTIONS\n")
-            EOP = ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]
-            check4EOP = set(set(EOP) & list_of_reduced_parameter_types)
+            check4EOP = list(set(EOP) & list_of_reduced_parameter)
+            check4EOP.sort()
             if len(check4EOP) != 0:
-                file.writelines(
-                    [
-                        "* Units are [mas] for XPO, YPO, NUT_X, NUT_Y and [ms] for UT\n",
-                        "* parameter\t\tvalue\t\tstddev\t\tepoch\t session\n",
-                    ],
+                file.write(
+                    file.write(
+                        "* parameter dx [mas/ms] mx [mas/ms]\t\tepoch\t session\n"
+                    )
                 )
-
                 for red_eop in check4EOP:
                     for sess in list_of_sessions_sorted:
                         dx = GLOB_sessions[sess].BWS.dx
@@ -869,11 +902,8 @@ def writeBACKWARDdx(
             ATM = ["TROTOT", "TGETOT", "TGNTOT"]
             check4ATM = set(set(ATM) & list_of_reduced_parameter_types)
             if len(check4ATM) != 0:
-                file.writelines(
-                    [
-                        "* Units are [cm] for TROTOT, TGETOT, TGNTOT\n",
-                        "* parameter\tstation\t\t\tvalue\t\tstddev\t\tepoch\t session\n",
-                    ],
+                file.write(
+                    "* parameter\tstation\t\t   dx [cm]\t   mx [cm]\t\tepoch\t session\n"
                 )
 
                 for red_atm in check4ATM:
@@ -944,10 +974,10 @@ def writeCatalog(DX, MX, GLOB_stations, GLOB_sources, x0, out_folder):
     """
 
     try:
-        list_of_estimated_parameters = set([item[0] for item in DX.index])
+        list_of_estimated_parameter = set([item[0] for item in DX.index])
 
         # station coordinates
-        if "STAX" in list_of_estimated_parameters:
+        if "STAX" in list_of_estimated_parameter:
             out_path = out_folder / "TRF_catalog.txt"
             with open(out_path, "w") as file:
                 # write information to file
@@ -989,7 +1019,7 @@ def writeCatalog(DX, MX, GLOB_stations, GLOB_sources, x0, out_folder):
                 file.write(block_separator)
 
         # source coordinates
-        if "RS_RA" in list_of_estimated_parameters:
+        if "RS_RA" in list_of_estimated_parameter:
             out_path = out_folder / "CRF_catalog.txt"
             with open(out_path, "w") as file:
                 # write information to file
