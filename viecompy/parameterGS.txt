@@ -50,6 +50,7 @@ cons_datum_TRF_scaling_rotation = "RE_const"  # ["RE_const", "RE_calc", "None"]
 cons_datum_CRF_scaling_rotation = "None"
 # others
 VELXYZ_refepoch = 2015
+add_breaks = 0
 reduce_stations = 0
 reduce_sources = 0
 fix_sources = 0

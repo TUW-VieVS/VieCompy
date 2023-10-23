@@ -191,12 +191,14 @@ def plotNetwork(
                 first_ref_epoch = list(source_dict.keys())[0]
                 ra = (
                     np.rad2deg(
-                        source_dict[first_ref_epoch].aprRF_x0.loc["RS_RA"].values[0]
+                        source_dict[first_ref_epoch]
+                        .aprioriTRF_x0.loc["RS_RA"]
+                        .values[0]
                     )
                     / 15
                 )
                 de = np.rad2deg(
-                    source_dict[first_ref_epoch].aprRF_x0.loc["RS_DE"].values[0]
+                    source_dict[first_ref_epoch].aprioriTRF_x0.loc["RS_DE"].values[0]
                 )
 
                 if source_dict[first_ref_epoch].name in datum:

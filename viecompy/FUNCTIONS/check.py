@@ -282,14 +282,14 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
         GLOB_info_stations["all"] = dict()
         for cdp in stations_sess1:
             name = stations_sess1[cdp].name
-            refepoch = stations_sess1[cdp].aprRF_ref_epoch
+            refepoch = stations_sess1[cdp].aprioriTRF_ref_epoch
             stations_sess1_names.append(name)
             stations_sess1_cdps.append(cdp)
             GLOB_info_stations["all"][name] = {refepoch: []}
             GLOB_info_stations["all"][name][refepoch].append(
                 [
-                    stations_sess1[cdp].aprRF_start_epoch,
-                    stations_sess1[cdp].aprRF_end_epoch,
+                    stations_sess1[cdp].aprioriTRF_start_epoch,
+                    stations_sess1[cdp].aprioriTRF_end_epoch,
                 ]
             )
 
@@ -321,8 +321,8 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
                 continue
             for code in GLOB_sessions[sess].stations:
                 sta = GLOB_sessions[sess].stations[code].name
-                refepoch = GLOB_sessions[sess].stations[code].aprRF_ref_epoch
-                startepoch = GLOB_sessions[sess].stations[code].aprRF_start_epoch
+                refepoch = GLOB_sessions[sess].stations[code].aprioriTRF_ref_epoch
+                startepoch = GLOB_sessions[sess].stations[code].aprioriTRF_start_epoch
                 if sta in GLOB_info_stations["all"]:
                     GLOB_info_stations["activity"][stations_combined_names.index(sta)][
                         i
@@ -335,8 +335,10 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
                         )  # dictionary per station and reference epoch
                         GLOB_info_stations["all"][sta][refepoch].append(
                             [
-                                GLOB_sessions[sess].stations[code].aprRF_start_epoch,
-                                GLOB_sessions[sess].stations[code].aprRF_end_epoch,
+                                GLOB_sessions[sess]
+                                .stations[code]
+                                .aprioriTRF_start_epoch,
+                                GLOB_sessions[sess].stations[code].aprioriTRF_end_epoch,
                             ]
                         )
                     else:
@@ -347,8 +349,10 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
                                 [
                                     GLOB_sessions[sess]
                                     .stations[code]
-                                    .aprRF_start_epoch,
-                                    GLOB_sessions[sess].stations[code].aprRF_end_epoch,
+                                    .aprioriTRF_start_epoch,
+                                    GLOB_sessions[sess]
+                                    .stations[code]
+                                    .aprioriTRF_end_epoch,
                                 ]
                             )  # add reference epoch
                 else:
@@ -356,8 +360,8 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations):
                     GLOB_info_stations["all"][sta] = {refepoch: []}
                     GLOB_info_stations["all"][sta][refepoch].append(
                         [
-                            GLOB_sessions[sess].stations[code].aprRF_start_epoch,
-                            GLOB_sessions[sess].stations[code].aprRF_end_epoch,
+                            GLOB_sessions[sess].stations[code].aprioriTRF_start_epoch,
+                            GLOB_sessions[sess].stations[code].aprioriTRF_end_epoch,
                         ]
                     )  # add reference epoch
                     GLOB_info_stations["codes"][code] = sta
@@ -457,10 +461,13 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
         GLOB_info_sources["all"] = dict()
         for t in sources_sess1:
             name = sources_sess1[t].name
-            refepoch = sources_sess1[t].aprRF_mean_epoch
+            refepoch = sources_sess1[t].aprioriTRF_mean_epoch
             GLOB_info_sources["all"][name] = {refepoch: []}
             GLOB_info_sources["all"][name][refepoch].append(
-                [sources_sess1[t].aprRF_start_epoch, sources_sess1[t].aprRF_end_epoch]
+                [
+                    sources_sess1[t].aprioriTRF_start_epoch,
+                    sources_sess1[t].aprioriTRF_end_epoch,
+                ]
             )
 
         if len(iter_sessions) > 1:
@@ -486,8 +493,8 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
                 continue
             for j, code in enumerate(GLOB_sessions[sess].sources):
                 sou = GLOB_sessions[sess].sources[code].name
-                refepoch = GLOB_sessions[sess].sources[code].aprRF_mean_epoch
-                startepoch = GLOB_sessions[sess].sources[code].aprRF_start_epoch
+                refepoch = GLOB_sessions[sess].sources[code].aprioriTRF_mean_epoch
+                startepoch = GLOB_sessions[sess].sources[code].aprioriTRF_start_epoch
                 if sou in GLOB_info_sources["all"]:
                     GLOB_info_sources["activity"][
                         list(GLOB_info_sources["all"].keys()).index(sou)
@@ -498,8 +505,10 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
                         )  # dictionary per source and reference epoch
                         GLOB_info_sources["all"][sou][refepoch].append(
                             [
-                                GLOB_sessions[sess].sources[code].aprRF_start_epoch,
-                                GLOB_sessions[sess].sources[code].aprRF_end_epoch,
+                                GLOB_sessions[sess]
+                                .sources[code]
+                                .aprioriTRF_start_epoch,
+                                GLOB_sessions[sess].sources[code].aprioriTRF_end_epoch,
                             ]
                         )
                     else:
@@ -508,8 +517,12 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
                         ]:
                             GLOB_info_sources["all"][sou][refepoch].append(
                                 [
-                                    GLOB_sessions[sess].sources[code].aprRF_start_epoch,
-                                    GLOB_sessions[sess].sources[code].aprRF_end_epoch,
+                                    GLOB_sessions[sess]
+                                    .sources[code]
+                                    .aprioriTRF_start_epoch,
+                                    GLOB_sessions[sess]
+                                    .sources[code]
+                                    .aprioriTRF_end_epoch,
                                 ]
                             )  # add reference epoch
                 else:
@@ -518,8 +531,8 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources):
                     )  # dictionary per source and reference epoch
                     GLOB_info_sources["all"][sou][refepoch].append(
                         [
-                            GLOB_sessions[sess].sources[code].aprRF_start_epoch,
-                            GLOB_sessions[sess].sources[code].aprRF_end_epoch,
+                            GLOB_sessions[sess].sources[code].aprioriTRF_start_epoch,
+                            GLOB_sessions[sess].sources[code].aprioriTRF_end_epoch,
                         ]
                     )
                     if len(GLOB_info_sources["all"]) > len(sources_sess1):
@@ -608,6 +621,7 @@ def checkNEQ(GLOB_sessions, ParamGS):
                     "reduce_sources",
                     "fix_sources",
                     "VELXYZ_refepoch",
+                    "add_breaks",
                 )
             )
         ]
