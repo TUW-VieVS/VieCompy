@@ -847,11 +847,11 @@ def applyDATUM(
                     ref_coord["TRF"].loc[changeIndexType(line, "STAY")],
                     ref_coord["TRF"].loc[changeIndexType(line, "STAZ")],
                 ) = (
-                    GLOB_STA[code][refep]["aprRF_x0"].loc[line],
-                    GLOB_STA[code][refep]["aprRF_x0"].loc[
+                    GLOB_STA[code][refep]["aprioriRF_x0"].loc[line],
+                    GLOB_STA[code][refep]["aprioriRF_x0"].loc[
                         changeIndexType(line, "STAY")
                     ],
-                    GLOB_STA[code][refep]["aprRF_x0"].loc[
+                    GLOB_STA[code][refep]["aprioriRF_x0"].loc[
                         changeIndexType(line, "STAZ")
                     ],
                 )
@@ -863,11 +863,11 @@ def applyDATUM(
                         B_TRF.loc[changeIndexType(line, "STAZ")],
                     ) = fillCONSMatrix4DATUM(
                         [
-                            GLOB_STA[code][refep]["aprRF_x0"].loc[line],
-                            GLOB_STA[code][refep]["aprRF_x0"].loc[
+                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[line],
+                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[
                                 changeIndexType(line, "STAY")
                             ],
-                            GLOB_STA[code][refep]["aprRF_x0"].loc[
+                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[
                                 changeIndexType(line, "STAZ")
                             ],
                         ],
@@ -881,13 +881,13 @@ def applyDATUM(
                         ref_coord["TRF"].loc[changeIndexType(line, "VELY")],
                         ref_coord["TRF"].loc[changeIndexType(line, "VELZ")],
                     ) = (
-                        GLOB_STA[code][refep]["aprRF_x0"].loc[
+                        GLOB_STA[code][refep]["aprioriRF_x0"].loc[
                             changeIndexType(line, "VELX")
                         ],
-                        GLOB_STA[code][refep]["aprRF_x0"].loc[
+                        GLOB_STA[code][refep]["aprioriRF_x0"].loc[
                             changeIndexType(line, "VELY")
                         ],
-                        GLOB_STA[code][refep]["aprRF_x0"].loc[
+                        GLOB_STA[code][refep]["aprioriRF_x0"].loc[
                             changeIndexType(line, "VELZ")
                         ],
                     )
@@ -901,20 +901,20 @@ def applyDATUM(
                         B_TRF.loc[changeIndexType(line, "VELZ")],
                     ) = fillCONSMatrix4DATUM(
                         [
-                            GLOB_STA[code][refep]["aprRF_x0"].loc[line],
-                            GLOB_STA[code][refep]["aprRF_x0"].loc[
+                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[line],
+                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[
                                 changeIndexType(line, "STAY")
                             ],
-                            GLOB_STA[code][refep]["aprRF_x0"].loc[
+                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[
                                 changeIndexType(line, "STAZ")
                             ],
-                            GLOB_STA[code][refep]["aprRF_x0"].loc[
+                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[
                                 changeIndexType(line, "VELX")
                             ],
-                            GLOB_STA[code][refep]["aprRF_x0"].loc[
+                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[
                                 changeIndexType(line, "VELY")
                             ],
-                            GLOB_STA[code][refep]["aprRF_x0"].loc[
+                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[
                                 changeIndexType(line, "VELZ")
                             ],
                         ],
@@ -1004,8 +1004,8 @@ def applyDATUM(
                         ref_coord["CRF"].loc[line],
                         ref_coord["CRF"].loc[changeIndexType(line, "RS_DE")],
                     ) = (
-                        GLOB_SOU[code][refep].aprRF_x0.loc[line],
-                        GLOB_SOU[code][refep].aprRF_x0.loc[
+                        GLOB_SOU[code][refep]["aprioriRF_x0"].loc[line],
+                        GLOB_SOU[code][refep]["aprioriRF_x0"].loc[
                             changeIndexType(line, "RS_DE")
                         ],
                     )
@@ -1017,8 +1017,8 @@ def applyDATUM(
                             B_CRF.loc[changeIndexType(line, "RS_DE")],
                         ) = fillCONSMatrix4DATUM(
                             [
-                                GLOB_SOU[code][refep].aprRF_x0.loc[line],
-                                GLOB_SOU[code][refep].aprRF_x0.loc[
+                                GLOB_SOU[code][refep]["aprioriRF_x0"].loc[line],
+                                GLOB_SOU[code][refep]["aprioriRF_x0"].loc[
                                     changeIndexType(line, "RS_DE")
                                 ],
                             ],
@@ -1033,8 +1033,8 @@ def applyDATUM(
                             B_CRF.loc[changeIndexType(line, "RS_VDE")],
                         ) = fillCONSMatrix4DATUM(
                             [
-                                GLOB_SOU[code][refep].aprRF_x0.loc[line],
-                                GLOB_SOU[code][refep].aprRF_x0.loc[
+                                GLOB_SOU[code][refep].aprioriRF_x0.loc[line],
+                                GLOB_SOU[code][refep].aprioriRF_x0.loc[
                                     changeIndexType(line, "RS_DE")
                                 ],
                                 0,

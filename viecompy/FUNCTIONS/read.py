@@ -5,7 +5,7 @@ import os
 import re
 import toml
 from typing import List
-import traceback
+import time
 
 import numpy as np
 import pandas as pd
@@ -608,6 +608,23 @@ def readGSParameterization(ParamGS, PathGS):
         # stations where seasonal harmonics of station positions need to be estimated
         GLOB_info["stations"]["stseason"] = []
         if ParamGS["ACR"] == 1 or ParamGS["ACE"] == 1 or ParamGS["ACN"] == 1:
+            ## seasonal variations in station position
+            GLOB_info["stations"]["seasonalVar"] = {
+                "frequency_cpsd": np.array([0.005461, 0.002730375267416]),
+            }  # semi-annual (ssa), annual (365.25 solar days)
+            sol2sid = 366.2422 / 365.2422  # ratio between solar and sideral day
+            GLOB_info["stations"]["seasonalVar"]["period_sid"] = (
+                1 / GLOB_info["stations"]["seasonalVar"]["frequency_cpsd"]
+            )  # periods sideral day
+            GLOB_info["stations"]["seasonalVar"]["period_sol"] = (
+                GLOB_info["stations"]["seasonalVar"]["period_sid"] / sol2sid
+            )  # periods solar day
+            GLOB_info["stations"]["seasonalVar"]["amplitude_cs"] = {
+                "Ar": [1, 1],
+                "Ae": [1, 1],
+                "An": [1, 1],
+            }  # cosine and sine amplitudes are always estimated together for all stations!
+
             if os.path.exists(PathGS["sta_stseason"]):
                 GLOB_info["stations"]["stseason"] = readFiles(PathGS["sta_stseason"])
             else:

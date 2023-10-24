@@ -19,7 +19,6 @@ import toml
 import pickle
 import time
 import numpy as np
-import glob
 import warnings
 
 warnings.simplefilter(action="ignore", category=FutureWarning)
@@ -108,28 +107,11 @@ def main(args, VieCompy):
     ## get information on stations and sources of global solution
     GLOB_info = read.readGSParameterization(ParamGS, PathGS)
 
-    ### seasonal variations in station position
-    GLOB_info["stations"]["seasonalVar"] = {
-        "frequency_cpsd": np.array([0.005461, 0.002730375267416]),
-    }  # semi-annual (ssa), annual (365.25 solar days)
-    sol2sid = 366.2422 / 365.2422  # ratio between solar and sideral day
-    GLOB_info["stations"]["seasonalVar"]["period_sid"] = (
-        1 / GLOB_info["stations"]["seasonalVar"]["frequency_cpsd"]
-    )  # periods sideral day
-    GLOB_info["stations"]["seasonalVar"]["period_sol"] = (
-        GLOB_info["stations"]["seasonalVar"]["period_sid"] / sol2sid
-    )  # periods solar day
-    GLOB_info["stations"]["seasonalVar"]["amplitude_cs"] = {
-        "Ar": [1, 1],
-        "Ae": [1, 1],
-        "An": [1, 1],
-    }  # cosine and sine amplitudes are always estimated together for all stations!
-    del sol2sid
-
     ###################################################################################################################
     #                                       2. Processing of SINEX files                                              #
     ###################################################################################################################
-    # reading SINEX files and extracting information for global solution
+    # reading SINEX files
+    # saving information from SINEX files in Session objects
     # checking stations and sources
     # analyse parameters
 
@@ -139,37 +121,19 @@ def main(args, VieCompy):
 
     ##################### reading SINEX files and extracting information for global solution ##########################
     LOG.info("A ... Reading session-wise SINEX files")
-    list_of_sinex_files_in_folder_paths = glob.glob(
-        os.path.join(PathGS["in"], "*.snx")
-    )  # list of SINEX files in input folder
-    list_of_sinex_files_in_folder_files = [
-        os.path.basename(file).split()[-1]
-        for file in list_of_sinex_files_in_folder_paths
-    ]
-    # save modification date
-    list_of_sinex_files_in_folder = {
-        file: time.ctime(os.path.getmtime(list_of_sinex_files_in_folder_paths[i]))
-        for i, file in enumerate(list_of_sinex_files_in_folder_files)
-    }
-    del list_of_sinex_files_in_folder_paths, list_of_sinex_files_in_folder_files
+    # get input of input folder
+    list_of_sessions_in_folder = check.getInputFolderContent(PathGS["in"])
 
     # check if there is a pickle file within the folder and check its content
     pickle_file = os.path.join(PathGS["in"], os.path.basename(PathGS["in"]) + ".pickle")
+
     if os.path.exists(pickle_file):
         with open(pickle_file, "rb") as file:
             GLOB_sessions = pickle.load(file)
-            sessions_missing_in_pickle = check.check4pickle(
-                GLOB_sessions, list_of_sinex_files_in_folder
+            sessions_missing_in_pickle = check.checkPickleContent(
+                GLOB_sessions["all"]["files"], list_of_sessions_in_folder
             )
             if len(sessions_missing_in_pickle) != 0:
-                LOG.info(
-                    f" "
-                    + str(len(GLOB_sessions))
-                    + " sessions already saved in pickle file. "
-                    + str(len(sessions_missing_in_pickle))
-                    + " sessions are added!"
-                )
-
                 ## add sessions to existing GLOB_sessions
                 GLOB_sessions = SINEX2Session.SINEX2Session(
                     GLOB_sessions,
@@ -185,16 +149,18 @@ def main(args, VieCompy):
                     pickle.dump(GLOB_sessions, file)
     else:
         ## generate GLOB_sessions
+        start_time = time.time()
         GLOB_sessions = SINEX2Session.SINEX2Session(
-            [], list_of_sinex_files_in_folder, ParamGS, PathGS, GLOB_info
+            [], list_of_sessions_in_folder, ParamGS, PathGS, GLOB_info
         )
+        LOG.info(f"SINEX2Session_pp took %s seconds! ---" % (time.time() - start_time))
 
         ## save pickle
         with open(pickle_file, "wb") as file:
             pickle.dump(GLOB_sessions, file)
     del pickle_file, file
     ######################################### checking stations and sources ###########################################
-    LOG.info("B ... Checking stations and sources")
+    LOG.info("C ... Checking stations and sources")
     ## Sources: get source participation in global adjustment
     GLOB_info["sources"] = check.checkSourceNetwork(GLOB_sessions, GLOB_info["sources"])
 
@@ -252,7 +218,7 @@ def main(args, VieCompy):
         LOG.info("\nPlots are saved to DATA/OUT/" + PathGS["out"] + "!")
 
     ########################################### analyse parameters ####################################################
-    LOG.info("C ... Analyse parameters")
+    LOG.info("D ... Analyse parameters")
     ## check if parameters are in N-matrices
     check.checkNEQ(GLOB_sessions, ParamGS)
 
@@ -263,7 +229,7 @@ def main(args, VieCompy):
         GLOB_solution["reduce"]["parameter"],
         GLOB_solution["fix"]["parameter"],
     ) = check.checkParameterization(
-        ParamGS, GLOB_info, GLOB_sessions["all"]["parameter"]
+        ParamGS, GLOB_info, GLOB_sessions["all"]["parameters"]
     )
 
     ###################################################################################################################

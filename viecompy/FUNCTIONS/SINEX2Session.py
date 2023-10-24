@@ -1,10 +1,15 @@
 import pandas as pd
 import numpy as np
 import logging
+import time
+import concurrent
+import itertools
 from . import read
 
 LOG = logging.getLogger(__name__)
 
+EOP = ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]
+ATM = ["TROTOT", "TGETOT", "TGNTOT"]
 MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch", "Start_Epoch", "End_Epoch"]
 
 # defines output color for warnings/ errors
@@ -106,14 +111,14 @@ class Station:
         ]  # a priori uncertainties of coordinates from SINEX [m]
         self.SINEX_eccentricity_type = ecc_type  # eccentricity type ('XYZ' or 'UEN')
         self.SINEX_eccentricity = [ecc_ux, ecc_ny, ecc_ez]  # eccentricity in East or Z
-        self.aprioriTRF_frame = aprioriTRF["reference_frame"]
-        self.aprioriTRF_ref_epoch = aprioriTRF["ref_epoch"]  # reference epoch [MJD]
-        self.aprioriTRF_start_epoch = aprioriTRF["start_epoch"]  # start epoch [MJD]
-        self.aprioriTRF_end_epoch = aprioriTRF["end_epoch"]  # end spoch [MJD]
-        self.aprioriTRF_x0 = aprioriTRF[
+        self.aprioriRF_frame = aprioriTRF["reference_frame"]
+        self.aprioriRF_ref_epoch = aprioriTRF["ref_epoch"]  # reference epoch [MJD]
+        self.aprioriRF_start_epoch = aprioriTRF["start_epoch"]  # start epoch [MJD]
+        self.aprioriRF_end_epoch = aprioriTRF["end_epoch"]  # end spoch [MJD]
+        self.aprioriRF_x0 = aprioriTRF[
             "x0"
         ]  # a priori coordinates/ velocities from a priori TRF [m]
-        self.aprioriTRF_x0_unc = aprioriTRF[
+        self.aprioriRF_x0_unc = aprioriTRF[
             "x0_unc"
         ]  # a priori coordinates/ velocities uncertainties from a priori TRF [m]
 
@@ -134,15 +139,15 @@ class Source:
     def __init__(self, name, ICRF_designator, aprioriCRF):
         self.name = name  # source name
         self.ICRF_designator = ICRF_designator  # ICRF designator
-        self.aprioriTRF_frame = aprioriCRF["reference_frame"]  # reference frame
-        self.aprioriTRF_epoch = aprioriCRF["epoch"]  # epoch of CRF [MJD]
-        self.aprioriTRF_start_epoch = aprioriCRF["start_epoch"]  # start epoch [MJD]
-        self.aprioriTRF_end_epoch = aprioriCRF["end_epoch"]  # end spoch [MJD]
-        self.aprioriTRF_mean_epoch = aprioriCRF["mean_epoch"]  # reference epoch [MJD]
-        self.aprioriTRF_x0 = aprioriCRF[
+        self.aprioriRF_frame = aprioriCRF["reference_frame"]  # reference frame
+        self.aprioriRF_epoch = aprioriCRF["epoch"]  # epoch of CRF [MJD]
+        self.aprioriRF_start_epoch = aprioriCRF["start_epoch"]  # start epoch [MJD]
+        self.aprioriRF_end_epoch = aprioriCRF["end_epoch"]  # end spoch [MJD]
+        self.aprioriRF_mean_epoch = aprioriCRF["mean_epoch"]  # reference epoch [MJD]
+        self.aprioriRF_x0 = aprioriCRF[
             "x0"
         ]  # a priori coordinates/ velocities from a priori CRF [m]
-        self.aprioriTRF_x0_unc = aprioriCRF[
+        self.aprioriRF_x0_unc = aprioriCRF[
             "x0_unc"
         ]  # a priori coordinates/ velocities uncertainties from a priori CRF [m]
 
@@ -178,10 +183,10 @@ class Session:
     :type x0: multiIndex DataFrame
     :param x0_SINEX: a priori values at mid session epoch (extracted from SINEX file)
     :type x0_SINEX: multiIndex DataFrame
-    :param x0_aprRF: a priori values at reference epoch from a priori TRF file
-    :type x0_aprRF: multiIndex DataFrame
-    :param x0_unc_aprRF: a priori uncertainties at reference epoch from a priori TRF file
-    :type x0_unc_aprRF: multiIndex DataFrame
+    :param aprioriRF_x0: a priori values at reference epoch from a priori TRF file
+    :type aprioriRF_x0: multiIndex DataFrame
+    :param aprioriRF_x0_unc: a priori uncertainties at reference epoch from a priori TRF file
+    :type aprioriRF_x0_unc: multiIndex DataFrame
     :param N: normal equation matrix
     :type N: multiIndex DataFrame
     :param b: right hand side vector
@@ -200,8 +205,8 @@ class Session:
         dict_parameter,
         x0,
         x0_SINEX,
-        x0_aprRF,
-        x0_unc_aprRF,
+        aprioriRF_x0,
+        aprioriRF_x0_unc,
         N,
         b,
         lTPl,
@@ -209,13 +214,11 @@ class Session:
         self.stations = sess_STA  # gathered information on stations
         self.sources = sess_sources  # gathered information on sources
         self.info = session_info  # gathered information on session
-        self.parameter = dict_parameter  # gathered information on parameters
+        self.parameters = dict_parameter  # gathered information on parameters
         self.x0 = x0  # a priori values with right reference epochs (combination of x0_aprTRF + x0_SINEX)
         self.x0_SINEX = x0_SINEX  # a priori values at mid session epoch from SINEX
-        self.x0_aprRF = (
-            x0_aprRF  # a priori values from a priori reference frame at reference epoch
-        )
-        self.x0_unc_aprRF = x0_unc_aprRF  # a priori uncertainties from a priori reference frame at reference epoch
+        self.aprioriRF_x0 = aprioriRF_x0  # a priori values from a priori reference frame at reference epoch
+        self.aprioriRF_x0_unc = aprioriRF_x0_unc  # a priori uncertainties from a priori reference frame at reference epoch
         self.N = N  # normal equation matrix
         self.b = b  # right hand side vector
         self.lTPl = lTPl  # lTPl
@@ -303,469 +306,86 @@ def filterDF(DF, index, value):
     return DF_filtered
 
 
-def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info):
-    """This function is used to transform objects of class SINEX to Session objects containing session-wise information
-    on session, stations, sources, parameter (EOP, atmosphere, ...) and NEQ
+def generateMIForNEQ(
+    case, NEQ_type, NEQ_code, NEQ_refepoch, SNX_sources, aprioriTRF, aprioriCRF
+):
+    """This function is used to generate MultiIndex for x0 and NEQ.
 
-    :param GLOB_sessions: objects of class Session (if pickle file exists and is updated - else empty list)
-    :type GLOB_sessions: dictionary of objects - empty list
-    :param list_of_sinex_files: list of SINEX files and modification dates
-    :type list_of_sinex_files: dictionary
-    :param ParamGS: parameter of global solution
-    :type ParamGS: dictionary
-    :param PathGS: paths of global solution
-    :type PathGS: dictionary
-    :param GLOB_info: information from input files
-    :type GLOB_info: dictionary
+    :param case: "x0" or "NEQ" (difference in reference/start/end epoch)
+    :type case: string
+    :param NEQ_type: types in NEQ
+    :type NEQ_type: pandas series
+    :param NEQ_code: codes in NEQ
+    :type NEQ_code: pandas series
+    :param NEQ_refepoch: reference epochs in NEQ
+    :type NEQ_refepoch: pandas series
+    :param SNX_sources: source information
+    :type SNX_sources: dictionary {identifier: [IERS name, ICRF name, number of obs]}
+    :param aprioriTRF: a priori TRF information
+    :type aprioriTRF: dictionary {cdp: {}}
+    :param aprioriCRF: a priori CRF information
+    :type aprioriCRF: dictionary {IERS name: {}}
 
-    :return: objects of class Session
-    :rtype: dictionary of objects
-
-    External calls: read.py, transform.py
-    Generated by: Lisa Kern, 11-2022
-    Updates:
-    """
-
-    try:
-        # check if there are SINEX files in folder
-        if len(list_of_sinex_files) == 0:
-            LOG.error(
-                ERROR_COLOR[0]
-                + f"SINEX2Session: There are no files in the given "
-                + PathGS["in"]
-                + " directory!"
-                + ERROR_COLOR[1]
-            )
-            exit()
-
-        # check if GLOB_sessions is empty - no pickle file exists
-        if GLOB_sessions == []:
-            ## create new GLOB_sessions
-            GLOB_sessions = dict()  # dictionary with session-wise information
-            GLOB_sessions["all"] = dict(
-                [
-                    ("sessions", dict()),
-                    ("stations", dict()),
-                    ("sources", dict()),
-                    ("parameter", dict()),
-                    ("files", list_of_sinex_files),
-                ]
-            )
-            GLOB_sessions[
-                "removed"
-            ] = (
-                []
-            )  # list of sessions that are removed from global adjustment due to high RMS
-            all_parameter = dict()
-        else:
-            all_parameter = GLOB_sessions["all"]["parameter"]
-            GLOB_sessions["all"]["files"].update(list_of_sinex_files)
-
-        # read session-wise SINEX files and save information in dictionaries
-        all_SNX = (
-            read.readSNX_parallel(PathGS["in"], list(list_of_sinex_files.keys()))
-            if isinstance(list_of_sinex_files, dict)
-            else read.readSNX_parallel(PathGS["in"], list_of_sinex_files)
-        )
-        for idx_sess, current_snx in enumerate(list_of_sinex_files):
-            SNX = all_SNX[idx_sess]
-            current_sess_name = current_snx.split("_")[0]
-            LOG.info(
-                f" - "
-                + current_snx
-                + " ... "
-                + str(idx_sess + 1)
-                + " out of "
-                + str(len(list_of_sinex_files))
-            )
-
-            ## skip sessions with big a posteriori sigma
-            sigma0_2 = float(
-                SNX.statistics["VARIANCE_FACTOR"]
-            )  # variance factor/ variance of unit weight a posteriori
-            sigma0 = np.sqrt(sigma0_2)  # skip sessions with mo > maxRMS
-            if sigma0 > float(ParamGS["maxRMS"]):
-                GLOB_sessions["removed"].append(current_snx)  # save removed sessions
-                continue  # skip session with high RMS
-            else:
-                GLOB_sessions["all"]["sessions"][current_sess_name] = (
-                    int(SNX.startTime_MJD)
-                    if (SNX.startTime_MJD - int(SNX.startTime_MJD)) < 0.5
-                    else int(SNX.startTime_MJD) + 1
-                )  # list of sessions in global solution (midnight of session)
-            del sigma0_2, sigma0
-
-            ## get station information (names, first and last observations)
-            (
-                STA_names,
-                STA_firstObsMJD,
-                STA_lastObsMJD,
-                STA_CDPs,
-            ) = getSTAinfo(
-                list(SNX.sites.keys()), GLOB_info["stations"]["codes"], SNX.sites
-            )
-
-            ## extract information from SNX object
-            ###################################### SessionInfo object #################################################
-            sessioninfo = SessionInfo(
-                SNX.Parametrization.TRF,
-                SNX.Parametrization.CRF,
-                int(SNX.statistics["NUMBER_OF_OBSERVATIONS"]),
-                int(SNX.statistics["NUMBER_OF_UNKNOWNS"]),
-                int(SNX.statistics["NUMBER_OF_DEGREES_OF_FREEDOM"]),
-                SNX.statistics["SQUARE_SUM_OF_RESIDUALS_(VTPV)"],
-                SNX.statistics["WEIGHTED_SQUARE_SUM_OF_O-C"],
-                SNX.statistics["VARIANCE_FACTOR"],
-                min(STA_firstObsMJD),
-                max(STA_lastObsMJD),
-            )
-
-            ######################################### Station object ##################################################
-            ############### get information of current session
-            sess_STA = dict()
-
-            ## collect station information from a priori TRF
-            aprioriTRF = read.readTRF(
-                TRF_PATH,
-                SNX.Parametrization.TRF,
-                STA_names,
-                STA_CDPs,
-                STA_firstObsMJD,
-            )
-
-            for i, cdp in enumerate(STA_CDPs):
-                ## collect station information from SINEX
-                entries_with_cdp_in_SNX = filterDF(SNX.Apriori, "Code", cdp)
-                if len(entries_with_cdp_in_SNX) != 0:
-                    aprioriXYZ = collectaprioriInfofromSNX(
-                        cdp,
-                        entries_with_cdp_in_SNX,
-                        SNX.sites[cdp]["first_obs"],
-                        SNX.sites[cdp]["last_obs"],
-                        SNX.Parametrization.TRF.lower(),
-                    )
-
-                    ### generate new object
-                    station = Station(
-                        STA_names[i],
-                        SNX.sites[cdp]["DOMES"],
-                        aprioriXYZ,
-                        SNX.sites[cdp]["ecc_type"],
-                        SNX.sites[cdp]["ecc_Up/X"],
-                        SNX.sites[cdp]["ecc_North/Y"],
-                        SNX.sites[cdp]["ecc_East/Z"],
-                        aprioriTRF[cdp],
-                    )
-                    del aprioriXYZ
-                    sess_STA[cdp] = station
-
-                    ############### collect information of all sessions
-                    GLOB_sessions["all"]["stations"] = collectaprioriTRFInfo(
-                        cdp,
-                        GLOB_sessions["all"]["stations"],
-                        aprioriTRF,
-                        station.name,
-                        station.aprioriTRF_x0,
-                        station.aprioriTRF_x0_unc,
-                    )
-                else:
-                    LOG.error(
-                        ERROR_COLOR[0]
-                        + f"SINEX2Session: No entries for station "
-                        + GLOB_info["stations"]["codes"][cdp]
-                        + " were found in the SINEX file of session "
-                        + current_snx
-                        + "!"
-                        + ERROR_COLOR[1]
-                    )
-                    exit()
-            del STA_names, STA_firstObsMJD, STA_lastObsMJD
-
-            ########################################### Source object #################################################
-            SOU_IERS_designator = [
-                SNX.sources[sou][0] for sou in SNX.sources
-            ]  # IERS designator
-            SOU_ICRF_designator = [
-                SNX.sources[sou][1] for sou in SNX.sources
-            ]  # ICRF designator
-            sess_SOU = dict()
-            if len(SOU_IERS_designator) != 0:
-                aprioriCRF = read.readCRF(
-                    CRF_PATH,
-                    SNX.Parametrization.CRF,
-                    SOU_IERS_designator,
-                    SOU_ICRF_designator,
-                )
-                for sou in SNX.sources:
-                    source = Source(
-                        SNX.sources[sou][0],
-                        SNX.sources[sou][1],
-                        aprioriCRF[SNX.sources[sou][0]],
-                    )
-                    sess_SOU[sou] = source
-                    if SNX.sources[sou][0] not in GLOB_sessions["all"]["sources"]:
-                        GLOB_sessions["all"]["sources"][SNX.sources[sou][0]] = dict()
-                        if (
-                            aprioriCRF[SNX.sources[sou][0]]["mean_epoch"]
-                            not in GLOB_sessions["all"]["sources"][SNX.sources[sou][0]]
-                        ):
-                            GLOB_sessions["all"]["sources"][SNX.sources[sou][0]][
-                                aprioriCRF[SNX.sources[sou][0]]["mean_epoch"]
-                            ] = source
-                    del source
-                del SOU_IERS_designator, sou
-
-            ########################################### Parameter object ##############################################
-            ############### get information of current session
-            sess_parameter = dict()  # parameter per session
-            for param in [
-                "XPO",
-                "YPO",
-                "UT",
-                "NUT_X",
-                "NUT_Y",
-            ]:  # extract epochs of estimation per EOP
-                # Parameter object per parameter
-                param_epochs = list(
-                    SNX.Estimates.loc[SNX.Estimates["Type"] == param]["Ref_Epoch"]
-                )
-                param_epochs.sort()
-                parameter = Parameter(param, param_epochs)
-                sess_parameter[param] = parameter
-
-                ############### collect information of all sessions
-                if param not in all_parameter:
-                    all_parameter[param] = Parameter(param, [])
-                all_parameter[param].epochs.extend(param_epochs)
-                all_parameter[param].epochs = list(set(all_parameter[param].epochs))
-                all_parameter[param].epochs.sort()
-                del param_epochs, parameter
-            for param in [
-                "TROTOT",
-                "TGETOT",
-                "TGNTOT",
-            ]:  # extract epochs of estimation per atmosperhic parameter per station
-                param_dict = dict()
-                for cdp in list(SNX.sites.keys()):
-                    # Parameter object per parameter and station
-                    param_epochs_cdp = SNX.Estimates.loc[
-                        SNX.Estimates["Type"] == param
-                    ].loc[SNX.Estimates["Code"] == cdp]
-                    param_epochs_cdp = list(param_epochs_cdp["Ref_Epoch"])
-                    param_epochs_cdp.sort()
-                    param_dict[cdp] = param_epochs_cdp
-                    # dictionary with all epochs from all sessions
-                    if param not in all_parameter:
-                        all_parameter[param] = Parameter(param, dict())
-                    if cdp not in all_parameter[param].epochs:
-                        all_parameter[param].epochs[cdp] = []
-                    all_parameter[param].epochs[cdp].extend(param_epochs_cdp)
-                    all_parameter[param].epochs[cdp] = list(
-                        set(all_parameter[param].epochs[cdp])
-                    )
-                    all_parameter[param].epochs[cdp].sort()
-                parameter = Parameter(param, param_dict)
-                sess_parameter[param] = parameter
-                del parameter, param_epochs_cdp
-            del param
-            GLOB_sessions["all"]["parameter"] = all_parameter
-
-            ## generate MultiIndex DataFrames for x0, N, b
-            ### set up columns
-            col_type = list(SNX.NormalEquationVector["Type"])
-            col_code = list(SNX.NormalEquationVector["Code"])
-            col_refep_x0 = list(
-                SNX.NormalEquationVector["Ref_Epoch"]
-            )  # reference epoch x0 = mid-session
-            col_staep_x0 = [None] * len(col_refep_x0)
-            col_endep_x0 = [None] * len(col_refep_x0)
-            col_refep_NEQ = list(
-                SNX.NormalEquationVector["Ref_Epoch"]
-            )  # reference epoch NEQ = reference epoch of RF
-            col_staep_NEQ = [0] * len(col_refep_NEQ)  # start epoch of RF
-            col_endep_NEQ = [0] * len(col_refep_NEQ)  # end epoch of RF
-
-            ### adjust reference epoch for station/ source coordinates and replace source code with IERS name
-            flag_sta = list(
-                map(lambda x: x == "STAX" or x == "STAY" or x == "STAZ", col_type)
-            )
-            flag_sou = np.array(
-                list(map(lambda x: x == "RS_RA" or x == "RS_DE", col_type))
-            )
-            # re[flag_sou] = 99999.0  # set reference epoch of sources to 99999
-
-            for idx, item in enumerate(col_code):
-                if flag_sta[idx]:
-                    col_refep_NEQ[idx] = aprioriTRF[item]["ref_epoch"]
-                    col_staep_NEQ[idx] = aprioriTRF[item]["start_epoch"]
-                    col_endep_NEQ[idx] = aprioriTRF[item]["end_epoch"]
-
-                if flag_sou[idx]:
-                    col_code[idx] = SNX.sources[item][0]
-                    col_refep_NEQ[idx] = aprioriCRF[col_code[idx]]["mean_epoch"]
-                    col_staep_NEQ[idx] = aprioriCRF[col_code[idx]]["start_epoch"]
-                    col_endep_NEQ[idx] = aprioriCRF[col_code[idx]]["end_epoch"]
-
-            col_refep_x0, col_refep_NEQ = np.array(col_refep_x0), np.array(
-                col_refep_NEQ
-            )
-            col_staep_NEQ, col_endep_NEQ = np.array(col_staep_NEQ), np.array(
-                col_endep_NEQ
-            )
-
-            multiIndex_x0 = pd.MultiIndex.from_arrays(
-                [col_type, col_code, col_refep_x0, col_staep_x0, col_endep_x0],
-                names=MULTIINDEX_LEVELS,
-            )
-            multiIndex_NEQ = pd.MultiIndex.from_arrays(
-                [col_type, col_code, col_refep_NEQ, col_staep_NEQ, col_endep_NEQ],
-                names=MULTIINDEX_LEVELS,
-            )
-            b = pd.Series(
-                SNX.NormalEquationVector["RightHandSideVector_b"].values,
-                index=multiIndex_NEQ,
-            )
-            N = pd.DataFrame(
-                SNX.NormalEquationMatrix.values,
-                index=multiIndex_NEQ,
-                columns=multiIndex_NEQ,
-            )
-            x0_SINEX = pd.Series(
-                SNX.Apriori["Apriori_value"].values, index=multiIndex_x0
-            )
-            x0_aprRF = pd.concat([aprioriTRF["x0"], aprioriCRF["x0"]])
-            x0_unc_aprRF = pd.concat([aprioriTRF["x0_unc"], aprioriCRF["x0_unc"]])
-
-            # combine a priori values from a priori reference frame with remaining a priori values (EOP,...)
-            x0 = pd.concat(
-                [
-                    x0_aprRF,
-                    x0_SINEX.sort_index().drop(
-                        index=["STAX", "STAY", "STAZ", "RS_RA", "RS_DE"]
-                    ),
-                ]
-            )
-
-            ## Session object
-            session = Session(
-                sess_STA,
-                sess_SOU,
-                sessioninfo,
-                sess_parameter,
-                x0,
-                x0_SINEX,
-                x0_aprRF,
-                x0_unc_aprRF,
-                N,
-                b,
-                SNX.statistics["WEIGHTED_SQUARE_SUM_OF_O-C"],
-            )
-            GLOB_sessions[current_sess_name] = session
-
-            del (
-                SNX,
-                current_sess_name,
-                col_type,
-                col_code,
-                col_refep_NEQ,
-                col_staep_NEQ,
-                col_endep_NEQ,
-                col_refep_x0,
-                flag_sou,
-                multiIndex_NEQ,
-                multiIndex_x0,
-                b,
-                N,
-                x0_SINEX,
-                x0_aprRF,
-                sess_STA,
-                sess_SOU,
-                sess_parameter,
-                session,
-                aprioriTRF,
-            )
-
-        # print skipped/ removed sessions due to high RMS
-        if len(GLOB_sessions["removed"]) != 0:
-            LOG.warning(
-                WARNING_COLOR[0]
-                + "\nThe following sessions are removed from the global solution due to a high RMS:"
-                + WARNING_COLOR[1]
-            )
-            for item in GLOB_sessions["removed"]:
-                LOG.warning(" - " + item)
-        LOG.info("Finished reading SINEX files!")
-
-        return GLOB_sessions
-
-    except Exception:
-        LOG.error(ERROR_COLOR[0] + "SINEX2Session: an error occured!" + ERROR_COLOR[1])
-        exit()
-
-
-def collectaprioriTRFInfo(cdp, glob_dict, aprioriTRF, name, x0, x0_unc):
-    """This function extracts a priori station-related information from aprioriTRF and adds it to a dictionary.
-
-    :param cdp: CDP
-    :type cdp: string
-    :param name: CDP
-    :type name: string
-    :param glob_dict: global dictionary of all stations
-    :type glob_dict: dictionary
-    :param aprioriTRF: aprioriTRF
-    :type aprioriTRF: dictionary with pandas Series
-    :param aprioriTRF: Station object
-    :type aprioriTRF: object
-    :param x0: a priori values
-    :type x0: pandas Series
-    :param x0_unc: a priori values
-    :type x0_unc: pandas Series
-
-    :return: dictionary with pandas Series
-    :rtype: dictionary
+    :return: MultiIndex vector
+    :rtype: pandas MultiIndex
 
     External calls:
-    Generated by: Lisa Kern, 11-2023
+    Generated by: Lisa Kern, 10-2023
     Updates:
     """
 
-    if cdp not in glob_dict:  # new station
-        glob_dict[cdp] = dict()
-        glob_dict[cdp][aprioriTRF[cdp]["ref_epoch"]] = {
-            "name": name,
-            "aprRF_x0": x0,
-            "aprRF_x0_unc": x0_unc,
-        }
-    else:
-        if (
-            aprioriTRF[cdp]["ref_epoch"] not in glob_dict[cdp]
-        ):  # new reference epoch for station
-            glob_dict[cdp][aprioriTRF[cdp]["ref_epoch"]] = {
-                "name": name,
-                "aprRF_x0": x0,
-                "aprRF_x0_unc": x0_unc,
-            }
-        elif (
-            aprioriTRF[cdp]["ref_epoch"] in glob_dict[cdp]
-            and not x0.index[0]
-            in glob_dict[cdp][aprioriTRF[cdp]["ref_epoch"]]["aprRF_x0"].index
-        ):
-            glob_dict[cdp][aprioriTRF[cdp]["ref_epoch"]]["aprRF_x0"] = pd.concat(
-                [
-                    glob_dict[cdp][aprioriTRF[cdp]["ref_epoch"]]["aprRF_x0"],
-                    x0,
-                ],
-                axis=0,
-            )
-            glob_dict[cdp][aprioriTRF[cdp]["ref_epoch"]]["aprRF_x0_unc"] = pd.concat(
-                [
-                    glob_dict[cdp][aprioriTRF[cdp]["ref_epoch"]]["aprRF_x0_unc"],
-                    x0_unc,
-                ],
-                axis=0,
-            )
+    # set up columns
+    col_type = list(NEQ_type)
+    col_code = list(NEQ_code)
+    col_refep = list(NEQ_refepoch)
 
-    return glob_dict
+    # flag source entries
+    flag_sou = np.array(list(map(lambda x: x == "RS_RA" or x == "RS_DE", col_type)))
+
+    # reference/ start/ end epoch dependent on case (x0 or NEQ)
+    if case == "x0":
+        col_staep = [None] * len(col_refep)
+        col_endep = [None] * len(col_refep)
+        col_refep = np.array(col_refep)
+
+        # replace source code with IERS name
+        for idx, item in enumerate(col_code):
+            if flag_sou[idx]:
+                col_code[idx] = SNX_sources[item][0]
+
+    elif case == "NEQ":
+        col_staep = [0] * len(col_refep)
+        col_endep = [0] * len(col_refep)
+
+        # adjust reference epoch for station/ source coordinates and replace source code with IERS name
+        flag_sta = list(
+            map(lambda x: x == "STAX" or x == "STAY" or x == "STAZ", col_type)
+        )
+
+        for idx, item in enumerate(col_code):
+            if flag_sta[idx]:
+                col_refep[idx] = aprioriTRF[item]["ref_epoch"]
+                col_staep[idx] = aprioriTRF[item]["start_epoch"]
+                col_endep[idx] = aprioriTRF[item]["end_epoch"]
+
+            if flag_sou[idx]:
+                col_code[idx] = SNX_sources[item][0]
+                col_refep[idx] = aprioriCRF[col_code[idx]]["mean_epoch"]
+                col_staep[idx] = aprioriCRF[col_code[idx]]["start_epoch"]
+                col_endep[idx] = aprioriCRF[col_code[idx]]["end_epoch"]
+
+        col_refep, col_staep, col_endep = (
+            np.array(col_refep),
+            np.array(col_staep),
+            np.array(col_endep),
+        )
+
+    # generate MultiIndex
+    MI = pd.MultiIndex.from_arrays(
+        [col_type, col_code, col_refep, col_staep, col_endep],
+        names=MULTIINDEX_LEVELS,
+    )
+    return MI
 
 
 def collectaprioriInfofromSNX(
@@ -811,3 +431,474 @@ def collectaprioriInfofromSNX(
             (item, cdp, ref_epoch, start_epoch, end_epoch)
         ] = float(filterDF(entries_with_cdp_in_SNX, "Type", item)["Std_Dev"])
     return aprioriXYZ
+
+
+def collectGlobalInformation(case, session_dict, global_dict):
+    """This function is used collect information on stations, sources and parameters of all sessions from global
+    solution.
+
+    :param case: station/source/parameter dictionary ("STA", "SOU", "PAR")
+    :type case: string
+    :param session_dict: dictionary with sessionwise information
+    :type session_dict: dictionary
+    :param global_dict: dictionary with global information
+    :type global_dict: dictionary
+
+    :return: dictionary with global information
+    :rtype: dictionary
+
+    External calls:
+    Generated by: Lisa Kern, 11-2023
+    Updates:
+    """
+
+    if case == "STA" or case == "SOU":
+        for identifier1 in session_dict.keys():
+            if case == "STA":
+                identifier2 = identifier1
+                epoch = session_dict[identifier1].aprioriRF_ref_epoch
+            elif case == "SOU":
+                identifier2 = session_dict[identifier1].name
+                epoch = session_dict[identifier1].aprioriRF_mean_epoch
+
+            if identifier2 not in global_dict:
+                global_dict[identifier2] = {epoch: {}}
+                global_dict[identifier2][epoch] = {
+                    "name": session_dict[identifier1].name,
+                    "aprioriRF_x0": session_dict[identifier1].aprioriRF_x0,
+                    "aprioriRF_x0_unc": session_dict[identifier1].aprioriRF_x0_unc,
+                }
+            else:
+                if (
+                    epoch not in global_dict[identifier2]
+                ):  # new reference epoch for station
+                    global_dict[identifier2][epoch] = {
+                        "name": session_dict[identifier1].name,
+                        "aprioriRF_x0": session_dict[identifier1].aprioriRF_x0,
+                        "aprioriRF_x0_unc": session_dict[identifier1].aprioriRF_x0_unc,
+                    }
+                elif (
+                    epoch in global_dict[identifier2]
+                    and not session_dict[identifier1].aprioriRF_x0.index[0]
+                    in global_dict[identifier2][epoch]["aprioriRF_x0"].index
+                ):
+                    global_dict[identifier2][epoch]["aprioriRF_x0"] = pd.concat(
+                        [
+                            global_dict[identifier2][epoch]["aprioriRF_x0"],
+                            session_dict[identifier1].aprioriRF_x0,
+                        ],
+                        axis=0,
+                    )
+                    global_dict[identifier2][epoch]["aprioriRF_x0_unc"] = pd.concat(
+                        [
+                            global_dict[identifier2][epoch]["aprioriRF_x0_unc"],
+                            session_dict[identifier1].aprioriRF_x0_unc,
+                        ],
+                        axis=0,
+                    )
+                else:
+                    continue
+    elif case == "PAR":
+        for identifier in session_dict.keys():
+            if identifier in EOP:
+                if identifier not in global_dict:
+                    global_dict[identifier] = Parameter(identifier, [])
+                global_dict[identifier].epochs.extend(session_dict[identifier].epochs)
+                global_dict[identifier].epochs = list(
+                    set(global_dict[identifier].epochs)
+                )
+                global_dict[identifier].epochs.sort()
+
+            if identifier in ATM:
+                if identifier not in global_dict:
+                    global_dict[identifier] = Parameter(identifier, {})
+                for cdp in session_dict[identifier].epochs.keys():
+                    if cdp not in global_dict[identifier].epochs.keys():
+                        global_dict[identifier].epochs[cdp] = []
+                    global_dict[identifier].epochs[cdp].extend(
+                        session_dict[identifier].epochs[cdp]
+                    )
+                    global_dict[identifier].epochs[cdp] = list(
+                        set(global_dict[identifier].epochs[cdp])
+                    )
+                    global_dict[identifier].epochs[cdp].sort()
+
+    return global_dict
+
+
+def generateSessionObject_parallel(all_SNX, list_of_sinex_files, maxRMS, station_codes):
+    with concurrent.futures.ProcessPoolExecutor() as executor:
+        result = executor.map(
+            generateSessionObject,
+            [x for x in all_SNX],
+            [x for x in list_of_sinex_files],
+            itertools.repeat(maxRMS),
+            itertools.repeat(station_codes),
+        )
+
+    # save result
+    sess_removed, sess_midnight = [], {}
+    result = list(result)
+
+    tmp = [
+        sess_removed.append(result_tuple[0])
+        if result_tuple[2] == []
+        else sess_midnight.update({result_tuple[0]: result_tuple[1]})
+        for result_tuple in result
+    ]
+    sess_dict = {
+        result_tuple[0]: result_tuple[2]
+        for result_tuple in result
+        if result_tuple[2] != []
+    }
+
+    return sess_removed, sess_midnight, sess_dict
+
+
+def generateSessionObject(SNX, current_snx, maxRMS, station_codes):
+    """This function is used to generate Session object out of SNX object.
+
+    :param SNX: SINEX
+    :type SNX: object
+    :param current_snx: current SINEX file name
+    :type current_snx: string
+    :param maxRMS: maximal RMS
+    :type maxRMS: float
+    :param station_codes: dictionary with station codes
+    :type station_codes: dictionary
+
+    :return: session name, midnight of session and Session object
+    :rtype: string, float, object
+
+    External calls:
+    Generated by: Lisa Kern, 11-2023
+    Updates:
+    """
+
+    current_sess_name = current_snx.split("_")[0]
+
+    ## skip sessions with big a posteriori sigma
+    sigma0_2 = float(
+        SNX.statistics["VARIANCE_FACTOR"]
+    )  # variance factor/ variance of unit weight a posteriori
+    sigma0 = np.sqrt(sigma0_2)  # skip sessions with mo > maxRMS
+    if sigma0 > float(maxRMS):
+        return current_snx, [], []  # skip session with high RMS
+    else:
+        midnight_of_session = (
+            int(SNX.startTime_MJD)
+            if (SNX.startTime_MJD - int(SNX.startTime_MJD)) < 0.5
+            else int(SNX.startTime_MJD) + 1
+        )  # list of sessions in global solution (midnight of session)
+    del sigma0_2, sigma0
+
+    ## get station information (names, first and last observations)
+    (
+        STA_names,
+        STA_firstObsMJD,
+        STA_lastObsMJD,
+        STA_CDPs,
+    ) = getSTAinfo(list(SNX.sites.keys()), station_codes, SNX.sites)
+
+    ## extract information from SNX object
+    ###################################### SessionInfo object #################################################
+    sessioninfo = SessionInfo(
+        SNX.Parametrization.TRF,
+        SNX.Parametrization.CRF,
+        int(SNX.statistics["NUMBER_OF_OBSERVATIONS"]),
+        int(SNX.statistics["NUMBER_OF_UNKNOWNS"]),
+        int(SNX.statistics["NUMBER_OF_DEGREES_OF_FREEDOM"]),
+        SNX.statistics["SQUARE_SUM_OF_RESIDUALS_(VTPV)"],
+        SNX.statistics["WEIGHTED_SQUARE_SUM_OF_O-C"],
+        SNX.statistics["VARIANCE_FACTOR"],
+        min(STA_firstObsMJD),
+        max(STA_lastObsMJD),
+    )
+
+    ######################################### Station object ##################################################
+    ############### get information of current session
+    sess_STA = dict()
+
+    ## collect station information from a priori TRF
+    aprioriTRF = read.readTRF(
+        TRF_PATH,
+        SNX.Parametrization.TRF,
+        STA_names,
+        STA_CDPs,
+        STA_firstObsMJD,
+    )
+
+    for i, cdp in enumerate(STA_CDPs):
+        ## collect station information from SINEX
+        entries_with_cdp_in_SNX = filterDF(SNX.Apriori, "Code", cdp)
+        if len(entries_with_cdp_in_SNX) != 0:
+            aprioriXYZ = collectaprioriInfofromSNX(
+                cdp,
+                entries_with_cdp_in_SNX,
+                SNX.sites[cdp]["first_obs"],
+                SNX.sites[cdp]["last_obs"],
+                SNX.Parametrization.TRF.lower(),
+            )
+
+            ### generate new object
+            station = Station(
+                STA_names[i],
+                SNX.sites[cdp]["DOMES"],
+                aprioriXYZ,
+                SNX.sites[cdp]["ecc_type"],
+                SNX.sites[cdp]["ecc_Up/X"],
+                SNX.sites[cdp]["ecc_North/Y"],
+                SNX.sites[cdp]["ecc_East/Z"],
+                aprioriTRF[cdp],
+            )
+            del aprioriXYZ
+            sess_STA[cdp] = station
+
+        else:
+            LOG.error(
+                ERROR_COLOR[0]
+                + f"SINEX2Session: No entries for station "
+                + station_codes[cdp]
+                + " were found in the SINEX file of session "
+                + current_snx
+                + "!"
+                + ERROR_COLOR[1]
+            )
+            exit()
+    del STA_names, STA_firstObsMJD, STA_lastObsMJD
+
+    ########################################### Source object #################################################
+    SOU_IERS_designator = [
+        SNX.sources[sou][0] for sou in SNX.sources
+    ]  # IERS designator
+    SOU_ICRF_designator = [
+        SNX.sources[sou][1] for sou in SNX.sources
+    ]  # ICRF designator
+    sess_SOU = dict()
+    if len(SOU_IERS_designator) != 0:
+        aprioriCRF = read.readCRF(
+            CRF_PATH,
+            SNX.Parametrization.CRF,
+            SOU_IERS_designator,
+            SOU_ICRF_designator,
+        )
+        for sou in SNX.sources:
+            source = Source(
+                SNX.sources[sou][0],
+                SNX.sources[sou][1],
+                aprioriCRF[SNX.sources[sou][0]],
+            )
+            sess_SOU[sou] = source
+        del SOU_IERS_designator, sou
+
+    ########################################### Parameter object ##############################################
+    ############### get information of current session
+    sess_parameter = dict()  # parameter per session
+    for param in EOP:  # extract epochs of estimation per EOP
+        # Parameter object per parameter
+        param_epochs = list(
+            SNX.Estimates.loc[SNX.Estimates["Type"] == param]["Ref_Epoch"]
+        )
+        param_epochs.sort()
+        parameter = Parameter(param, param_epochs)
+        sess_parameter[param] = parameter
+
+    for (
+        param
+    ) in ATM:  # extract epochs of estimation per atmosperhic parameter per station
+        param_dict = dict()
+        for cdp in list(SNX.sites.keys()):
+            # Parameter object per parameter and station
+            param_epochs_cdp = SNX.Estimates.loc[SNX.Estimates["Type"] == param].loc[
+                SNX.Estimates["Code"] == cdp
+            ]
+            param_epochs_cdp = list(param_epochs_cdp["Ref_Epoch"])
+            param_epochs_cdp.sort()
+            param_dict[cdp] = param_epochs_cdp
+            # dictionary with all epochs from all sessions
+        parameter = Parameter(param, param_dict)
+        sess_parameter[param] = parameter
+        del parameter, param_epochs_cdp
+    del param
+
+    ## generate MultiIndex DataFrames for x0, N, b
+    # NEQ
+    multiIndex_NEQ = generateMIForNEQ(
+        "NEQ",
+        SNX.NormalEquationVector["Type"],
+        SNX.NormalEquationVector["Code"],
+        SNX.NormalEquationVector["Ref_Epoch"],
+        SNX.sources,
+        aprioriTRF,
+        aprioriCRF,
+    )
+
+    b = pd.Series(
+        SNX.NormalEquationVector["RightHandSideVector_b"].values,
+        index=multiIndex_NEQ,
+    )
+    N = pd.DataFrame(
+        SNX.NormalEquationMatrix.values,
+        index=multiIndex_NEQ,
+        columns=multiIndex_NEQ,
+    )
+
+    # x0
+    multiIndex_x0 = generateMIForNEQ(
+        "x0",
+        SNX.NormalEquationVector["Type"],
+        SNX.NormalEquationVector["Code"],
+        SNX.NormalEquationVector["Ref_Epoch"],
+        SNX.sources,
+        aprioriTRF,
+        aprioriCRF,
+    )
+
+    x0_SINEX = pd.Series(SNX.Apriori["Apriori_value"].values, index=multiIndex_x0)
+    x0_aprioriRF = pd.concat([aprioriTRF["x0"], aprioriCRF["x0"]])
+    x0_unc_aprioriRF = pd.concat([aprioriTRF["x0_unc"], aprioriCRF["x0_unc"]])
+
+    ## combine a priori values from a priori reference frame with remaining a priori values (EOP,...)
+    # from SINEX file
+    x0 = pd.concat(
+        [
+            x0_aprioriRF,
+            x0_SINEX.sort_index().drop(
+                index=["STAX", "STAY", "STAZ", "RS_RA", "RS_DE"]
+            ),
+        ]
+    )
+
+    ## Session object
+    session = Session(
+        sess_STA,
+        sess_SOU,
+        sessioninfo,
+        sess_parameter,
+        x0,
+        x0_SINEX,
+        x0_aprioriRF,
+        x0_unc_aprioriRF,
+        N,
+        b,
+        SNX.statistics["WEIGHTED_SQUARE_SUM_OF_O-C"],
+    )
+    return current_sess_name, midnight_of_session, session
+
+
+def SINEX2Session(GLOB_sessions, list_of_sinex_files, ParamGS, PathGS, GLOB_info):
+    """This function is used to transform objects of class SINEX to Session objects containing session-wise information
+    on session, stations, sources, parameter (EOP, atmosphere, ...) and NEQ
+
+    :param GLOB_sessions: objects of class Session (if pickle file exists and is updated - else empty list)
+    :type GLOB_sessions: dictionary of objects - empty list
+    :param list_of_sinex_files: list of SINEX files and modification dates
+    :type list_of_sinex_files: dictionary
+    :param ParamGS: parameter of global solution
+    :type ParamGS: dictionary
+    :param PathGS: paths of global solution
+    :type PathGS: dictionary
+    :param GLOB_info: information from input files
+    :type GLOB_info: dictionary
+
+    :return: objects of class Session
+    :rtype: dictionary of objects
+
+    External calls: read.py, transform.py
+    Generated by: Lisa Kern, 11-2022
+    Updates:
+    """
+
+    try:
+        # check if there are SINEX files in folder
+        if len(list_of_sinex_files) == 0:
+            LOG.error(
+                ERROR_COLOR[0]
+                + f"SINEX2Session: There are no files in the given "
+                + PathGS["in"]
+                + " directory!"
+                + ERROR_COLOR[1]
+            )
+            exit()
+
+        # check if GLOB_sessions is empty - no pickle file exists
+        if GLOB_sessions == []:
+            ## create new GLOB_sessions
+            GLOB_sessions = dict()  # dictionary with session-wise information
+            GLOB_sessions["all"] = dict(
+                [
+                    ("sessions", dict()),
+                    ("stations", dict()),
+                    ("sources", dict()),
+                    ("parameters", dict()),
+                    ("files", list_of_sinex_files),
+                ]
+            )
+            GLOB_sessions[
+                "removed"
+            ] = (
+                []
+            )  # list of sessions that are removed from global adjustment due to high RMS
+        else:
+            GLOB_sessions["all"]["files"].update(list_of_sinex_files)
+
+        # read session-wise SINEX files and save information in dictionaries
+        start_time = time.time()
+        all_SNX = (
+            read.readSNX_parallel(PathGS["in"], list(list_of_sinex_files.keys()))
+            if isinstance(list_of_sinex_files, dict)
+            else read.readSNX_parallel(PathGS["in"], list_of_sinex_files)
+        )
+        LOG.info(
+            f"Reading %s SINEX files took %s seconds! ---"
+            % (str(len(list_of_sinex_files)), time.time() - start_time)
+        )
+        del start_time
+
+        LOG.info("B ... Saving information from SINEX files in Session objects ...")
+
+        sess_removed, sess_midnight, sess_dict = generateSessionObject_parallel(
+            all_SNX,
+            list_of_sinex_files,
+            ParamGS["maxRMS"],
+            GLOB_info["stations"]["codes"],
+        )
+        GLOB_sessions["removed"].extend(sess_removed)
+        GLOB_sessions["all"]["sessions"].update(sess_midnight)
+        GLOB_sessions.update(sess_dict)
+        del sess_removed, sess_midnight, sess_dict
+
+        # collect parameter information of all sessions
+        ## station
+        for sess in GLOB_sessions["all"]["sessions"].keys():
+            ## station
+            GLOB_sessions["all"]["stations"] = collectGlobalInformation(
+                "STA", GLOB_sessions[sess].stations, GLOB_sessions["all"]["stations"]
+            )
+            ## source
+            GLOB_sessions["all"]["sources"] = collectGlobalInformation(
+                "SOU", GLOB_sessions[sess].sources, GLOB_sessions["all"]["sources"]
+            )
+            ## parameter
+            GLOB_sessions["all"]["parameters"] = collectGlobalInformation(
+                "PAR",
+                GLOB_sessions[sess].parameters,
+                GLOB_sessions["all"]["parameters"],
+            )
+
+        # print skipped/ removed sessions due to high RMS
+        if len(GLOB_sessions["removed"]) != 0:
+            LOG.warning(
+                WARNING_COLOR[0]
+                + "\nThe following sessions are removed from the global solution due to a high RMS:"
+                + WARNING_COLOR[1]
+            )
+            for item in GLOB_sessions["removed"]:
+                LOG.warning(" - " + item)
+        LOG.info("Finished reading SINEX files!")
+
+        return GLOB_sessions
+
+    except Exception:
+        LOG.error(ERROR_COLOR[0] + "SINEX2Session: an error occured!" + ERROR_COLOR[1])
+        exit()

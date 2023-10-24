@@ -593,18 +593,27 @@ def writeGLOBALdx(
                 )
                 sort_sou = sorted([t[0] for t in DX.loc["RS_VRA"].index])
                 for sou in sort_sou:
-                    for ref_epoch in DX.loc["RS_VRA", sou].keys():
+                    for epoch in DX.loc["RS_VRA", sou].keys():
+                        ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
                         line = format_GLOBALdx(
                             "CRF",
                             [
                                 sou,
-                                DX.loc["RS_VRA", sou, ref_epoch],
-                                DX.loc["RS_VDE", sou, ref_epoch],
-                                MX.loc["RS_VRA", sou, ref_epoch],
-                                MX.loc["RS_VDE", sou, ref_epoch],
+                                DX.loc[
+                                    "RS_VRA", sou, ref_epoch, start_epoch, end_epoch
+                                ],
+                                DX.loc[
+                                    "RS_VDE", sou, ref_epoch, start_epoch, end_epoch
+                                ],
+                                MX.loc[
+                                    "RS_VRA", sou, ref_epoch, start_epoch, end_epoch
+                                ],
+                                MX.loc[
+                                    "RS_VDE", sou, ref_epoch, start_epoch, end_epoch
+                                ],
                                 ref_epoch,
-                                GLOB_sources[sou][ref_epoch].aprRF_start_epoch,
-                                GLOB_sources[sou][ref_epoch].aprRF_end_epoch,
+                                start_epoch,
+                                end_epoch,
                             ],
                         )
                         file.write(line)
@@ -673,7 +682,7 @@ def writeBACKWARDdx(
                         x = GLOB_sessions[sess].BWS.x
                         std = GLOB_sessions[sess].BWS.std
                         x0 = GLOB_sessions[sess].x0
-                        x0_unc = GLOB_sessions[sess].x0_unc_aprRF
+                        x0_unc = GLOB_sessions[sess].aprioriRF_x0_unc
 
                         find_red_sta = set([t[1] for t in x.index])
                         if cdp_red_sta in find_red_sta:
@@ -766,14 +775,10 @@ def writeBACKWARDdx(
 
             # 2: EOP/CORRECTIONS
             file.write("+EOP/CORRECTIONS\n")
-            check4EOP = list(set(EOP) & list_of_reduced_parameter)
+            check4EOP = list(set(EOP) & list_of_reduced_parameter_types)
             check4EOP.sort()
             if len(check4EOP) != 0:
-                file.write(
-                    file.write(
-                        "* parameter dx [mas/ms] mx [mas/ms]\t\tepoch\t session\n"
-                    )
-                )
+                file.write("* parameter dx [mas/ms] mx [mas/ms]\t\tepoch\t session\n")
                 for red_eop in check4EOP:
                     for sess in list_of_sessions_sorted:
                         dx = GLOB_sessions[sess].BWS.dx
@@ -828,7 +833,7 @@ def writeBACKWARDdx(
                         x = GLOB_sessions[sess].BWS.x
                         std = GLOB_sessions[sess].BWS.std
                         x0 = GLOB_sessions[sess].x0
-                        x0_unc = GLOB_sessions[sess].x0_unc_aprRF
+                        x0_unc = GLOB_sessions[sess].aprioriRF_x0_unc
 
                         find_red_sou = set([t[1] for t in x.index])
                         if name_red_sou in find_red_sou:
@@ -900,7 +905,8 @@ def writeBACKWARDdx(
             # 4: ATM/CORRECTIONS
             file.write("+ATM/CORRECTIONS\n")
             ATM = ["TROTOT", "TGETOT", "TGNTOT"]
-            check4ATM = set(set(ATM) & list_of_reduced_parameter_types)
+            check4ATM = list(set(ATM) & list_of_reduced_parameter_types)
+            check4ATM.sort()
             if len(check4ATM) != 0:
                 file.write(
                     "* parameter\tstation\t\t   dx [cm]\t   mx [cm]\t\tepoch\t session\n"

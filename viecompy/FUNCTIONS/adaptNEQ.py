@@ -408,7 +408,7 @@ def addVEL(TRForCRF, glob_N, glob_b, glob_x0, GLOB_sessions, referenceEpoch):
                 ## collect q0 and set up S-matrix
                 if line[1] in s_in_sess:
                     q0.loc[add_index] = (
-                        s.aprRF_x0.loc[new_i, line[1], line[2], line[3], line[4]]
+                        s.aprioriRF_x0.loc[new_i, line[1], line[2], line[3], line[4]]
                         if TRForCRF == "TRF"
                         else 0
                     )
@@ -524,7 +524,7 @@ def _transformation_matrix_per_session(
     N_indices = N.columns.to_list()
 
     u = len(N)  # number of unknowns
-    u_add = len(N.loc[(search_index[0], slice(None), slice(None))]) * len(
+    u_add = len(N.loc[(search_index[0])]) * len(
         search_index
     )  # number of to be added parameters
 
@@ -549,10 +549,12 @@ def _transformation_matrix_per_session(
 
             ## collect q0 and set up S-matrix
             q0.loc[add_index] = (
-                s.aprRF_x0.loc[new_i, line[1], line[2]] if TRForCRF == "TRF" else 0
+                s["aprioriRF_x0"].loc[new_i, line[1], line[2], line[3], line[4]]
+                if TRForCRF == "TRF"
+                else 0
             )
             q0_index.append(
-                (new_i, line[1], line[2])
+                (new_i, line[1], line[2], line[3], line[4])
             )  # indices for q0 (additional parameter)
             S.loc[line][add_index] = (
                 ti - t0
