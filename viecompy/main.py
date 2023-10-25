@@ -11,14 +11,12 @@ Updates: """
 VieCompy = {"version": 1.0, "git commit": 1, "SINEX version": 2.02}
 
 import os.path
-import logging
 import logging.config
 import argparse
 import pathlib
 import toml
 import pickle
 import time
-import numpy as np
 import warnings
 
 warnings.simplefilter(action="ignore", category=FutureWarning)
@@ -60,12 +58,12 @@ ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 
-def main(args, VieCompy):
+def main(arguments, sys_VieCompy):
     start_time_main = time.time()
     LOG.info("--------------------------------------------------------------")
     LOG.info(
         "|        VieCompy - Vienna Combination Software (v"
-        + str(VieCompy["version"])
+        + str(sys_VieCompy["version"])
         + ")       |"
     )
     LOG.info("--------------------------------------------------------------")
@@ -82,8 +80,8 @@ def main(args, VieCompy):
     ###################################### parameterization for global solution #######################################
     LOG.info("A ... Checking parameterization for global solution")
     ## get parameterization from GUI
-    ParamGS = read.getGSparameter(args.parameter_file)
-    PathGS = read.getGSpath(args.paths_file)
+    ParamGS = read.getGSparameter(arguments.parameter_file)
+    PathGS = read.getGSpath(arguments.paths_file)
 
     ## check parameterization for global solution
     ParamGS = check.checkInputParameter(ParamGS)
@@ -145,8 +143,8 @@ def main(args, VieCompy):
                 del sessions_missing_in_pickle
 
                 ## save updated pickle
-                with open(pickle_file, "wb") as file:
-                    pickle.dump(GLOB_sessions, file)
+                with open(pickle_file, "wb") as new_file:
+                    pickle.dump(GLOB_sessions, new_file)
     else:
         ## generate GLOB_sessions
         start_time = time.time()
@@ -192,7 +190,7 @@ def main(args, VieCompy):
             list(GLOB_info["stations"]["all"].keys()),
             GLOB_info["stations"]["datum"],
             GLOB_info["stations"]["reduced"],
-            0,
+            [],
             os.path.join(OUT_PATH, PathGS["out"]),
             "station_activity.pdf",
         )
@@ -473,20 +471,22 @@ def main(args, VieCompy):
     )
 
     ###################################################################################################################
-    #                                              5. ANALYSE RESULTS                                                 #
+    #                                              5. GENERATE OUTPUT                                                 #
     ###################################################################################################################
     # generate plots
     # generate output (.txt, ...)
 
     LOG.info("----------------------------------------------------------------")
-    LOG.info("|                      5. Analyse results                      |")
+    LOG.info("|                      5. Generate output                      |")
     LOG.info("----------------------------------------------------------------")
 
-    ########################################## generate plots ######################################################### - TODO
+    ########################################## generate plots #########################################################
+    LOG.info("A ... Generating plots - not implemented yet")
     # 1) time series of session-wise reduced parameters + accuracy info
     # 2) estimates of session-wise parameters from SINEX file vs. global solution + accuracy info
 
-    ######################################### generate output ######################################################### - TODO
+    ######################################### generate output #########################################################
+    LOG.info("B ... Print estimates of global/backward solution")
     # write estimates and standard deviations of global parameters to file
     write.writeGLOBAL(
         GLOB_solution["dx"],
@@ -514,6 +514,8 @@ def main(args, VieCompy):
         f"--- The processing took %s seconds! ---" % (time.time() - start_time_main)
     )
 
+    # print catalog
+    LOG.info("C ... Print catalogs - not implemented yet")
     # write.writeCatalog(dx, mx_dx, GLOB_stations, GLOB_sources, x0, OUT_PATH / PathGS["out"])
 
 
@@ -525,22 +527,22 @@ def file_path(path):
 
 
 def get_parser():
-    parser = argparse.ArgumentParser(
+    pars = argparse.ArgumentParser(
         description="Python Global Solution of Vienna VLBI Software"
     )
-    parser.add_argument(
+    pars.add_argument(
         "--parameter_file",
         type=file_path,
         help="Parameter file",
         default="viecompy/parameterGS.txt",
     )
-    parser.add_argument(
+    pars.add_argument(
         "--paths_file",
         type=file_path,
         help="Path parameter file",
         default="viecompy/pathGS.txt",
     )
-    return parser
+    return pars
 
 
 if __name__ == "__main__":

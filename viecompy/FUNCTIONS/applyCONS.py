@@ -434,7 +434,6 @@ def _check_selected_method(TRF_datum_method, CRF_datum_method, TRF_datum_scaling
 
 def _form_constraint_matrix_4_DATUM(case, N_index) -> tuple[pd.DataFrame, pd.Series]:
     """This function forms an empty datum matrix with right indices.
-
     :param case: TRF or CRF
     :type case: string
     :param N_index: indices of N
@@ -619,9 +618,9 @@ def _drop_columns_in_constraint_matrix_4_DATUM(
     """
     drop_col = []
     if case == "TRF":
-        if not "NNS" in datum_method:  # drop scale + rate if no NNS applied
+        if "NNS" not in datum_method:  # drop scale + rate if no NNS applied
             drop_col.extend(["TRF_m", "TRF_m_rate"])
-        if not "NNR" in datum_method:  # drop rotation + rates if no NNR applied
+        if "NNR" not in datum_method:  # drop rotation + rates if no NNR applied
             drop_col.extend(
                 [
                     "TRF_Rx",
@@ -648,7 +647,7 @@ def _drop_columns_in_constraint_matrix_4_DATUM(
             )
 
     elif case == "CRF":
-        if not "dz" in datum_method:  # drop d_z if no applied
+        if "dz" not in datum_method:  # drop d_z if no applied
             drop_col.extend("CRF_Tz")
         if not est_velocity:  # drop all rates if no velocities are estimated
             drop_col.extend(["CRF_Rx_rate", "CRF_Ry_rate", "CRF_Rz_rate"])
@@ -998,7 +997,7 @@ def _get_constraint_matrices_per_parameter(
 
 
 def _vstack_or_return(*matrices: np.ndarray, fun=np.vstack) -> np.ndarray:
-    """Stacks if needed
+    """This function stacks matrices if needed.
     - If >1 non-empty matrices: Stack
     - If 1 non-empty matrix: Return that
     - All empty: Return np.empty((0, 0))
@@ -1104,11 +1103,13 @@ def _form_constraint_matrix_4_SOFT(
         exit()
 
 
-def _check_constraint_unit_4_SOFT(param, input_cons_unit, input_cons_value) -> float:
+def _check_constraint_unit_4_SOFT(
+    parameter, input_cons_unit, input_cons_value
+) -> float:
     """This function checks the unit of the input value and changes it if necessary.
 
-    :param param: to be constrained parameter
-    :type param: string
+    :param parameter: to be constrained parameter
+    :type parameter: string
     :param input_cons_value: input value
     :type input_cons_value: float
     :param input_cons_unit: input unit
@@ -1123,7 +1124,7 @@ def _check_constraint_unit_4_SOFT(param, input_cons_unit, input_cons_value) -> f
     """
 
     # station coordinates, atmospheric parameters [cm] or [m]
-    if param in ["STAX", "STAY", "STAZ", "TROTOT", "TGETOT", "TGNTOT"]:
+    if parameter in ["STAX", "STAY", "STAZ", "TROTOT", "TGETOT", "TGNTOT"]:
         if input_cons_unit == "cm":
             used_cons_value = _change_constraint_unit_4_SOFT(
                 input_cons_value, input_cons_unit, "m"
@@ -1138,7 +1139,7 @@ def _check_constraint_unit_4_SOFT(param, input_cons_unit, input_cons_value) -> f
             )
 
     # UT [mas] or [ms]
-    elif param == "UT":
+    elif parameter == "UT":
         if input_cons_unit == "mas":
             used_cons_value = _change_constraint_unit_4_SOFT(
                 input_cons_value, input_cons_unit, "ms"
@@ -1153,7 +1154,7 @@ def _check_constraint_unit_4_SOFT(param, input_cons_unit, input_cons_value) -> f
             )
 
     # source coordinates [mas] or [rad]
-    elif param in ["RS_RA", "RS_DE"]:
+    elif parameter in ["RS_RA", "RS_DE"]:
         if input_cons_unit == "mas":
             used_cons_value = _change_constraint_unit_4_SOFT(
                 input_cons_value, input_cons_unit, "rad"
@@ -1168,7 +1169,7 @@ def _check_constraint_unit_4_SOFT(param, input_cons_unit, input_cons_value) -> f
             )
 
     # PM, NUT [mas]
-    elif param in ["XPO", "YPO", "NUT_X", "NUT_Y"]:
+    elif parameter in ["XPO", "YPO", "NUT_X", "NUT_Y"]:
         if input_cons_unit == "mas":
             used_cons_value = input_cons_value
         else:
@@ -1179,7 +1180,7 @@ def _check_constraint_unit_4_SOFT(param, input_cons_unit, input_cons_value) -> f
             )
 
     # piecewise linear clock offsets
-    elif param in ["PWCLK"]:
+    elif parameter in ["PWCLK"]:
         if input_cons_unit == "cm":
             used_cons_value = input_cons_value
         else:
@@ -1190,7 +1191,7 @@ def _check_constraint_unit_4_SOFT(param, input_cons_unit, input_cons_value) -> f
             )
 
     else:
-        raise RuntimeError(f"Unknown constraint parameter {param}!")
+        raise RuntimeError(f"Unknown constraint parameter {parameter}!")
         exit()
 
     return used_cons_value

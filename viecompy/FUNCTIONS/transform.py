@@ -209,10 +209,10 @@ def hms2days(h, m, s) -> float:
         exit()
 
 
-def hms2rad(input) -> float:
+def hms2rad(input_value) -> float:
     """This function converts hour, minutes and seconds to radians or radians to hms depending on input.
-    :param input: [hour, minute, second] or [radians]
-    :type input: list
+    :param input_value: [hour, minute, second] or [radians]
+    :type input_value: list
 
     :return: radians or hms
     :rtype: float
@@ -223,13 +223,13 @@ def hms2rad(input) -> float:
     """
 
     try:
-        if len(input) == 3:  # hms to rad
-            h = input[0] + input[1] / 60 + input[2] / 3600
+        if len(input_value) == 3:  # hms to rad
+            h = input_value[0] + input_value[1] / 60 + input_value[2] / 3600
             rad = h * ((2 * math.pi) / 24)
             rad = rad % (2 * math.pi)
             return rad
-        elif len(input) == 1:  # rad to hms
-            deg = np.rad2deg(input[0])
+        elif len(input_value) == 1:  # rad to hms
+            deg = np.rad2deg(input_value[0])
             dms = dms2d(deg, 0, 0)
             return dms
 

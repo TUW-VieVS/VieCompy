@@ -181,7 +181,7 @@ class Session:
     :type dict_parameter: dictionary of Parameter objects
     :param x0: a priori values with right reference epochs (combination of x0_aprTRF + x0_SINEX)
     :type x0: multiIndex DataFrame
-    :param x0_SINEX: a priori values at mid session epoch (extracted from SINEX file)
+    :param x0_SINEX: a priori values at mid-session epoch (extracted from SINEX file)
     :type x0_SINEX: multiIndex DataFrame
     :param aprioriRF_x0: a priori values at reference epoch from a priori TRF file
     :type aprioriRF_x0: multiIndex DataFrame
@@ -266,7 +266,7 @@ def SINEX2Session(
             exit()
 
         # check if GLOB_sessions is empty - no pickle file exists
-        if GLOB_sessions == []:
+        if not GLOB_sessions:
             ## create new GLOB_sessions
             GLOB_sessions = dict()  # dictionary with session-wise information
             GLOB_sessions["all"] = dict(
@@ -351,7 +351,7 @@ def SINEX2Session(
 def _get_station_information(
     list_of_CDPs, dict_CDP2name, SNX_sites_dict
 ) -> tuple[list, list, list, list]:
-    """This function is used to get station related information (names of stations and first and last observation MJD.
+    """This function is used to get station related information (names of stations and first and last observation MJD).
 
     :param list_of_CDPs: list of CDPs
     :type list_of_CDPs: list

@@ -5,7 +5,7 @@ import os
 import re
 import toml
 from typing import List
-import time
+import itertools
 
 import numpy as np
 import pandas as pd
@@ -141,8 +141,8 @@ class Parametrization:
     :type eop_int: string
     :param tidalut: tidal UT variations
     :type tidalut: string
-    :param set: solid earth tides
-    :type set: string
+    :param solidearthtides: solid earth tides
+    :type solidearthtides: string
     :param tidaloceanloading: tidal ocean loading
     :type tidaloceanloading: string
     :param tidalatmoloading: tidal atmosphere loading
@@ -198,7 +198,7 @@ class Parametrization:
         oceantides,
         eop_int,
         tidalut,
-        set,
+        solidearthtides,
         tidaloceanloading,
         tidalatmoloading,
         nontidalatmoloading,
@@ -227,7 +227,7 @@ class Parametrization:
         self.OceanTides = oceantides  # ocean tides
         self.EOP_interpolation = eop_int  # EOP interpolation
         self.TidalUTVariations = tidalut  # tidal UT variations
-        self.SolidEarthTides = set  # solid earth tides
+        self.SolidEarthTides = solidearthtides  # solid earth tides
         self.TidalOceanLoading = tidaloceanloading  # tidal ocean loading
         self.TidalAtmosphereLoading = tidalatmoloading  # tidal atmosphere loading
         self.NonTidalAtmosphereLoading = (
@@ -1198,18 +1198,18 @@ def readCRF(
         if line.startswith("#") or line.startswith("*") or line.startswith("\n"):
             continue
         elif re.match(
-            r"ICRF J[0-9]{6}\.[0-9][+-][0-9]{6}    [0-9]{4}[+-][0-9]{3}", line
+            r"ICRF J[0-9]{6}\.[0-9][+-][0-9]{6} {4}[0-9]{4}[+-][0-9]{3}", line
         ):  # [ICRF designator  IERS designator ...]
             case = "ICRF_formatted"
             sources_in_file = data[i:]
             break
         elif re.match(
-            r"[0-9]{4}[+-][0-9]{3}  J[0-9]{6}\.[0-9][+-][0-9]{6}", line
+            r"[0-9]{4}[+-][0-9]{3} {2}J[0-9]{6}\.[0-9][+-][0-9]{6}", line
         ):  # [IERS designator  ICRF designator ...]
             case = "IVS_SrcNamesTable"
             sources_in_file = data[i:]
         elif re.match(
-            r"[0-9]{4}[+-][0-9]{3}      [0-9]{2} [0-9]{2} [0-9]{2}\.[0-9]{6}", line
+            r"[0-9]{4}[+-][0-9]{3} {6}[0-9]{2} [0-9]{2} [0-9]{2}\.[0-9]{6}", line
         ):  # [IERS designator  hh mm ss.ssssss ...]
             case = "VieVS_format"
             sources_in_file = data[i:]
@@ -1506,7 +1506,7 @@ def _collect_apriori_x0(
     val,
     unc,
 ) -> tuple[dict, list, list, list, list, list, list, list]:
-    """This function collects a priori information for the generation of a pandas series.
+    """This function collects a priori information for the generation of a series.
 
     :param TRForCRF: indicates if TRF or CRF
     :type TRForCRF: string
@@ -1758,9 +1758,8 @@ def _collect_apriori_x0(
 
 
 def readSNX_parallel(filepath, filenames: list) -> List[SINEX]:
-    filepaths = [filepath for f in filenames]
     with concurrent.futures.ProcessPoolExecutor() as executor:
-        result = executor.map(readSNX, filepaths, filenames)
+        result = executor.map(readSNX, itertools.repeat(filepath), filenames)
     return list(result)
 
 
@@ -2012,8 +2011,8 @@ def readSNX(filepath, filename) -> SINEX:
             elif BLOCK_NAMES[4] in file[start]:
                 sources = dict()
                 for row in block:
-                    id = row[0:4]
-                    sources[id] = [row[5:13], row[14:30], int(row[31:end])]
+                    identifier = row[0:4]
+                    sources[identifier] = [row[5:13], row[14:30], int(row[31:end])]
 
             ########################################### +SITE/ID ##################################################
             elif BLOCK_NAMES[5] in file[start]:
