@@ -174,7 +174,7 @@ def main(args, VieCompy):
         LOG.info(
             "\nPlotting source and station activity and network of global solution ..."
         )
-        plot.plotActivity(
+        plot.plot_activity(
             "CRF",
             GLOB_info["sources"]["activity"],
             list(GLOB_sessions["all"]["sessions"].keys()),
@@ -185,7 +185,7 @@ def main(args, VieCompy):
             os.path.join(OUT_PATH, PathGS["out"]),
             "source_activity.pdf",
         )
-        plot.plotActivity(
+        plot.plot_activity(
             "TRF",
             GLOB_info["stations"]["activity"],
             list(GLOB_sessions["all"]["sessions"].keys()),
@@ -196,19 +196,17 @@ def main(args, VieCompy):
             os.path.join(OUT_PATH, PathGS["out"]),
             "station_activity.pdf",
         )
-        plot.plotNetwork(
+        plot.plot_network(
             "CRF",
             GLOB_sessions,
-            list(GLOB_info["sources"]["all"].keys()),
             GLOB_info["sources"]["datum"],
             GLOB_info["sources"]["reduced"],
             os.path.join(OUT_PATH, PathGS["out"]),
             "source_network.pdf",
         )
-        plot.plotNetwork(
+        plot.plot_network(
             "TRF",
             GLOB_sessions,
-            list(GLOB_info["stations"]["all"].keys()),
             GLOB_info["stations"]["datum"],
             GLOB_info["stations"]["reduced"],
             os.path.join(OUT_PATH, PathGS["out"]),
@@ -263,18 +261,13 @@ def main(args, VieCompy):
     ################################### expansion of normal equation system ###########################################
     LOG.info("B ... Expansion of NEQs")
     if ParamGS["VELXYZ"]:
-        start_time_addVEL = time.time()
         LOG.debug("adding station velocity information to NEQs ...")
-        glob_N, glob_b, glob_x0 = adaptNEQ.addVEL(
+        glob_N, glob_b, glob_x0 = adaptNEQ.expandNEQ_veloctity(
             "TRF", glob_N, glob_b, glob_x0, GLOB_sessions, ParamGS["VELXYZ_refepoch"]
-        )
-        LOG.info(
-            f"--- The expansion of the NEQ per session took %s seconds! ---"
-            % ((time.time() - start_time_addVEL) / len(glob_N))
         )
     elif ParamGS["VELRADE"]:
         LOG.debug("adding source velocity information to NEQs ...")
-        glob_N, glob_b, glob_x0 = adaptNEQ.addVEL(
+        glob_N, glob_b, glob_x0 = adaptNEQ.expandNEQ_veloctity(
             "CRF",
             glob_N,
             glob_b,
@@ -295,7 +288,7 @@ def main(args, VieCompy):
         glob_b,
         GLOB_solution["constraints"]["soft"]["parameter"],
         GLOB_solution["constraints"]["soft"]["total_number_of_constraints"],
-    ) = applyCONS.applySOFT(glob_N, glob_b, ParamGS, GLOB_info)
+    ) = applyCONS.applySOFT(glob_N, glob_b, ParamGS)
     LOG.info(
         f"--- The application of soft constraints per session took %s seconds! ---"
         % ((time.time() - start_time_applySOFT) / len(glob_N))
@@ -495,7 +488,7 @@ def main(args, VieCompy):
 
     ######################################### generate output ######################################################### - TODO
     # write estimates and standard deviations of global parameters to file
-    write.writeGLOBALdx(
+    write.writeGLOBAL(
         GLOB_solution["dx"],
         GLOB_solution["standard_deviation"],
         GLOB_solution["constraints"],
@@ -514,7 +507,7 @@ def main(args, VieCompy):
         list_of_reduced_parameter = set(
             [(t[0], t[1]) for t in GLOB_solution["reduce"]["parameter"]]
         )
-        write.writeBACKWARDdx(
+        write.writeBACKWARD(
             GLOB_sessions, list_of_reduced_parameter, OUT_PATH / PathGS["out"]
         )
     LOG.info(

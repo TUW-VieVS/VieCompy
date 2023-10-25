@@ -14,7 +14,7 @@ ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 
-def plotActivity(
+def plot_activity(
     TRForCRF,
     acitivity_mask,
     list_of_sessions,
@@ -89,17 +89,13 @@ def plotActivity(
         exit()
 
 
-def plotNetwork(
-    TRForCRF, GLOB_sessions, list_of_names, datum, reduced, out_path, out_filename
-):
+def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename):
     """This function plots the network of the antennas in the global solution.
 
     :param TRForCRF: indicates if TRF or CRF
     :type TRForCRF: string
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
-    :param list_of_names: station names of all sessions combined
-    :type list_of_names: list of strings
     :param datum: datum stations
     :type datum: list of strings
     :param reduced: reduced stations
