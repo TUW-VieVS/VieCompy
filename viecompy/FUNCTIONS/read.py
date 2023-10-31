@@ -270,13 +270,6 @@ def getGSparameter(filepath) -> dict:
 
     try:
         parameterGS = toml.load(filepath)
-
-        # add parameters which are not specified by user yet
-        parameterGS["LOVE"] = 0
-        parameterGS["SHIDA"] = 0
-        parameterGS["FCNset"] = 0
-        parameterGS["accSSB"] = 0
-        parameterGS["GAMMA"] = 0
         parameterGS["BDCO"] = 2
 
         return parameterGS
@@ -642,22 +635,6 @@ def readGSParameterization(ParamGS, PathGS) -> dict:
                     + WARNING_COLOR[1]
                 )
 
-        # stations where axis offset needs to be estimated
-        GLOB_info["stations"]["ao"] = []
-        if ParamGS["AO"] == 1:
-            if os.path.exists(PathGS["sta_ao"]):
-                GLOB_info["stations"]["ao"] = readFiles(PathGS["sta_ao"])
-            else:
-                LOG.warning(
-                    WARNING_COLOR[0]
-                    + "readGSParameterization: File "
-                    + PathGS["sta_ao"]
-                    + " could not be found in the "
-                    + os.path.basename(PathGS["sta_ao"])
-                    + " directory!"
-                    + WARNING_COLOR[1]
-                )
-
         # stations where seasonal harmonics of station positions need to be estimated
         GLOB_info["stations"]["stseason"] = []
         if ParamGS["ACR"] == 1 or ParamGS["ACE"] == 1 or ParamGS["ACN"] == 1:
@@ -690,84 +667,6 @@ def readGSParameterization(ParamGS, PathGS) -> dict:
                     + " directory!"
                     + WARNING_COLOR[1]
                 )
-
-        # stations where APL regression need to be estimated
-        GLOB_info["stations"]["aplrg"] = []
-        if ParamGS["APLRG"] == 1:
-            if os.path.exists(PathGS["sta_aplrg"]):
-                GLOB_info["stations"]["aplrg"] = readFiles(PathGS["sta_aplrg"])
-            else:
-                LOG.warning(
-                    WARNING_COLOR[0]
-                    + "readGSParameterization: File "
-                    + PathGS["sta_aplrg"]
-                    + " could not be found in the "
-                    + os.path.basename(PathGS["sta_aplrg"])
-                    + " directory!"
-                    + WARNING_COLOR[1]
-                )
-
-        # get reference pressure and APL regression coefficient
-        ## APL_RC_vievs1.txt
-        GLOB_info["stations"]["vie_aplrc"] = dict()
-        path2apl = os.path.join("viecompy/DATA/GLOB/TRF/APL_RC_vievs1.txt")
-        if os.path.exists(path2apl):
-            file = open(path2apl, "r")
-            for line in file:
-                if not line.startswith("%"):
-                    GLOB_info["stations"]["vie_aplrc"][line.split()[0]] = [
-                        float(line.split()[1]),
-                        float(line.split()[2]),
-                    ]
-            file.close()
-        else:
-            LOG.error(
-                ERROR_COLOR[0]
-                + "readGSParameterization: File "
-                + os.path.basename(path2apl)
-                + " could not be found in the DATA/GLOB/TRF/ directory!"
-                + ERROR_COLOR[1]
-            )
-            exit()
-        del path2apl
-
-        ## GPT3
-        GLOB_info["stations"]["gpt3"] = []
-        path2gpt3 = os.path.join("viecompy/DATA/GLOB/TRF/gpt3_5.grd")
-        if os.path.exists(path2gpt3):
-            file = open(path2gpt3, "r")
-            for line in file:
-                if not line.startswith("%"):
-                    item = line.split()
-                    val = [float(i) for i in item[0:-1]]
-                    GLOB_info["stations"]["gpt3"].append(val)
-            GLOB_info["stations"]["gpt3"] = np.array(GLOB_info["stations"]["gpt3"])
-        else:
-            LOG.error(
-                ERROR_COLOR[0]
-                + "readGSParameterization: File "
-                + os.path.basename(path2gpt3)
-                + " could not be found in the DATA/GLOB/TRF/ directory!"
-                + ERROR_COLOR[1]
-            )
-            exit()
-        del path2gpt3, item, val, file
-
-        #### get APL reference pressure and regression coefficient for stations included in session
-        # use_APL_vievs1 = 1
-        # use_GPT3 = 0
-        # for i, line in enumerate(sta_name):  # loop over antennas
-        #     if use_APL_vievs1 == 1:
-        #         if line in vie_aplrc:
-        #             sess_sta[line]['ref_pressure'], sess_sta[line]['reg_coeff'] = vie_aplrc[line][0], vie_aplrc[line][1]
-        #         else:
-        #             print('No atmosphere pressure loading for station ' + line + ' found in file: ' + os.path.basename(os.path.join('viecompy/DATA/GLOB/TRF/APLRG', PathGS['sta_aplrg'])))
-        #     elif use_GPT3 == 1:  # TODO: coordinates used here are at reference epoch of given reference frame not at observation epoch
-        #         ell = xyz2ell([sess_sta[line]['STAX'], sess_sta[line]['STAY'], sess_sta[line]['STAZ']])  # get ellipsoidal coordinates of station [rad]
-        #         sess_sta[line]['ref_pressure'], sess_sta[line]['reg_coeff'] = getgpt3_5(sta_firstObs[i], ell[0], ell[1], ell[2], 0, gpt3), 0
-        #         del ell
-
-        ############################################ SORUCE INFORMATION ###############################################
 
         if ParamGS["SOURADE"] == 1:
             # path to file with source names for NNT/NNR condition

@@ -104,18 +104,12 @@ GUI_TO_PARAMS = {
         "PWCK": 2,
         "RQCK": 2,
         "BDCO": 2,
-        "AO": 0,
         "ACR": 0,
         "ACE": 0,
         "ACN": 0,
         "ASR": 0,
         "ASE": 0,
         "ASN": 0,
-        "LPOLE": 0,
-        "HPOLE": 0,
-        "APLRG": 0,
-        "TIDPM": 0,
-        "TIDUT": 0,
     },
     "fix_est_red": (  # specify the name of the radiobuttons without the "self."
         (
@@ -297,9 +291,7 @@ GUI_TO_PARAMS = {
 
 GUI_TO_PATHS = {
     "constants": (
-        ("sta_ao", "viecompy/DATA/GLOB/TRF/AO/test_ao.txt"),
         ("sta_stseason", "viecompy/DATA/GLOB/TRF/STSEASON/test_stseason.txt"),
-        ("sta_aplrg", "viecompy/DATA/GLOB/TRF/APLRG/test_aplrg.txt"),
         ("sta_fixed", "viecompy/DATA/GLOB/TRF/FIXED/test_fix.txt"),
         ("sta_velconst", "viecompy/DATA/GLOB/TRF/VELOC/test_velconst.txt"),
         ("sta_velties", "viecompy/DATA/GLOB/TRF/VELOC/TIES/test_velties.txt"),

@@ -448,16 +448,6 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations) -> dict:
         )
         GLOB_info_stations["stseason"] = check4sta
 
-        ## axis offsets
-        check4sta = list(set(GLOB_info_stations["ao"]) & set(stations_combined_names))
-        GLOB_info_stations["ao"] = check4sta
-
-        ## APL regression coefficient
-        check4sta = list(
-            set(GLOB_info_stations["aplrg"]) & set(stations_combined_names)
-        )
-        GLOB_info_stations["aplrg"] = check4sta
-
         return GLOB_info_stations
     except Exception:
         LOG.error(
@@ -821,20 +811,6 @@ def checkParameterization(
         GLOB_info["stations"]["stseason"]
     )
 
-    ### atmosphere pressure loading regression coefficient
-    nest["APLRG"] = 0
-    if ParamGS["APLRG"] == 1:
-        nest["APLRG"] = len(GLOB_info["stations"]["aplrg"])
-        for line in GLOB_info["stations"]["aplrg"]:
-            index_est = [*index_est, ("APLRG", line)]
-
-    ### axis offsets
-    nest["AO"] = 0
-    if ParamGS["AO"] == 1:
-        nest["AO"] = len(GLOB_info["stations"]["ao"])
-        for line in GLOB_info["stations"]["ao"]:
-            index_est = [*index_est, ("AO", line)]
-
     ## Source
     ### coordinates
     nest["RS"], nred["RS"], nfix["RS"] = 0, 0, 0
@@ -930,37 +906,21 @@ def checkParameterization(
         "Station coordinates",
         "Station velocities",
         "Seasonal position amplitudes",
-        "APL regression coefficients",
-        "Axis offsets",
         "Source coordinates",
         "Source velocities",
         "Zenith wet delays",
         "Gradients",
         "EOP",
-        "others",
     ]
     dict_indices = [
         "STA",
         "STA_VEL",
         "seasA",
-        "APLRG",
-        "AO",
         "RS",
         "RS_VEL",
         "TGENTOT",
         "TROTOT",
         "EOP",
-        [
-            "LPOLE",
-            "HPOLE",
-            "TIDPM",
-            "TIDUT",
-            "LOVE",
-            "SHIDA",
-            "FCNset",
-            "accSSB",
-            "GAMMA",
-        ],
     ]
 
     print(

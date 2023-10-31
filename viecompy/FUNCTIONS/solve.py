@@ -45,7 +45,7 @@ def solveGLOBS(
     :type N_global: MultiIndex DataFrame
     :param b_global: stacked/ global and constrained right hand side vector
     :type b_global: MultiIndex DataFrame
-    :param x0_global: (adapted) a priori values of global solution
+    :param x0_global: a priori values of global solution
     :type x0_global: MultiIndex DataFrame
 
     :return: estimates and total estimates of global parameters, cofactor matrix

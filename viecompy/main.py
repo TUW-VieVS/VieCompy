@@ -229,7 +229,6 @@ def main(arguments, sys_VieCompy):
     ###################################################################################################################
     #                                       3. PREPARING GLOBAL NEQ                                                   #
     ###################################################################################################################
-    # adapting a priori values and parameterization
     # applying soft constraints (absolute + relative)
     # session-wise reduction of NEQ
     # expansion of normal equation system
@@ -245,14 +244,16 @@ def main(arguments, sys_VieCompy):
         glob_N[sess] = GLOB_sessions[sess].N
         glob_b[sess] = GLOB_sessions[sess].b
         glob_x0[sess] = GLOB_sessions[sess].x0
+        if "x0" in locals():
+            if len(x0) != len(GLOB_solution["estimate"]["parameter"]):
+                x0 = x0.combine_first(glob_x0[sess])
+                x0 = x0.filter(GLOB_solution["estimate"]["parameter"])
+        else:
+            x0 = glob_x0[sess]
+            x0 = x0.filter(GLOB_solution["estimate"]["parameter"])
     del sess
-
-    ################################ adapting a priori values/ parametertization ######################################
-    # LOG.info("\nA ... Adapting a priori values and parameterization - not fully implemented yet")
-    # glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = adaptNEQ.adaptAPR(GLOB_solution["estimate"]["index"], glob_x0, glob_N, glob_b, [], [])
-    GLOB_solution["x0"] = glob_x0[
-        list(GLOB_sessions["all"]["sessions"].keys())[0]
-    ]  # TODO
+    GLOB_solution["x0"] = x0
+    del x0
 
     ################################### expansion of normal equation system ###########################################
     LOG.info("B ... Expansion of NEQs")
