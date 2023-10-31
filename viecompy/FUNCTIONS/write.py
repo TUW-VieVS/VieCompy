@@ -11,6 +11,7 @@ ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 EOP = ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]
+TRO = ["TROTOT", "TGETOT", "TGNTOT"]
 
 
 def writeGLOBAL(
@@ -57,7 +58,7 @@ def writeGLOBAL(
     """
 
     try:
-        out_path = out_folder / "global_estimates.txt"
+        out_path = out_folder / "GLOBAL_estimates.txt"
         list_of_estimated_parameter = set([item[0] for item in DX.index])
         with open(out_path, "w") as file:
             # 0: Headline
@@ -435,314 +436,431 @@ def writeBACKWARD(
     """
 
     try:
-        out_path = out_folder / "backward_estimates.txt"
         list_of_sessions = list(GLOB_sessions["all"]["sessions"].keys())
         list_of_epochs = list(GLOB_sessions["all"]["sessions"].values())
         sort_index = sorted(range(len(list_of_epochs)), key=lambda k: list_of_epochs[k])
         list_of_sessions_sorted = [list_of_sessions[i] for i in sort_index]
 
+        #####
         list_of_reduced_parameter_types = set([t[0] for t in list_of_reduced_parameter])
 
-        # create file
-        with open(out_path, "w") as file:
-            # 0: Headline
-            block_separator = "* ----------------------------------------------------------------------------------------------------------------------------------------------\n"
-            file.write(block_separator)
-            file.write(
-                "* RESULTS OF BACKWARD SOLUTION (generated "
-                + str(datetime.datetime.now())
-                + ")\n"
-            )
-            file.write(block_separator)
+        writeBACKWARD_type = {
+            "TRF": 1
+            if "STAX" in list_of_reduced_parameter_types
+            else 0,  # station coordinates
+            "CRF": 1
+            if "RS_RA" in list_of_reduced_parameter_types
+            else 0,  # source coordinates
+            "EOP": 1 if (set(EOP) & list_of_reduced_parameter_types) else 0,  # EOPs
+            "TRO": 1 if (set(TRO) & list_of_reduced_parameter_types) else 0,
+        }  # troposphere
 
-            # 1: TRF/COORDINATES
-            file.write("+TRF/COORDINATES\n")
-            if "STAX" in list_of_reduced_parameter_types:
-                file.write(
-                    "* station\t\t   x [m]\t\t   y [m]\t\t   z [m]\t mx [cm]\t my [cm]\t mz [cm]\t\tepoch  session epoch session\t\t  x0 [m]\t\t  y0 [m]\t\t  z0 [m]\t mx0 [cm]\t my0 [cm]\t mz0 [cm]\n"
-                )
+        for bws_output in writeBACKWARD_type:
+            out_name = "BWS_" + bws_output + "_estimates.txt"
+            out_path = out_folder / out_name
+            if writeBACKWARD_type[bws_output]:
+                # create file
+                with open(out_path, "w") as file:
+                    # 0: Headline
+                    block_separator = "* ----------------------------------------------------------------------------------------------------------------------------------------------\n"
+                    file.write(block_separator)
+                    file.write(
+                        "* RESULTS OF BACKWARD SOLUTION (generated "
+                        + str(datetime.datetime.now())
+                        + ")\n"
+                    )
+                    file.write(block_separator)
 
-                list_of_reduced_STA = set(
-                    [t[1] for t in list_of_reduced_parameter if t[0] == "STAX"]
-                )
+                    # TRF/COORDINATES
+                    if bws_output == "TRF":
+                        file.write("+TRF/COORDINATES\n")
+                        file.write(
+                            "* station\t\t   x [m]\t\t   y [m]\t\t   z [m]\t mx [cm]\t my [cm]\t mz [cm]\t\tepoch  session epoch session\t\t  x0 [m]\t\t  y0 [m]\t\t  z0 [m]\t mx0 [cm]\t my0 [cm]\t mz0 [cm]\n"
+                        )
+                        _writeBACKWARD_TRF(
+                            list_of_reduced_parameter,
+                            list_of_sessions_sorted,
+                            GLOB_sessions,
+                            file,
+                        )
+                        file.write("-TRF/COORDINATES\n")
+                        file.write(block_separator)
 
-                for cdp_red_sta in list_of_reduced_STA:
-                    for sess in list_of_sessions_sorted:
-                        x = GLOB_sessions[sess].BWS.x
-                        # std = GLOB_sessions[sess].BWS.std
-                        x0 = GLOB_sessions[sess].x0
-                        x0_unc = GLOB_sessions[sess].aprioriRF_x0_unc
+                    # EOP/CORRECTIONS
+                    if bws_output == "EOP":
+                        file.write("+EOP/CORRECTIONS\n")
+                        file.write(
+                            "* parameter dx [mas/ms] mx [mas/ms]\t\tepoch\t session\n"
+                        )
+                        _writeBACKWARD_EOP(
+                            list_of_reduced_parameter_types,
+                            list_of_sessions_sorted,
+                            GLOB_sessions,
+                            file,
+                        )
+                        file.write("-EOP/CORRECTIONS\n")
+                        file.write(block_separator)
 
-                        find_red_sta = set([t[1] for t in x.index])
-                        if cdp_red_sta in find_red_sta:
-                            for epoch in x.loc["STAX", cdp_red_sta].keys():
-                                ref_epoch, start_epoch, end_epoch = (
-                                    epoch[0],
-                                    epoch[1],
-                                    epoch[2],
-                                )
-                                line = _format_BACKWARD(
-                                    "TRF",
-                                    [
-                                        GLOB_sessions[sess].stations[cdp_red_sta].name,
-                                        x.loc[
-                                            "STAX",
-                                            cdp_red_sta,
-                                            ref_epoch,
-                                            start_epoch,
-                                            end_epoch,
-                                        ],
-                                        x.loc[
-                                            "STAY",
-                                            cdp_red_sta,
-                                            ref_epoch,
-                                            start_epoch,
-                                            end_epoch,
-                                        ],
-                                        x.loc[
-                                            "STAZ",
-                                            cdp_red_sta,
-                                            ref_epoch,
-                                            start_epoch,
-                                            end_epoch,
-                                        ],
-                                        0,
-                                        0,
-                                        0,
-                                        ref_epoch,
-                                        GLOB_sessions["all"]["sessions"][sess],
-                                        sess,
-                                        x0.loc[
-                                            "STAX",
-                                            cdp_red_sta,
-                                            ref_epoch,
-                                            start_epoch,
-                                            end_epoch,
-                                        ],
-                                        x0.loc[
-                                            "STAY",
-                                            cdp_red_sta,
-                                            ref_epoch,
-                                            start_epoch,
-                                            end_epoch,
-                                        ],
-                                        x0.loc[
-                                            "STAZ",
-                                            cdp_red_sta,
-                                            ref_epoch,
-                                            start_epoch,
-                                            end_epoch,
-                                        ],
-                                        x0_unc.loc[
-                                            "STAX",
-                                            cdp_red_sta,
-                                            ref_epoch,
-                                            start_epoch,
-                                            end_epoch,
-                                        ],
-                                        x0_unc.loc[
-                                            "STAY",
-                                            cdp_red_sta,
-                                            ref_epoch,
-                                            start_epoch,
-                                            end_epoch,
-                                        ],
-                                        x0_unc.loc[
-                                            "STAZ",
-                                            cdp_red_sta,
-                                            ref_epoch,
-                                            start_epoch,
-                                            end_epoch,
-                                        ],
-                                    ],
-                                )
-                                file.write(line)
-                            else:
-                                continue
-            file.write("-TRF/COORDINATES\n")
-            file.write(block_separator)
+                    # CRF/COORDINATES
+                    if bws_output == "CRF":
+                        file.write("+CRF/COORDINATES\n")
+                        file.writelines(
+                            [
+                                "* station\t Ra\t\t\t\t\t De\t\t\t\t\t mRa\t mDe\t\tepoch  session epoch session\t Ra0\t\t\t\t De0\t\t\t\t mRa0\t mDe0\n",
+                                '* \t\t\t h\t m\t\ts\t\t °\t \'\t\t"\t\t s\t\t "\t\t\t\t\t\t\t\t\t\t\t h\t m\t\ts\t\t °\t \'\t\t"\t\t s\t\t "\n',
+                            ]
+                        )
+                        _writeBACKWARD_CRF(
+                            list_of_reduced_parameter,
+                            list_of_sessions_sorted,
+                            GLOB_sessions,
+                            file,
+                        )
+                        file.write("-CRF/COORDINATES\n")
+                        file.write(block_separator)
 
-            # 2: EOP/CORRECTIONS
-            file.write("+EOP/CORRECTIONS\n")
-            check4EOP = list(set(EOP) & list_of_reduced_parameter_types)
-            check4EOP.sort()
-            if len(check4EOP) != 0:
-                file.write("* parameter dx [mas/ms] mx [mas/ms]\t\tepoch\t session\n")
-                for red_eop in check4EOP:
-                    for sess in list_of_sessions_sorted:
-                        dx = GLOB_sessions[sess].BWS.dx
-                        # std = GLOB_sessions[sess].BWS.std
-
-                        find_red_eop = set([t[0] for t in dx.index])
-                        if red_eop in find_red_eop:
-                            for epoch in dx.loc[red_eop, "----"].keys():
-                                ref_epoch, start_epoch, end_epoch = (
-                                    epoch[0],
-                                    epoch[1],
-                                    epoch[2],
-                                )
-                                line = _format_BACKWARD(
-                                    "EOP",
-                                    [
-                                        red_eop,
-                                        dx.loc[
-                                            red_eop,
-                                            "----",
-                                            ref_epoch,
-                                            start_epoch,
-                                            end_epoch,
-                                        ],
-                                        0,
-                                        ref_epoch,
-                                        sess,
-                                    ],
-                                )
-                                file.write(line)
-                            else:
-                                continue
-            file.write("-EOP/CORRECTIONS\n")
-            file.write(block_separator)
-
-            # 3: CRF/COORDINATES
-            file.write("+CRF/COORDINATES\n")
-            if "RS_RA" in list_of_reduced_parameter_types:
-                file.writelines(
-                    [
-                        "* station\t Ra\t\t\t\t\t De\t\t\t\t\t mRa\t mDe\t\tepoch  session epoch session\t Ra0\t\t\t\t De0\t\t\t\t mRa0\t mDe0\n",
-                        '* \t\t\t h\t m\t\ts\t\t °\t \'\t\t"\t\t s\t\t "\t\t\t\t\t\t\t\t\t\t\t h\t m\t\ts\t\t °\t \'\t\t"\t\t s\t\t "\n',
-                    ]
-                )
-
-                list_of_reduced_SOU = set(
-                    [t[1] for t in list_of_reduced_parameter if t[0] == "RS_RA"]
-                )
-
-                for name_red_sou in list_of_reduced_SOU:
-                    for sess in list_of_sessions_sorted:
-                        x = GLOB_sessions[sess].BWS.x
-                        # std = GLOB_sessions[sess].BWS.std
-                        x0 = GLOB_sessions[sess].x0
-                        x0_unc = GLOB_sessions[sess].aprioriRF_x0_unc
-
-                        find_red_sou = set([t[1] for t in x.index])
-                        if name_red_sou in find_red_sou:
-                            for epoch in x.loc["RS_RA", name_red_sou].keys():
-                                ref_epoch, start_epoch, end_epoch = (
-                                    epoch[0],
-                                    epoch[1],
-                                    epoch[2],
-                                )
-                                line = _format_BACKWARD(
-                                    "CRF",
-                                    [
-                                        name_red_sou,
-                                        x.loc[
-                                            "RS_RA",
-                                            name_red_sou,
-                                            ref_epoch,
-                                            start_epoch,
-                                            end_epoch,
-                                        ],
-                                        x.loc[
-                                            "RS_DE",
-                                            name_red_sou,
-                                            ref_epoch,
-                                            start_epoch,
-                                            end_epoch,
-                                        ],
-                                        0,
-                                        0,
-                                        ref_epoch,
-                                        GLOB_sessions["all"]["sessions"][sess],
-                                        sess,
-                                        x0.loc[
-                                            "RS_RA",
-                                            name_red_sou,
-                                            ref_epoch,
-                                            start_epoch,
-                                            end_epoch,
-                                        ],
-                                        x0.loc[
-                                            "RS_DE",
-                                            name_red_sou,
-                                            ref_epoch,
-                                            start_epoch,
-                                            end_epoch,
-                                        ],
-                                        x0_unc.loc[
-                                            "RS_RA",
-                                            name_red_sou,
-                                            ref_epoch,
-                                            start_epoch,
-                                            end_epoch,
-                                        ],
-                                        x0_unc.loc[
-                                            "RS_DE",
-                                            name_red_sou,
-                                            ref_epoch,
-                                            start_epoch,
-                                            end_epoch,
-                                        ],
-                                    ],
-                                )
-                                file.write(line)
-                            else:
-                                continue
-            file.write("-CRF/COORDINATES\n")
-            file.write(block_separator)
-
-            # 4: ATM/CORRECTIONS
-            file.write("+ATM/CORRECTIONS\n")
-            ATM = ["TROTOT", "TGETOT", "TGNTOT"]
-            check4ATM = list(set(ATM) & list_of_reduced_parameter_types)
-            check4ATM.sort()
-            if len(check4ATM) != 0:
-                file.write(
-                    "* parameter\tstation\t\t   dx [cm]\t   mx [cm]\t\tepoch\t session\n"
-                )
-
-                for red_atm in check4ATM:
-                    for sess in list_of_sessions_sorted:
-                        dx = GLOB_sessions[sess].BWS.dx
-                        # std = GLOB_sessions[sess].BWS.std
-
-                        find_red_atm = set([t[0] for t in dx.index])
-                        if red_atm in find_red_atm:
-                            for sta in dx.loc[red_atm].keys():
-                                cdp = sta[0]
-                                for epoch in dx.loc[red_atm, cdp].keys():
-                                    ref_epoch, start_epoch, end_epoch = (
-                                        epoch[0],
-                                        epoch[1],
-                                        epoch[2],
-                                    )
-                                    line = _format_BACKWARD(
-                                        "ATM",
-                                        [
-                                            red_atm,
-                                            GLOB_sessions[sess].stations[cdp].name,
-                                            dx.loc[
-                                                red_atm,
-                                                cdp,
-                                                ref_epoch,
-                                                start_epoch,
-                                                end_epoch,
-                                            ]
-                                            * 100,  # m -> cm
-                                            0,
-                                            ref_epoch,
-                                            sess,
-                                        ],
-                                    )
-                                    file.write(line)
-                            else:
-                                continue
-            file.write("-ATM/CORRECTIONS\n")
-            file.write(block_separator)
+                    # TRO/CORRECTIONS
+                    if bws_output == "TRO":
+                        file.write("+TRO/CORRECTIONS\n")
+                        file.write(
+                            "* parameter\tstation\t\t   dx [cm]\t   mx [cm]\t\tepoch\t session\n"
+                        )
+                        _writeBACKWARD_TRO(
+                            list_of_reduced_parameter_types,
+                            list_of_sessions_sorted,
+                            GLOB_sessions,
+                            file,
+                        )
+                        file.write("-TRO/CORRECTIONS\n")
+                        file.write(block_separator)
     except:
         LOG.error(ERROR_COLOR[0] + "writeBACKWARD: an error occured!" + ERROR_COLOR[1])
         print(traceback.format_exc())
         exit()
+
+
+def _writeBACKWARD_TRF(
+    list_of_reduced_parameter, list_of_sessions_sorted, GLOB_sessions, file
+):
+    """This function is used to write TRF estimate sof backward solution to file.
+
+    :param list_of_reduced_parameter: reduced parameter
+    :type list_of_reduced_parameter: set
+    :param list_of_sessions_sorted: sorted session list
+    :type list_of_sessions_sorted: list
+    :param GLOB_sessions: objects of class Session
+    :type GLOB_sessions: dictionary
+    :param file: file
+    :type file: TextIOWrapper
+
+    External calls:
+    Generated by: Lisa Kern, 10-2023
+    Updates:
+    """
+    list_of_reduced_STA = set(
+        [t[1] for t in list_of_reduced_parameter if t[0] == "STAX"]
+    )
+
+    for cdp_red_sta in list_of_reduced_STA:
+        for sess in list_of_sessions_sorted:
+            x = GLOB_sessions[sess].BWS.x
+            # std = GLOB_sessions[sess].BWS.std
+            x0 = GLOB_sessions[sess].x0
+            x0_unc = GLOB_sessions[sess].aprioriRF_x0_unc
+
+            find_red_sta = set([t[1] for t in x.index])
+            if cdp_red_sta in find_red_sta:
+                for epoch in x.loc["STAX", cdp_red_sta].keys():
+                    ref_epoch, start_epoch, end_epoch = (
+                        epoch[0],
+                        epoch[1],
+                        epoch[2],
+                    )
+                    line = _format_BACKWARD(
+                        "TRF",
+                        [
+                            GLOB_sessions[sess].stations[cdp_red_sta].name,
+                            x.loc[
+                                "STAX",
+                                cdp_red_sta,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            x.loc[
+                                "STAY",
+                                cdp_red_sta,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            x.loc[
+                                "STAZ",
+                                cdp_red_sta,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            0,
+                            0,
+                            0,
+                            ref_epoch,
+                            GLOB_sessions["all"]["sessions"][sess],
+                            sess,
+                            x0.loc[
+                                "STAX",
+                                cdp_red_sta,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            x0.loc[
+                                "STAY",
+                                cdp_red_sta,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            x0.loc[
+                                "STAZ",
+                                cdp_red_sta,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            x0_unc.loc[
+                                "STAX",
+                                cdp_red_sta,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            x0_unc.loc[
+                                "STAY",
+                                cdp_red_sta,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            x0_unc.loc[
+                                "STAZ",
+                                cdp_red_sta,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                        ],
+                    )
+                    file.write(line)
+                else:
+                    continue
+
+
+def _writeBACKWARD_CRF(
+    list_of_reduced_parameter, list_of_sessions_sorted, GLOB_sessions, file
+):
+    """This function is used to write CRF estimate sof backward solution to file.
+
+    :param list_of_reduced_parameter: reduced parameter
+    :type list_of_reduced_parameter: set
+    :param list_of_sessions_sorted: sorted session list
+    :type list_of_sessions_sorted: list
+    :param GLOB_sessions: objects of class Session
+    :type GLOB_sessions: dictionary
+    :param file: file
+    :type file: TextIOWrapper
+
+    External calls:
+    Generated by: Lisa Kern, 10-2023
+    Updates:
+    """
+    list_of_reduced_SOU = set(
+        [t[1] for t in list_of_reduced_parameter if t[0] == "RS_RA"]
+    )
+
+    for name_red_sou in list_of_reduced_SOU:
+        for sess in list_of_sessions_sorted:
+            x = GLOB_sessions[sess].BWS.x
+            # std = GLOB_sessions[sess].BWS.std
+            x0 = GLOB_sessions[sess].x0
+            x0_unc = GLOB_sessions[sess].aprioriRF_x0_unc
+
+            find_red_sou = set([t[1] for t in x.index])
+            if name_red_sou in find_red_sou:
+                for epoch in x.loc["RS_RA", name_red_sou].keys():
+                    ref_epoch, start_epoch, end_epoch = (
+                        epoch[0],
+                        epoch[1],
+                        epoch[2],
+                    )
+                    line = _format_BACKWARD(
+                        "CRF",
+                        [
+                            name_red_sou,
+                            x.loc[
+                                "RS_RA",
+                                name_red_sou,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            x.loc[
+                                "RS_DE",
+                                name_red_sou,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            0,
+                            0,
+                            ref_epoch,
+                            GLOB_sessions["all"]["sessions"][sess],
+                            sess,
+                            x0.loc[
+                                "RS_RA",
+                                name_red_sou,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            x0.loc[
+                                "RS_DE",
+                                name_red_sou,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            x0_unc.loc[
+                                "RS_RA",
+                                name_red_sou,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            x0_unc.loc[
+                                "RS_DE",
+                                name_red_sou,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                        ],
+                    )
+                    file.write(line)
+                else:
+                    continue
+
+
+def _writeBACKWARD_EOP(
+    list_of_reduced_parameter_types, list_of_sessions_sorted, GLOB_sessions, file
+):
+    """This function is used to write EOP estimate sof backward solution to file.
+
+    :param list_of_reduced_parameter_types: reduced parameter types
+    :type list_of_reduced_parameter_types: set
+    :param list_of_sessions_sorted: sorted session list
+    :type list_of_sessions_sorted: list
+    :param GLOB_sessions: objects of class Session
+    :type GLOB_sessions: dictionary
+    :param file: file
+    :type file: TextIOWrapper
+
+    External calls:
+    Generated by: Lisa Kern, 10-2023
+    Updates:
+    """
+    check4EOP = list(set(EOP) & list_of_reduced_parameter_types)
+    check4EOP.sort()
+    for red_eop in check4EOP:
+        for sess in list_of_sessions_sorted:
+            dx = GLOB_sessions[sess].BWS.dx
+            # std = GLOB_sessions[sess].BWS.std
+
+            find_red_eop = set([t[0] for t in dx.index])
+            if red_eop in find_red_eop:
+                for epoch in dx.loc[red_eop, "----"].keys():
+                    ref_epoch, start_epoch, end_epoch = (
+                        epoch[0],
+                        epoch[1],
+                        epoch[2],
+                    )
+                    line = _format_BACKWARD(
+                        "EOP",
+                        [
+                            red_eop,
+                            dx.loc[
+                                red_eop,
+                                "----",
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            0,
+                            ref_epoch,
+                            sess,
+                        ],
+                    )
+                    file.write(line)
+                else:
+                    continue
+
+
+def _writeBACKWARD_TRO(
+    list_of_reduced_parameter_types, list_of_sessions_sorted, GLOB_sessions, file
+):
+    """This function is used to write tropospheric estimate sof backward solution to file.
+
+    :param list_of_reduced_parameter_types: reduced parameter types
+    :type list_of_reduced_parameter_types: set
+    :param list_of_sessions_sorted: sorted session list
+    :type list_of_sessions_sorted: list
+    :param GLOB_sessions: objects of class Session
+    :type GLOB_sessions: dictionary
+    :param file: file
+    :type file: TextIOWrapper
+
+    External calls:
+    Generated by: Lisa Kern, 10-2023
+    Updates:
+    """
+    check4TRO = list(set(TRO) & list_of_reduced_parameter_types)
+    check4TRO.sort()
+    for red_tro in check4TRO:
+        for sess in list_of_sessions_sorted:
+            dx = GLOB_sessions[sess].BWS.dx
+            # std = GLOB_sessions[sess].BWS.std
+
+            find_red_tro = set([t[0] for t in dx.index])
+            if red_tro in find_red_tro:
+                for sta in dx.loc[red_tro].keys():
+                    cdp = sta[0]
+                    for epoch in dx.loc[red_tro, cdp].keys():
+                        ref_epoch, start_epoch, end_epoch = (
+                            epoch[0],
+                            epoch[1],
+                            epoch[2],
+                        )
+                        line = _format_BACKWARD(
+                            "TRO",
+                            [
+                                red_tro,
+                                GLOB_sessions[sess].stations[cdp].name,
+                                dx.loc[
+                                    red_tro,
+                                    cdp,
+                                    ref_epoch,
+                                    start_epoch,
+                                    end_epoch,
+                                ]
+                                * 100,  # m -> cm
+                                0,
+                                ref_epoch,
+                                sess,
+                            ],
+                        )
+                        file.write(line)
+                else:
+                    continue
 
 
 def writeCatalog(DX, MX, GLOB_stations, GLOB_sources, x0, out_folder):
@@ -982,7 +1100,7 @@ def _format_BACKWARD(in_type, columns) -> str:
     format4TRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>10.3f}\t{:>10.3f}\t{:10s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>+8.4f}\n"
     format4CRF = " {:8s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\t{:>10.3f}\t{:>10.3f}\t{:10s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\n"
     format4EOP = " {:8s}\t{:>+10.6f}\t{:>+10.6f}\t{:>10.3f}\t{:10s}\n"
-    format4ATM = " {:8s}\t{:8s}\t{:>+10.6f}\t{:>+10.6f}\t{:>10.3f}\t{:10s}\n"
+    format4TRO = " {:8s}\t{:8s}\t{:>+10.6f}\t{:>+10.6f}\t{:>10.3f}\t{:10s}\n"
 
     if in_type == "TRF":
         line = format4TRF.format(
@@ -1053,8 +1171,8 @@ def _format_BACKWARD(in_type, columns) -> str:
             columns[4],
         )
 
-    elif in_type == "ATM":
-        line = format4ATM.format(
+    elif in_type == "TRO":
+        line = format4TRO.format(
             columns[0],
             columns[1],
             round(columns[2], 6),
