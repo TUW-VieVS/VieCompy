@@ -361,7 +361,7 @@ def readFiles(filepath) -> list:
         exit()
 
 
-def readVLBIDiscontFile(filepath):
+def readVLBIDiscontFile(filepath) -> dict:
     """This function reads a file containing user-defined station position discontinuities. These breaks are later
     combined with the breaks from the a priori TRF.
 
@@ -380,56 +380,108 @@ def readVLBIDiscontFile(filepath):
         # read file
         file = open(filepath, "r")
         data = file.readlines()
+        block_epochs, block_estimate = _extract_SNX_block(
+            data, ["DISCONTINUITY/EPOCHS", "DISCONTINUITY/ESTIMATES"]
+        )
         file.close()
 
-        # search for block with discontinuities
-        for line in data:
-            if line.startswith("+SOLUTION/DISCONTINUITY"):
-                start = data.index(line) + 2
-            elif line.startswith("-SOLUTION/DISCONTINUITY"):
-                end = data.index(line)
-
-        block_discont = data[start:end]
-
-        # extract antenna breaks
-        cdp, breaks = [], []
-        for line in block_discont:
-            if line.startswith("*"):
+        # extract additonal antenna breaks
+        additional_epochs_estimates = {}
+        for line in block_epochs:
+            if line.startswith("*"):  # ignore comments
                 continue
             else:
                 item = line.split()
-                if item[0] in cdp:  # if there are more breaks per station
-                    idx = cdp.index(item[0])  # find position of station
-                    if item[5] == "00:000:00000":  # if DATA_END = 00:000:00000
-                        breaks[idx].append(99999)  # set to 99999
-                    else:
-                        breaks[idx].append(
-                            transform.datetime2mjd(
-                                transform.yydoysssss2datetime(item[5])
-                            )
-                        )  # add next break end
-                else:
-                    cdp.append(item[0])
-                    br1, br2 = item[4], item[5]
-                    if br1 == "00:000:00000":
-                        br1 = 0
-                    if br2 == "00:000:00000":
-                        br2 = 99999
+                cdp, soln, start_end = item[0], item[2], [item[4], item[5]]
 
-                    breaks.append(
-                        [
-                            transform.datetime2mjd(transform.yydoysssss2datetime(br1)),
-                            transform.datetime2mjd(transform.yydoysssss2datetime(br2)),
-                        ]
+                # check for a priori values
+                cdp_estimates = [
+                    t.split() for t in block_estimate if t.split()[1] == cdp
+                ]
+                sol_cdp_estimates = [t for t in cdp_estimates if t[3] == soln]
+
+                if not sol_cdp_estimates:
+                    ref_epoch = 57023.0
+                    sol_cdp_estimates_uncertainties = [0] * 6
+                    sol_cdp_estimates = [0] * 6
+                    LOG.warning(
+                        WARNING_COLOR[0]
+                        + "No a priori coordinates for additional break in station coordinates of station "
+                        + cdp
+                        + " for SOLN "
+                        + soln
+                        + " are provided in corresponding input file. A priori values are set to zero and "
+                        "reference epoch is set to 2015.0!" + WARNING_COLOR[1]
                     )
+                else:
+                    if re.match(r"[0-9]{2}:[0-9]{3}:[0-9]{5}", sol_cdp_estimates[0][4]):
+                        ref_epoch = transform.yydoysssss2mjd(sol_cdp_estimates[0][4])
+                    else:
+                        ref_epoch = float(sol_cdp_estimates[0][4])
+                    sol_cdp_estimates_uncertainties = [
+                        float(t[7]) for t in sol_cdp_estimates
+                    ]
+                    sol_cdp_estimates = [float(t[6]) for t in sol_cdp_estimates]
+                    if len(sol_cdp_estimates) == 3:
+                        sol_cdp_estimates.extend([0, 0, 0])
+                        sol_cdp_estimates_uncertainties.extend([0, 0, 0])
+                    elif len(sol_cdp_estimates) != 6:
+                        LOG.error(
+                            ERROR_COLOR[0]
+                            + "readVLBIDiscontFile: an error occured!"
+                            + ERROR_COLOR[1]
+                        )
 
-        # corrections for station GILCREEK
-        for line in cdp:
-            if line == "7225":
-                breaks[cdp.index(line)][-1] = 54100  # stopped observing on 31-Dec-2006
+                # check start and end epoch (placeholder "00:000:00000" is replaced with 0 or 99999)
+                if re.match(r"[0-9]{2}:[0-9]{3}:[0-9]{5}", start_end[0]):
+                    start_end[0] = (
+                        0
+                        if start_end[0] == "00:000:00000"
+                        else transform.yydoysssss2mjd(start_end[0])
+                    )
+                else:
+                    start_end[0] = float(start_end[0])
+                if re.match(r"[0-9]{2}:[0-9]{3}:[0-9]{5}", start_end[1]):
+                    start_end[1] = (
+                        99999
+                        if start_end[1] == "00:000:00000"
+                        else transform.yydoysssss2mjd(start_end[1])
+                    )
+                else:
+                    start_end[1] = float(start_end[1])
 
-        discont_dict = dict(zip(cdp, breaks))
-        return discont_dict
+                # check if soln already exists
+                if cdp in additional_epochs_estimates:
+                    if soln in additional_epochs_estimates[cdp]:
+                        LOG.error(
+                            ERROR_COLOR[0]
+                            + "The same solution number is used twice for station "
+                            + cdp
+                            + "! Please adjust solution numbers or uncomment line if break should not be used!"
+                            + ERROR_COLOR[1]
+                        )
+                        exit()
+                    additional_epochs_estimates[cdp].update(
+                        {
+                            soln: {
+                                "epoch": start_end,
+                                "ref_epoch": ref_epoch,
+                                "estimates": sol_cdp_estimates,
+                                "uncertainties": sol_cdp_estimates_uncertainties,
+                            }
+                        }
+                    )
+                else:
+                    additional_epochs_estimates[cdp] = {
+                        soln: {
+                            "epoch": start_end,
+                            "ref_epoch": ref_epoch,
+                            "estimates": sol_cdp_estimates,
+                            "uncertainties": sol_cdp_estimates_uncertainties,
+                        }
+                    }
+
+        return additional_epochs_estimates
 
     except FileNotFoundError:
         LOG.error(
@@ -764,7 +816,9 @@ def readGSParameterization(ParamGS, PathGS) -> dict:
         exit()
 
 
-def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD) -> dict:
+def readTRF(
+    TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD, additional_breaks
+) -> dict:
     """This function reads TRF files and returns a list with relevant information on selected antennas.
 
     :param TRF_PATH: path to TRF file
@@ -777,6 +831,8 @@ def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD) -> dict:
     :type STA_CDP: list
     :param STA_firstObsMJD: list of MJDs of observations
     :type STA_firstObsMJD: list
+    :param additional_breaks: additional breaks defined by user
+    :type additional_breaks: dictionary
 
     :return: dictionary with station information
     :rtype: dictionary
@@ -811,130 +867,61 @@ def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD) -> dict:
         path = os.path.join(TRF_PATH, trffile)
         with open(path, "r") as file:
             data = file.readlines()
+        del file
 
         aprioriTRF = dict()
-        missing_stations, missing_cdp = [], []
-        index_t, index_c, index_re, index_se, index_ee, val, unc = (
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-        )
+        missing_stations = {}
+        collected_indices, collected_values = [[], [], [], [], []], [[], []]
         ################################ ITRF2014/ ITRF2020 (SNX data format) #########################################
         if case == "SNX_format":
             ### extract blocks of information
             block_epochs, block_estimate = _extract_SNX_block(
                 data, ["SOLUTION/EPOCHS", "SOLUTION/ESTIMATE"]
             )
-            cdp_in_trf = list(
-                set([item.split()[0] for item in block_epochs])
-            )  # CDPs in a priori TRF
+            del data
 
+            ### extract epochs and estimates
+            epochs_estimates_in_trf = _extract_TRF_epochs_estimates(
+                case, [block_epochs, block_estimate]
+            )
+            del block_epochs, block_estimate
+
+            ### add additional breaks
+            epochs_estimates_in_trf = _add_additional_breaks(
+                epochs_estimates_in_trf, additional_breaks
+            )
+            del additional_breaks
+
+            ### find right epoch
             for i_sta, cdp in enumerate(STA_CDP):
                 station = STA_names[i_sta]
                 current_mjd = STA_firstObsMJD[i_sta]
+                selected_soln = _find_epoch(cdp, current_mjd, epochs_estimates_in_trf)
+                if not selected_soln:
+                    missing_stations.update({station: [cdp, current_mjd]})
+                    continue
 
-                ### extract epochs
-                epochs = [t for t in block_epochs if t.split()[0] == cdp]
-                estimates = [t for t in block_estimate if t.split()[2] == cdp]
-
-                ### check which epochs are needed
-                if len(epochs) != 0:  # station is in file
-                    if (
-                        len(epochs) == 1
-                    ):  # if there is only one epoch -> set start and end epoch to 0, 99999
-                        start_epoch = 0.0
-                        end_epoch = 99999.0
-                        selected_block = estimates
-
-                    else:
-                        for epoch in epochs:
-                            entry = epoch.split()
-                            id_epoch = entry[2]
-                            start_epoch = transform.datetime2mjd(
-                                transform.yydoysssss2datetime(entry[4])
-                            )
-                            end_epoch = transform.datetime2mjd(
-                                transform.yydoysssss2datetime(entry[5])
-                            )
-
-                            ## if first epoch - set start to 0
-                            if end_epoch >= current_mjd and epoch == epochs[0]:
-                                start_epoch = 0.0
-                                selected_block = [
-                                    t for t in estimates if t.split()[4] == id_epoch
-                                ]
-                                break
-                            ## if last epoch - set end to 99999
-                            elif start_epoch <= current_mjd and epoch == epochs[-1]:
-                                end_epoch = 99999.0
-                                selected_block = [
-                                    t for t in estimates if t.split()[4] == id_epoch
-                                ]
-                                break
-                            # else use epochs from file
-                            elif (start_epoch <= current_mjd) and (
-                                current_mjd < end_epoch
-                            ):
-                                selected_block = [
-                                    t for t in estimates if t.split()[4] == id_epoch
-                                ]
-                                break
-
-                    if "selected_block" not in locals():
-                        LOG.error(
-                            WARNING_COLOR[0]
-                            + "No a priori coordinates for station "
-                            + cdp
-                            + " at epoch "
-                            + str(current_mjd)
-                            + " found!"
-                            + WARNING_COLOR[1]
-                        )
-                        missing_stations.append(station)
-                        missing_cdp.append(STA_CDP[i_sta])
-
-                    ### extract coordinates and velocities at right epoch and bulid pandas series with a priori
-                    (
-                        aprioriTRF[cdp],
-                        index_t,
-                        index_c,
-                        index_re,
-                        index_se,
-                        index_ee,
-                        val,
-                        unc,
-                    ) = _collect_apriori_x0(
-                        "TRF",
-                        trf_file.lower(),
-                        cdp,
-                        round(start_epoch, 3),
-                        round(end_epoch, 3),
-                        selected_block,
-                        index_t,
-                        index_c,
-                        index_re,
-                        index_se,
-                        index_ee,
-                        val,
-                        unc,
-                    )
-
-                    del start_epoch, end_epoch, selected_block
-
-                else:  # if coordinates are missing, collect them and afterwards search for them in vievsTRF
-                    missing_stations.append(station)
-                    missing_cdp.append(STA_CDP[i_sta])
+                ### bulid pandas series with a priori values
+                (
+                    aprioriTRF[cdp],
+                    collected_indices,
+                    collected_values,
+                ) = _generate_x0_dataframe(
+                    "TRF",
+                    trf_file.lower(),
+                    cdp,
+                    selected_soln,
+                    collected_indices,
+                    collected_values,
+                )
+                del selected_soln
 
             if missing_stations:  # if there are missing stations, check vievsTRF
                 LOG.warning(
                     WARNING_COLOR[0]
-                    + "No "
+                    + "No a priori coordinates ("
                     + trf_file
-                    + " coordinates found for the following stations (vievsTRF coordinates are used ...): "
+                    + ") found for the following stations (vievsTRF coordinates are used ...): "
                     + ", ".join([t for t in missing_stations])
                     + WARNING_COLOR[1]
                 )
@@ -944,208 +931,107 @@ def readTRF(TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD) -> dict:
                 with open(path, "r") as file:
                     data_vievsTrf = file.readlines()[1:]  # skip header line
 
-                vievstrf_name = [
-                    item[0:15].replace(" ", "") for item in data_vievsTrf
-                ]  # extract names
+                ### extract epochs and estimates
+                epochs_estimates_in_trf = _extract_TRF_epochs_estimates(
+                    "VieVS_format", data_vievsTrf
+                )
 
-                ### find station
-                for i_sta, station in enumerate(missing_stations):
-                    num_epochs = vievstrf_name.count(station)
-                    cdp = missing_cdp[i_sta]
-                    if num_epochs != 0:
-                        ind_name = [
-                            i for i, x in enumerate(vievstrf_name) if x == station
-                        ]
-                        for ep in ind_name:
-                            current_line = data_vievsTrf[ep].split()
-                            start_mjd = float(current_line[8])
-                            start_mjd = (
-                                int(start_mjd) if start_mjd.is_integer() else start_mjd
-                            )
-                            end_mjd = float(current_line[9])
-                            end_mjd = int(end_mjd) if end_mjd.is_integer() else end_mjd
-                            if (start_mjd <= current_mjd) & (current_mjd < end_mjd):
-                                coord_vel_at_ep = current_line
-                                break
-                            if ep == ind_name[-1]:
-                                coord_vel_at_ep = current_line
-
-                        ### print warning if coordinates are (0, 0, 0)
-                        if float(coord_vel_at_ep[1]) == 0:
-                            LOG.warning(
-                                WARNING_COLOR[0]
-                                + "The vievsTrf coordinates found for station "
-                                + station
-                                + " are (0, 0, 0)!"
-                                + WARNING_COLOR[1]
-                            )
-
-                        ### extract coordinates and velocities at right epoch and bulid pandas series with a priori
-                        (
-                            aprioriTRF[cdp],
-                            index_t,
-                            index_c,
-                            index_re,
-                            index_se,
-                            index_ee,
-                            val,
-                            unc,
-                        ) = _collect_apriori_x0(
-                            "TRF",
-                            "vievsTrf",
-                            cdp,
-                            round(start_mjd, 3),
-                            round(end_mjd, 3),
-                            coord_vel_at_ep,
-                            index_t,
-                            index_c,
-                            index_re,
-                            index_se,
-                            index_ee,
-                            val,
-                            unc,
-                        )
-
-                    else:  # if coordinates are missing
-                        (
-                            aprioriTRF[cdp],
-                            index_t,
-                            index_c,
-                            index_re,
-                            index_se,
-                            index_ee,
-                            val,
-                            unc,
-                        ) = _collect_apriori_x0(
-                            "TRF",
-                            "-",
-                            cdp,
-                            0,
-                            99999,
-                            [],
-                            index_t,
-                            index_c,
-                            index_re,
-                            index_se,
-                            index_ee,
-                            val,
-                            unc,
-                        )
-
+                ### find right epoch
+                for station in missing_stations:
+                    cdp = missing_stations[station][0]
+                    current_mjd = missing_stations[station][1]
+                    selected_soln = _find_epoch(
+                        station, current_mjd, epochs_estimates_in_trf
+                    )
+                    found_station = 1
+                    if not selected_soln:
                         LOG.error(
                             ERROR_COLOR[0]
-                            + "readTRF: No coordinates found for station "
-                            + station
-                            + "! Coordinates and velocities are set to zero!"
+                            + "No a priori coordinates for station "
+                            + cdp
+                            + " at epoch "
+                            + str(current_mjd)
+                            + " found! Coordinates and velocities are set to zero!"
                             + ERROR_COLOR[1]
                         )
+                        found_station = 0
+                        selected_soln = _find_epoch(station, current_mjd, [])
+
+                    ### bulid pandas series with a priori values
+                    (
+                        aprioriTRF[cdp],
+                        collected_indices,
+                        collected_values,
+                    ) = _generate_x0_dataframe(
+                        "TRF",
+                        "backup_VieVSTRF" if found_station else "-",
+                        cdp,
+                        selected_soln,
+                        collected_indices,
+                        collected_values,
+                    )
+                    del selected_soln, found_station
 
         ################################################ VIEVSTRF #####################################################
         elif case == "VieVS_format":
             data = data[1:]  # skip header line
-            trf_name = [item[0:15].replace(" ", "") for item in data]  # extract names
 
+            ### extract epochs and estimates
+            epochs_estimates_in_trf = _extract_TRF_epochs_estimates(case, data)
+
+            ### find right epoch
             for i_sta, station in enumerate(STA_names):
-                ### check which epoch of coordinates needed
+                cdp = STA_CDP[i_sta]
                 current_mjd = STA_firstObsMJD[i_sta]
-                num_epochs = trf_name.count(station)
-
-                if num_epochs != 0:
-                    ind_name = [i for i, x in enumerate(trf_name) if x == station]
-                    cdp = STA_CDP[i_sta]
-                    for ep in ind_name:
-                        current_line = data[ep].split()
-                        start_mjd = float(current_line[8])
-                        start_mjd = (
-                            int(start_mjd) if start_mjd.is_integer() else start_mjd
-                        )
-                        end_mjd = float(current_line[9])
-                        end_mjd = int(end_mjd) if end_mjd.is_integer() else end_mjd
-                        if (start_mjd <= current_mjd) & (current_mjd < end_mjd):
-                            coord_vel_at_ep = current_line
-                            break
-                        if ep == ind_name[-1]:
-                            coord_vel_at_ep = current_line
-
-                    ### print warning if coordinates are (0, 0, 0)
-                    if float(coord_vel_at_ep[1]) == 0:
-                        LOG.warning(
-                            WARNING_COLOR[0]
-                            + "The vievsTrf coordinates found for station "
-                            + station
-                            + " are (0, 0, 0)!"
-                            + WARNING_COLOR[1]
-                        )
-
-                    ### extract coordinates and velocities at right epoch and bulid pandas series with a priori
-                    (
-                        aprioriTRF[cdp],
-                        index_t,
-                        index_c,
-                        index_re,
-                        index_se,
-                        index_ee,
-                        val,
-                        unc,
-                    ) = _collect_apriori_x0(
-                        "TRF",
-                        "vievsTrf",
-                        cdp,
-                        start_mjd,
-                        end_mjd,
-                        coord_vel_at_ep,
-                        index_t,
-                        index_c,
-                        index_re,
-                        index_se,
-                        index_ee,
-                        val,
-                        unc,
-                    )
-                else:  # if coordinates are missing
-                    (
-                        aprioriTRF[cdp],
-                        index_t,
-                        index_c,
-                        index_re,
-                        index_se,
-                        index_ee,
-                        val,
-                        unc,
-                    ) = _collect_apriori_x0(
-                        "TRF",
-                        "-",
-                        cdp,
-                        0,
-                        99999,
-                        [],
-                        index_t,
-                        index_c,
-                        index_re,
-                        index_se,
-                        index_ee,
-                        val,
-                        unc,
-                    )
-
+                selected_soln = _find_epoch(
+                    station, current_mjd, epochs_estimates_in_trf
+                )
+                found_station = 1
+                if "selected_soln" not in locals():
                     LOG.error(
                         ERROR_COLOR[0]
-                        + "readTRF: No vievsTrf coordinates found for station "
-                        + station
-                        + "! Coordinates and velocities are set to zero!"
+                        + "No a priori coordinates for station "
+                        + cdp
+                        + " at epoch "
+                        + str(current_mjd)
+                        + " found! Coordinates and velocities are set to zero!"
                         + ERROR_COLOR[1]
                     )
+                    found_station = 0
+                    selected_soln = _find_epoch(station, current_mjd, [])
+
+                ### bulid pandas series with a priori values
+                (
+                    aprioriTRF[cdp],
+                    collected_indices,
+                    collected_values,
+                ) = _generate_x0_dataframe(
+                    "TRF",
+                    trf_file.lower() if found_station else "-",
+                    cdp,
+                    selected_soln,
+                    collected_indices,
+                    collected_values,
+                )
+                del selected_soln, found_station
 
         # form pandas series with a priori values and uncertainties per session
         multiIndex = pd.MultiIndex.from_arrays(
-            [index_t, index_c, index_re, index_se, index_ee], names=MULTIINDEX_LEVELS
+            [
+                collected_indices[0],
+                collected_indices[1],
+                collected_indices[2],
+                collected_indices[3],
+                collected_indices[4],
+            ],
+            names=MULTIINDEX_LEVELS,
         )
         aprioriTRF["x0"] = pd.Series(
-            val,
+            collected_values[0],
             index=multiIndex,
         )
         aprioriTRF["x0_unc"] = pd.Series(
-            unc,
+            collected_values[1],
             index=multiIndex,
         )
 
@@ -1185,327 +1071,659 @@ def readCRF(
     Generated by: Lisa Kern, 05-2022
     Updates:
     """
-
-    crffile = crf_file + ".txt"
-
-    # open file
-    path = os.path.join(CRF_PATH, crffile)
-    with open(path, "r") as file:
-        data = file.readlines()
-
-    for i, line in enumerate(data):
-        # search for line with certain format:
-        if line.startswith("#") or line.startswith("*") or line.startswith("\n"):
-            continue
-        elif re.match(
-            r"ICRF J[0-9]{6}\.[0-9][+-][0-9]{6} {4}[0-9]{4}[+-][0-9]{3}", line
-        ):  # [ICRF designator  IERS designator ...]
-            case = "ICRF_formatted"
-            sources_in_file = data[i:]
-            break
-        elif re.match(
-            r"[0-9]{4}[+-][0-9]{3} {2}J[0-9]{6}\.[0-9][+-][0-9]{6}", line
-        ):  # [IERS designator  ICRF designator ...]
-            case = "IVS_SrcNamesTable"
-            sources_in_file = data[i:]
-        elif re.match(
-            r"[0-9]{4}[+-][0-9]{3} {6}[0-9]{2} [0-9]{2} [0-9]{2}\.[0-9]{6}", line
-        ):  # [IERS designator  hh mm ss.ssssss ...]
-            case = "VieVS_format"
-            sources_in_file = data[i:]
-        elif i > 100:  # first 100 lines are not matching any format
-            LOG.error(
-                ERROR_COLOR[0]
-                + "readCRF: The format of the selected CRF file "
-                + crf_file
-                + " has not been implemented yet!"
-                + ERROR_COLOR[1]
-            )
-            exit()
-
-    aprioriCRF = dict()
-    missing_sources = []
-    index_t, index_c, index_re, index_se, index_ee, val, unc = (
-        [],
-        [],
-        [],
-        [],
-        [],
-        [],
-        [],
-    )
-
-    ################################################ ICRF3S/X #####################################################
-    if case == "ICRF_formatted":
-        # list of sources in CRF file
-        SOU_in_CRF_IERS_designator = [
-            t.split()[2] for t in sources_in_file
-        ]  # IERS designator
-        SOU_in_CRF_ICRF_designator = [
-            t.split()[1] for t in sources_in_file
-        ]  # ICRF designator
-
-        ### find sources and generate a dictionary
-        if SOU_in_SNX_IERS_designator is None:
-            SOU_in_SNX_IERS_designator = SOU_in_CRF_IERS_designator
-
-        for i_sou, sou in enumerate(SOU_in_SNX_IERS_designator):
-            if sou in SOU_in_CRF_IERS_designator:  # check if IERS designator is found
-                idx_source = SOU_in_CRF_IERS_designator.index(sou)
-                line = sources_in_file[idx_source].split()
-                ### extract coordinates at right epoch and bulid pandas series with a priori
-                start_mjd, end_mjd = float(line[-5]), float(line[-4])
-                (
-                    aprioriCRF[sou],
-                    index_t,
-                    index_c,
-                    index_re,
-                    index_se,
-                    index_ee,
-                    val,
-                    unc,
-                ) = _collect_apriori_x0(
-                    "CRF",
-                    crf_file.lower(),
-                    sou,
-                    start_mjd,
-                    end_mjd,
-                    line,
-                    index_t,
-                    index_c,
-                    index_re,
-                    index_se,
-                    index_ee,
-                    val,
-                    unc,
-                )
-            elif (
-                SOU_in_SNX_ICRF_designator[i_sou] in SOU_in_CRF_ICRF_designator
-            ):  # check if ICRF designator is found
-                idx_source = SOU_in_CRF_ICRF_designator.index(sou)
-                line = sources_in_file[idx_source].split()
-                ### extract coordinates at right epoch and bulid pandas series with a priori
-                start_mjd, end_mjd = float(line[-5]), float(line[-4])
-                (
-                    aprioriCRF[sou],
-                    index_t,
-                    index_c,
-                    index_re,
-                    index_se,
-                    index_ee,
-                    val,
-                    unc,
-                ) = _collect_apriori_x0(
-                    "CRF",
-                    crf_file.lower(),
-                    sou,
-                    start_mjd,
-                    end_mjd,
-                    line,
-                    index_t,
-                    index_c,
-                    index_re,
-                    index_se,
-                    index_ee,
-                    val,
-                    unc,
-                )
-            else:  # if coordinates are missing, collect them and afterwards search for them in vievsCRF
-                missing_sources.append([sou, SOU_in_SNX_ICRF_designator[i_sou]])
-
-    ################################################ VIEVSCRF #####################################################
-    if case == "VieVS_format":
-        ### extract block of information
-        for i, line in enumerate(data):
-            if not line.startswith("*"):  # skip comments/ headerlines
-                sources_in_file = data[i:]
-                break
-
-        # list of IERS designations
-        SOU_in_CRF_IERS_designator = [t.split()[0] for t in sources_in_file]
-
-        ### find sources and generate dictionary
-        for i_sou, sou in enumerate(SOU_in_SNX_IERS_designator):
-            if sou in SOU_in_CRF_IERS_designator:
-                idx_source = SOU_in_CRF_IERS_designator.index(sou)
-                if idx_source:
-                    line = sources_in_file[idx_source]
-                    entry = line.split()
-                    (
-                        aprioriCRF[sou],
-                        index_t,
-                        index_c,
-                        index_re,
-                        index_se,
-                        index_ee,
-                        val,
-                        unc,
-                    ) = _collect_apriori_x0(
-                        "CRF",
-                        crf_file.lower(),
-                        sou,
-                        0,
-                        99999,
-                        entry,
-                        index_t,
-                        index_c,
-                        index_re,
-                        index_se,
-                        index_ee,
-                        val,
-                        unc,
-                    )
-            else:  # if coordinates are missing, collect them and afterwards search for them in IVS_SrcNamesTable
-                missing_sources.append([sou, SOU_in_SNX_ICRF_designator[i_sou]])
-
-    # check if we need backup CRF
-    if missing_sources:
-        LOG.warning(
-            WARNING_COLOR[0]
-            + "No "
-            + crf_file
-            + " coordinates found for the following sources (IVS_SrcNamesTable coordinates are used ...): "
-            + ", ".join([t[0] for t in missing_sources])
-            + WARNING_COLOR[1]
-        )
+    try:
+        crffile = crf_file + ".txt"
 
         # open file
-        path = os.path.join(CRF_PATH, "IVS_SrcNamesTable.txt")
+        path = os.path.join(CRF_PATH, crffile)
         with open(path, "r") as file:
             data = file.readlines()
 
-        ### extract block of information
+        # check selected reference frame
+        implemented_formats = [
+            r"ICRF J[0-9]{6}\.[0-9][+-][0-9]{6} {4}[0-9]{4}[+-][0-9]{3}",  # ICRF format [ICRF designator  IERS designator ...]
+            r"[0-9]{4}[+-][0-9]{3} {2}J[0-9]{6}\.[0-9][+-][0-9]{6}",  # IVS_ScrNamesTable format [IERS designator  ICRF designator ...]
+            r"[0-9]{4}[+-][0-9]{3} {6}[0-9]{2} [0-9]{2} [0-9]{2}\.[0-9]{6}",  # VieVS format[IERS designator  hh mm ss.ssssss ...]
+            r"ICRF J[0-9]{6}\.[0-9][+-][0-9]{6} {2}[0-9]{4}[+-][0-9]{3}",
+        ]  # VieVS ICRF format
+
         for i, line in enumerate(data):
-            if not line.startswith("#"):  # skip comments/ headerlines
-                sources_in_IVSfile = data[i:]
+            # search for line with certain format:
+            if line.startswith("#") or line.startswith("*") or line.startswith("\n"):
+                continue
+            elif re.match(implemented_formats[0], line) or re.match(
+                implemented_formats[3], line
+            ):
+                case = "ICRF_formatted"
                 break
-
-        # list of designators
-        SOU_in_CRF_IERS_designator = [t.split()[0] for t in sources_in_IVSfile]
-        SOU_in_CRF_ICRF_designator = [t.split()[1] for t in sources_in_IVSfile]
-
-        ### find source
-        for i_sou, sou in enumerate(missing_sources):
-            sou_iers, sou_icrf = sou[0], sou[1]
-            if sou_iers in SOU_in_CRF_IERS_designator:
-                idx_source = SOU_in_CRF_IERS_designator.index(sou_iers)
-                line = sources_in_IVSfile[idx_source]
-                (
-                    aprioriCRF[sou_iers],
-                    index_t,
-                    index_c,
-                    index_re,
-                    index_se,
-                    index_ee,
-                    val,
-                    unc,
-                ) = _collect_apriori_x0(
-                    "CRF",
-                    "IVS_SrcNamesTable",
-                    sou_iers,
-                    0,
-                    99999,
-                    line,
-                    index_t,
-                    index_c,
-                    index_re,
-                    index_se,
-                    index_ee,
-                    val,
-                    unc,
-                )
-
-            elif sou_icrf in SOU_in_CRF_ICRF_designator:
-                idx_source = SOU_in_CRF_ICRF_designator.index(sou_icrf)
-                line = sources_in_IVSfile[idx_source]
-                (
-                    aprioriCRF[sou_iers],
-                    index_t,
-                    index_c,
-                    index_re,
-                    index_se,
-                    index_ee,
-                    val,
-                    unc,
-                ) = _collect_apriori_x0(
-                    "CRF",
-                    "IVS_SrcNamesTable",
-                    sou_iers,
-                    0,
-                    99999,
-                    line,
-                    index_t,
-                    index_c,
-                    index_re,
-                    index_se,
-                    index_ee,
-                    val,
-                    unc,
-                )
-            else:
-                (
-                    aprioriCRF[sou_iers],
-                    index_t,
-                    index_c,
-                    index_re,
-                    index_se,
-                    index_ee,
-                    val,
-                    unc,
-                ) = _collect_apriori_x0(
-                    "CRF",
-                    "-",
-                    sou_iers,
-                    0,
-                    99999,
-                    [],
-                    index_t,
-                    index_c,
-                    index_re,
-                    index_se,
-                    index_ee,
-                    val,
-                    unc,
-                )
-
+            elif re.match(implemented_formats[1], line):
+                case = "IVS_SrcNamesTable"
+                break
+            elif re.match(implemented_formats[2], line):
+                case = "VieVS_format"
+                break
+            elif i > 100:  # first 100 lines are not matching any format
                 LOG.error(
                     ERROR_COLOR[0]
-                    + "readCRF: No coordinates found for source "
-                    + sou_iers
-                    + "! Coordinates are set to zero!"
+                    + "readCRF: The format of the selected CRF file "
+                    + crf_file
+                    + " has not been implemented yet!"
                     + ERROR_COLOR[1]
                 )
+                exit()
 
-    # form pandas series with a priori values and uncertainties per session
-    multiIndex = pd.MultiIndex.from_arrays(
-        [index_t, index_c, index_re, index_se, index_ee], names=MULTIINDEX_LEVELS
-    )
-    aprioriCRF["x0"] = pd.Series(
-        val,
-        index=multiIndex,
-    )
-    aprioriCRF["x0_unc"] = pd.Series(
-        unc,
-        index=multiIndex,
-    )
-    return aprioriCRF
+        data = data[i:]
+        del i, line, file
+
+        aprioriCRF = dict()
+        missing_sources = []
+        collected_indices, collected_values = [[], [], [], [], []], [[], []]
+
+        ################################################ ICRF3S/X #####################################################
+        if case == "ICRF_formatted":
+            # list of sources in CRF file
+            SOU_in_CRF_IERS_designator = [t.split()[2] for t in data]  # IERS designator
+            SOU_in_CRF_ICRF_designator = [t.split()[1] for t in data]  # ICRF designator
+
+            ### find sources and generate a dictionary
+            if SOU_in_SNX_IERS_designator is None:
+                SOU_in_SNX_IERS_designator = SOU_in_CRF_IERS_designator
+
+            for i_sou, sou in enumerate(SOU_in_SNX_IERS_designator):
+                if (
+                    sou in SOU_in_CRF_IERS_designator
+                ):  # check if IERS designator is found
+                    idx_source = SOU_in_CRF_IERS_designator.index(sou)
+                    line = data[idx_source].split()
+                elif (
+                    SOU_in_SNX_ICRF_designator[i_sou] in SOU_in_CRF_ICRF_designator
+                ):  # check if ICRF designator is found
+                    idx_source = SOU_in_CRF_ICRF_designator.index(sou)
+                    line = data[idx_source].split()
+
+                else:  # if coordinates are missing, collect them and afterwards search for them in vievsCRF
+                    missing_sources.append([sou, SOU_in_SNX_ICRF_designator[i_sou]])
+                    continue
+
+                ### extract estimates
+                if len(line) == 18:  # defining sources have one extra column
+                    k = 0
+                else:
+                    k = 1
+
+                selected_soln = {
+                    "defining source": k,
+                    "epoch": [float(line[13 + k]), float(line[14 + k])],
+                    "ref_epoch": 2000.0,
+                    "mean_epoch": float(line[12 + k]),
+                    "estimates": [
+                        transform.hms2rad(
+                            [
+                                int(line[3 + k]),
+                                int(line[4 + k]),
+                                float(line[5 + k]),
+                            ]
+                        ),
+                        transform.deg2rad(
+                            int(line[6 + k]), int(line[7 + k]), float(line[8 + k])
+                        ),
+                    ],
+                    "uncertainties": [
+                        transform.hms2rad([0, 0, float(line[9 + k])]),
+                        transform.deg2rad(0, 0, float(line[10 + k])),
+                    ],
+                }
+
+                ### bulid pandas series with a priori values
+                (
+                    aprioriCRF[sou],
+                    collected_indices,
+                    collected_values,
+                ) = _generate_x0_dataframe(
+                    "CRF",
+                    crf_file.lower(),
+                    sou,
+                    selected_soln,
+                    collected_indices,
+                    collected_values,
+                )
+                del selected_soln
+
+            if missing_sources:  # if there are missing sources, check vievsCRF
+                LOG.warning(
+                    WARNING_COLOR[0]
+                    + "No a priori coordinates ("
+                    + crf_file
+                    + ") found for the following sources (vie2022b_sx coordinates are used ...): "
+                    + ", ".join([t[0] for t in missing_sources])
+                    + WARNING_COLOR[1]
+                )
+
+                # open file
+                path = os.path.join(CRF_PATH, "vie2022b_sx.txt")
+                with open(path, "r") as file:
+                    data_vievsCrf = file.readlines()
+                for i, line in enumerate(data_vievsCrf):
+                    if re.match(implemented_formats[3], line):
+                        data = data_vievsCrf[i:]
+                        break
+                del i, line
+
+                # list of sources in CRF file
+                SOU_in_CRF_IERS_designator = [
+                    t.split()[2] for t in data
+                ]  # IERS designator
+                SOU_in_CRF_ICRF_designator = [
+                    t.split()[1] for t in data
+                ]  # ICRF designator
+
+                ### find sources and generate a dictionary
+                if SOU_in_SNX_IERS_designator is None:
+                    SOU_in_SNX_IERS_designator = SOU_in_CRF_IERS_designator
+
+                for i_sou, sou in enumerate(missing_sources):
+                    sou_iers, sou_icrf = sou[0], sou[1]
+                    found_source = 1
+                    if (
+                        sou_iers in SOU_in_CRF_IERS_designator
+                    ):  # check if IERS designator is found
+                        idx_source = SOU_in_CRF_IERS_designator.index(sou_iers)
+                        line = data[idx_source].split()
+                    elif (
+                        sou_icrf in SOU_in_CRF_ICRF_designator
+                    ):  # check if ICRF designator is found
+                        idx_source = SOU_in_CRF_ICRF_designator.index(sou_icrf)
+                        line = data[idx_source].split()
+                    else:  # if coordinates are missing, collect them and afterwards search for them in vievsCRF
+                        LOG.error(
+                            ERROR_COLOR[0]
+                            + "No a priori coordinates for source "
+                            + sou
+                            + " found! Coordinates are set to zero!"
+                            + ERROR_COLOR[1]
+                        )
+                        selected_soln = {
+                            "defining source": 0,
+                            "epoch": [0.0, 99999.0],
+                            "mean_epoch": 55555.0,
+                            "ref_epoch": 0,
+                            "estimates": [0, 0],
+                            "uncertainties": [0, 0],
+                        }
+                        found_source = 0
+                        continue
+
+                    if found_source:
+                        ### extract estimates
+                        if len(line) == 18:  # defining sources have one extra column
+                            k = 0
+                        else:
+                            k = 1
+
+                        selected_soln = {
+                            "defining source": k,
+                            "epoch": [float(line[13 + k]), float(line[14 + k])],
+                            "mean_epoch": float(line[12 + k]),
+                            "ref_epoch": 2000.0,
+                            "estimates": [
+                                transform.hms2rad(
+                                    [
+                                        int(line[3 + k]),
+                                        int(line[4 + k]),
+                                        float(line[5 + k]),
+                                    ]
+                                ),
+                                transform.deg2rad(
+                                    int(line[6 + k]),
+                                    int(line[7 + k]),
+                                    float(line[8 + k]),
+                                ),
+                            ],
+                            "uncertainties": [
+                                transform.hms2rad([0, 0, float(line[9 + k])]),
+                                transform.deg2rad(0, 0, float(line[10 + k])),
+                            ],
+                        }
+
+                    ### bulid pandas series with a priori values
+                    (
+                        aprioriCRF[sou],
+                        collected_indices,
+                        collected_values,
+                    ) = _generate_x0_dataframe(
+                        "CRF",
+                        "backup_vie2022b_sx" if found_source else "-",
+                        sou_iers,
+                        selected_soln,
+                        collected_indices,
+                        collected_values,
+                    )
+                    del selected_soln, found_source
+        ################################################ VIEVSCRF #####################################################
+        if case == "VieVS_format":
+            ### extract block of information
+            SOU_in_CRF_IERS_designator = [t.split()[0] for t in data]
+
+            ### find sources and generate dictionary
+            for i_sou, sou in enumerate(SOU_in_SNX_IERS_designator):
+                if sou in SOU_in_CRF_IERS_designator:
+                    idx_source = SOU_in_CRF_IERS_designator.index(sou)
+                    if idx_source:
+                        line = data[idx_source].split()
+
+                        selected_soln = {
+                            "epoch": [0.0, 99999.0],
+                            "ref_epoch": float(line[7]),
+                            "estimates": [
+                                transform.hms2rad(
+                                    [
+                                        int(line[1]),
+                                        int(line[2]),
+                                        float(line[3]),
+                                    ]
+                                ),
+                                transform.deg2rad(
+                                    int(line[4]), int(line[5]), float(line[6])
+                                ),
+                            ],
+                            "uncertainties": [
+                                0,
+                                0,
+                            ],
+                        }
+                        ### bulid pandas series with a priori values
+                        (
+                            aprioriCRF[sou],
+                            collected_indices,
+                            collected_values,
+                        ) = _generate_x0_dataframe(
+                            "CRF",
+                            crf_file.lower(),
+                            sou,
+                            selected_soln,
+                            collected_indices,
+                            collected_values,
+                        )
+                        del selected_soln
+
+                    else:  # if coordinates are missing, collect them and afterwards search for them in IVS_SrcNamesTable
+                        missing_sources.append([sou, SOU_in_SNX_ICRF_designator[i_sou]])
+
+        # check if we need backup CRF
+        if missing_sources:
+            LOG.warning(
+                WARNING_COLOR[0]
+                + "No "
+                + crf_file
+                + " coordinates found for the following sources (IVS_SrcNamesTable coordinates are used ...): "
+                + ", ".join([t[0] for t in missing_sources])
+                + WARNING_COLOR[1]
+            )
+
+            # open file
+            path = os.path.join(CRF_PATH, "IVS_SrcNamesTable.txt")
+            with open(path, "r") as file:
+                data = file.readlines()
+
+            ### extract block of information
+            for i, line in enumerate(data):
+                if not line.startswith("#"):  # skip comments/ headerlines
+                    sources_in_IVSfile = data[i:]
+                    break
+
+            # list of designators
+            SOU_in_CRF_IERS_designator = [t.split()[0] for t in sources_in_IVSfile]
+            SOU_in_CRF_ICRF_designator = [t.split()[1] for t in sources_in_IVSfile]
+
+            ### find source
+            for i_sou, sou in enumerate(missing_sources):
+                sou_iers, sou_icrf = sou[0], sou[1]
+                found_source = 1
+                if sou_iers in SOU_in_CRF_IERS_designator:
+                    idx_source = SOU_in_CRF_IERS_designator.index(sou_iers)
+                    line = sources_in_IVSfile[idx_source].split()
+
+                elif sou_icrf in SOU_in_CRF_ICRF_designator:
+                    idx_source = SOU_in_CRF_ICRF_designator.index(sou_icrf)
+                    line = sources_in_IVSfile[idx_source].split()
+
+                else:
+                    LOG.error(
+                        ERROR_COLOR[0]
+                        + "readCRF: No coordinates found for source "
+                        + sou_iers
+                        + "! Coordinates are set to zero!"
+                        + ERROR_COLOR[1]
+                    )
+                    selected_soln = {
+                        "defining source": 0,
+                        "epoch": [0.0, 99999.0],
+                        "mean_epoch": 55555.0,
+                        "ref_epoch": 0.0,
+                        "estimates": [0, 0],
+                        "uncertainties": [0, 0],
+                    }
+                    found_source = 0
+
+                if found_source == 1:
+                    selected_soln = {
+                        "epoch": [0.0, 99999.0],
+                        "mean_epoch": 55555.0,
+                        "ref_epoch": 0.0,
+                        "estimates": [
+                            transform.hms2rad(
+                                [
+                                    int(line[5]),
+                                    int(line[6]),
+                                    float(line[7]),
+                                ],
+                            ),
+                            transform.deg2rad(
+                                int(line[8]),
+                                int(line[9]),
+                                float(line[10]),
+                            ),
+                        ],
+                        "uncertainties": [
+                            0,
+                            0,
+                        ],
+                    }
+                ### bulid pandas series with a priori values
+                (
+                    aprioriCRF[sou],
+                    collected_indices,
+                    collected_values,
+                ) = _generate_x0_dataframe(
+                    "CRF",
+                    "IVS_SrcNamesTable" if found_source else "-",
+                    sou,
+                    selected_soln,
+                    collected_indices,
+                    collected_values,
+                )
+                del selected_soln, found_source
+
+        # form pandas series with a priori values and uncertainties per session
+        multiIndex = pd.MultiIndex.from_arrays(
+            [
+                collected_indices[0],
+                collected_indices[1],
+                collected_indices[2],
+                collected_indices[3],
+                collected_indices[4],
+            ],
+            names=MULTIINDEX_LEVELS,
+        )
+        aprioriCRF["x0"] = pd.Series(
+            collected_values[0],
+            index=multiIndex,
+        )
+        aprioriCRF["x0_unc"] = pd.Series(
+            collected_values[1],
+            index=multiIndex,
+        )
+        return aprioriCRF
+    except FileNotFoundError:
+        LOG.error(
+            ERROR_COLOR[0]
+            + "readCRF: File "
+            + crffile
+            + " could not be found in the DATA/GLOB/CRF/ directory!"
+            + ERROR_COLOR[1]
+        )
+        exit()
+    except Exception:
+        LOG.error(ERROR_COLOR[0] + "readCRF: an error occured!" + ERROR_COLOR[1])
+        exit()
 
 
-def _collect_apriori_x0(
+def _add_additional_breaks(epochs_estimates, epochs_estimates_add) -> dict:
+    """This function extracts adds additional (user-defined) breaks to existing collection of breaks from a priori TRF.
+
+    :param epochs_estimates: epochs, estimates, uncertainties per solution id
+    :type epochs_estimates: dictionary
+    :param epochs_estimates_add: additional epochs
+    :type epochs_estimates_add: dictionary
+
+    :return: dictionary with epochs, estimates, uncertainties per solution id
+    :rtype: dictionary
+
+    External calls:
+    Generated by: Lisa Kern, 10-2023
+    Updates:
+    """
+    try:
+        for cdp in epochs_estimates_add:
+            cdp_epochs_estimates_add = [
+                epochs_estimates_add[cdp][t] for t in epochs_estimates_add[cdp]
+            ]
+            # add epochs
+            if cdp in epochs_estimates:
+                cdp_epochs_estimates = [
+                    epochs_estimates[cdp][t] for t in epochs_estimates[cdp]
+                ]
+
+                ## add new breaks
+                cdp_epochs_estimates.extend(cdp_epochs_estimates_add)
+
+                # reorder epochs
+                cdp_epochs_estimates = sorted(
+                    cdp_epochs_estimates, key=lambda x: x["epoch"]
+                )
+                soln = [str(i) for i in range(1, len(cdp_epochs_estimates) + 1)]
+                cdp_epochs_estimates = dict(zip(soln, cdp_epochs_estimates))
+
+                # check relation between epochs
+                for soln in cdp_epochs_estimates:
+                    if soln == "1":
+                        continue
+                    prev_soln = str(int(soln) - 1)
+                    prev_start_epoch, prev_end_epoch = (
+                        cdp_epochs_estimates[prev_soln]["epoch"][0],
+                        cdp_epochs_estimates[prev_soln]["epoch"][1],
+                    )
+                    curr_start_epoch, curr_end_epoch = (
+                        cdp_epochs_estimates[soln]["epoch"][0],
+                        cdp_epochs_estimates[soln]["epoch"][1],
+                    )
+
+                    # check overlapping of epochs
+                    if (
+                        curr_end_epoch < prev_end_epoch
+                    ):  # if end epoch i < end epoch i-1 -> extend current interval
+                        cdp_epochs_estimates[soln]["epoch"][1] = cdp_epochs_estimates[
+                            prev_soln
+                        ]["epoch"][1]
+                    if (
+                        curr_start_epoch < prev_end_epoch
+                    ):  # if start epoch i < end epoch i-1 -> shorten previous interval
+                        cdp_epochs_estimates[prev_soln]["epoch"][
+                            1
+                        ] = cdp_epochs_estimates[soln]["epoch"][0]
+
+                epochs_estimates[cdp] = cdp_epochs_estimates
+            else:  # if station not in a priori TRF - add to dictionary as first solution
+                epochs_estimates.update({cdp: epochs_estimates_add[cdp]})
+
+    except:
+        LOG.error(
+            ERROR_COLOR[0]
+            + "_add_additional_breaks: an error occured!"
+            + ERROR_COLOR[1]
+        )
+
+    return epochs_estimates
+
+
+def _extract_TRF_epochs_estimates(case, data) -> dict:
+    """This function extracts all available epochs and corresponding estimates from a priori TRF.
+
+    :param case: "SNX_format" or "VieVS_format"
+    :type case: string
+    :param data: input lines
+    :type data: list of strings
+
+    :return: dictionary with epochs, estimates, uncertainties per solution id
+    :rtype: dictionary
+
+    External calls:
+    Generated by: Lisa Kern, 10-2023
+    Updates:
+    """
+    epochs_estimates_in_trf = {}
+    if case == "SNX_format":
+        block_epochs, block_estimate = data[0], data[1]
+        cdp_in_trf = list(
+            set([item.split()[0] for item in block_epochs])
+        )  # CDPs in a priori TRF
+
+        for cdp in cdp_in_trf:
+            epochs_estimates_in_trf[cdp] = {}
+            cdp_epochs = [t for t in block_epochs if t.split()[0] == cdp]
+            cdp_estimates = [t for t in block_estimate if t.split()[2] == cdp]
+
+            for soln in cdp_epochs:
+                epoch = [
+                    transform.yydoysssss2mjd(soln.split()[4]),
+                    transform.yydoysssss2mjd(soln.split()[5]),
+                ]
+                soln = soln.split()[2]
+                estimates = [t for t in cdp_estimates if t.split()[4] == soln]
+                ref_epoch = transform.yydoysssss2mjd(estimates[0].split()[5])
+                if len(estimates) == 6:
+                    uncertainties = [float(t.split()[9]) for t in estimates]
+                    estimates = [float(t.split()[8]) for t in estimates]
+                else:
+                    raise RuntimeError
+                epochs_estimates_in_trf[cdp][soln] = {
+                    "epoch": epoch,
+                    "ref_epoch": ref_epoch,
+                    "estimates": estimates,
+                    "uncertainties": uncertainties,
+                }
+                del soln, epoch, ref_epoch, estimates, uncertainties
+            del cdp_epochs, cdp_estimates
+    elif case == "VieVS_format":
+        names_in_trf = [t.split()[0] for t in data]
+        for name in names_in_trf:
+            epochs_estimates_in_trf[name] = {}
+            cdp_epochs_estimates = [t for t in data if t.split()[0] == name]
+
+            for i_soln, soln in enumerate(cdp_epochs_estimates):
+                epoch = [float(soln.split()[8]), float(soln.split()[9])]
+                ref_epoch = float(soln.split()[7])
+                estimates = [
+                    float(soln.split()[1]),
+                    float(soln.split()[2]),
+                    float(soln.split()[3]),
+                    0,
+                    0,
+                    0,
+                ]
+                uncertainties = [
+                    float(soln.split()[4]),
+                    float(soln.split()[5]),
+                    float(soln.split()[6]),
+                    0,
+                    0,
+                    0,
+                ]
+                epochs_estimates_in_trf[name][i_soln] = {
+                    "epoch": epoch,
+                    "ref_epoch": ref_epoch,
+                    "estimates": estimates,
+                    "uncertainties": uncertainties,
+                }
+                del soln, epoch, ref_epoch, estimates, uncertainties
+            del cdp_epochs_estimates
+
+    else:
+        LOG.error(
+            ERROR_COLOR[0]
+            + "_extract_TRF_epochs_estimates: given format "
+            + case
+            + " not implemented yet!"
+            + ERROR_COLOR[1]
+        )
+        exit()
+
+    return epochs_estimates_in_trf
+
+
+def _find_epoch(current_cdp, current_mjd, epochs_estimates_in_trf):
+    """This function extracts the right epoch from the a priori TRF dictionary. Replaces start and end epoch if
+    "necessary". If only one epoch available - set to [0, 99999]. Set start/end epoch of first/last epoch to 0/99999.
+
+    :param current_cdp: CDP of current session
+    :type current_cdp: string
+    :param current_mjd: MJD of current session
+    :type current_mjd: float
+    :param epochs_estimates_in_trf: dictionary with epochs, estimates, uncertainties per solution id
+    :type epochs_estimates_in_trf: dictionary
+
+    :return: dictionary of selected solution id (if epochs_estimates_in_trf is empty - new entry with zeros is generated)
+    :rtype: dictionary
+
+    External calls:
+    Generated by: Lisa Kern, 10-2023
+    Updates:
+    """
+    ### check which epochs are needed
+    if epochs_estimates_in_trf:
+        if current_cdp in epochs_estimates_in_trf:  # station is in file
+            cdp_epochs_estimates_in_trf = epochs_estimates_in_trf[current_cdp]
+            if (
+                len(cdp_epochs_estimates_in_trf) == 1
+            ):  # if there is only one epoch -> set start and end epoch to 0, 99999
+                selected_soln = cdp_epochs_estimates_in_trf[
+                    list(cdp_epochs_estimates_in_trf.keys())[0]
+                ]
+                selected_soln["epoch"] = [0.0, 99999.0]
+
+            else:  # search for right epoch
+                for sol in cdp_epochs_estimates_in_trf:
+                    start_epoch = cdp_epochs_estimates_in_trf[sol]["epoch"][0]
+                    end_epoch = cdp_epochs_estimates_in_trf[sol]["epoch"][1]
+
+                    ## if first epoch - set start to 0
+                    if end_epoch >= current_mjd and sol == min(
+                        np.array(list(cdp_epochs_estimates_in_trf.keys()))
+                    ):
+                        selected_soln = cdp_epochs_estimates_in_trf[sol]
+                        selected_soln["epoch"][0] = 0.0
+                        break
+                    ## if last epoch - set end to 99999
+                    elif start_epoch <= current_mjd and sol == max(
+                        np.array(list(cdp_epochs_estimates_in_trf.keys()))
+                    ):
+                        selected_soln = cdp_epochs_estimates_in_trf[sol]
+                        selected_soln["epoch"][1] = 99999.0
+                        break
+                    # else use epochs from file
+                    elif (start_epoch <= current_mjd) and (current_mjd < end_epoch):
+                        selected_soln = cdp_epochs_estimates_in_trf[sol]
+                        break
+        else:
+            selected_sol = []
+    else:  # epochs_estimates_in_trf == [] - station is not found in a priori TRF - estimates and uncertainties are set to 0
+        selected_soln = {
+            "epoch": [current_mjd, current_mjd],
+            "ref_epoch": 57023.0,
+            "estimates": [0, 0, 0, 0, 0, 0],
+            "uncertainties": [0, 0, 0, 0, 0, 0],
+        }
+    return selected_soln
+
+
+def _generate_x0_dataframe(
     TRForCRF,
     reference_frame,
     code,
-    start_mjd,
-    end_mjd,
-    input_lines,
-    t,
-    c,
-    re,
-    se,
-    ee,
-    val,
-    unc,
-) -> tuple[dict, list, list, list, list, list, list, list]:
+    selected_soln,
+    collected_indices,
+    collected_values,
+) -> tuple[dict, list, list]:
     """This function collects a priori information for the generation of a series.
 
     :param TRForCRF: indicates if TRF or CRF
@@ -1514,26 +1732,12 @@ def _collect_apriori_x0(
     :type reference_frame: string
     :param code: code of current station/ source
     :type code: string
-    :param start_mjd: start MJD
-    :type start_mjd: float
-    :param end_mjd: end MJD
-    :type end_mjd: float
-    :param input_lines: corresponding lines from file
-    :type input_lines: list of lists
-    :param t: list with types
-    :type t: list
-    :param c: list with codes
-    :type c: list
-    :param re: list with reference epochs
-    :type re: list
-    :param se: list with start epochs
-    :type se: list
-    :param ee: list with end epochs
-    :type ee: list
-    :param val: list with a priori values
-    :type val: list
-    :param unc: list with a priori uncertainties
-    :type unc: list
+    :param selected_soln: dictionary with information
+    :type selected_soln: dictionary
+    :param collected_indices: indices
+    :type collected_indices: list
+    :param collected_values: a priori values and uncertainties
+    :type collected_values: list
 
     :return: dictionary of station + extended lists for pandas series
     :rtype: dictionary + lists
@@ -1545,216 +1749,51 @@ def _collect_apriori_x0(
 
     x0_dict = dict()
     x0_dict["reference_frame"] = reference_frame
-    x0_dict["start_epoch"] = start_mjd
-    x0_dict["end_epoch"] = end_mjd
+    x0_dict["start_epoch"] = selected_soln["epoch"][0]
+    x0_dict["end_epoch"] = selected_soln["epoch"][1]
+    x0_dict["ref_epoch"] = selected_soln["ref_epoch"]
 
     # TRF
     if TRForCRF == "TRF":
         types = ["STAX", "STAY", "STAZ", "VELX", "VELY", "VELZ"]
 
-        if reference_frame == "vievsTrf":
-            x0_dict["ref_epoch"] = float(input_lines[7])
-
-            # build pandas series of a priori values + uncertainties
-            values = [
-                float(input_lines[1]),
-                float(input_lines[2]),
-                float(input_lines[3]),
-                float(input_lines[4]),
-                float(input_lines[5]),
-                float(input_lines[6]),
-            ]
-            uncertanties = [
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
-            ]
-
-        elif reference_frame == "itrf2014" or reference_frame == "itrf2020":
-            x0_dict["ref_epoch"] = transform.datetime2mjd(
-                transform.yydoysssss2datetime(input_lines[0].split()[5])
-            )
-
-            values = [
-                float(input_lines[0].split()[8]),
-                float(input_lines[1].split()[8]),
-                float(input_lines[2].split()[8]),
-                float(input_lines[3].split()[8]),
-                float(input_lines[4].split()[8]),
-                float(input_lines[5].split()[8]),
-            ]
-            uncertanties = [
-                float(input_lines[0].split()[9]),
-                float(input_lines[1].split()[9]),
-                float(input_lines[2].split()[9]),
-                float(input_lines[3].split()[9]),
-                float(input_lines[4].split()[9]),
-                float(input_lines[5].split()[9]),
-            ]
-
-        elif reference_frame == "-":
-            x0_dict["ref_epoch"] = 0
-
-            values = [
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
-            ]
-            uncertanties = [
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
-            ]
-
     # CRF
     if TRForCRF == "CRF":
+        x0_dict["mean_epoch"] = selected_soln["mean_epoch"]
+        x0_dict["defining_source"] = selected_soln["defining source"]
         types = ["RS_RA", "RS_DE"]
-        if reference_frame == "icrf3sx":
-            x0_dict["epoch"] = 2000.0
-            if input_lines[3] == "D":  # defining source
-                x0_dict["ICRF_designation"] = input_lines[1]
-                x0_dict["defining_source"] = 1
-                x0_dict["mean_epoch"] = float(input_lines[13])
-
-                # build pandas series of a priori values + uncertainties
-                values = [
-                    transform.hms2rad(
-                        [
-                            int(input_lines[4]),
-                            int(input_lines[5]),
-                            float(input_lines[6]),
-                        ]
-                    ),
-                    transform.deg2rad(
-                        int(input_lines[7]), int(input_lines[8]), float(input_lines[9])
-                    ),
-                ]
-                uncertanties = [
-                    transform.hms2rad([0, 0, float(input_lines[10])]),
-                    transform.deg2rad(0, 0, float(input_lines[11])),
-                ]
-
-            else:  # non defining source
-                x0_dict["ICRF_designation"] = input_lines[1]
-                x0_dict["defining_source"] = 0
-                x0_dict["mean_epoch"] = float(input_lines[12])
-
-                # build pandas series of a priori values + uncertainties
-                values = [
-                    transform.hms2rad(
-                        [
-                            int(input_lines[3]),
-                            int(input_lines[4]),
-                            float(input_lines[5]),
-                        ]
-                    ),
-                    transform.deg2rad(
-                        int(input_lines[6]), int(input_lines[7]), float(input_lines[8])
-                    ),
-                ]
-                uncertanties = [
-                    transform.hms2rad([0, 0, float(input_lines[9])]),
-                    transform.deg2rad(0, 0, float(input_lines[10])),
-                ]
-        elif reference_frame == "vievscrf":
-            x0_dict["epoch"] = float(input_lines[7])
-            x0_dict["ICRF_designation"] = ""
-            x0_dict["mean_epoch"] = 0
-
-            # build pandas series of a priori values + uncertainties
-            values = [
-                transform.hms2rad(
-                    [int(input_lines[1]), int(input_lines[2]), float(input_lines[3])]
-                ),
-                transform.deg2rad(
-                    int(input_lines[4]), int(input_lines[5]), float(input_lines[6])
-                ),
-            ]
-            uncertanties = [
-                0,
-                0,
-            ]
-
-        elif reference_frame == "IVS_SrcNamesTable":
-            x0_dict["epoch"] = 0
-            x0_dict["ICRF_designation"] = input_lines[10:27].strip()
-            x0_dict["mean_epoch"] = 0
-
-            # build pandas series of a priori values + uncertainties
-            values = [
-                transform.hms2rad(
-                    [
-                        int(input_lines[64:66]),
-                        int(input_lines[67:69]),
-                        float(input_lines[70:79]),
-                    ],
-                ),
-                transform.deg2rad(
-                    int(input_lines[81:84]),
-                    int(input_lines[85:87]),
-                    float(input_lines[88:96]),
-                ),
-            ]
-            uncertanties = [
-                0,
-                0,
-            ]
-
-        elif reference_frame == "-":
-            x0_dict["epoch"] = 0
-            x0_dict["ICRF_designation"] = "-"
-            x0_dict["mean_epoch"] = 0
-
-            # build pandas series of a priori values + uncertainties
-            values = [
-                0,
-                0,
-            ]
-            uncertanties = [
-                0,
-                0,
-            ]
 
     # station-wise pandas series
-    t.extend(types)
-    c.extend([code] * len(types))
-    val.extend(values)
-    unc.extend(uncertanties)
+    collected_indices[0].extend(types)
+    collected_indices[1].extend([code] * len(types))
+    collected_values[0].extend(selected_soln["estimates"])
+    collected_values[1].extend(selected_soln["uncertainties"])
 
     if TRForCRF == "TRF":
-        re_extend = [x0_dict["ref_epoch"]] * len(types)
+        re_extend = [selected_soln["ref_epoch"]] * len(types)
     else:
-        re_extend = [x0_dict["mean_epoch"]] * len(types)
-    se_extend = [x0_dict["start_epoch"]] * len(types)
-    ee_extend = [x0_dict["end_epoch"]] * len(types)
+        re_extend = [selected_soln["mean_epoch"]] * len(types)
+    se_extend = [selected_soln["epoch"][0]] * len(types)
+    ee_extend = [selected_soln["epoch"][1]] * len(types)
 
-    re.extend(re_extend)
-    se.extend(se_extend)
-    ee.extend(ee_extend)
+    collected_indices[2].extend(re_extend)
+    collected_indices[3].extend(se_extend)
+    collected_indices[4].extend(ee_extend)
 
     multiIndex = pd.MultiIndex.from_arrays(
         [types, [code] * len(types), re_extend, se_extend, ee_extend],
         names=MULTIINDEX_LEVELS,
     )
     x0_dict["x0"] = pd.Series(
-        values,
+        selected_soln["estimates"],
         index=multiIndex,
     )
     x0_dict["x0_unc"] = pd.Series(
-        uncertanties,
+        selected_soln["uncertainties"],
         index=multiIndex,
     )
 
-    return x0_dict, t, c, re, se, ee, val, unc
+    return x0_dict, collected_indices, collected_values
 
 
 def readSNX_parallel(filepath, filenames: list) -> List[SINEX]:
@@ -2253,6 +2292,7 @@ def _extract_SNX_block(data, list_of_blocks) -> list:
                 idx_start = i + 1
             elif line.startswith(end):
                 idx_end = i
+                break
         extractedBlock = data[idx_start:idx_end]
         extractedBlock = [t for t in extractedBlock if not t.startswith("*")]
         extractedBlock = [t.strip() for t in extractedBlock]

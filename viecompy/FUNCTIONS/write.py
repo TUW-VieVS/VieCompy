@@ -127,20 +127,16 @@ def writeGLOBAL(
                 if "NNT" in info_constraints["datum"]["TRF"]["apply_conditions"]:
                     datum_definition_fulfillment_NNT = _format_list_of_values(
                         "datum definition fulfillment (NNT)",
-                        list(
-                            info_constraints["datum"]["fulfillment_of_constraints"][
-                                "TRF_NNT"
-                            ].values
-                        ),
+                        info_constraints["datum"]["fulfillment_of_constraints"][
+                            "TRF_NNT"
+                        ].to_list(),
                     )
                 if "NNR" in info_constraints["datum"]["TRF"]["apply_conditions"]:
                     datum_definition_fulfillment_NNR = _format_list_of_values(
                         "                             (NNR)",
-                        list(
-                            info_constraints["datum"]["fulfillment_of_constraints"][
-                                "TRF_NNR"
-                            ].values
-                        ),
+                        info_constraints["datum"]["fulfillment_of_constraints"][
+                            "TRF_NNR"
+                        ].to_list(),
                     )
 
                 list_of_datum_stations = _format_list(
@@ -226,8 +222,14 @@ def writeGLOBAL(
                     "* station\t\t  vx [cm/y]\t\t  vy [cm/y]\t\t  vz [cm/y]\t\t  mvx [cm/y]\t  mvy [cm/y]\t  mvz [cm/y]\tepoch\t   start\t   end\n"
                 )
                 sort_sta = sorted(
-                    [GLOB_info["stations"]["codes"][t[0]] for t in DX.loc["VELX"].index]
+                    set(
+                        [
+                            GLOB_info["stations"]["codes"][t[0]]
+                            for t in DX.loc["VELX"].index
+                        ]
+                    )
                 )
+
                 for sta in sort_sta:
                     cdp = list(GLOB_info["stations"]["codes"].keys())[
                         list(GLOB_info["stations"]["codes"].values()).index(sta)
@@ -423,7 +425,7 @@ def writeBACKWARD(
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
     :param list_of_reduced_parameter: list of reduced parameters [type, code]
-    :type list_of_reduced_parameter: list of tuples
+    :type list_of_reduced_parameter: set of tuples
     :param out_folder: full path of output file
     :type out_folder: string
 

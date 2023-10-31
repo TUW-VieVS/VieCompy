@@ -1,15 +1,37 @@
 %=SNX 2.02 VIE xx:xxx:xxxxx xxx xx:xxx:xxxxx xx:xxx:xxxxx x xxxxx x x        
-*-------------------------------------------------------------------------------
+* -----------------------------------------------------------------------------
 +FILE/COMMENT       
-This file can be used to introduce additional breaks to the a priori TRF. The 
-format looks as follows: "7382  A    1 R 00:000:00000 99:999:99999 comment".
-Lines indicated with "*" are not considered.
+ This file can be used to introduce additional breaks to the a priori TRF. 
+ The supported input date formats are "yy:doy:sssss" or MJD.
+ If more breaks at one station need to be considered, accordingly change the 
+ SOLN. In the DISCONTINUITY/ESTIMATES block, a priori coordinates for the 
+ different SOLN can be defined - if they are known. If no a priori estimates
+ are provided, the coordinates and velocities are set to 0 (at reference epoch
+ 2015.0).
+ 
+ Lines indicated with "*" in DISCONTINUITY/EPOCHS are not considered.
 -FILE/COMMENT                                                                   
-*-------------------------------------------------------------------------------
-+SOLUTION/DISCONTINUITY                                                         
-*CODE PT SOLN T _DATA_START_ __DATA_END__ _______________COMMENTS_______________
- 7382  A    1 R 17:340:00000 18:001:00000 test earthquake
-*7227  A    1 R 00:000:00000 99:365:00000 test comment  
--SOLUTION/DISCONTINUITY                                                         
-*----------------------------------------------------------------               
+*
+* -----------------------------------------------------------------------------
+*
++DISCONTINUITY/EPOCHS                                                         
+*CODE PT SOLN T Data_start__ Data_end____ _______________COMMENTS______________
+ 7382  A    1 R 17:340:00000 18:001:00000 test
+*1857  A    1 R 10:335:00000 10:350:00000 test 
+*1857  A    2 R 10:351:00000 10:365:00000 test 
+*7331  A    1 R 2015.3		 2020.0		  Karin LeBail - EVGA 2023
+*7331  A    2 R 2020.0		 00:000:00000 Karin LeBail - EVGA 2023
+-DISCONTINUITY/EPOCHS                                                         
+*
+* -----------------------------------------------------------------------------
+*      
++DISCONTINUITY/ESTIMATES     
+*TYPE__ CODE PT SOLN _REF_EPOCH__ UNIT __VALUE______________ _STD_DEV___ 
+ STAX   7382  A    1 15:001:00000 m    -.838201123864850E+06 0.97422E-03
+ STAY   7382  A    1 15:001:00000 m    0.386575156706120E+07 0.12856E-02
+ STAZ   7382  A    1 15:001:00000 m    0.498767088661590E+07 0.16254E-02
+ VELX   7382  A    1 15:001:00000 m    -.270452124102013E-01 0.13353E-03
+ VELY   7382  A    1 15:001:00000 m    -.231080575991830E-03 0.24234E-03
+ VELZ   7382  A    1 15:001:00000 m    -.384140004115667E-02 0.33004E-03
+-DISCONTINUITY/ESTIMATES           
 %ENDSNX                                                                         

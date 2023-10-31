@@ -136,14 +136,41 @@ class InputOutputFiles(QGroupBox):
 class Others(QGroupBox):
     def __init__(self, write_gui_settings: Callable):
         super().__init__("Others")
+
+        # add additional breaks
+        widget_additional_breaks = QWidget()
+        hbox_additional_breaks = QHBoxLayout()
+        hbox_additional_breaks.setContentsMargins(0, 0, 0, 0)
+
+        self.cb_additional_breaks = QCheckBox("Add additional breaks (select file)")
+        self.cb_additional_breaks.toggled.connect(lambda: write_gui_settings())
+        hbox_additional_breaks.addWidget(self.cb_additional_breaks)
+
+        self.path_additional_breaks = FileSelect(write_gui_settings)
+        self.cb_additional_breaks.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_additional_breaks.isChecked(),
+                self.path_additional_breaks.edit,
+                self.path_additional_breaks.load,
+            )
+        )
+        self.path_additional_breaks.edit.setEnabled(False)
+        self.path_additional_breaks.load.setEnabled(False)
+        hbox_additional_breaks.addWidget(self.path_additional_breaks)
+        widget_additional_breaks.setLayout(hbox_additional_breaks)
+
+        # estimate backward solution
         self.cb_bws = QCheckBox(
             "Perform a backward solution (calculate session-wise reduced parameters)"
         )
+
+        # create plots
         self.cb_plot = QCheckBox("Create plots (activity and network)")
 
         add_connect_radiobutton(write_gui_settings, self.cb_bws, self.cb_plot)
 
         vbox = QVBoxLayout()
+        vbox.addWidget(widget_additional_breaks)
         vbox.addWidget(self.cb_bws)
         vbox.addWidget(self.cb_plot)
 

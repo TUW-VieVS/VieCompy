@@ -140,7 +140,7 @@ class Source:
         self.name = name  # source name
         self.ICRF_designator = ICRF_designator  # ICRF designator
         self.aprioriRF_frame = aprioriCRF["reference_frame"]  # reference frame
-        self.aprioriRF_epoch = aprioriCRF["epoch"]  # epoch of CRF [MJD]
+        self.aprioriRF_ref_epoch = aprioriCRF["ref_epoch"]  # epoch of CRF [MJD]
         self.aprioriRF_start_epoch = aprioriCRF["start_epoch"]  # start epoch [MJD]
         self.aprioriRF_end_epoch = aprioriCRF["end_epoch"]  # end spoch [MJD]
         self.aprioriRF_mean_epoch = aprioriCRF["mean_epoch"]  # reference epoch [MJD]
@@ -306,6 +306,7 @@ def SINEX2Session(
             list_of_sinex_files,
             ParamGS["maxRMS"],
             GLOB_info["stations"]["codes"],
+            GLOB_info["stations"]["user_defined_discontinuities"],
         )
         GLOB_sessions["removed"].extend(sess_removed)
         GLOB_sessions["all"]["sessions"].update(sess_midnight)
@@ -651,7 +652,7 @@ def _collect_global_information(case, session_dict, global_dict) -> dict:
 
 
 def _generate_Session_parallel(
-    all_SNX, list_of_sinex_files, maxRMS, station_codes
+    all_SNX, list_of_sinex_files, maxRMS, station_codes, user_defined_discontinuities
 ) -> tuple[list, dict, dict]:
     with concurrent.futures.ProcessPoolExecutor() as executor:
         result = executor.map(
@@ -660,6 +661,7 @@ def _generate_Session_parallel(
             [x for x in list_of_sinex_files],
             itertools.repeat(maxRMS),
             itertools.repeat(station_codes),
+            itertools.repeat(user_defined_discontinuities),
         )
 
     # save result
@@ -682,7 +684,7 @@ def _generate_Session_parallel(
 
 
 def _generate_Session(
-    SNX, current_snx, maxRMS, station_codes
+    SNX, current_snx, maxRMS, station_codes, user_defined_discontinuities
 ) -> tuple[str, float, Session]:
     """This function is used to generate Session object out of SNX object.
 
@@ -694,6 +696,8 @@ def _generate_Session(
     :type maxRMS: float
     :param station_codes: dictionary with station codes
     :type station_codes: dictionary
+    :param user_defined_discontinuities: additional breaks defined by user
+    :type user_defined_discontinuities: dictionary
 
     :return: session name, midnight of session and Session object
     :rtype: string, float, object
@@ -754,6 +758,7 @@ def _generate_Session(
         STA_names,
         STA_CDPs,
         STA_firstObsMJD,
+        user_defined_discontinuities,
     )
 
     for i, cdp in enumerate(STA_CDPs):

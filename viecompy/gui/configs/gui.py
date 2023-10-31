@@ -4,6 +4,7 @@ GUI_DEFAULTS = {
     "QCheckBox": {
         # General settings
         "self.tab_general.input.cb_max_variance": False,
+        "self.tab_general.others.cb_additional_breaks": False,
         "self.tab_general.others.cb_bws": False,
         "self.tab_general.others.cb_plot": False,
         # Parameterization/General
@@ -45,6 +46,7 @@ GUI_DEFAULTS = {
         "self.tab_general.input.path_in.edit": "viecompy/DATA/SNX/",
         "self.tab_general.input.path_out": "",
         "self.tab_general.input.max_variance": "",
+        "self.tab_general.others.path_additional_breaks.edit": "viecompy/DATA/GLOB/TRF/DISCONT/",
         # Parameterization/General
         "self.tab_param_general.soft.trop.le_rel": "1.5",
         "self.tab_param_general.soft.trop.le_abs": "",
@@ -245,6 +247,7 @@ GUI_TO_PARAMS = {
         ),
     ),
     "checkboxes": (
+        ("add_breaks", "tab_general.others.cb_additional_breaks"),
         ("est_BWS", "tab_general.others.cb_bws"),
         ("plot", "tab_general.others.cb_plot"),
         ("VELXYZ", "tab_param_general.additional.cb_estimate_STAVEL"),
@@ -298,7 +301,6 @@ GUI_TO_PATHS = {
         ("sta_stseason", "viecompy/DATA/GLOB/TRF/STSEASON/test_stseason.txt"),
         ("sta_aplrg", "viecompy/DATA/GLOB/TRF/APLRG/test_aplrg.txt"),
         ("sta_fixed", "viecompy/DATA/GLOB/TRF/FIXED/test_fix.txt"),
-        ("sta_discont", "viecompy/DATA/GLOB/TRF/DISCONT/VLBI-DISCONT.txt"),
         ("sta_velconst", "viecompy/DATA/GLOB/TRF/VELOC/test_velconst.txt"),
         ("sta_velties", "viecompy/DATA/GLOB/TRF/VELOC/TIES/test_velties.txt"),
         ("ns_codes", "viecompy/DATA/GLOB/TRF/ns-codes.txt"),
@@ -308,6 +310,7 @@ GUI_TO_PATHS = {
         ("out", "tab_general.input.path_out"),
         ("sta_datum", "tab_param_datum.trf.path_datum_stations.edit"),
         ("sta_reduced", "tab_param_datum.trf.path_reduced_stations.edit"),
+        ("sta_discont", "tab_general.others.path_additional_breaks.edit"),
         ("sou_datum", "tab_param_datum.crf.path_datum_sources.edit"),
         ("sou_reduced", "tab_param_datum.crf.path_reduced_sources.edit"),
         ("sou_fixed", "tab_param_datum.crf.path_fixed_sources.edit"),

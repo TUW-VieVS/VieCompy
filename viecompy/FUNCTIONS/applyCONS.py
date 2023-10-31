@@ -648,7 +648,7 @@ def _drop_columns_in_constraint_matrix_4_DATUM(
 
     elif case == "CRF":
         if "dz" not in datum_method:  # drop d_z if no applied
-            drop_col.extend("CRF_Tz")
+            drop_col.extend(["CRF_Tz"])
         if not est_velocity:  # drop all rates if no velocities are estimated
             drop_col.extend(["CRF_Rx_rate", "CRF_Ry_rate", "CRF_Rz_rate"])
     else:

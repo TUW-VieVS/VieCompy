@@ -147,15 +147,13 @@ def main(arguments, sys_VieCompy):
                     pickle.dump(GLOB_sessions, new_file)
     else:
         ## generate GLOB_sessions
-        start_time = time.time()
         GLOB_sessions = SINEX2Session.SINEX2Session(
             [], list_of_sessions_in_folder, ParamGS, PathGS, GLOB_info
         )
-        LOG.info(f"SINEX2Session_pp took %s seconds! ---" % (time.time() - start_time))
 
         ## save pickle
-        with open(pickle_file, "wb") as file:
-            pickle.dump(GLOB_sessions, file)
+        # with open(pickle_file, "wb") as file:
+        #     pickle.dump(GLOB_sessions, file)
     del pickle_file, file
     ######################################### checking stations and sources ###########################################
     LOG.info("C ... Checking stations and sources")
@@ -510,13 +508,14 @@ def main(arguments, sys_VieCompy):
         write.writeBACKWARD(
             GLOB_sessions, list_of_reduced_parameter, OUT_PATH / PathGS["out"]
         )
-    LOG.info(
-        f"--- The processing took %s seconds! ---" % (time.time() - start_time_main)
-    )
 
     # print catalog
     LOG.info("C ... Print catalogs - not implemented yet")
     # write.writeCatalog(dx, mx_dx, GLOB_stations, GLOB_sources, x0, OUT_PATH / PathGS["out"])
+
+    LOG.info(
+        f"--- The processing took %s seconds! ---" % (time.time() - start_time_main)
+    )
 
 
 def file_path(path):
