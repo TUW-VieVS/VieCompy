@@ -16,7 +16,7 @@
 *
 +DISCONTINUITY/EPOCHS                                                         
 *CODE PT SOLN T Data_start__ Data_end____ _______________COMMENTS______________
-*7382  A    1 R 17:340:00000 18:001:00000 test
+ 7382  A    1 R 17:340:00000 18:001:00000 test
 *1857  A    1 R 10:335:00000 10:350:00000 test 
 *1857  A    2 R 10:351:00000 10:365:00000 test 
 *7331  A    1 R 2015.3		 2020.0		  Karin LeBail - EVGA 2023

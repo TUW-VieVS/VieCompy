@@ -35,6 +35,15 @@ TRANSFORMATION_PARAMETERS = [
     "CRF_Rz_rate",
 ]
 
+VELOCITY_TIES = [
+    "VTIE_X",
+    "VTIE_Y",
+    "VTIE_Z",
+    "VCON_X",
+    "VCON_Y",
+    "VCON_Z",
+]
+
 
 def solveGLOBS(
     N_global, b_global, x0_global
@@ -111,15 +120,22 @@ def solveBWS_parallel(GLOB_sessions, dx_global, Q_global) -> dict:
 
     try:
         # calculate estimates of session-wise reduced parameters and cofactor matrix per session
-        ## drop transformation parameters from global parameters dx and Q
+        ## drop transformation parameters, velocity ties from global parameters dx and Q
         Q_global = (
             Q_global.sort_index(axis=0)
             .drop(TRANSFORMATION_PARAMETERS, axis=0, errors="ignore")
             .sort_index(axis=1)
             .drop(TRANSFORMATION_PARAMETERS, axis=1, errors="ignore")
+            .sort_index(axis=0)
+            .drop(VELOCITY_TIES, axis=0, errors="ignore")
+            .sort_index(axis=1)
+            .drop(VELOCITY_TIES, axis=1, errors="ignore")
         )
-        dx_global = dx_global.sort_index().drop(
-            TRANSFORMATION_PARAMETERS, errors="ignore"
+        dx_global = (
+            dx_global.sort_index()
+            .drop(TRANSFORMATION_PARAMETERS, errors="ignore")
+            .sort_index()
+            .drop(VELOCITY_TIES, errors="ignore")
         )
 
         iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
@@ -181,7 +197,8 @@ def solveCOVAR(
     lTPl_global,
     GLOB_sessions,
     num_cons_soft,
-    num_cond_datum,
+    num_cons_vel,
+    num_cons_datum,
     num_red_param,
     num_fix_param,
 ) -> tuple[dict, int, int, int, float, float, pd.DataFrame, pd.Series]:
@@ -200,8 +217,10 @@ def solveCOVAR(
     :type GLOB_sessions: dictionary of objects
     :param num_cons_soft: number of applied parameter conditions per session
     :type num_cons_soft: list of integer
-    :param num_cond_datum: number of applied datum conditions
-    :type num_cond_datum: integer
+    :param num_cons_vel: number of applied velocity constrains
+    :type num_cons_vel: integer
+    :param num_cons_datum: number of applied datum conditions
+    :type num_cons_datum: integer
     :param num_red_param: number of reduced parameters
     :type num_red_param: integer
     :param num_fix_param: number of fixed parameters
@@ -222,7 +241,7 @@ def solveCOVAR(
         num_obs_all, num_unk_all, num_cons_all = (
             0,
             num_unk_glob + num_red_param + num_fix_param,
-            num_cons_soft + num_cond_datum,
+            num_cons_soft + num_cons_datum + num_cons_vel,
         )
 
         iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())

@@ -548,6 +548,8 @@ def reduceNEQ_parallel(
             itertools.repeat(index_red),
             itertools.repeat(index_fix),
             itertools.repeat(ParamGS["est_BWS"]),
+            list(range(0, len(glob_N))),
+            itertools.repeat(len(glob_N)),
         )
     result = list(result)
     N_red = {sess: result_tuple[0] for sess, result_tuple in zip(glob_N, result)}
@@ -578,8 +580,17 @@ def _reduction_per_session(
     index_red: list,
     index_fix: list,
     flag_BWS: int,
+    current_number_of_session: int,
+    max_number_of_sessions: int,
 ) -> tuple[pd.DataFrame, pd.Series, float, dict, int, int]:
     """Reduce NEQ per single session"""
+    # print progress
+    if current_number_of_session == int(max_number_of_sessions * 0.25):
+        LOG.info(" 25 % of NEQs reduced ...")
+    elif current_number_of_session == int(max_number_of_sessions * 0.5):
+        LOG.info(" 50 % of NEQs reduced ...")
+    elif current_number_of_session == int(max_number_of_sessions * 0.75):
+        LOG.info(" 75 % of NEQs reduced ...")
 
     # splitting matrices for reduction
     N_filter_est_0 = N.filter(index_est, axis=0)
@@ -605,7 +616,7 @@ def _reduction_per_session(
                 + " is close to singular or badly scaled!"
                 + WARNING_COLOR[1]
             )
-        LOG.info(" reducing NEQ of " + sess + " ...")
+
         b2 = b.filter(index_red, axis=0)
         ## reduce N11
         invN22 = pd.DataFrame(np.linalg.inv(N22.values), N22.columns, N22.index)

@@ -6,6 +6,7 @@ import datetime
 import glob
 import os
 import time
+import copy
 
 LOG = logging.getLogger(__name__)
 
@@ -324,7 +325,7 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations) -> dict:
                     stations_sess1[cdp].aprioriRF_end_epoch,
                 ]
             )
-
+        del name, cdp
         stations_combined_names = stations_sess1_names
 
         if len(iter_sessions) > 1:
@@ -413,7 +414,8 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations) -> dict:
             del i, sess, code, sta, refepoch
         del stations_sess1_names
 
-        # reduced stations
+        # check list of stations (reduced, ties, ...)
+        ## reduced stations
         check4sta = list(
             set(GLOB_info_stations["reduced"]) & set(stations_combined_names)
         )
@@ -421,8 +423,9 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations) -> dict:
             for line in check4sta:
                 stations_combined_names.remove(line)
         GLOB_info_stations["reduced"] = check4sta
+        del line
 
-        # datum stations
+        ## datum stations
         checkreddat = list(
             set(GLOB_info_stations["reduced"]) & set(GLOB_info_stations["datum"])
         )
@@ -435,14 +438,57 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations) -> dict:
         )
         GLOB_info_stations["datum"] = check4sta
 
-        # fixed stations
+        ## fixed stations
         check4sta = list(
             set(GLOB_info_stations["fixed"]) & set(stations_combined_names)
         )
         GLOB_info_stations["fixed"] = check4sta
 
-        # check for seasonal variations, axis offsets, APL regression coefficient, ...
-        ## seasonal variations
+        ## velocity ties
+        velties_stations = copy.deepcopy(GLOB_info_stations["velties"])
+        for sta_entry in velties_stations:
+            mask = []
+            for sta in sta_entry:
+                if sta in stations_combined_names:
+                    mask.append(True)
+                else:
+                    mask.append(False)
+            filtered_sta_entry = [
+                element for element, mask_value in zip(sta_entry, mask) if mask_value
+            ]
+            GLOB_info_stations["velties"].remove(sta_entry)
+            if len(filtered_sta_entry) > 1:
+                GLOB_info_stations["velties"].append(filtered_sta_entry)
+            del sta_entry
+
+        ## constant velocities
+        velcons_stations = copy.deepcopy(GLOB_info_stations["velcons"])
+        for sta_entry in velcons_stations:
+            if sta_entry not in stations_combined_names:
+                del GLOB_info_stations["velcons"][sta_entry]
+            del sta_entry
+
+        ### check additional breaks and constant velocity
+        stations_with_constant_velocity = list(GLOB_info_stations["velcons"].keys())
+        stations_with_additional_breaks = [
+            GLOB_info_stations["codes"][t]
+            for t in GLOB_info_stations["user_defined_discontinuities"].keys()
+        ]
+        check4sta = list(
+            set(stations_with_constant_velocity) & set(stations_with_additional_breaks)
+        )
+
+        if len(check4sta) != 0:
+            LOG.error(
+                ERROR_COLOR[0]
+                + "Additional breaks have been introduced for stations ("
+                + " ,".join(check4sta)
+                + ") which are defined to have constant velocity over certain epochs. How this should be handled has not been implemented yet..."
+                + ERROR_COLOR[1]
+            )
+            exit()
+
+        ### seasonal variations
         check4sta = list(
             set(GLOB_info_stations["stseason"]) & set(stations_combined_names)
         )
@@ -642,6 +688,8 @@ def checkNEQ(GLOB_sessions, ParamGS):
                     "fix_sources",
                     "VELXYZ_refepoch",
                     "add_breaks",
+                    "consider_velcons",
+                    "consider_velties",
                 )
             )
         ]

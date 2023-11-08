@@ -97,7 +97,7 @@ if __name__ == "__main__":
             )
             self.tab_param_general.additional.cb_estimate_SOUVEL.setEnabled(False)
 
-            ### check if station coordinates are estimated + select datum stations + reduce
+            ### check if station coordinates are estimated -> activate TRF parameterization
             self.tab_param_general.general.rb_ant_coords_est.toggled.connect(
                 lambda: common.disable_on_button_checked(
                     self.tab_param_general.general.rb_ant_coords_est.isChecked(),
@@ -105,12 +105,14 @@ if __name__ == "__main__":
                     self.tab_param_datum.trf.label_path_datum_stations,
                     self.tab_param_datum.trf.path_datum_stations,
                     self.tab_param_datum.trf.cb_reduce_stations,
+                    self.tab_param_datum.trf.cb_constant_velocity,
+                    self.tab_param_datum.trf.cb_velocity_ties,
                     self.tab_param_datum.constraints.trf_scale_transl,
                     self.tab_param_datum.constraints.trf_scale_rot,
                 )
             )
 
-            ### check if source coordinates are estimated + select datum sources + reduce/fix
+            ### check if source coordinates are estimated -> activate TRF parameterization
             self.tab_param_general.general.rb_source_coords_est.toggled.connect(
                 lambda: common.disable_on_button_checked(
                     self.tab_param_general.general.rb_source_coords_est.isChecked(),

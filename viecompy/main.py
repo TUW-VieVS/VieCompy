@@ -18,6 +18,7 @@ import toml
 import pickle
 import time
 import warnings
+import pandas as pd
 
 warnings.simplefilter(action="ignore", category=FutureWarning)
 logging.getLogger("matplotlib").setLevel(logging.WARNING)
@@ -60,13 +61,13 @@ WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 def main(arguments, sys_VieCompy):
     start_time_main = time.time()
-    LOG.info("--------------------------------------------------------------")
+    LOG.info("----------------------------------------------------------------")
     LOG.info(
-        "|        VieCompy - Vienna Combination Software (v"
+        "|         VieCompy - Vienna Combination Software (v"
         + str(sys_VieCompy["version"])
-        + ")       |"
+        + ")        |"
     )
-    LOG.info("--------------------------------------------------------------")
+    LOG.info("----------------------------------------------------------------")
     ###################################################################################################################
     #                                              1. Initialization                                                  #
     ###################################################################################################################
@@ -229,10 +230,11 @@ def main(arguments, sys_VieCompy):
     ###################################################################################################################
     #                                       3. PREPARING GLOBAL NEQ                                                   #
     ###################################################################################################################
+    # expansion of normal equation system
     # applying soft constraints (absolute + relative)
     # session-wise reduction of NEQ
-    # expansion of normal equation system
     # stacking of NEQ
+    # check for velocity ties
     # appying datum conditions
 
     LOG.info("----------------------------------------------------------------")
@@ -258,12 +260,12 @@ def main(arguments, sys_VieCompy):
     ################################### expansion of normal equation system ###########################################
     LOG.info("B ... Expansion of NEQs")
     if ParamGS["VELXYZ"]:
-        LOG.debug("adding station velocity information to NEQs ...")
+        LOG.debug("... adding station velocity information to NEQs")
         glob_N, glob_b, glob_x0 = adaptNEQ.expandNEQ_veloctity(
             "TRF", glob_N, glob_b, glob_x0, GLOB_sessions, ParamGS["VELXYZ_refepoch"]
         )
     elif ParamGS["VELRADE"]:
-        LOG.debug("adding source velocity information to NEQs ...")
+        LOG.debug("... adding source velocity information to NEQs")
         glob_N, glob_b, glob_x0 = adaptNEQ.expandNEQ_veloctity(
             "CRF",
             glob_N,
@@ -273,7 +275,7 @@ def main(arguments, sys_VieCompy):
             2000,  # for sources take standard epoch 2000
         )
     else:
-        LOG.debug(" ... nothing to add ... continuing process")
+        LOG.debug("... nothing to add ... continuing process")
 
     ############################## applying parameter constraints (absolute + relative) ###############################
     LOG.info("C ... Applying soft constraints")
@@ -323,9 +325,35 @@ def main(arguments, sys_VieCompy):
     )
     del red_N, red_b, red_lTPl
 
+    ######################################## check for velocity ties ##################################################
+    LOG.info("F ... Check for velocity ties")
+    if ParamGS["VELXYZ"] and (
+        ParamGS["consider_velcons"] or ParamGS["consider_velties"]
+    ):
+        GLOB_solution["constraints"]["velocity"] = {}
+        GLOB_solution["constraints"]["velocity"]["velcons"] = (
+            GLOB_info["stations"]["velcons"] if ParamGS["consider_velcons"] else []
+        )
+        GLOB_solution["constraints"]["velocity"]["velties"] = (
+            GLOB_info["stations"]["velties"] if ParamGS["consider_velties"] else []
+        )
+        GLOB_solution["constraints"]["velocity"][
+            "B"
+        ] = applyCONS.generate_matrix_for_velocity_constraints(
+            GLOB_solution["N"],
+            GLOB_solution["constraints"]["velocity"]["velcons"],
+            GLOB_solution["constraints"]["velocity"]["velties"],
+            GLOB_info["stations"]["codes"],
+        )
+        GLOB_solution["constraints"]["velocity"]["total_number_of_constraints"] = len(
+            GLOB_solution["constraints"]["velocity"]["B"].columns
+        )
+    else:
+        LOG.debug("... no velocity ties are considered ... continuing process")
+
     ##################################### applying datum conditions ###################################################
+    LOG.info("G ... Applying datum constraints")
     if ParamGS["STAXYZ"] == 1 or ParamGS["SOURADE"] == 1:
-        LOG.info("F ... Applying datum constraints")
         GLOB_solution["constraints"]["datum"] = {}
         GLOB_solution["constraints"]["datum"]["method"] = ParamGS["cons_datum_method"]
 
@@ -378,15 +406,12 @@ def main(arguments, sys_VieCompy):
                 "estimate_dz": ParamGS["est_dz"],
             }
         )
-
-        ## apply datum conditions
+        ## generate datum matrix
         (
-            GLOB_solution["N"],
-            GLOB_solution["b"],
-            GLOB_solution["B"],
+            GLOB_solution["constraints"]["datum"]["B"],
             GLOB_solution["reference_coordinates"],
             GLOB_solution["constraints"]["datum"]["total_number_of_constraints"],
-        ) = applyCONS.applyDATUM(
+        ) = applyCONS.generate_matrix_for_datum_constraints(
             GLOB_info["stations"]["codes"],
             GLOB_info["stations"]["datum"],
             GLOB_sessions["all"]["stations"],
@@ -396,6 +421,34 @@ def main(arguments, sys_VieCompy):
             ],
             GLOB_info["sources"]["datum"],
             GLOB_sessions["all"]["sources"],
+            GLOB_solution["constraints"]["datum"]["CRF"]["scaling_rotation"],
+            GLOB_solution["N"],
+            apply_datum_cond,
+        )
+
+        ## combine datum matrix and matrix with velocity constraints
+        if "velocity" in GLOB_solution["constraints"]:
+            GLOB_solution["B"] = pd.concat(
+                [
+                    GLOB_solution["constraints"]["datum"]["B"],
+                    GLOB_solution["constraints"]["velocity"]["B"],
+                ],
+                axis=1,
+            )
+            GLOB_solution["B"] = GLOB_solution["B"].fillna(0)
+        else:
+            GLOB_solution["B"] = GLOB_solution["constraints"]["datum"]["B"]
+
+        ## apply datum conditions (and velocity constraints)
+        (
+            GLOB_solution["N"],
+            GLOB_solution["b"],
+        ) = applyCONS.applyDATUM(
+            GLOB_solution["B"],
+            [
+                GLOB_solution["constraints"]["datum"]["TRF"]["scaling_translation"],
+                GLOB_solution["constraints"]["datum"]["TRF"]["scaling_rotation"],
+            ],
             GLOB_solution["constraints"]["datum"]["CRF"]["scaling_rotation"],
             GLOB_solution["N"],
             GLOB_solution["b"],
@@ -464,6 +517,9 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["lTPl"],
         GLOB_sessions,
         GLOB_solution["constraints"]["soft"]["total_number_of_constraints"],
+        GLOB_solution["constraints"]["velocity"]["total_number_of_constraints"]
+        if "velocity" in GLOB_solution["constraints"]
+        else 0,
         GLOB_solution["constraints"]["datum"]["total_number_of_constraints"],
         GLOB_solution["reduce"]["total_number_of_parameters"],
         GLOB_solution["fix"]["total_number_of_parameters"],

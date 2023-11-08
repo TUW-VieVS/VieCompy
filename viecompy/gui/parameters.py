@@ -316,6 +316,30 @@ class Trf(QGroupBox):
         super().__init__("Terrestrial Reference Frame")
         vbox = QVBoxLayout()
 
+        # add additional breaks
+        widget_additional_breaks = QWidget()
+        hbox_additional_breaks = QHBoxLayout()
+        hbox_additional_breaks.setContentsMargins(0, 0, 0, 0)
+
+        self.cb_additional_breaks = QCheckBox(
+            "Add additional breaks in station coordinates"
+        )
+        self.cb_additional_breaks.toggled.connect(lambda: write_gui_settings())
+        hbox_additional_breaks.addWidget(self.cb_additional_breaks)
+
+        self.path_additional_breaks = FileSelect(write_gui_settings)
+        self.cb_additional_breaks.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_additional_breaks.isChecked(),
+                self.path_additional_breaks.edit,
+                self.path_additional_breaks.load,
+            )
+        )
+        self.path_additional_breaks.edit.setEnabled(False)
+        self.path_additional_breaks.load.setEnabled(False)
+        hbox_additional_breaks.addWidget(self.path_additional_breaks)
+        widget_additional_breaks.setLayout(hbox_additional_breaks)
+
         # estimate scale
         self.cb_estimate_scale = QCheckBox("Estimate scale (NNT/NNR + NNS)")
         self.cb_estimate_scale.toggled.connect(lambda: write_gui_settings())
@@ -335,9 +359,7 @@ class Trf(QGroupBox):
         hbox_reduced_stations = QHBoxLayout()
         hbox_reduced_stations.setContentsMargins(0, 0, 0, 0)
 
-        self.cb_reduce_stations = QCheckBox(
-            "Session-wise reduce stations (select file with list of stations)"
-        )
+        self.cb_reduce_stations = QCheckBox("Session-wise reduce stations")
         self.cb_reduce_stations.toggled.connect(lambda: write_gui_settings())
         hbox_reduced_stations.addWidget(self.cb_reduce_stations)
 
@@ -354,10 +376,59 @@ class Trf(QGroupBox):
         hbox_reduced_stations.addWidget(self.path_reduced_stations)
         widget_reduced_stations.setLayout(hbox_reduced_stations)
 
+        # velocity ties between stations
+        widget_velocity_ties = QWidget()
+        hbox_velocity_ties = QHBoxLayout()
+        hbox_velocity_ties.setContentsMargins(0, 0, 0, 0)
+
+        self.cb_velocity_ties = QCheckBox("Introduce velocity ties between stations")
+        self.cb_velocity_ties.toggled.connect(lambda: write_gui_settings())
+        hbox_velocity_ties.addWidget(self.cb_velocity_ties)
+
+        self.path_velocity_ties = FileSelect(write_gui_settings)
+        self.cb_velocity_ties.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_velocity_ties.isChecked(),
+                self.path_velocity_ties.edit,
+                self.path_velocity_ties.load,
+            )
+        )
+        self.path_velocity_ties.edit.setEnabled(False)
+        self.path_velocity_ties.load.setEnabled(False)
+        hbox_velocity_ties.addWidget(self.path_velocity_ties)
+        widget_velocity_ties.setLayout(hbox_velocity_ties)
+
+        # velocity ties for one station between epochs (constant velocity)
+        widget_constant_velocity = QWidget()
+        hbox_constant_velocity = QHBoxLayout()
+        hbox_constant_velocity.setContentsMargins(0, 0, 0, 0)
+
+        self.cb_constant_velocity = QCheckBox(
+            "Introduce velocity ties between epochs of stations (estimate constant velocity)"
+        )
+        self.cb_constant_velocity.toggled.connect(lambda: write_gui_settings())
+        hbox_constant_velocity.addWidget(self.cb_constant_velocity)
+
+        self.path_constant_velocity = FileSelect(write_gui_settings)
+        self.cb_constant_velocity.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_constant_velocity.isChecked(),
+                self.path_constant_velocity.edit,
+                self.path_constant_velocity.load,
+            )
+        )
+        self.path_constant_velocity.edit.setEnabled(False)
+        self.path_constant_velocity.load.setEnabled(False)
+        hbox_constant_velocity.addWidget(self.path_constant_velocity)
+        widget_constant_velocity.setLayout(hbox_constant_velocity)
+
         # add widgets
+        vbox.addWidget(widget_additional_breaks)
         vbox.addWidget(self.cb_estimate_scale)
         vbox.addWidget(widget_datum_stations)
         vbox.addWidget(widget_reduced_stations)
+        vbox.addWidget(widget_velocity_ties)
+        vbox.addWidget(widget_constant_velocity)
 
         self.setLayout(vbox)
 
@@ -396,9 +467,7 @@ class Crf(QGroupBox):
         hbox_reduced_sources = QHBoxLayout()
         hbox_reduced_sources.setContentsMargins(0, 0, 0, 0)
 
-        self.cb_reduce_sources = QCheckBox(
-            "Session-wise reduce sources (select file with list of sources)"
-        )
+        self.cb_reduce_sources = QCheckBox("Session-wise reduce sources")
         self.cb_reduce_sources.toggled.connect(lambda: write_gui_settings())
         hbox_reduced_sources.addWidget(self.cb_reduce_sources)
 
@@ -420,9 +489,7 @@ class Crf(QGroupBox):
         hbox_fixed_sources = QHBoxLayout()
         hbox_fixed_sources.setContentsMargins(0, 0, 0, 0)
 
-        self.cb_fix_sources = QCheckBox(
-            "Fixed sources (select file with list of sources)"
-        )
+        self.cb_fix_sources = QCheckBox("Fix sources")
         self.cb_fix_sources.toggled.connect(lambda: write_gui_settings())
         hbox_fixed_sources.addWidget(self.cb_fix_sources)
 

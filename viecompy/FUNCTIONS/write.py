@@ -151,7 +151,7 @@ def writeGLOBAL(
                 )
                 list_of_velconst_stations = _format_list(
                     "stations with constant velocity",
-                    sorted(GLOB_info["stations"]["velconst"]),
+                    sorted(GLOB_info["stations"]["velcons"]),
                 )
                 list_of_velties_stations = _format_list(
                     "stations with velocity ties",
@@ -987,6 +987,17 @@ def _format_list(in_type, in_list) -> list:
 
     if len(in_list) == 0:
         formated_list = " " + in_type + ": /\n"
+    elif all(isinstance(item, list) for item in in_list):
+        formated_list = []
+        for i, item in enumerate(in_list):
+            if i == 0:
+                formated_list.append(" " + in_type + ":\n\t\t" + "\t\t".join(item))
+            else:
+                formated_list.append(
+                    "                            :\n\t\t" + "\t\t".join(item)
+                )
+        formated_list = "\n".join(formated_list)
+        formated_list = formated_list + "\n"
     else:
         formated_list = " " + in_type + ":\n\t\t" + "\n\t\t".join(in_list) + "\n"
     return formated_list

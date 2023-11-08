@@ -4,7 +4,6 @@ GUI_DEFAULTS = {
     "QCheckBox": {
         # General settings
         "self.tab_general.input.cb_max_variance": False,
-        "self.tab_general.others.cb_additional_breaks": False,
         "self.tab_general.others.cb_bws": False,
         "self.tab_general.others.cb_plot": False,
         # Parameterization/General
@@ -27,8 +26,11 @@ GUI_DEFAULTS = {
         "self.tab_param_general.soft.nuty.cb_rel": True,
         "self.tab_param_general.soft.nuty.cb_abs": False,
         # Parameterization/Datum
+        "self.tab_param_datum.trf.cb_additional_breaks": False,
         "self.tab_param_datum.trf.cb_estimate_scale": False,
         "self.tab_param_datum.trf.cb_reduce_stations": False,
+        "self.tab_param_datum.trf.cb_velocity_ties": False,
+        "self.tab_param_datum.trf.cb_constant_velocity": False,
         "self.tab_param_datum.crf.cb_reduce_sources": False,
         "self.tab_param_datum.crf.cb_fix_sources": False,
         "self.tab_param_datum.crf.cb_estimate_dz": False,
@@ -46,7 +48,6 @@ GUI_DEFAULTS = {
         "self.tab_general.input.path_in.edit": "viecompy/DATA/SNX/",
         "self.tab_general.input.path_out": "",
         "self.tab_general.input.max_variance": "",
-        "self.tab_general.others.path_additional_breaks.edit": "viecompy/DATA/GLOB/TRF/DISCONT/",
         # Parameterization/General
         "self.tab_param_general.soft.trop.le_rel": "1.5",
         "self.tab_param_general.soft.trop.le_abs": "",
@@ -66,8 +67,11 @@ GUI_DEFAULTS = {
         "self.tab_param_general.soft.nuty.le_abs": "",
         "self.tab_param_general.additional.le_estimate_STAVEL": "",
         # Parameterization/Datum
+        "self.tab_param_datum.trf.path_additional_breaks.edit": "viecompy/DATA/GLOB/TRF/DISCONT/",
         "self.tab_param_datum.trf.path_datum_stations.edit": "viecompy/DATA/GLOB/TRF/DATUM/TRF_datum_vie2020.txt",
         "self.tab_param_datum.trf.path_reduced_stations.edit": "viecompy/DATA/GLOB/TRF/REDUCE/",
+        "self.tab_param_datum.trf.path_velocity_ties.edit": "viecompy/DATA/GLOB/TRF/VELOC/VELTIES/",
+        "self.tab_param_datum.trf.path_constant_velocity.edit": "viecompy/DATA/GLOB/TRF/VELOC/VELCONS/",
         "self.tab_param_datum.crf.path_datum_sources.edit": "viecompy/DATA/GLOB/CRF/DATUM/",
         "self.tab_param_datum.crf.path_reduced_sources.edit": "viecompy/DATA/GLOB/CRF/REDUCE/",
         "self.tab_param_datum.crf.path_fixed_sources.edit": "viecompy/DATA/GLOB/CRF/FIXED/",
@@ -241,12 +245,14 @@ GUI_TO_PARAMS = {
         ),
     ),
     "checkboxes": (
-        ("add_breaks", "tab_general.others.cb_additional_breaks"),
         ("est_BWS", "tab_general.others.cb_bws"),
         ("plot", "tab_general.others.cb_plot"),
         ("VELXYZ", "tab_param_general.additional.cb_estimate_STAVEL"),
         ("VELRADE", "tab_param_general.additional.cb_estimate_SOUVEL"),
+        ("add_breaks", "tab_param_datum.trf.cb_additional_breaks"),
         ("reduce_stations", "tab_param_datum.trf.cb_reduce_stations"),
+        ("consider_velcons", "tab_param_datum.trf.cb_constant_velocity"),
+        ("consider_velties", "tab_param_datum.trf.cb_velocity_ties"),
         ("est_scale", "tab_param_datum.trf.cb_estimate_scale"),
         ("est_dz", "tab_param_datum.crf.cb_estimate_dz"),
         ("reduce_sources", "tab_param_datum.crf.cb_reduce_sources"),
@@ -293,16 +299,16 @@ GUI_TO_PATHS = {
     "constants": (
         ("sta_stseason", "viecompy/DATA/GLOB/TRF/STSEASON/test_stseason.txt"),
         ("sta_fixed", "viecompy/DATA/GLOB/TRF/FIXED/test_fix.txt"),
-        ("sta_velconst", "viecompy/DATA/GLOB/TRF/VELOC/test_velconst.txt"),
-        ("sta_velties", "viecompy/DATA/GLOB/TRF/VELOC/TIES/test_velties.txt"),
         ("ns_codes", "viecompy/DATA/GLOB/TRF/ns-codes.txt"),
     ),
     "lineedits": (
         ("in", "tab_general.input.path_in.edit"),
         ("out", "tab_general.input.path_out"),
+        ("sta_discont", "tab_param_datum.trf.path_additional_breaks.edit"),
         ("sta_datum", "tab_param_datum.trf.path_datum_stations.edit"),
         ("sta_reduced", "tab_param_datum.trf.path_reduced_stations.edit"),
-        ("sta_discont", "tab_general.others.path_additional_breaks.edit"),
+        ("sta_velcons", "tab_param_datum.trf.path_constant_velocity.edit"),
+        ("sta_velties", "tab_param_datum.trf.path_velocity_ties.edit"),
         ("sou_datum", "tab_param_datum.crf.path_datum_sources.edit"),
         ("sou_reduced", "tab_param_datum.crf.path_reduced_sources.edit"),
         ("sou_fixed", "tab_param_datum.crf.path_fixed_sources.edit"),
