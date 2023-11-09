@@ -347,7 +347,7 @@ def generate_matrix_for_datum_constraints(
     :param GLOB_STA: objects of class Station
     :type GLOB_STA: dictionary of objects
     :param method_scaling_TRF: scaling method [{"sqrtN" OR "None"} AND {"RE_const" OR "RE_calc" OR "None"}]
-    :type method_scaling_TRF: list of strings
+    :type method_scaling_TRF: list of strs
     :param datum_CRF: datum sources
     :type datum_CRF: list
     :param GLOB_SOU: objects of class Source
@@ -399,13 +399,9 @@ def generate_matrix_for_datum_constraints(
                     ref_coord["TRF"].loc[_change_index_4_DATUM(line, "STAY")],
                     ref_coord["TRF"].loc[_change_index_4_DATUM(line, "STAZ")],
                 ) = (
-                    GLOB_STA[code][refep]["aprioriRF_x0"].loc[line],
-                    GLOB_STA[code][refep]["aprioriRF_x0"].loc[
-                        _change_index_4_DATUM(line, "STAY")
-                    ],
-                    GLOB_STA[code][refep]["aprioriRF_x0"].loc[
-                        _change_index_4_DATUM(line, "STAZ")
-                    ],
+                    GLOB_STA[code]["x0_RF"].loc[line],
+                    GLOB_STA[code]["x0_RF"].loc[_change_index_4_DATUM(line, "STAY")],
+                    GLOB_STA[code]["x0_RF"].loc[_change_index_4_DATUM(line, "STAZ")],
                 )
                 if not est_VX:
                     #### fill condition matrix
@@ -415,11 +411,11 @@ def generate_matrix_for_datum_constraints(
                         B_TRF.loc[_change_index_4_DATUM(line, "STAZ")],
                     ) = _fill_constraint_matrix_4_DATUM(
                         [
-                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[line],
-                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[
+                            GLOB_STA[code]["x0_RF"].loc[line],
+                            GLOB_STA[code]["x0_RF"].loc[
                                 _change_index_4_DATUM(line, "STAY")
                             ],
-                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[
+                            GLOB_STA[code]["x0_RF"].loc[
                                 _change_index_4_DATUM(line, "STAZ")
                             ],
                         ],
@@ -433,13 +429,13 @@ def generate_matrix_for_datum_constraints(
                         ref_coord["TRF"].loc[_change_index_4_DATUM(line, "VELY")],
                         ref_coord["TRF"].loc[_change_index_4_DATUM(line, "VELZ")],
                     ) = (
-                        GLOB_STA[code][refep]["aprioriRF_x0"].loc[
+                        GLOB_STA[code]["x0_RF"].loc[
                             _change_index_4_DATUM(line, "VELX")
                         ],
-                        GLOB_STA[code][refep]["aprioriRF_x0"].loc[
+                        GLOB_STA[code]["x0_RF"].loc[
                             _change_index_4_DATUM(line, "VELY")
                         ],
-                        GLOB_STA[code][refep]["aprioriRF_x0"].loc[
+                        GLOB_STA[code]["x0_RF"].loc[
                             _change_index_4_DATUM(line, "VELZ")
                         ],
                     )
@@ -453,20 +449,20 @@ def generate_matrix_for_datum_constraints(
                         B_TRF.loc[_change_index_4_DATUM(line, "VELZ")],
                     ) = _fill_constraint_matrix_4_DATUM(
                         [
-                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[line],
-                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[
+                            GLOB_STA[code]["x0_RF"].loc[line],
+                            GLOB_STA[code]["x0_RF"].loc[
                                 _change_index_4_DATUM(line, "STAY")
                             ],
-                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[
+                            GLOB_STA[code]["x0_RF"].loc[
                                 _change_index_4_DATUM(line, "STAZ")
                             ],
-                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[
+                            GLOB_STA[code]["x0_RF"].loc[
                                 _change_index_4_DATUM(line, "VELX")
                             ],
-                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[
+                            GLOB_STA[code]["x0_RF"].loc[
                                 _change_index_4_DATUM(line, "VELY")
                             ],
-                            GLOB_STA[code][refep]["aprioriRF_x0"].loc[
+                            GLOB_STA[code]["x0_RF"].loc[
                                 _change_index_4_DATUM(line, "VELZ")
                             ],
                         ],
@@ -499,8 +495,8 @@ def generate_matrix_for_datum_constraints(
                         ref_coord["CRF"].loc[line],
                         ref_coord["CRF"].loc[_change_index_4_DATUM(line, "RS_DE")],
                     ) = (
-                        GLOB_SOU[code][refep]["aprioriRF_x0"].loc[line],
-                        GLOB_SOU[code][refep]["aprioriRF_x0"].loc[
+                        GLOB_SOU[code]["x0_RF"].loc[line],
+                        GLOB_SOU[code]["x0_RF"].loc[
                             _change_index_4_DATUM(line, "RS_DE")
                         ],
                     )
@@ -512,8 +508,8 @@ def generate_matrix_for_datum_constraints(
                             B_CRF.loc[_change_index_4_DATUM(line, "RS_DE")],
                         ) = _fill_constraint_matrix_4_DATUM(
                             [
-                                GLOB_SOU[code][refep]["aprioriRF_x0"].loc[line],
-                                GLOB_SOU[code][refep]["aprioriRF_x0"].loc[
+                                GLOB_SOU[code]["x0_RF"].loc[line],
+                                GLOB_SOU[code]["x0_RF"].loc[
                                     _change_index_4_DATUM(line, "RS_DE")
                                 ],
                             ],
@@ -528,8 +524,8 @@ def generate_matrix_for_datum_constraints(
                             B_CRF.loc[_change_index_4_DATUM(line, "RS_VDE")],
                         ) = _fill_constraint_matrix_4_DATUM(
                             [
-                                GLOB_SOU[code][refep].aprioriRF_x0.loc[line],
-                                GLOB_SOU[code][refep].aprioriRF_x0.loc[
+                                GLOB_SOU[code].x0_RF.loc[line],
+                                GLOB_SOU[code].x0_RF.loc[
                                     _change_index_4_DATUM(line, "RS_DE")
                                 ],
                                 0,
@@ -599,7 +595,7 @@ def applyDATUM(
     :param B: datum matrix
     :type B: DataFrame
     :param method_scaling_TRF: scaling method [{"sqrtN" OR "None"} AND {"RE_const" OR "RE_calc" OR "None"}]
-    :type method_scaling_TRF: list of strings
+    :type method_scaling_TRF: list of strs
     :param method_scaling_CRF: scaling mathod
     :type method_scaling_CRF: DataFrame
     :param N_free: stacked normal equation matrix (no datum applied = free)
@@ -610,7 +606,7 @@ def applyDATUM(
     :type apply_datum_cond: dictionary
     :param method_datum: method of datum constraint application {"Helmert rendering" (conditions with infinite weight)
     OR "Constraints with Covariances" OR "BTPB"}
-    :type method_datum: string
+    :type method_datum: str
     :param covar_datum: covariance for datum conditions in case of method CWC_H or BTPB
     :type covar_datum: float [mm]
 
@@ -731,7 +727,7 @@ def _check_selected_method(TRF_datum_method, CRF_datum_method, TRF_datum_scaling
 def _form_constraint_matrix_4_DATUM(case, N_index) -> tuple[pd.DataFrame, pd.Series]:
     """This function forms an empty datum matrix with right indices.
     :param case: TRF or CRF
-    :type case: string
+    :type case: str
     :param N_index: indices of N
     :type N_index: list of tuples
 
@@ -785,7 +781,7 @@ def _change_index_4_DATUM(index, param_type) -> tuple:
     :param index: index of Multiindex Dataframe
     :type index: tuple
     :param param_type: new first element
-    :type param_type: string
+    :type param_type: str
 
     :return: new index
     :rtype: tuple
@@ -808,7 +804,7 @@ def _fill_constraint_matrix_4_DATUM(ref_coord, TRFOrCRF) -> np.array:
     :param ref_coord: reference coordinates of conventional frame
     :type ref_coord: list
     :param TRFOrCRF: "TRF" or "CRF"
-    :type TRFOrCRF: string
+    :type TRFOrCRF: str
 
     :return: new line in matrix
     :rtype: numpy array
@@ -896,9 +892,9 @@ def _drop_columns_in_constraint_matrix_4_DATUM(
     """This function is used to drop not used indices and columns of datum matrix.
 
     :param case: TRF or CRF
-    :type case: string
+    :type case: str
     :param datum_method: datum method
-    :type datum_method: string
+    :type datum_method: str
     :param est_velocity: flag if velocity is estimated
     :type est_velocity: 0 or 1
     :param B: datum matrix
@@ -962,7 +958,7 @@ def _scale_constraint_matrix_4_DATUM(B, ref_coord, method_scaling) -> pd.DataFra
     :param ref_coord: reference coordinates of conventional frame
     :type ref_coord: MultiIndex Dataframe
     :param method_scaling: method of scaling [translation, rotation]
-    :type method_scaling: lsit of strings
+    :type method_scaling: lsit of strs
 
     :return: scaled matrix
     :rtype: MultiIndex Dataframe
@@ -1078,7 +1074,7 @@ def _apply_datum_using_constraints_and_covariances(
     :param covar_datum: covariance
     :type covar_datum: float
     :param case: "H" or "B"
-    :type case: string
+    :type case: str
 
     :return: normal matrix and right hand side vector with applied datum
     :rtype: pandas Dataframe and Series
@@ -1320,7 +1316,7 @@ def _form_constraint_matrix_4_SOFT(
     of different parameters (soft constraints).
 
     :param parameter: to be constrained parameter
-    :type parameter: string
+    :type parameter: str
     :param constraint: value of constraint
     :type constraint: int/float
     :param N_index: indices of normal equation matrix N
@@ -1328,7 +1324,7 @@ def _form_constraint_matrix_4_SOFT(
     :param sorting_order: order of parameter
     :type sorting_order: list
     :param type_constraint: type of constraint ['rel' or 'abs']
-    :type type_constraint: string
+    :type type_constraint: str
 
     :return: constraint matrix H and corresponding weight matrix Ph
     :rtype: numpy arrays
@@ -1405,11 +1401,11 @@ def _check_constraint_unit_4_SOFT(
     """This function checks the unit of the input value and changes it if necessary.
 
     :param parameter: to be constrained parameter
-    :type parameter: string
+    :type parameter: str
     :param input_cons_value: input value
     :type input_cons_value: float
     :param input_cons_unit: input unit
-    :type input_cons_unit: string
+    :type input_cons_unit: str
 
     :return: output value
     :rtype: float
@@ -1501,9 +1497,9 @@ def _change_constraint_unit_4_SOFT(
     :param input_cons_value: input value
     :type input_cons_value: float
     :param input_cons_unit: input unit
-    :type input_cons_unit: string
+    :type input_cons_unit: str
     :param used_cons_unit: input unit
-    :type used_cons_unit: string
+    :type used_cons_unit: str
 
     :return: output value
     :rtype: float

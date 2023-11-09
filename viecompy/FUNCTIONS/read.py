@@ -42,15 +42,15 @@ class SINEX:
     """Class with infomation from SINEX file
 
     :param header: list with information from SINEX header
-    :type header: list of strings
+    :type header: list of strs
     :param reference: information from SINEX reference block
     :type reference: dictionary
     :param parametrization: object with information of parametrization
     :type parametrization: object of class Parametrization
     :param nutation: nutation
-    :type nutation: string
+    :type nutation: str
     :param precession: precession
-    :type precession: string
+    :type precession: str
     :param sources: information on sources
     :type sources: dictionary  {identifier/ code: [IERS_des, ICRF_des, comments]}
     :param sites: information on sites
@@ -132,53 +132,53 @@ class Parametrization:
     """Class with parametrization of Session
 
     :param nutmodel: a priori precession/ nutation model
-    :type nutmodel: string
+    :type nutmodel: str
     :param eop: a priori EOP
-    :type eop: string
+    :type eop: str
     :param oceantides: ocean tides
     :type oceantides: object of class Parametrization
     :param eop_int: EOP interpolation
-    :type eop_int: string
+    :type eop_int: str
     :param tidalut: tidal UT variations
-    :type tidalut: string
+    :type tidalut: str
     :param solidearthtides: solid earth tides
-    :type solidearthtides: string
+    :type solidearthtides: str
     :param tidaloceanloading: tidal ocean loading
-    :type tidaloceanloading: string
+    :type tidaloceanloading: str
     :param tidalatmoloading: tidal atmosphere loading
-    :type tidalatmoloading: string
+    :type tidalatmoloading: str
     :param nontidalatmoloading: non tidal atmosphere loading
-    :type nontidalatmoloading: string
+    :type nontidalatmoloading: str
     :param poletide: session pole tide
-    :type poletide: string
+    :type poletide: str
     :param hydroloading: hydrology loading
-    :type hydroloading: string
+    :type hydroloading: str
     :param thermaldef: antenna thermal deformation
-    :type thermaldef: string
+    :type thermaldef: str
     :param ao: axis offsets
-    :type ao: string
+    :type ao: str
     :param trf: a priori TRF
-    :type trf: string
+    :type trf: str
     :param crf: a priori CRF
-    :type crf: string
+    :type crf: str
     :param htg: a priori hydrostatic tropospheric gradients
-    :type htg: string
+    :type htg: str
     :param wtg: a priori wet tropospheric gradients
-    :type wtg: string
+    :type wtg: str
     :param hmf: hydrostatic mapping function
-    :type hmf: string
+    :type hmf: str
     :param wmf: wet mapping function
-    :type wmf: string
+    :type wmf: str
     :param clk_param: parameterization of clock
-    :type clk_param: string
+    :type clk_param: str
     :param clk_int: interval
     :type clk_int: int
     :param clk_cons: constraints
     :type clk_cons: float
     :param bdco: baseline dependent clock offsets
-    :type bdco: string
+    :type bdco: str
     :param atmo_param: parametrization of atmosphere
-    :type atmo_param: string
+    :type atmo_param: str
     :param zwd_int: interval
     :type zwd_int: int
     :param zwd_rel_cons: relative constraints
@@ -254,11 +254,11 @@ class Parametrization:
         self.GRAD_rel_constraints = grad_rel_cons  # relative constraints [cm]
 
 
-def getGSparameter(filepath) -> dict:
+def get_parameter_for_GS(filepath) -> dict:
     """This function reads the preliminary parameter file and creates a dictionary ParamGS.
 
     :param filepath: path to input text file with parameters for global solution
-    :type filepath: string
+    :type filepath: str
 
     :return: dictionary with parameter of global solution
     :rtype: dictionary
@@ -276,20 +276,22 @@ def getGSparameter(filepath) -> dict:
     except FileNotFoundError:
         LOG.error(
             ERROR_COLOR[0]
-            + "getGSparameter: File with parameters for global solution not found!"
+            + "get_parameter_for_GS: File with parameters for global solution not found!"
             + ERROR_COLOR[1]
         )
         exit()
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "getGSparameter: an error occured!" + ERROR_COLOR[1])
+        LOG.error(
+            ERROR_COLOR[0] + "get_parameter_for_GS: an error occured!" + ERROR_COLOR[1]
+        )
         exit()
 
 
-def getGSpath(filepath) -> dict:
+def get_path_for_GS(filepath) -> dict:
     """This function reads the preliminary parameter file and creates a dictionary PathGS.
 
     :param filepath: path to input text file with paths for global solution
-    :type filepath: string
+    :type filepath: str
 
     :return: dictionary with parameter of global solution
     :rtype: dictionary
@@ -303,16 +305,18 @@ def getGSpath(filepath) -> dict:
     except FileNotFoundError:
         LOG.error(
             ERROR_COLOR[0]
-            + "getGSpath: File with paths for global solution not found!"
+            + "get_path_for_GS: File with paths for global solution not found!"
             + ERROR_COLOR[1]
         )
         exit()
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "getGSpath: an error occured!" + ERROR_COLOR[1])
+        LOG.error(
+            ERROR_COLOR[0] + "get_path_for_GS: an error occured!" + ERROR_COLOR[1]
+        )
         exit()
 
 
-def readGSParameterization(ParamGS, PathGS) -> dict:
+def read_input_files(ParamGS, PathGS) -> dict:
     """This function reads .txt files containing information on stations (CDP, position discontinuities, datum,
     session-wise reduced stations, constant velocities and ties, axis offsets, seasonal variations, APL).
 
@@ -361,7 +365,7 @@ def readGSParameterization(ParamGS, PathGS) -> dict:
         else:
             LOG.error(
                 ERROR_COLOR[0]
-                + f"readGSParameterization: File {PathGS['ns_codes']} could not be found!"
+                + f"read_input_files: File {PathGS['ns_codes']} could not be found!"
                 + ERROR_COLOR[1]
             )
             exit()
@@ -377,7 +381,7 @@ def readGSParameterization(ParamGS, PathGS) -> dict:
             else:
                 LOG.error(
                     ERROR_COLOR[0]
-                    + "readGSParameterization:: File "
+                    + "read_input_files:: File "
                     + PathGS["sta_discont"]
                     + " could not be found in the "
                     + os.path.basename(PathGS["sta_discont"])
@@ -483,9 +487,7 @@ def readGSParameterization(ParamGS, PathGS) -> dict:
         return GLOB_info
     except Exception:
         LOG.error(
-            ERROR_COLOR[0]
-            + "readGSParameterization: an error occured!"
-            + ERROR_COLOR[1]
+            ERROR_COLOR[0] + "read_input_files: an error occured!" + ERROR_COLOR[1]
         )
         exit()
 
@@ -496,10 +498,10 @@ def _read_files(filepath) -> list:
     - '{:s} {:s} ...\n'
 
     :param filepath: path to input file with format '{:s}\n' or '{:s} {:s} ...\n'
-    :type filepath: string
+    :type filepath: str
 
     :return: list of entries
-    :rtype: list of strings
+    :rtype: list of strs
 
     External calls:
     Generated by: Lisa Kern, 11-2022
@@ -529,7 +531,7 @@ def _read_files(filepath) -> list:
         else:
             LOG.error(
                 ERROR_COLOR[0]
-                + f"readGSParameterization: File "
+                + f"read_input_files: File "
                 + filepath
                 + " could not be found in the "
                 + os.path.basename(filepath)
@@ -547,7 +549,7 @@ def _read_discont_file(filepath) -> dict:
     combined with the breaks from the a priori TRF.
 
     :param filepath: path to file
-    :type filepath: string
+    :type filepath: str
 
     :return: discontinuities per station
     :rtype: dictionary
@@ -680,15 +682,15 @@ def _read_discont_file(filepath) -> dict:
         exit()
 
 
-def readTRF(
+def read_a_priori_TRF(
     TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD, additional_breaks
 ) -> dict:
     """This function reads TRF files and returns a list with relevant information on selected antennas.
 
     :param TRF_PATH: path to TRF file
-    :type TRF_PATH: string
+    :type TRF_PATH: str
     :param trf_file: name of TRF file
-    :type trf_file: string
+    :type trf_file: str
     :param STA_names: list of stations participating in session
     :type STA_names: list
     :param STA_CDP: list of station cdps participating in session
@@ -720,7 +722,7 @@ def readTRF(
         else:
             LOG.error(
                 ERROR_COLOR[0]
-                + "readTRF: The selected TRF file "
+                + "read_a_priori_TRF: The selected TRF file "
                 + trf_file
                 + " has not been implemented yet! Please use ITRF2014, ITRF2020 or vievsTRF!"
                 + ERROR_COLOR[1]
@@ -903,26 +905,28 @@ def readTRF(
     except FileNotFoundError:
         LOG.error(
             ERROR_COLOR[0]
-            + "readTRF: File "
+            + "read_a_priori_TRF: File "
             + trffile
             + " could not be found in the DATA/GLOB/TRF/ directory!"
             + ERROR_COLOR[1]
         )
         exit()
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "readTRF: an error occured!" + ERROR_COLOR[1])
+        LOG.error(
+            ERROR_COLOR[0] + "read_a_priori_TRF: an error occured!" + ERROR_COLOR[1]
+        )
         exit()
 
 
-def readCRF(
+def read_a_priori_CRF(
     CRF_PATH, crf_file, SOU_in_SNX_IERS_designator=None, SOU_in_SNX_ICRF_designator=None
 ) -> dict:
     """This function reads CRF files and returns a list with relevant information on selected sources.
 
     :param CRF_PATH: path to CRF file
-    :type CRF_PATH: string
+    :type CRF_PATH: str
     :param crf_file: name of TRF file
-    :type crf_file: string
+    :type crf_file: str
     :param SOU_in_SNX_IERS_designator: list of IERS designations of sources observed in session
     :type SOU_in_SNX_IERS_designator: list
     :param SOU_in_SNX_ICRF_designator: list of ICRF designations of sources observed in session
@@ -969,7 +973,7 @@ def readCRF(
             elif i > 100:  # first 100 lines are not matching any format
                 LOG.error(
                     ERROR_COLOR[0]
-                    + "readCRF: The format of the selected CRF file "
+                    + "read_a_priori_CRF: The format of the selected CRF file "
                     + crf_file
                     + " has not been implemented yet!"
                     + ERROR_COLOR[1]
@@ -1254,7 +1258,7 @@ def readCRF(
                 else:
                     LOG.error(
                         ERROR_COLOR[0]
-                        + "readCRF: No coordinates found for source "
+                        + "read_a_priori_CRF: No coordinates found for source "
                         + sou_iers
                         + "! Coordinates are set to zero!"
                         + ERROR_COLOR[1]
@@ -1331,14 +1335,16 @@ def readCRF(
     except FileNotFoundError:
         LOG.error(
             ERROR_COLOR[0]
-            + "readCRF: File "
+            + "read_a_priori_CRF: File "
             + crffile
             + " could not be found in the DATA/GLOB/CRF/ directory!"
             + ERROR_COLOR[1]
         )
         exit()
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "readCRF: an error occured!" + ERROR_COLOR[1])
+        LOG.error(
+            ERROR_COLOR[0] + "read_a_priori_CRF: an error occured!" + ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -1424,9 +1430,9 @@ def _extract_TRF_epochs_estimates(case, data) -> dict:
     """This function extracts all available epochs and corresponding estimates from a priori TRF.
 
     :param case: "SNX_format" or "VieVS_format"
-    :type case: string
+    :type case: str
     :param data: input lines
-    :type data: list of strings
+    :type data: list of strs
 
     :return: dictionary with epochs, estimates, uncertainties per solution id
     :rtype: dictionary
@@ -1520,7 +1526,7 @@ def _find_epoch(current_cdp, current_mjd, epochs_estimates_in_trf):
     "necessary". If only one epoch available - set to [0, 99999]. Set start/end epoch of first/last epoch to 0/99999.
 
     :param current_cdp: CDP of current session
-    :type current_cdp: string
+    :type current_cdp: str
     :param current_mjd: MJD of current session
     :type current_mjd: float
     :param epochs_estimates_in_trf: dictionary with epochs, estimates, uncertainties per solution id
@@ -1591,11 +1597,11 @@ def _generate_x0_dataframe(
     """This function collects a priori information for the generation of a series.
 
     :param TRForCRF: indicates if TRF or CRF
-    :type TRForCRF: string
+    :type TRForCRF: str
     :param reference_frame: name of TRF file
-    :type reference_frame: string
+    :type reference_frame: str
     :param code: code of current station/ source
-    :type code: string
+    :type code: str
     :param selected_soln: dictionary with information
     :type selected_soln: dictionary
     :param collected_indices: indices
@@ -1678,9 +1684,9 @@ def readSNX(
     """This function is used to read SINEX files. Works for SINEX file version 2.10.
 
     :param filepath: filepath to SINEX files
-    :type filepath: string
+    :type filepath: str
     :param filename: filename of SINEX files
-    :type filename: string
+    :type filename: str
     :param current_number_of_session: number of session
     :type current_number_of_session: int
     :param max_number_of_sessions: number of session
@@ -2156,7 +2162,7 @@ def _extract_SNX_block(data, list_of_blocks) -> list:
     """This function extracts blocks from SNX formatted files.
 
     :param data: file content
-    :type data: list of strings
+    :type data: list of strs
     :param list_of_blocks: list of block names
     :type list_of_blocks: list
 

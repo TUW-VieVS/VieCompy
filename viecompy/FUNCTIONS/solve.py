@@ -46,7 +46,7 @@ VELOCITY_TIES = [
 
 
 def solveGLOBS(
-    N_global, b_global, x0_global
+    N_global, b_global, referenceEpoch_global, x0_global
 ) -> tuple[pd.Series, pd.Series, pd.DataFrame]:
     """This function is used to calculate the estimates of the global parameters and the cofactor-matrix.
 
@@ -54,6 +54,8 @@ def solveGLOBS(
     :type N_global: MultiIndex DataFrame
     :param b_global: stacked/ global and constrained right hand side vector
     :type b_global: MultiIndex DataFrame
+    :param referenceEpoch_global: reference epoch of global solution
+    :type referenceEpoch_global: float
     :param x0_global: a priori values of global solution
     :type x0_global: MultiIndex DataFrame
 
@@ -70,12 +72,11 @@ def solveGLOBS(
             np.linalg.inv(N_global.values), N_global.columns, N_global.index
         ).sort_index(level=["Code", "Type"])
 
-        # caclulate estimates and total estimates
+        # caclulate estimates
         dx_global = Q_global.dot(b_global).sort_index(level=["Code", "Type"])
 
-        x_global = (
-            x0_global.add(dx_global).dropna().sort_index(level=["Code", "Type"])
-        )  # drop non global parameters
+        # calculate total estimates
+        x_global = _estimate_total_values(dx_global, x0_global, referenceEpoch_global)
 
         # check condition number of N
         cond_N = np.linalg.cond(N_global)
@@ -98,6 +99,19 @@ def solveGLOBS(
     except Exception:
         LOG.error(ERROR_COLOR[0] + "solveGLOBS: an error occured!" + ERROR_COLOR[1])
         exit()
+
+
+def _estimate_total_values(dx_global, x0_global, referenceEpoch_global):
+    # TRF TODO: use boolean to flag where refepoch not referenceEpoch_global
+    # if "STAX" in dx_global.index.get_level_values("Type"):
+    #     dx_STAX = dx_global[dx_global.index.get_level_values("Type") == "STAX"]  # TODO: was is mit "VELX", "VELY", "VELZ"?
+    #     for stax in dx_STAX.index:
+    #         if stax[]
+    x = (
+        x0_global.add(dx_global).dropna().sort_index(level=["Code", "Type"])
+    )  # drop non global parameters
+
+    return x
 
 
 def solveBWS_parallel(GLOB_sessions, dx_global, Q_global) -> dict:

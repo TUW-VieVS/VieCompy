@@ -17,7 +17,7 @@ ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 
-def checkInputParameter(ParamGS) -> dict:
+def check_input_parameterization(ParamGS) -> dict:
     """This function checks the input/ parametrization and changes parametrization if possible and necessary, else a
     warning/ error is generated.
 
@@ -171,11 +171,11 @@ def checkInputParameter(ParamGS) -> dict:
     return ParamGS
 
 
-def getInputFolderContent(path2InputFolder) -> dict:
+def get_input_folder_content(path2InputFolder) -> dict:
     """This function collects content of input folder and saves list of filenames and modification date.
 
     :param path2InputFolder: path to input folder
-    :type path2InputFolder: string
+    :type path2InputFolder: str
 
     :return: list of files in folder and modification date
     :rtype: dictionary
@@ -201,7 +201,7 @@ def getInputFolderContent(path2InputFolder) -> dict:
     return list_of_sessions_in_folder
 
 
-def checkPickleContent(list_of_sessions_in_pickle, list_of_sessions_in_folder) -> dict:
+def get_pickle_content(list_of_sessions_in_pickle, list_of_sessions_in_folder) -> dict:
     """This function checks if the content of the pickle file within the input folder is the same.
 
     :param list_of_sessions_in_pickle: list of sessions in pickle file
@@ -287,7 +287,209 @@ def checkPickleContent(list_of_sessions_in_pickle, list_of_sessions_in_folder) -
         return []
 
 
-def checkStationNetwork(GLOB_sessions, GLOB_info_stations) -> dict:
+def check_a_priori_parameterization(
+    index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo
+):
+    """???"""
+
+    # flag parameters of which a priori values need to be adapted - if necessary
+    glob_parameter = {t[0] for t in index_est}
+    est_EOP = {}
+    est_EOP["UT"] = 1 if "UT" in glob_parameter else 0
+    est_EOP["XPO"] = 1 if "XPO" in glob_parameter else 0
+    est_EOP["YPO"] = 1 if "YPO" in glob_parameter else 0
+    est_EOP["NUT_X"] = 1 if "NUT_X" in glob_parameter else 0
+    est_EOP["NUT_Y"] = 1 if "NUT_Y" in glob_parameter else 0
+    est_STA = 1 if "STAX" in glob_parameter else 0
+    est_RS = 1 if "RS_RA" in glob_parameter else 0
+
+    # define default a priori system (parameterization and values/ models)
+    default_aprParameterization = {}
+    default_aprParameterization["EOP"] = "piece-wise linear offsets"
+    default_aprParameterization["ATM"] = "piece-wise linear function"
+    default_aprParameterization["CLK"] = "piece-wise linear offsets"  # usually reduced
+
+    default_aprModels = {}
+    default_aprModels["EOP"] = "finals_all_IAU2000.txt"
+    default_aprModels["EOP_interpolation"] = "linear"
+    default_aprModels["NutationModel"] = "IAU_2006/2000A"
+    default_aprModels["OceanTides"] = [
+        "IERS_Desai_Sibois.dat",
+        "libration in polar motion",
+        "libration in UT1",
+    ]
+    default_aprModels["SolidEarthTides"] = "IERS2010"
+    default_aprModels["TidalOceanLoading"] = "TPXO72"
+    default_aprModels["TidalAtmosphereLoading"] = "vienna"
+    default_aprModels["NonTidalAtmosphereLoading"] = "APL_VIENNA"
+    default_aprModels["PoleTide"] = ["linear", "IERS2003"]
+    default_aprModels["HydrologyLoading"] = "none"
+    default_aprModels["TRF"] = "itrf2014"
+    default_aprModels["CRF"] = "icrf3sx"
+    default_aprModels["AprHydroTropoGrad"] = "dao"
+    default_aprModels["AprWetTropoGrad"] = "no"
+    default_aprModels["HMF"] = "vmf3"
+    default_aprModels["WMF"] = "vmf1"
+
+    glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = (
+        {},
+        {},
+        {},
+        {},
+    )
+
+    # try:
+    for sess in glob_sessionInfo:
+        sessionInfo = glob_sessionInfo[sess]
+        x0, b, N, lTPl = glob_x0[sess], glob_b[sess], glob_N[sess], glob_lTPl[sess]
+
+        ###################################### check apriori parameterization ######################################### - TODO
+        ## EOP
+        ## ATM
+        if (
+            sessionInfo["apriori_parameterization"]["ATM_parameterization"]
+            != default_aprParameterization["ATM"]
+        ):
+            LOG.info(
+                "Adjusting parameterization of atmospheric parameters of session "
+                + sess
+                + " !"
+            )
+            exit()
+
+        ########################################### check a priori values ############################################# - TODO
+        # generate empty x0 dataframe, which will be filled with values of desired a priori system for transformation
+        x0_ = copy.deepcopy(x0)
+        x0_.loc[:, :] = 0
+        C = pd.DataFrame(np.eye(len(x0)), index=x0.index, columns=x0.index)
+
+        # check used a priori models
+        for aprModel in default_aprModels:
+            if (
+                sessionInfo["apriori_parameterization"][aprModel]
+                == default_aprModels[aprModel]
+            ):
+                continue
+            else:
+                if aprModel == "EOP" and set(est_EOP.values()) != {0}:
+                    LOG.info("Adjusting a priori EOP values of session " + sess + "!")
+                    x0_ = adaptEOP(x0, default_aprModels["EOP"], x0_)
+                elif aprModel == "TRF" and est_STA:
+                    LOG.info("Adjusting a priori TRF of session " + sess + "!")  # TODO
+                    LOG.error("Not implemented yet!")
+                    exit()
+                    # x0_ = adaptTRF(x0, default_aprModels['TRF'], x0_)
+                elif aprModel == "CRF" and est_RS:
+                    LOG.info("Adjusting a priori CRF of session " + sess + "!")  # TODO
+                    LOG.error("Not implemented yet!")
+                    exit()
+                    # x0_ = adaptCRF(x0, default_aprModels['CRF'], x0_)
+                else:
+                    LOG.error(
+                        ERROR_COLOR[0]
+                        + "The used a priori model for "
+                        + aprModel
+                        + " differs from the desired a priori system!"
+                        + ERROR_COLOR[1]
+                    )
+                    exit()
+
+        # a priori transformation (p1 = C * p2 + c)
+        mask_not_adapted = x0_ != 0  # mask a priori values which need to be adapted
+        not_adapted_x0 = x0[
+            ~mask_not_adapted
+        ]  # extract values from x0 which are not adapted
+        if len(not_adapted_x0) != len(x0):
+            adapted_x0_ = pd.concat(
+                [x0_[mask_not_adapted], not_adapted_x0], axis=0
+            )  # combine new a priori values and not adapted a prioris for subtraction
+            c = adapted_x0_.subtract(x0)  # calculate difference
+
+            # align c, C and N
+            df1, df2 = c.al
+
+            Ct = C.transpose()
+            # glob_b_adaptedAPR[sess] = Ct.dot(b.subtract(N.dot(c)))
+            glob_x0_adaptedAPR[sess] = adapted_x0_
+            del adapted_x0_, c, Ct
+
+        del x0_, C
+
+    # TODO: here - refep of x0 and N different
+
+    return (
+        glob_x0_adaptedAPR,
+        glob_N_adaptedAPR,
+        glob_b_adaptedAPR,
+        glob_lTPl_adaptedAPR,
+    )
+
+    # except Exception:
+    #    LOG.error((ERROR_COLOR[0] + 'adaptAPR.py: an error occured!' + ERROR_COLOR[1])
+    #    print(traceback.format_exc())
+    #    exit()
+
+
+def _adapt_EOP(x0_used, x0_eop_wanted_file, x0_wanted):
+    """This function is used to extract the EOP values of the desired a priori system.
+    Input: - x0_used ... a priori values of current session
+           - x0_eop_wanted_file ... file name of desired a priori EOP system
+           - x0_wanted ... dataframe of a priori values from desired a priori system
+    Output: - x0_wanted ... updated dataframe of a priori values from desired a priori system
+    External calls:
+    Generated by: Lisa Kern, 11-2022
+    Updates:"""
+
+    # extract parameter epochs
+    xpo = x0_used.xs(("XPO", "0000", slice(None)), drop_level=0)
+    xpo_ep = [t[2] for t in xpo.index]
+    ypo = x0_used.xs(("YPO", "0000", slice(None)), drop_level=0)
+    ypo_ep = [t[2] for t in ypo.index]
+    ut = x0_used.xs(("UT", "0000", slice(None)), drop_level=0)
+    ut_ep = [t[2] for t in ut.index]
+    nut_x = x0_used.xs(("NUT_X", "0000", slice(None)), drop_level=0)
+    nut_x_ep = [t[2] for t in nut_x.index]
+    nut_y = x0_used.xs(("NUT_Y", "0000", slice(None)), drop_level=0)
+    nut_y_ep = [t[2] for t in nut_y.index]
+
+    ## check if reference epochs do not differ
+    if (
+        not list(xpo_ep)
+        == list(ypo_ep)
+        == list(ut_ep)
+        == list(nut_x_ep)
+        == list(nut_y_ep)
+    ):
+        LOG.error(
+            ERROR_COLOR[0]
+            + "Error: Reference epochs of a priori values of EOPs are not consistent!"
+            + ERROR_COLOR[1]
+        )
+        exit()
+
+    # get a priori values of desired/ default system
+    path = os.path.join("DATA/GLOB/ERP", x0_eop_wanted_file)
+    file = open(path, "r")
+    data = file.readlines()
+    file.close()
+
+    ## extract lines of reference epochs (adjust units if necessary)
+    count_mjd = 0
+    for idx, line in enumerate(data):
+        mjd = float(line[7:15])
+        if mjd in list(xpo_ep):
+            count_mjd = count_mjd + 1
+            x0_wanted.loc[("XPO", "0000", mjd)] = float(line[19:27]) * 1000  # as to mas
+            x0_wanted.loc[("YPO", "0000", mjd)] = float(line[38:46]) * 1000
+            x0_wanted.loc[("UT", "0000", mjd)] = float(line[59:68]) * 1000  # s to ms
+            x0_wanted.loc[("NUT_X", "0000", mjd)] = float(line[100:106])  # mas
+            x0_wanted.loc[("NUT_Y", "0000", mjd)] = float(line[119:125])
+            if count_mjd == len(xpo_ep):
+                break
+    return x0_wanted
+
+
+def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
     """This function makes a list with all stations participating in the selected sessions and checks their activity
     within the individual sessions. Furthermore, it is checked if there are stations in the global adjustment for which
     seasonal variations, axis offsets, APL regression coefficient, ... need to be considered.
@@ -315,14 +517,14 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations) -> dict:
         GLOB_info_stations["all"] = dict()
         for cdp in stations_sess1:
             name = stations_sess1[cdp].name
-            refepoch = stations_sess1[cdp].aprioriRF_ref_epoch
+            refepoch = stations_sess1[cdp].epochs_RF[0]
             stations_sess1_names.append(name)
             stations_sess1_cdps.append(cdp)
             GLOB_info_stations["all"][name] = {refepoch: []}
             GLOB_info_stations["all"][name][refepoch].append(
                 [
-                    stations_sess1[cdp].aprioriRF_start_epoch,
-                    stations_sess1[cdp].aprioriRF_end_epoch,
+                    stations_sess1[cdp].epochs_RF[1],
+                    stations_sess1[cdp].epochs_RF[2],
                 ]
             )
         del name, cdp
@@ -354,8 +556,8 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations) -> dict:
                 continue
             for code in GLOB_sessions[sess].stations:
                 sta = GLOB_sessions[sess].stations[code].name
-                refepoch = GLOB_sessions[sess].stations[code].aprioriRF_ref_epoch
-                startepoch = GLOB_sessions[sess].stations[code].aprioriRF_start_epoch
+                refepoch = GLOB_sessions[sess].stations[code].epochs_RF[0]
+                startepoch = GLOB_sessions[sess].stations[code].epochs_RF[1]
                 if sta in GLOB_info_stations["all"]:
                     GLOB_info_stations["activity"][stations_combined_names.index(sta)][
                         i
@@ -368,10 +570,8 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations) -> dict:
                         )  # dictionary per station and reference epoch
                         GLOB_info_stations["all"][sta][refepoch].append(
                             [
-                                GLOB_sessions[sess]
-                                .stations[code]
-                                .aprioriRF_start_epoch,
-                                GLOB_sessions[sess].stations[code].aprioriRF_end_epoch,
+                                GLOB_sessions[sess].stations[code].epochs_RF[1],
+                                GLOB_sessions[sess].stations[code].epochs_RF[2],
                             ]
                         )
                     else:
@@ -380,12 +580,8 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations) -> dict:
                         ]:
                             GLOB_info_stations["all"][sta][refepoch].append(
                                 [
-                                    GLOB_sessions[sess]
-                                    .stations[code]
-                                    .aprioriRF_start_epoch,
-                                    GLOB_sessions[sess]
-                                    .stations[code]
-                                    .aprioriRF_end_epoch,
+                                    GLOB_sessions[sess].stations[code].epochs_RF[1],
+                                    GLOB_sessions[sess].stations[code].epochs_RF[2],
                                 ]
                             )  # add reference epoch
                 else:
@@ -393,8 +589,8 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations) -> dict:
                     GLOB_info_stations["all"][sta] = {refepoch: []}
                     GLOB_info_stations["all"][sta][refepoch].append(
                         [
-                            GLOB_sessions[sess].stations[code].aprioriRF_start_epoch,
-                            GLOB_sessions[sess].stations[code].aprioriRF_end_epoch,
+                            GLOB_sessions[sess].stations[code].epochs_RF[1],
+                            GLOB_sessions[sess].stations[code].epochs_RF[2],
                         ]
                     )  # add reference epoch
                     GLOB_info_stations["codes"][code] = sta
@@ -497,13 +693,15 @@ def checkStationNetwork(GLOB_sessions, GLOB_info_stations) -> dict:
         return GLOB_info_stations
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "checkStationNetwork: an error occured!" + ERROR_COLOR[1]
+            ERROR_COLOR[0]
+            + "check_station_information: an error occured!"
+            + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
         exit()
 
 
-def checkSourceNetwork(GLOB_sessions, GLOB_info_sources) -> dict:
+def check_source_information(GLOB_sessions, GLOB_info_sources) -> dict:
     """This function makes a list with all sources participating in selected sessions and checks their activity
     within the individual sessions.
 
@@ -529,12 +727,12 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources) -> dict:
         GLOB_info_sources["all"] = dict()
         for t in sources_sess1:
             name = sources_sess1[t].name
-            refepoch = sources_sess1[t].aprioriRF_mean_epoch
+            refepoch = sources_sess1[t].epochs_RF[3]
             GLOB_info_sources["all"][name] = {refepoch: []}
             GLOB_info_sources["all"][name][refepoch].append(
                 [
-                    sources_sess1[t].aprioriRF_start_epoch,
-                    sources_sess1[t].aprioriRF_end_epoch,
+                    sources_sess1[t].epochs_RF[1],
+                    sources_sess1[t].epochs_RF[2],
                 ]
             )
 
@@ -561,8 +759,8 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources) -> dict:
                 continue
             for j, code in enumerate(GLOB_sessions[sess].sources):
                 sou = GLOB_sessions[sess].sources[code].name
-                refepoch = GLOB_sessions[sess].sources[code].aprioriRF_mean_epoch
-                startepoch = GLOB_sessions[sess].sources[code].aprioriRF_start_epoch
+                refepoch = GLOB_sessions[sess].sources[code].epochs_RF[3]
+                startepoch = GLOB_sessions[sess].sources[code].epochs_RF[1]
                 if sou in GLOB_info_sources["all"]:
                     GLOB_info_sources["activity"][
                         list(GLOB_info_sources["all"].keys()).index(sou)
@@ -573,8 +771,8 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources) -> dict:
                         )  # dictionary per source and reference epoch
                         GLOB_info_sources["all"][sou][refepoch].append(
                             [
-                                GLOB_sessions[sess].sources[code].aprioriRF_start_epoch,
-                                GLOB_sessions[sess].sources[code].aprioriRF_end_epoch,
+                                GLOB_sessions[sess].sources[code].epochs_RF[1],
+                                GLOB_sessions[sess].sources[code].epochs_RF[2],
                             ]
                         )
                     else:
@@ -583,12 +781,8 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources) -> dict:
                         ]:
                             GLOB_info_sources["all"][sou][refepoch].append(
                                 [
-                                    GLOB_sessions[sess]
-                                    .sources[code]
-                                    .aprioriRF_start_epoch,
-                                    GLOB_sessions[sess]
-                                    .sources[code]
-                                    .aprioriRF_end_epoch,
+                                    GLOB_sessions[sess].sources[code].epochs_RF[1],
+                                    GLOB_sessions[sess].sources[code].epochs_RF[2],
                                 ]
                             )  # add reference epoch
                 else:
@@ -597,8 +791,8 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources) -> dict:
                     )  # dictionary per source and reference epoch
                     GLOB_info_sources["all"][sou][refepoch].append(
                         [
-                            GLOB_sessions[sess].sources[code].aprioriRF_start_epoch,
-                            GLOB_sessions[sess].sources[code].aprioriRF_end_epoch,
+                            GLOB_sessions[sess].sources[code].epochs_RF[1],
+                            GLOB_sessions[sess].sources[code].epochs_RF[2],
                         ]
                     )
                     if len(GLOB_info_sources["all"]) > len(sources_sess1):
@@ -649,13 +843,15 @@ def checkSourceNetwork(GLOB_sessions, GLOB_info_sources) -> dict:
         return GLOB_info_sources
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "checkSourceNetwork: an error occured!" + ERROR_COLOR[1]
+            ERROR_COLOR[0]
+            + "check_source_information: an error occured!"
+            + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
         exit()
 
 
-def checkNEQ(GLOB_sessions, ParamGS):
+def check_NEQ(GLOB_sessions, ParamGS):
     """This function checks if parameters are in the Normal Equation matrix and prints warnings/ errors if they are
     missing.
 
@@ -724,7 +920,7 @@ def checkNEQ(GLOB_sessions, ParamGS):
         )
 
 
-def checkParameterization(
+def check_parameterization_of_global_solution(
     ParamGS, GLOB_info, global_parameters
 ) -> tuple[list, list, list]:
     """This function determines the number of estimated and reduced parameters, writes them to console and checks
@@ -1040,7 +1236,7 @@ def checkParameterization(
     return list(set(index_est)), list(set(index_red)), list(set(index_fix))
 
 
-def checkRankDefect(matrix):
+def check_rank_defect(matrix):
     """This function calculates the rank defect of a matrix.
 
     :param matrix: matrix
@@ -1055,7 +1251,7 @@ def checkRankDefect(matrix):
     elif isinstance(matrix, pd.DataFrame):
         eigenvalues = np.linalg.eig(matrix.values)[0]
     else:
-        raise TypeError("checkRankDefect: wrong input type!")
+        raise TypeError("check_rank_defect: wrong input type!")
 
     # detect jump
     eigenvalues = np.sort(eigenvalues)
@@ -1078,7 +1274,7 @@ def checkRankDefect(matrix):
         )
 
 
-def checkForApplicationOfDatumCONS(
+def check_for_datum_constraints(
     flag_apply_MC,
     flag_est_scale,
     flag_est_rates,
@@ -1101,7 +1297,7 @@ def checkForApplicationOfDatumCONS(
     :param flag_est_eop: check if EOP should be estimated
     :type flag_est_eop: 0 or 1
 
-    :return: dictionary with string of to-be applied conditions for stations and sources
+    :return: dictionary with str of to-be applied conditions for stations and sources
     :rtype: dictionary
 
     External calls:
@@ -1136,7 +1332,9 @@ def checkForApplicationOfDatumCONS(
     return apply_datum_cond
 
 
-def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond) -> dict:
+def check_fulfillment_of_datum_constraints(
+    dx_global, ref_TRF_CRF, apply_datum_cond
+) -> dict:
     """This function is used to check the NNT/NNR conditions.
 
     :param dx_global: corrections/ estimates of global parameters
@@ -1173,7 +1371,7 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond) -> dic
         if any(abs(datum_cond_fulfillment["TRF_NNT"]) > 1e-9):
             LOG.error(
                 ERROR_COLOR[0]
-                + "checkFulfillmentOfDatumCONS: TRF NNT conditions are not fulfilled (>1e-9)!"
+                + "check_fulfillment_of_datum_constraints: TRF NNT conditions are not fulfilled (>1e-9)!"
                 + ERROR_COLOR[1]
             )
             print(datum_cond_fulfillment["TRF_NNT"])
@@ -1205,7 +1403,7 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond) -> dic
             if any(abs(datum_cond_fulfillment["TRF_NNR"]) > 1e-9):
                 LOG.error(
                     ERROR_COLOR[0]
-                    + "checkFulfillmentOfDatumCONS: TRF NNR conditions are not fulfilled (>1e-9)!"
+                    + "check_fulfillment_of_datum_constraints: TRF NNR conditions are not fulfilled (>1e-9)!"
                     + ERROR_COLOR[1]
                 )
                 print(datum_cond_fulfillment["TRF_NNR"])
@@ -1224,7 +1422,7 @@ def checkFulfillmentOfDatumCONS(dx_global, ref_TRF_CRF, apply_datum_cond) -> dic
         if any(abs(datum_cond_fulfillment["CRF_NNR"]) > 1e-9):
             LOG.error(
                 ERROR_COLOR[0]
-                + "checkFulfillmentOfDatumCONS: CRF NNR conditions are not fulfilled (>1e-9)!"
+                + "check_fulfillment_of_datum_constraints: CRF NNR conditions are not fulfilled (>1e-9)!"
                 + ERROR_COLOR[1]
             )
             print(datum_cond_fulfillment["CRF_NNR"])
