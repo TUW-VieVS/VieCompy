@@ -317,29 +317,54 @@ def reduceNEQ_parallel(
     number_estimated_parameters = len(index_est)
 
     iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
-    # session-wise reduction of N, b and lTPl
-    with concurrent.futures.ProcessPoolExecutor() as executor:
-        result = executor.map(
-            _reduction_per_session,
-            list(glob_N.keys()),
-            [x for x in glob_N.values()],
-            [x for x in glob_b.values()],
-            [GLOB_sessions[x] for x in iter_sessions],
-            itertools.repeat(index_est),
-            itertools.repeat(index_red),
-            itertools.repeat(index_fix),
-            itertools.repeat(ParamGS["est_BWS"]),
-            list(range(0, len(glob_N))),
-            itertools.repeat(len(glob_N)),
+    N_red, b_red, lTPl_red = {}, {}, {}
+    number_reduced_parameters, number_fixed_parameters = 0, 0
+    for i, sess in enumerate(iter_sessions):
+        (
+            N_red[sess],
+            b_red[sess],
+            lTPl_red[sess],
+            GLOB_sessions[sess],
+            x,
+            y,
+        ) = _reduction_per_session(
+            sess,
+            glob_N[sess],
+            glob_b[sess],
+            GLOB_sessions[sess],
+            index_est,
+            index_red,
+            index_fix,
+            ParamGS["est_BWS"],
+            i,
+            len(iter_sessions),
         )
-    result = list(result)
-    N_red = {sess: result_tuple[0] for sess, result_tuple in zip(glob_N, result)}
-    b_red = {sess: result_tuple[1] for sess, result_tuple in zip(glob_b, result)}
-    lTPl_red = {sess: result_tuple[2] for sess, result_tuple in zip(glob_N, result)}
-    for sess, result_tuple in zip(iter_sessions, result):
-        GLOB_sessions[sess] = result_tuple[3]
-    number_reduced_parameters = np.sum((result_tuple[4] for result_tuple in result))
-    number_fixed_parameters = np.sum((result_tuple[5] for result_tuple in result))
+        number_reduced_parameters += x
+        number_fixed_parameters += y
+
+    # session-wise reduction of N, b and lTPl
+    # with concurrent.futures.ProcessPoolExecutor() as executor:
+    #     result = executor.map(
+    #         _reduction_per_session,
+    #         list(glob_N.keys()),
+    #         [x for x in glob_N.values()],
+    #         [x for x in glob_b.values()],
+    #         [GLOB_sessions[x] for x in iter_sessions],
+    #         itertools.repeat(index_est),
+    #         itertools.repeat(index_red),
+    #         itertools.repeat(index_fix),
+    #         itertools.repeat(ParamGS["est_BWS"]),
+    #         list(range(0, len(glob_N))),
+    #         itertools.repeat(len(glob_N)),
+    #     )
+    # result = list(result)
+    #  N_red = {sess: result_tuple[0] for sess, result_tuple in zip(glob_N, result)}
+    # b_red = {sess: result_tuple[1] for sess, result_tuple in zip(glob_b, result)}
+    # lTPl_red = {sess: result_tuple[2] for sess, result_tuple in zip(glob_N, result)}
+    # for sess, result_tuple in zip(iter_sessions, result):
+    #     GLOB_sessions[sess] = result_tuple[3]
+    # number_reduced_parameters = np.sum((result_tuple[4] for result_tuple in result))
+    # number_fixed_parameters = np.sum((result_tuple[5] for result_tuple in result))
 
     return (
         N_red,

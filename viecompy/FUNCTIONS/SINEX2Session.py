@@ -328,7 +328,7 @@ def SINEX2Session(
                 LOG.info("Perform a priori transformation ... not implemented yet")
             else:
                 LOG.info(
-                    " A priori parameterization is consistent over all input SINEX files! Continuing process ..."
+                    "A priori parameterization is consistent over all input SINEX files! Continuing process ..."
                 )
             SNX_all = [SNX_MASTER, *SNX_SLAVES]
             del start_time, SNX_SLAVES
@@ -380,7 +380,7 @@ def SINEX2Session(
             )
             for item in GLOB_sessions["removed"]:
                 LOG.warning(" - " + item)
-        LOG.info("Finished reading SINEX files!")
+        LOG.info("Finished processing SINEX files!")
 
         return GLOB_sessions
 
@@ -915,10 +915,6 @@ def _generate_Session(
         # else the same reference epoch as of the a priori values is used
         if globalTRF_reference_epoch == []:
             globalTRF_reference_epoch = aprioriTRF["reference_epoch"]
-        LOG.info(
-            " ... The reference epoch of the global solution is "
-            + str(globalTRF_reference_epoch)
-        )
         globalCRF_reference_epoch = aprioriCRF["reference_epoch"]
 
         ## generate MultiIndex DataFrames for x0, N, b

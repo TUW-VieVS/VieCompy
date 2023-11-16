@@ -92,7 +92,10 @@ def main(arguments, sys_VieCompy):
 
     ## save final parameterization of global solution
     if os.path.exists(OUT_PATH / PathGS["out"]):
-        shutil.rmtree(OUT_PATH / PathGS["out"])
+        if os.path.exists(OUT_PATH / PathGS["out"] / "global_parameterization.toml"):
+            os.remove(OUT_PATH / PathGS["out"] / "global_parameterization.toml")
+        if os.path.exists(OUT_PATH / PathGS["out"] / "session_parameterization.toml"):
+            os.remove(OUT_PATH / PathGS["out"] / "session_parameterization.toml")
     os.makedirs(OUT_PATH / PathGS["out"], exist_ok=True)
     out_file_params = OUT_PATH / PathGS["out"] / "global_parameterization.toml"
     with open(out_file_params, "w") as file:

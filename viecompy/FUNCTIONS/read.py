@@ -1439,7 +1439,7 @@ def _find_epoch(current_cdp, current_mjd, epochs_estimates_in_trf):
                         selected_soln = cdp_epochs_estimates_in_trf[sol]
                         break
         else:
-            selected_sol = []
+            selected_soln = []
     else:  # epochs_estimates_in_trf == [] - station is not found in a priori TRF - estimates and uncertainties are set to 0
         selected_soln = {
             "epoch": [current_mjd, current_mjd],
