@@ -11,6 +11,7 @@ Updates: """
 VieCompy = {"version": 1.0, "git commit": 1, "SINEX version": 2.02}
 
 import os.path
+import shutil
 import logging.config
 import argparse
 import pathlib
@@ -90,8 +91,10 @@ def main(arguments, sys_VieCompy):
     ParamGS = check.check_input_parameterization(ParamGS)
 
     ## save final parameterization of global solution
+    if os.path.exists(OUT_PATH / PathGS["out"]):
+        shutil.rmtree(OUT_PATH / PathGS["out"])
     os.makedirs(OUT_PATH / PathGS["out"], exist_ok=True)
-    out_file_params = OUT_PATH / PathGS["out"] / "parameterization.txt"
+    out_file_params = OUT_PATH / PathGS["out"] / "global_parameterization.toml"
     with open(out_file_params, "w") as file:
         toml.dump(ParamGS, file)
         toml.dump(PathGS, file)
@@ -121,8 +124,10 @@ def main(arguments, sys_VieCompy):
     LOG.info("----------------------------------------------------------------")
 
     ##################### reading SINEX files and extracting information for global solution ##########################
-    LOG.info("A ... Reading session-wise SINEX files")
-    # get input of input folder
+    LOG.info(
+        "A ... Reading session-wise SINEX files and checking a priori parameterization"
+    )
+    # get and check input of input folder
     list_of_sessions_in_folder = check.get_input_folder_content(PathGS["in"])
 
     # check if there is a pickle file within the folder and check its content
@@ -265,7 +270,6 @@ def main(arguments, sys_VieCompy):
     # if velocities are estimated, the selected reference epoch is choosen
     # else the same reference epoch as of the a priori values is used
     if ParamGS["VELXYZ"]:
-        ParamGS["VELXYZ_refepoch"] = transform.year2mjd(ParamGS["VELXYZ_refepoch"])
         GLOB_solution["reference_epoch"] = ParamGS["VELXYZ_refepoch"]
     else:
         GLOB_solution["reference_epoch"] = max(

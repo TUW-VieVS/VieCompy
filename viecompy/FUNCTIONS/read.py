@@ -1,12 +1,12 @@
 import concurrent.futures
 import logging
+import datetime
 import math
 import os
 import re
 import toml
-from typing import List
 import itertools
-
+import pathlib
 import numpy as np
 import pandas as pd
 
@@ -17,6 +17,8 @@ LOG = logging.getLogger(__name__)
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
+
+OUT_PATH = pathlib.Path("viecompy/DATA/OUT")
 
 # blocks in SINEX file
 BLOCK_NAMES = [
@@ -42,11 +44,9 @@ class SINEX:
     """Class with infomation from SINEX file
 
     :param header: list with information from SINEX header
-    :type header: list of strs
+    :type header: dict
     :param reference: information from SINEX reference block
     :type reference: dictionary
-    :param parametrization: object with information of parametrization
-    :type parametrization: object of class Parametrization
     :param nutation: nutation
     :type nutation: str
     :param precession: precession
@@ -73,7 +73,6 @@ class SINEX:
         self,
         header,
         reference,
-        parametrization,
         nutation,
         precession,
         sources,
@@ -85,30 +84,15 @@ class SINEX:
         N,
     ):
         # HEADER
-        self.filename = header[0]
-        self.version = header[1]
-        self.fileAgencyCode = header[2]
-        self.creationTime_datetime = header[3]
-        self.creationTime_MJD = header[4]
-        self.agencyCode = header[5]
-        self.startTime_datetime = header[6]
-        self.startTime_MJD = header[7]
-        self.endTime_datetime = header[8]
-        self.endTime_MJD = header[9]
-        self.observationCode = header[10]
-        self.nEstimates = header[11]
-        self.constraintCode = header[12]
+        self.header = header
         # FILE/REFERENCE BLOCK
-        self.description = reference["DESCRIPTION"]
-        self.out = reference["OUTPUT"]
-        self.contact = reference["CONTACT"]
-        self.software = reference["SOFTWARE"]
+        self.reference = reference
         # FILE/COMMENT BLOCK
-        self.Parametrization = parametrization
-        # NUTATION/DATA
-        self.nutationData = nutation
-        # PRECESSION/DATA
-        self.precessionData = precession
+        # NUTATION/DATA + PRECESSION/DATA
+        self.nutation_precession_data = {
+            "nutation_data": nutation,
+            "precession_data": precession,
+        }
         # SOURCES/ID
         self.sources = sources
         # SITE/ID + SITE/ECCENTRICITY + SOLUTION/EPOCHS
@@ -116,142 +100,13 @@ class SINEX:
         # SOLUTION/STATISTICS
         self.statistics = statistics
         # SOLUTION/ESTIMATES
-        self.Estimates = estimates
-        self.referenceEpoch_MJD = (
-            estimates[estimates["Type"] == "STAX"].head(1)["Ref_Epoch"].values[0]
-        )
+        self.estimates = estimates
         # SOLUTION/apriori
-        self.Apriori = apriori
+        self.apriori = apriori
         # SOLUTION/NORMAL_EQUATION_VECTOR
         self.NormalEquationVector = b
         # SOLUTION/NORMAL_EQUATION_MATRIX L
         self.NormalEquationMatrix = N
-
-
-class Parametrization:
-    """Class with parametrization of Session
-
-    :param nutmodel: a priori precession/ nutation model
-    :type nutmodel: str
-    :param eop: a priori EOP
-    :type eop: str
-    :param oceantides: ocean tides
-    :type oceantides: object of class Parametrization
-    :param eop_int: EOP interpolation
-    :type eop_int: str
-    :param tidalut: tidal UT variations
-    :type tidalut: str
-    :param solidearthtides: solid earth tides
-    :type solidearthtides: str
-    :param tidaloceanloading: tidal ocean loading
-    :type tidaloceanloading: str
-    :param tidalatmoloading: tidal atmosphere loading
-    :type tidalatmoloading: str
-    :param nontidalatmoloading: non tidal atmosphere loading
-    :type nontidalatmoloading: str
-    :param poletide: session pole tide
-    :type poletide: str
-    :param hydroloading: hydrology loading
-    :type hydroloading: str
-    :param thermaldef: antenna thermal deformation
-    :type thermaldef: str
-    :param ao: axis offsets
-    :type ao: str
-    :param trf: a priori TRF
-    :type trf: str
-    :param crf: a priori CRF
-    :type crf: str
-    :param htg: a priori hydrostatic tropospheric gradients
-    :type htg: str
-    :param wtg: a priori wet tropospheric gradients
-    :type wtg: str
-    :param hmf: hydrostatic mapping function
-    :type hmf: str
-    :param wmf: wet mapping function
-    :type wmf: str
-    :param clk_param: parameterization of clock
-    :type clk_param: str
-    :param clk_int: interval
-    :type clk_int: int
-    :param clk_cons: constraints
-    :type clk_cons: float
-    :param bdco: baseline dependent clock offsets
-    :type bdco: str
-    :param atmo_param: parametrization of atmosphere
-    :type atmo_param: str
-    :param zwd_int: interval
-    :type zwd_int: int
-    :param zwd_rel_cons: relative constraints
-    :type zwd_rel_cons: float
-    :param grad_int: interval
-    :type grad_int: int
-    :param grad_rel_cons: relative constraints
-    :type grad_rel_cons: float
-
-    Generated by: Lisa Kern, 12-2022
-    """
-
-    def __init__(
-        self,
-        nutmodel,
-        eop,
-        oceantides,
-        eop_int,
-        tidalut,
-        solidearthtides,
-        tidaloceanloading,
-        tidalatmoloading,
-        nontidalatmoloading,
-        poletide,
-        hydroloading,
-        thermaldef,
-        ao,
-        trf,
-        crf,
-        htg,
-        wtg,
-        hmf,
-        wmf,
-        clk_param,
-        clk_int,
-        clk_cons,
-        bdco,
-        atmo_param,
-        zwd_int,
-        zwd_rel_cons,
-        grad_int,
-        grad_rel_cons,
-    ):
-        self.NutationModel = nutmodel  # a priori precession/ nutation model
-        self.EOP = eop  # a priori EOP
-        self.OceanTides = oceantides  # ocean tides
-        self.EOP_interpolation = eop_int  # EOP interpolation
-        self.TidalUTVariations = tidalut  # tidal UT variations
-        self.SolidEarthTides = solidearthtides  # solid earth tides
-        self.TidalOceanLoading = tidaloceanloading  # tidal ocean loading
-        self.TidalAtmosphereLoading = tidalatmoloading  # tidal atmosphere loading
-        self.NonTidalAtmosphereLoading = (
-            nontidalatmoloading  # non-tidal atmosphere loading
-        )
-        self.PoleTide = poletide  # pole tide
-        self.HydrologyLoading = hydroloading  # hydrology loading
-        self.AntennaThermalDeformation = thermaldef  # antenna thermal deformation
-        self.AxisOffsets = ao  # axis offsets
-        self.TRF = trf  # a priori TRF
-        self.CRF = crf  # a priori CRf
-        self.HydroTropoGradient = htg  # a priori hydrostatic tropospheric gradients
-        self.WetTropoGradient = wtg  # a priori wet tropospheric gradients
-        self.HydroMF = hmf  # hydrostatic mapping function
-        self.WetMF = wmf  # wet mapping function
-        self.CLK_parametrization = clk_param  # parameterization of clock
-        self.CLK_interval = clk_int  # interval [min]
-        self.CLK_constraints = clk_cons  # constraints [cm]
-        self.BDCO = bdco  # baseline dependent clock offsets
-        self.ATM_parametrization = atmo_param  # parametrization of atmosphere
-        self.ZWD_interval = zwd_int  # interval [min]
-        self.ZWD_rel_constraints = zwd_rel_cons  # relative constraints [cm]
-        self.GRAD_interval = grad_int  # interval [min]
-        self.GRAD_rel_constraints = grad_rel_cons  # relative constraints [cm]
 
 
 def get_parameter_for_GS(filepath) -> dict:
@@ -691,11 +546,11 @@ def read_a_priori_TRF(
     :type TRF_PATH: str
     :param trf_file: name of TRF file
     :type trf_file: str
-    :param STA_names: list of stations participating in session
+    :param STA_names: stations participating in session
     :type STA_names: list
-    :param STA_CDP: list of station cdps participating in session
+    :param STA_CDP: station CDPs participating in session
     :type STA_CDP: list
-    :param STA_firstObsMJD: list of MJDs of observations
+    :param STA_firstObsMJD: MJDs of observations
     :type STA_firstObsMJD: list
     :param additional_breaks: additional breaks defined by user
     :type additional_breaks: dictionary
@@ -735,7 +590,7 @@ def read_a_priori_TRF(
             data = file.readlines()
         del file
 
-        aprioriTRF = dict()
+        aprioriTRF = {"frame": trf_file.lower()}
         missing_stations = {}
         collected_indices, collected_values = [[], [], [], [], []], [[], []]
         ################################ ITRF2014/ ITRF2020 (SNX data format) #########################################
@@ -745,6 +600,11 @@ def read_a_priori_TRF(
                 data, ["SOLUTION/EPOCHS", "SOLUTION/ESTIMATE"]
             )
             del data
+
+            ### extract reference epoch
+            aprioriTRF["reference_epoch"] = transform.yydoysssss2mjd(
+                block_estimate[0].split()[5]
+            )
 
             ### extract epochs and estimates
             epochs_estimates_in_trf = _extract_TRF_epochs_estimates(
@@ -983,12 +843,16 @@ def read_a_priori_CRF(
         data = data[i:]
         del i, line, file
 
-        aprioriCRF = dict()
+        aprioriCRF = {"frame": crf_file.lower()}
         missing_sources = []
         collected_indices, collected_values = [[], [], [], [], []], [[], []]
 
         ################################################ ICRF3S/X #####################################################
         if case == "ICRF_formatted":
+            aprioriCRF["reference_epoch"] = transform.datetime2mjd(
+                datetime.datetime(2000, 1, 1, 0, 0)
+            )
+
             # list of sources in CRF file
             SOU_in_CRF_IERS_designator = [t.split()[2] for t in data]  # IERS designator
             SOU_in_CRF_ICRF_designator = [t.split()[1] for t in data]  # ICRF designator
@@ -1666,33 +1530,44 @@ def _generate_x0_dataframe(
     return x0_dict, collected_indices, collected_values
 
 
-def readSNX_parallel(filepath, filenames: list) -> List[SINEX]:
+def readSNX_parallel(filepath_in, filepath_out, filenames, check_parameterization):
     with concurrent.futures.ProcessPoolExecutor() as executor:
         result = executor.map(
             readSNX,
-            itertools.repeat(filepath),
+            itertools.repeat(filepath_in),
+            itertools.repeat(filepath_out),
             filenames,
-            list(range(0, len(filenames))),
-            itertools.repeat(len(filenames)),
+            list(range(1, len(filenames) + 1)),
+            itertools.repeat(len(filenames) + 1),
+            itertools.repeat(check_parameterization),
         )
     return list(result)
 
 
 def readSNX(
-    filepath, filename, current_number_of_session, max_number_of_sessions
-) -> SINEX:
+    filepath_in,
+    filepath_out,
+    filename,
+    current_number_of_session,
+    max_number_of_sessions,
+    check_parameterization,
+):
     """This function is used to read SINEX files. Works for SINEX file version 2.10.
 
-    :param filepath: filepath to SINEX files
-    :type filepath: str
+    :param filepath_in: filepath to SINEX files
+    :type filepath_in: str
+    :param filepath_out: output folder
+    :type filepath_out: str
     :param filename: filename of SINEX files
     :type filename: str
     :param current_number_of_session: number of session
     :type current_number_of_session: int
     :param max_number_of_sessions: number of session
     :type max_number_of_sessions: int
+    :param check_parameterization: check parameterization
+    :type check_parameterization: 0 or 1
 
-    :return: SINEX object
+    :return: SINEX
     :rtype: object of class SINEX
 
     External calls: transform.py
@@ -1701,461 +1576,260 @@ def readSNX(
     """
 
     # print progress
-    if current_number_of_session == int(max_number_of_sessions * 0.25):
-        LOG.info(" 25 % of SINEX files read ...")
+    if check_parameterization and current_number_of_session == 0:
+        LOG.info(
+            "Master session: "
+            + filename
+            + " (a priori parameterization is saved in output folder) ..."
+        )
+    elif current_number_of_session == int(max_number_of_sessions * 0.25):
+        LOG.info("25 % of SINEX files read ...")
     elif current_number_of_session == int(max_number_of_sessions * 0.5):
-        LOG.info(" 50 % of SINEX files read ...")
+        LOG.info("50 % of SINEX files read ...")
     elif current_number_of_session == int(max_number_of_sessions * 0.75):
-        LOG.info(" 75 % of SINEX files read ...")
+        LOG.info("75 % of SINEX files read ...")
 
-    with open(os.path.join(filepath, filename), "r") as f:
+    with open(os.path.join(filepath_in, filename), "r") as f:
         data = f.readlines()
 
     # read SINEX file line-wise and search for information
-    ## headerline
-    header = data[0].split()  # first line = header
-    headerINFO = [
-        filename,
-        header[1],
-        header[2],
-        transform.yydoysssss2datetime(header[3]),
-        transform.datetime2mjd(transform.yydoysssss2datetime(header[3])),
-        header[4],
-        transform.yydoysssss2datetime(header[5]),
-        transform.datetime2mjd(transform.yydoysssss2datetime(header[5])),
-        transform.yydoysssss2datetime(header[6]),
-        transform.datetime2mjd(transform.yydoysssss2datetime(header[6])),
-        header[7],
-        header[8].replace(",", ""),
-        header[9].replace(",", ""),
-    ]
+    ## header line
+    header_info = _get_header(filename, data[0])
 
-    ### get location of blocks in file and remove comment lines
-    idx = 0
-    start_block_idx, end_block_idx = [], []
-    file = []
-    for line in data:
-        if not line.startswith("*"):
-            line = line.removesuffix("\n").strip()
-            file.append(line)
-            if line in ["+" + bn for bn in BLOCK_NAMES]:  # block starts with "+"
-                start_block_idx.append(idx)  # save indices of block start
-            elif line in ["-" + bn for bn in BLOCK_NAMES]:  # block ends with "-"
-                end_block_idx.append(idx)  # save indices of block start
-            idx += 1
+    ## check observation type and agency code
+    if (
+        not header_info["observation_code"] == "R"
+        and header_info["agency_code"] == "VIE"
+    ):
+        LOG.error(
+            ERROR_COLOR[0]
+            + "The possibility to include SINEX files from different techniques or ACs has not "
+            "been implemented yet!" + ERROR_COLOR[1]
+        )
+        exit()
 
-    ### get information of individual blocks
-    #### defining lists containing the information of the different blocks in the SINEX file
+    ## get information of individual blocks
     (
-        reference,
-        combl,
-        nutation,
-        precession,
-        sources,
-        sites,
-        statistics,
-        estimates,
-        apriori,
-        b,
-        N,
-    ) = (dict(), dict(), [], [], [], dict(), [], [], [], [], [])
+        block_file_reference,
+        block_file_comment,
+        block_nutation_data,
+        block_precession_data,
+        block_source_id,
+        block_site_id,
+        block_site_eccentricity,
+        block_solution_epochs,
+        block_solution_statistics,
+        block_solution_estimates,
+        block_solution_apriori,
+        block_solution_NEV,
+        block_solution_NEM,
+    ) = _extract_SNX_block(data, BLOCK_NAMES)
 
-    for i_block, line in enumerate(start_block_idx):
-        start = line
-        try:
-            end = end_block_idx[i_block]
-            block = file[start + 1 : end]
-            ###################################### +FILE/REFERENCE ################################################
-            if BLOCK_NAMES[0] in file[start]:
-                for row in block:
-                    row = row.split()
-                    reference[row[0]] = " ".join(row[1:end])
+    ################################################# +FILE/REFERENCE #################################################
+    file_reference = {}
+    for row in block_file_reference:
+        row = row.split()
+        file_reference[row[0]] = " ".join(row[1:])
+    del block_file_reference
 
-            ######################################## +FILE/COMMENT ################################################
-            elif BLOCK_NAMES[1] in file[start]:
-                for i, row in enumerate(block):
-                    # A priori EOP models
-                    if "A priori precession/nutation model" in row:
-                        combl["NutationModel"] = (
-                            row.split(":")[-1].replace(" ", "").replace("\n", "")
-                        )
-                    elif "A priori EOP" in row:
-                        combl["EOP"] = (
-                            row.split(":")[-1].replace(" ", "").replace("\n", "")
-                        )
-                    elif "ocean tides" in row:
-                        info = row.split(":")[1].replace("\n", "").split(",")
-                        combl["OceanTides"] = [t.strip() for t in info]
-                    elif "EOP interpolation" in row:
-                        combl["EOP_interpolation"] = (
-                            row.split(":")[-1].replace(" ", "").replace("\n", "")
-                        )
-                    elif "Tidal UT variations (rg_zont2)" in row:
-                        combl["TidalUTVariations"] = (
-                            row.split(":")[-1].strip().replace("\n", "")
-                        )
+    ################################################## +FILE/COMMENT ##################################################
+    file_comment = _get_SINEX_file_comment(block_file_comment)
+    del block_file_comment
 
-                    # A priori geophysical models
-                    elif "Solid Earth tides" in row:
-                        combl["SolidEarthTides"] = (
-                            row.split(":")[-1].strip().replace("\n", "")
-                        )
-                    elif "Tidal ocean loading" in row:
-                        combl["TidalOceanLoading"] = (
-                            row.split(":")[-1].strip().replace("\n", "")
-                        )
-                    elif "Tidal atmosphere loading" in row:
-                        combl["TidalAtmosphereLoading"] = (
-                            row.split(":")[-1].strip().replace("\n", "")
-                        )
-                    elif "Non-tidal atmosphere loading" in row:
-                        combl["NonTidalAtmosphereLoading"] = (
-                            row.split(":")[-1].strip().replace("\n", "")
-                        )
-                    elif "Pole tide" in row:
-                        combl["PoleTide"] = (
-                            row.split(":")[-1].strip().replace("\n", "").split(" ")
-                        )
-                    elif "Hydrology loading" in row:
-                        combl["HydrologyLoading"] = (
-                            row.split(":")[-1].strip().replace("\n", "")
-                        )
-                    elif "Antenna thermal deformation" in row:
-                        combl["AntennaThermalDeformation"] = (
-                            row.split(":")[-1].strip().replace("\n", "")
-                        )
-                    elif "Axis offsets" in row:
-                        combl["AxisOffsets"] = (
-                            row.split(":")[-1].strip().replace("\n", "")
-                        )
+    ################################################## +NUTATION/DATA #################################################
+    nutation_data = block_nutation_data[0].strip()
+    del block_nutation_data
 
-                    # Others
-                    elif "A priori TRF" in row:
-                        combl["TRF"] = row.split(":")[-1].strip().replace("\n", "")
-                    elif "A priori CRF" in row:
-                        combl["CRF"] = row.split(":")[-1].strip().replace("\n", "")
-                    elif "A priori hydrostatic troposphere gradients" in row:
-                        combl["AprHydroTropoGrad"] = (
-                            row.split(":")[-1].strip().replace("\n", "")
-                        )
-                    elif "A priori wet troposphere gradients" in row:
-                        combl["AprWetTropoGrad"] = (
-                            row.split(":")[-1].strip().replace("\n", "")
-                        )
-                    elif "Hydrostatic mapping functions" in row:
-                        combl["HMF"] = row.split(":")[-1].strip().replace("\n", "")
-                    elif "Wet mapping functions" in row:
-                        combl["WMF"] = row.split(":")[-1].strip().replace("\n", "")
+    ################################################ +PRECESSION/DATA #################################################
+    precession_data = block_precession_data[0].strip()
+    del block_precession_data
 
-                    # Parameterization
-                    ## Clock
-                    elif "9.1 Clocks" in row:
-                        parameterization = block[i + 1].strip().replace("\n", "")
-                        if parameterization.startswith("b) other"):
-                            parameterization_clk = parameterization.split("(")[
-                                -1
-                            ].split("+")
-                            combl["CLK_parameterization"] = [
-                                t.strip() for t in parameterization_clk
-                            ]
+    ################################################### +SOURCE/ID ####################################################
+    sources = {}
+    for row in block_source_id:
+        sources[row[0:4]] = [row[5:13], row[14:30], int(row[31:])]
+    del block_source_id
 
-                            interval_constraints_clk = block[i + 2].split(" ")
-                            combl["CLK_int_min"] = interval_constraints_clk[
-                                interval_constraints_clk.index("interval") - 2
-                            ]
-                            combl["CLK_cons_cm"] = interval_constraints_clk[
-                                interval_constraints_clk.index("constraints") + 1
-                            ]
-                        else:
-                            LOG.error(
-                                ERROR_COLOR[0]
-                                + "readSNX: Unknown clock parameterization!"
-                                + ERROR_COLOR[1]
-                            )
-                            exit()
+    #################################################### +SITE/ID #####################################################
+    sites = {}
+    for row in block_site_id:
+        sites[row[0:4]] = {
+            "DOMES": row[8:17],
+            "Description": row[20:42].strip(),
+            "approx_lon": (
+                float(row[43:46]) + float(row[47:49]) / 60 + float(row[50:54]) / 3600
+            ),
+            "approx_lat": math.copysign(
+                abs(float(row[55:58]))
+                + float(row[59:61]) / 60
+                + float(row[62:66]) / 3600,
+                float(row[55:58]),
+            ),
+            "approx_h": float(row[67:74]),
+        }
+    del block_site_id
 
-                    elif "baseline dependent clock offsets:" in row:
-                        combl["BDCO"] = row.split(":")[1].strip()
+    ############################################### +SITE/ECCENTRICITY ################################################
+    for row in block_site_eccentricity:
+        row = row.split()
+        sites[row[0]]["ecc_type"] = row[6]
+        sites[row[0]]["ecc_Up/X"] = float(row[7])
+        sites[row[0]]["ecc_North/Y"] = float(row[8])
+        sites[row[0]]["ecc_East/Z"] = float(row[9])
+    del block_site_eccentricity
 
-                    ## Atmosphere
-                    elif "9.2 Atmospheres" in row:
-                        parameterization = block[i + 1].strip().replace("\n", "")
-                        if parameterization.startswith("b) other"):
-                            combl["ATM_parameterization"] = (
-                                parameterization.split(":")[1].replace(":", "").strip()
-                            )
-                        else:
-                            LOG.error(
-                                ERROR_COLOR[0]
-                                + "readSNX: Unknown atmosphere parameterization!"
-                                + ERROR_COLOR[1]
-                            )
-                            exit()
+    ################################################ +SOLUTION/EPOCHS #################################################
+    for row in block_solution_epochs:
+        row = row.split()
+        sites[row[0]]["first_obs"] = transform.datetime2mjd(
+            transform.yydoysssss2datetime(row[4])
+        )
+        sites[row[0]]["last_obs"] = transform.datetime2mjd(
+            transform.yydoysssss2datetime(row[5])
+        )
+        sites[row[0]]["mean_obs"] = transform.datetime2mjd(
+            transform.yydoysssss2datetime(row[6])
+        )
+    del block_solution_epochs
 
-                    elif "zenith wet delay:" in row:
-                        info = row.split(" ")
-                        if "offsets" in info:
-                            combl["ZWD_int_min"] = float(
-                                info[info.index("offsets") - 2]
-                            )  # estimation interval [min]
-                        if "rel." in info:
-                            combl["ZWD_rel_cons_cm"] = float(
-                                info[info.index("rel.") + 2]
-                            )  # relative constraint [cm]
-                        if "abs." in info:
-                            combl["ZWD_rel_cons_cm"] = float(
-                                info[info.index("abs.") + 2]
-                            )  # absolute constraint [cm]
+    ############################################### +SOLUTION/STATISTICS ##############################################
+    solution_statistics = {}
+    for row in block_solution_statistics:
+        row = row.split()
+        solution_statistics["_".join(row[0:-1])] = float(row[-1])
+    del block_solution_statistics
 
-                    elif "troposphere horizontal gradients:" in row:
-                        info = block[i + 1].split(" ")
-                        if "offsets" in info:
-                            combl["GR_int_min"] = float(
-                                info[info.index("offsets") - 2]
-                            )  # estimation interval [min]
-                        if "rel." in info:
-                            combl["GR_rel_cons_cm"] = float(
-                                info[info.index("rel.") + 2]
-                            )  # relative constraint [cm]
-                        if "abs." in info:
-                            combl["GR_abs_cons_cm"] = float(
-                                info[info.index("abs.") + 2]
-                            )  # absolute constraint [cm]
+    ############################################### +SOLUTION/ESTIMATES ###############################################
+    solution_estimates = []
+    for row in block_solution_estimates:
+        row = row.split()
+        row[5], row[8], row[9] = (
+            transform.datetime2mjd(transform.yydoysssss2datetime(row[5])),
+            float(row[8]),
+            float(row[9]),
+        )
+        solution_estimates.append(row)
+    solution_estimates = pd.DataFrame(
+        solution_estimates,
+        columns=[
+            "Index",
+            "Type",
+            "Code",
+            "Pt",
+            "Soln",
+            "Ref_Epoch",
+            "Unit",
+            "S",
+            "Estimated_value",
+            "Std_Dev",
+        ],
+    )
+    del block_solution_estimates
 
-                        ## Outlier elimination
-                        if "10. Outlier elimination" in row:
-                            combl["outlier"] = (
-                                block[i + 1].split("(:)")[-1].replace("\n", "")
-                            )
+    ######################################## +SOLUTION/APRIORI ############################################
+    solution_apriori = []
+    for row in block_solution_apriori:
+        row = row.split()
+        row[5], row[8], row[9] = (
+            transform.datetime2mjd(transform.yydoysssss2datetime(row[5])),
+            float(row[8]),
+            float(row[9]),
+        )
+        solution_apriori.append(row)
+    solution_apriori = pd.DataFrame(
+        solution_apriori,
+        columns=solution_estimates.columns,
+    )
+    del block_solution_apriori
 
-            ######################################## +NUTATION/DATA ###############################################
-            elif BLOCK_NAMES[2] in file[start]:
-                nutation = block[0].strip()
+    ######################################### +SOLUTION/NORMAL_EQUATION_VECTOR ########################################
+    solution_NEV = []
+    for row in block_solution_NEV:
+        entry = row.split()
+        entry[5], entry[8] = (
+            transform.datetime2mjd(transform.yydoysssss2datetime(entry[5])),
+            float(entry[8]),
+        )
+        solution_NEV.append(entry)
+    solution_NEV = pd.DataFrame(
+        solution_NEV,
+        columns=solution_estimates.columns[:-1],
+    )
+    del block_solution_NEV
 
-            ####################################### +PRECESSION/DATA ##############################################
-            elif BLOCK_NAMES[3] in file[start]:
-                precession = block[0].strip()
+    ######################################### +SOLUTION/NORMAL_EQUATION_MATRIX ########################################
+    solution_NEM = _get_NEM_from_SINEX(
+        np.zeros([len(solution_NEV), len(solution_NEV)]), block_solution_NEM
+    )
+    del block_solution_NEM
 
-            ########################################## +SOURCE/ID #################################################
-            elif BLOCK_NAMES[4] in file[start]:
-                sources = dict()
-                for row in block:
-                    identifier = row[0:4]
-                    sources[identifier] = [row[5:13], row[14:30], int(row[31:end])]
-
-            ########################################### +SITE/ID ##################################################
-            elif BLOCK_NAMES[5] in file[start]:
-                for row in block:
-                    cdp = row[0:4]
-                    sites[cdp] = dict()
-                    sites[cdp]["DOMES"] = row[8:17]
-                    sites[cdp]["Description"] = row[20:42].strip()
-                    sites[cdp]["approx_lon"] = (
-                        float(row[43:46])
-                        + float(row[47:49]) / 60
-                        + float(row[50:54]) / 3600
-                    )
-                    sites[cdp]["approx_lat"] = math.copysign(
-                        abs(float(row[55:58]))
-                        + float(row[59:61]) / 60
-                        + float(row[62:66]) / 3600,
-                        float(row[55:58]),
-                    )
-                    sites[cdp]["approx_h"] = float(row[67:74])
-
-            ###################################### +SITE/ECCENTRICITY #############################################
-            elif BLOCK_NAMES[6] in file[start]:
-                for row in block:
-                    row = row.split()
-                    cdp = row[0]
-                    sites[cdp]["ecc_type"] = row[6]
-                    sites[cdp]["ecc_Up/X"] = float(row[7])
-                    sites[cdp]["ecc_North/Y"] = float(row[8])
-                    sites[cdp]["ecc_East/Z"] = float(row[9])
-
-            ######################################## +SOLUTION/EPOCHS #############################################
-            elif BLOCK_NAMES[7] in file[start]:
-                for row in block:
-                    row = row.split()
-                    cdp = row[0]
-                    sites[cdp]["first_obs"] = transform.datetime2mjd(
-                        transform.yydoysssss2datetime(row[4])
-                    )
-                    sites[cdp]["last_obs"] = transform.datetime2mjd(
-                        transform.yydoysssss2datetime(row[5])
-                    )
-                    sites[cdp]["mean_obs"] = transform.datetime2mjd(
-                        transform.yydoysssss2datetime(row[6])
-                    )
-
-            ####################################### +SOLUTION/STATISTICS ##########################################
-            elif BLOCK_NAMES[8] in file[start]:
-                statistics = dict()
-                for row in block:
-                    row = row.split()
-                    statistics["_".join(row[0:-1])] = float(row[-1])
-
-            ######################################## +SOLUTION/ESTIMATES ##########################################
-            elif BLOCK_NAMES[9] in file[start]:
-                for row in block:
-                    entry = row.split()
-                    entry[5], entry[8], entry[9] = (
-                        transform.datetime2mjd(transform.yydoysssss2datetime(entry[5])),
-                        float(entry[8]),
-                        float(entry[9]),
-                    )
-                    estimates.append(entry)
-                estimates = pd.DataFrame(
-                    estimates,
-                    columns=[
-                        "Index",
-                        "Type",
-                        "Code",
-                        "Pt",
-                        "Soln",
-                        "Ref_Epoch",
-                        "Unit",
-                        "S",
-                        "Estimated_value",
-                        "Std_Dev",
-                    ],
-                )
-
-            ######################################## +SOLUTION/APRIORI ############################################
-            elif BLOCK_NAMES[10] in file[start]:
-                for row in block:
-                    entry = row.split()
-                    entry[5], entry[8], entry[9] = (
-                        transform.datetime2mjd(transform.yydoysssss2datetime(entry[5])),
-                        float(entry[8]),
-                        float(entry[9]),
-                    )
-                    apriori.append(entry)
-                apriori = pd.DataFrame(
-                    apriori,
-                    columns=[
-                        "Index",
-                        "Type",
-                        "Code",
-                        "Pt",
-                        "Soln",
-                        "Ref_Epoch",
-                        "Unit",
-                        "S",
-                        "Apriori_value",
-                        "Std_Dev",
-                    ],
-                )
-
-            ################################## +SOLUTION/NORMAL_EQUATION_VECTOR ###################################
-            elif BLOCK_NAMES[11] in file[start]:
-                for row in block:
-                    entry = row.split()
-                    entry[5], entry[8] = (
-                        transform.datetime2mjd(transform.yydoysssss2datetime(entry[5])),
-                        float(entry[8]),
-                    )
-                    b.append(entry)
-                b = pd.DataFrame(
-                    b,
-                    columns=[
-                        "Index",
-                        "Type",
-                        "Code",
-                        "Pt",
-                        "Soln",
-                        "Ref_Epoch",
-                        "Unit",
-                        "S",
-                        "RightHandSideVector_b",
-                    ],
-                )
-
-            ################################## +SOLUTION/NORMAL_EQUATION_MATRIX ###################################
-            elif BLOCK_NAMES[12] in file[start]:
-                N_array = np.zeros([len(b), len(b)])
-                for row in block:
-                    entry = row.split()
-                    r, c = int(entry[0]) - 1, int(entry[1]) - 1  # row and column
-                    if len(entry) == 3:
-                        N_array[r, c] = float(entry[2])
-                    elif len(entry) == 4:
-                        N_array[r, c : c + 2] = [float(entry[2]), float(entry[3])]
-                        N_array[c : c + 2, r] = [float(entry[2]), float(entry[3])]
-                    else:
-                        N_array[r, c : c + 3] = [
-                            float(entry[2]),
-                            float(entry[3]),
-                            float(entry[4]),
-                        ]
-                        N_array[c : c + 3, r] = [
-                            float(entry[2]),
-                            float(entry[3]),
-                            float(entry[4]),
-                        ]
-                N = pd.DataFrame(N_array)
-            else:  # new/ not implemented block
-                LOG.warning(
-                    WARNING_COLOR[0]
-                    + "readSNX.py: There is a unknown block in the SINEX file "
-                    + filename
-                    + " available which has not been implemented yet! The information is skipped!"
-                    + WARNING_COLOR[1]
-                )
-                continue
-        except:
-            LOG.error(
-                ERROR_COLOR[0]
-                + "readSNX.py: an error occured! "
-                + filename
-                + ERROR_COLOR[1]
+    ## check a priori parameterization of session-wise data
+    if check_parameterization:
+        if current_number_of_session == 0:
+            master_apriori_parameterization = file_comment
+            # save parameterization in output folder
+            with open(
+                os.path.join(filepath_out, "session_parameterization.toml"),
+                "w",
+            ) as file:
+                toml.dump(file_comment, file)
+        else:
+            # compare slave with master parameterization
+            slave_apriori_parameterization = file_comment
+            master_apriori_parameterization = toml.load(
+                os.path.join(filepath_out, "session_parameterization.toml")
             )
+            flag_errors = _check_apriori_parameterization(
+                slave_apriori_parameterization, master_apriori_parameterization
+            )
+            if len(flag_errors) != 0:
+                LOG.error(
+                    ERROR_COLOR[0]
+                    + "Slave session: "
+                    + filename
+                    + " has a different a priori parameterization"
+                    "(see remove_sessions.txt for more information)! "
+                    "Stop processing ..." + ERROR_COLOR[1]
+                )
 
-    apr_param = Parametrization(
-        combl["NutationModel"],
-        combl["EOP"],
-        combl["OceanTides"],
-        combl["EOP_interpolation"],
-        combl["TidalUTVariations"],
-        combl["SolidEarthTides"],
-        combl["TidalOceanLoading"],
-        combl["TidalAtmosphereLoading"],
-        combl["NonTidalAtmosphereLoading"],
-        combl["PoleTide"],
-        combl["HydrologyLoading"],
-        combl["AntennaThermalDeformation"],
-        combl["AxisOffsets"],
-        combl["TRF"],
-        combl["CRF"],
-        combl["AprHydroTropoGrad"],
-        combl["AprWetTropoGrad"],
-        combl["HMF"],
-        combl["WMF"],
-        combl["CLK_parameterization"],
-        int(combl["CLK_int_min"]),
-        float(combl["CLK_cons_cm"]),
-        combl["BDCO"],
-        combl["ATM_parameterization"],
-        int(combl["ZWD_int_min"]),
-        float(combl["ZWD_rel_cons_cm"]),
-        int(combl["GR_int_min"]),
-        float(combl["GR_rel_cons_cm"]),
-    )
+                with open(
+                    os.path.join(filepath_out, "remove_sessions.txt"), "a"
+                ) as file:
+                    file.write(
+                        filename
+                        + ": "
+                        + ", ".join(
+                            [
+                                i
+                                + " ("
+                                + str(flag_errors[i][0])
+                                + ", "
+                                + str(flag_errors[i][1])
+                                + ")"
+                                for i in flag_errors
+                            ]
+                        )
+                        + "\n"
+                    )
+                exit()
+
     SNX = SINEX(
-        headerINFO,
-        reference,
-        apr_param,
-        nutation,
-        precession,
+        header_info,
+        file_reference,
+        nutation_data,
+        precession_data,
         sources,
         sites,
-        statistics,
-        estimates,
-        apriori,
-        b,
-        N,
+        solution_statistics,
+        solution_estimates,
+        solution_apriori,
+        solution_NEV,
+        solution_NEM,
     )
-    return SNX
+    if check_parameterization and current_number_of_session == 0:
+        return SNX, master_apriori_parameterization
+    else:
+        return SNX
 
 
 def _extract_SNX_block(data, list_of_blocks) -> list:
@@ -2190,3 +1864,260 @@ def _extract_SNX_block(data, list_of_blocks) -> list:
         del idx_start, idx_end
 
     return blocks
+
+
+def _get_header(filename, header_line) -> dict:
+    """This function makes a dictionary out of the header line of a SINEX file.
+
+    :param filename: file name
+    :type filename: str
+    :param header_line: first line of SINEX
+    :type header_line: str
+
+    :return: header information
+    :rtype: dict
+
+    External calls:
+    Generated by: Lisa Kern, 11-2023
+    Updates:
+    """
+    header_line = header_line.split()
+    header_info = {
+        "filename": filename,
+        "version": header_line[1],
+        "file_agency_code": header_line[2],
+        "creation_time_mjd": transform.datetime2mjd(
+            transform.yydoysssss2datetime(header_line[3])
+        ),
+        "agency_code": header_line[4],
+        "start_time_mjd": transform.datetime2mjd(
+            transform.yydoysssss2datetime(header_line[5])
+        ),
+        "end_time_mjd": transform.datetime2mjd(
+            transform.yydoysssss2datetime(header_line[6])
+        ),
+        "observation_code": header_line[7],
+        "number_of_estimates": header_line[8].replace(",", ""),
+        "constraint_code": header_line[9].replace(",", ""),
+    }
+    return header_info
+
+
+def _get_SINEX_file_comment(data) -> dict:
+    """This function makes a dictionary out of the FILE/COMMENT block of a SINEX file.
+
+    :param data: FILE/COMMENT block
+    :type data: list of str
+
+    :return: FILE/COMMENT block
+    :rtype: dict
+
+    External calls:
+    Generated by: Lisa Kern, 11-2023
+    Updates:
+    """
+    data_dict = {}
+    for i, row in enumerate(data):
+        # A priori EOP models
+        if "A priori precession/nutation model" in row:
+            data_dict["NutationModel"] = (
+                row.split(":")[-1].replace(" ", "").replace("\n", "")
+            )
+        elif "A priori EOP" in row:
+            data_dict["EOP"] = row.split(":")[-1].replace(" ", "").replace("\n", "")
+        elif "ocean tides" in row:
+            info = row.split(":")[1].replace("\n", "").split(",")
+            data_dict["OceanTides"] = [t.strip() for t in info]
+        elif "EOP interpolation" in row:
+            data_dict["EOP_interpolation"] = (
+                row.split(":")[-1].replace(" ", "").replace("\n", "")
+            )
+        elif "Tidal UT variations (rg_zont2)" in row:
+            data_dict["TidalUTVariations"] = (
+                row.split(":")[-1].strip().replace("\n", "")
+            )
+
+        # A priori geophysical models
+        elif "Solid Earth tides" in row:
+            data_dict["SolidEarthTides"] = row.split(":")[-1].strip().replace("\n", "")
+        elif "Tidal ocean loading" in row:
+            data_dict["TidalOceanLoading"] = (
+                row.split(":")[-1].strip().replace("\n", "")
+            )
+        elif "Tidal atmosphere loading" in row:
+            data_dict["TidalAtmosphereLoading"] = (
+                row.split(":")[-1].strip().replace("\n", "")
+            )
+        elif "Non-tidal atmosphere loading" in row:
+            data_dict["NonTidalAtmosphereLoading"] = (
+                row.split(":")[-1].strip().replace("\n", "")
+            )
+        elif "Pole tide" in row:
+            data_dict["PoleTide"] = (
+                row.split(":")[-1].strip().replace("\n", "").split(" ")
+            )
+        elif "Hydrology loading" in row:
+            data_dict["HydrologyLoading"] = row.split(":")[-1].strip().replace("\n", "")
+        elif "Antenna thermal deformation" in row:
+            data_dict["AntennaThermalDeformation"] = (
+                row.split(":")[-1].strip().replace("\n", "")
+            )
+        elif "Axis offsets" in row:
+            data_dict["AxisOffsets"] = row.split(":")[-1].strip().replace("\n", "")
+
+        # Others
+        elif "A priori TRF" in row:
+            data_dict["TRF"] = row.split(":")[-1].strip().replace("\n", "")
+        elif "A priori CRF" in row:
+            data_dict["CRF"] = row.split(":")[-1].strip().replace("\n", "")
+        elif "A priori hydrostatic troposphere gradients" in row:
+            data_dict["AprHydroTropoGrad"] = (
+                row.split(":")[-1].strip().replace("\n", "")
+            )
+        elif "A priori wet troposphere gradients" in row:
+            data_dict["AprWetTropoGrad"] = row.split(":")[-1].strip().replace("\n", "")
+        elif "Hydrostatic mapping functions" in row:
+            data_dict["HMF"] = row.split(":")[-1].strip().replace("\n", "")
+        elif "Wet mapping functions" in row:
+            data_dict["WMF"] = row.split(":")[-1].strip().replace("\n", "")
+
+        # Parameterization
+        ## Clock
+        elif "9.1 Clocks" in row:
+            parameterization = data[i + 1].strip().replace("\n", "")
+            if parameterization.startswith("b) other"):
+                parameterization_clk = parameterization.split("(")[-1].split("+")
+                data_dict["CLK_parameterization"] = [
+                    t.strip() for t in parameterization_clk
+                ]
+
+                interval_constraints_clk = data[i + 2].split(" ")
+                data_dict["CLK_int_min"] = interval_constraints_clk[
+                    interval_constraints_clk.index("interval") - 2
+                ]
+                data_dict["CLK_cons_cm"] = interval_constraints_clk[
+                    interval_constraints_clk.index("constraints") + 1
+                ]
+            else:
+                LOG.error(
+                    ERROR_COLOR[0]
+                    + "readSNX: Unknown clock parameterization!"
+                    + ERROR_COLOR[1]
+                )
+                exit()
+
+        elif "baseline dependent clock offsets:" in row:
+            data_dict["BDCO"] = row.split(":")[1].strip()
+
+        ## Atmosphere
+        elif "9.2 Atmospheres" in row:
+            parameterization = data[i + 1].strip().replace("\n", "")
+            if parameterization.startswith("b) other"):
+                data_dict["ATM_parameterization"] = (
+                    parameterization.split(":")[1].replace(":", "").strip()
+                )
+            else:
+                LOG.error(
+                    ERROR_COLOR[0]
+                    + "readSNX: Unknown atmosphere parameterization!"
+                    + ERROR_COLOR[1]
+                )
+                exit()
+
+        elif "zenith wet delay:" in row:
+            info = row.split(" ")
+            if "offsets" in info:
+                data_dict["ZWD_int_min"] = float(
+                    info[info.index("offsets") - 2]
+                )  # estimation interval [min]
+            if "rel." in info:
+                data_dict["ZWD_rel_cons_cm"] = float(
+                    info[info.index("rel.") + 2]
+                )  # relative constraint [cm]
+            if "abs." in info:
+                data_dict["ZWD_rel_cons_cm"] = float(
+                    info[info.index("abs.") + 2]
+                )  # absolute constraint [cm]
+
+        elif "troposphere horizontal gradients:" in row:
+            info = data[i + 1].split(" ")
+            if "offsets" in info:
+                data_dict["GR_int_min"] = float(
+                    info[info.index("offsets") - 2]
+                )  # estimation interval [min]
+            if "rel." in info:
+                data_dict["GR_rel_cons_cm"] = float(
+                    info[info.index("rel.") + 2]
+                )  # relative constraint [cm]
+            if "abs." in info:
+                data_dict["GR_abs_cons_cm"] = float(
+                    info[info.index("abs.") + 2]
+                )  # absolute constraint [cm]
+
+            ## Outlier elimination
+            if "10. Outlier elimination" in row:
+                data_dict["outlier"] = data[i + 1].split("(:)")[-1].replace("\n", "")
+
+    return data_dict
+
+
+def _get_NEM_from_SINEX(NEM, data) -> pd.DataFrame:
+    """This function generates a pandas Dataframe out of the Normal Equation Matrix from a SINEX file.
+
+    :param NEM: empty matrix
+    : type NEM: numpy array
+    :param data: SOLUTION/NORMAL_EQUATION_MATRIX block
+    :type data: list of str
+
+    :return: SOLUTION/NORMAL_EQUATION_MATRIX block
+    :rtype: pandas Dataframe
+
+    External calls:
+    Generated by: Lisa Kern, 11-2023
+    Updates:
+    """
+    for row in data:
+        entry = row.split()
+        r, c = int(entry[0]) - 1, int(entry[1]) - 1  # row and column
+        if len(entry) == 3:
+            NEM[r, c] = float(entry[2])
+        elif len(entry) == 4:
+            NEM[r, c : c + 2] = [float(entry[2]), float(entry[3])]
+            NEM[c : c + 2, r] = [float(entry[2]), float(entry[3])]
+        else:
+            NEM[r, c : c + 3] = [
+                float(entry[2]),
+                float(entry[3]),
+                float(entry[4]),
+            ]
+            NEM[c : c + 3, r] = [
+                float(entry[2]),
+                float(entry[3]),
+                float(entry[4]),
+            ]
+    solution_NEM = pd.DataFrame(NEM)
+    return solution_NEM
+
+
+def _check_apriori_parameterization(slave, master) -> dict:
+    """This function compares the a priori parameterization of the master session with a slave session.
+
+    :param slave: a priori parameterization of a slave session
+    :type slave: dict
+    :param master: a priori parameterization of master session
+    :type master: dict
+
+    :return: error keys
+    :rtype: dict
+
+    External calls:
+    Generated by: Lisa Kern, 11-2023
+    Updates:
+    """
+    error = {}
+    for k in slave:
+        if k == "BDCO":
+            continue
+        elif slave[k] != master[k]:
+            error[k] = [master[k], slave[k]]
+    return error

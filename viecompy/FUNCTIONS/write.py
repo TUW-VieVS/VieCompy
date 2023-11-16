@@ -58,7 +58,7 @@ def writeGLOBAL(
     """
 
     try:
-        out_path = out_folder / "GLOBAL_estimates.txt"
+        out_path = out_folder / "global_estimates.txt"
         list_of_estimated_parameter = set([item[0] for item in DX.index])
         with open(out_path, "w") as file:
             # 0: Headline
@@ -456,7 +456,7 @@ def writeBACKWARD(
         }  # troposphere
 
         for bws_output in writeBACKWARD_type:
-            out_name = "BWS_" + bws_output + "_estimates.txt"
+            out_name = "bws_" + bws_output + "_estimates.txt"
             out_path = out_folder / out_name
             if writeBACKWARD_type[bws_output]:
                 # create file

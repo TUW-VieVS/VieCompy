@@ -3,7 +3,7 @@
 #######################################################################################################################
 ########################################## mandatory input files ######################################################
 in="H:/VieVS/VLBI/DATA/SNX/CONT17XB_BDCOfromOPT"
-out="CONT17XB_BDCOfromOPT_refsol_xxxxxxxx"
+out="CONT17XB_BDCOfromOPT_refepoch2015"
 ns_codes="viecompy/DATA/GLOB/TRF/ns-codes.txt"
 ########################################## additional input files #####################################################
 sta_datum="viecompy/DATA/GLOB/TRF/DATUM/TRF_datum_vie2020.txt"

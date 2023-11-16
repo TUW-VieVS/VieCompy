@@ -10,7 +10,7 @@ from scipy.linalg import block_diag
 import warnings
 import traceback
 
-from . import transform
+from .adaptNEQ import _change_index_in_multiindex
 
 warnings.simplefilter("error", np.VisibleDeprecationWarning)
 
@@ -396,27 +396,35 @@ def generate_matrix_for_datum_constraints(
                 #### fill a priori coordinate vector
                 (
                     ref_coord["TRF"].loc[line],
-                    ref_coord["TRF"].loc[_change_index_4_DATUM(line, "STAY")],
-                    ref_coord["TRF"].loc[_change_index_4_DATUM(line, "STAZ")],
+                    ref_coord["TRF"].loc[
+                        _change_index_in_multiindex(line, "Type", "STAY")
+                    ],
+                    ref_coord["TRF"].loc[
+                        _change_index_in_multiindex(line, "Type", "STAZ")
+                    ],
                 ) = (
                     GLOB_STA[code]["x0_RF"].loc[line],
-                    GLOB_STA[code]["x0_RF"].loc[_change_index_4_DATUM(line, "STAY")],
-                    GLOB_STA[code]["x0_RF"].loc[_change_index_4_DATUM(line, "STAZ")],
+                    GLOB_STA[code]["x0_RF"].loc[
+                        _change_index_in_multiindex(line, "Type", "STAY")
+                    ],
+                    GLOB_STA[code]["x0_RF"].loc[
+                        _change_index_in_multiindex(line, "Type", "STAZ")
+                    ],
                 )
                 if not est_VX:
                     #### fill condition matrix
                     (
                         B_TRF.loc[line],
-                        B_TRF.loc[_change_index_4_DATUM(line, "STAY")],
-                        B_TRF.loc[_change_index_4_DATUM(line, "STAZ")],
+                        B_TRF.loc[_change_index_in_multiindex(line, "Type", "STAY")],
+                        B_TRF.loc[_change_index_in_multiindex(line, "Type", "STAZ")],
                     ) = _fill_constraint_matrix_4_DATUM(
                         [
                             GLOB_STA[code]["x0_RF"].loc[line],
                             GLOB_STA[code]["x0_RF"].loc[
-                                _change_index_4_DATUM(line, "STAY")
+                                _change_index_in_multiindex(line, "Type", "STAY")
                             ],
                             GLOB_STA[code]["x0_RF"].loc[
-                                _change_index_4_DATUM(line, "STAZ")
+                                _change_index_in_multiindex(line, "Type", "STAZ")
                             ],
                         ],
                         "TRF",
@@ -425,45 +433,51 @@ def generate_matrix_for_datum_constraints(
                 elif est_VX:  # if velocities are estimated - add columns/rows
                     #### fill a priori coordinate vector
                     (
-                        ref_coord["TRF"].loc[_change_index_4_DATUM(line, "VELX")],
-                        ref_coord["TRF"].loc[_change_index_4_DATUM(line, "VELY")],
-                        ref_coord["TRF"].loc[_change_index_4_DATUM(line, "VELZ")],
+                        ref_coord["TRF"].loc[
+                            _change_index_in_multiindex(line, "Type", "VELX")
+                        ],
+                        ref_coord["TRF"].loc[
+                            _change_index_in_multiindex(line, "Type", "VELY")
+                        ],
+                        ref_coord["TRF"].loc[
+                            _change_index_in_multiindex(line, "Type", "VELZ")
+                        ],
                     ) = (
                         GLOB_STA[code]["x0_RF"].loc[
-                            _change_index_4_DATUM(line, "VELX")
+                            _change_index_in_multiindex(line, "Type", "VELX")
                         ],
                         GLOB_STA[code]["x0_RF"].loc[
-                            _change_index_4_DATUM(line, "VELY")
+                            _change_index_in_multiindex(line, "Type", "VELY")
                         ],
                         GLOB_STA[code]["x0_RF"].loc[
-                            _change_index_4_DATUM(line, "VELZ")
+                            _change_index_in_multiindex(line, "Type", "VELZ")
                         ],
                     )
                     #### fill condition matrix
                     (
                         B_TRF.loc[line],
-                        B_TRF.loc[_change_index_4_DATUM(line, "STAY")],
-                        B_TRF.loc[_change_index_4_DATUM(line, "STAZ")],
-                        B_TRF.loc[_change_index_4_DATUM(line, "VELX")],
-                        B_TRF.loc[_change_index_4_DATUM(line, "VELY")],
-                        B_TRF.loc[_change_index_4_DATUM(line, "VELZ")],
+                        B_TRF.loc[_change_index_in_multiindex(line, "Type", "STAY")],
+                        B_TRF.loc[_change_index_in_multiindex(line, "Type", "STAZ")],
+                        B_TRF.loc[_change_index_in_multiindex(line, "Type", "VELX")],
+                        B_TRF.loc[_change_index_in_multiindex(line, "Type", "VELY")],
+                        B_TRF.loc[_change_index_in_multiindex(line, "Type", "VELZ")],
                     ) = _fill_constraint_matrix_4_DATUM(
                         [
                             GLOB_STA[code]["x0_RF"].loc[line],
                             GLOB_STA[code]["x0_RF"].loc[
-                                _change_index_4_DATUM(line, "STAY")
+                                _change_index_in_multiindex(line, "Type", "STAY")
                             ],
                             GLOB_STA[code]["x0_RF"].loc[
-                                _change_index_4_DATUM(line, "STAZ")
+                                _change_index_in_multiindex(line, "Type", "STAZ")
                             ],
                             GLOB_STA[code]["x0_RF"].loc[
-                                _change_index_4_DATUM(line, "VELX")
+                                _change_index_in_multiindex(line, "Type", "VELX")
                             ],
                             GLOB_STA[code]["x0_RF"].loc[
-                                _change_index_4_DATUM(line, "VELY")
+                                _change_index_in_multiindex(line, "Type", "VELY")
                             ],
                             GLOB_STA[code]["x0_RF"].loc[
-                                _change_index_4_DATUM(line, "VELZ")
+                                _change_index_in_multiindex(line, "Type", "VELZ")
                             ],
                         ],
                         "TRF",
@@ -493,11 +507,13 @@ def generate_matrix_for_datum_constraints(
                     #### fill a priori coordinate vector
                     (
                         ref_coord["CRF"].loc[line],
-                        ref_coord["CRF"].loc[_change_index_4_DATUM(line, "RS_DE")],
+                        ref_coord["CRF"].loc[
+                            _change_index_in_multiindex(line, "Type", "RS_DE")
+                        ],
                     ) = (
                         GLOB_SOU[code]["x0_RF"].loc[line],
                         GLOB_SOU[code]["x0_RF"].loc[
-                            _change_index_4_DATUM(line, "RS_DE")
+                            _change_index_in_multiindex(line, "Type", "RS_DE")
                         ],
                     )
 
@@ -505,12 +521,14 @@ def generate_matrix_for_datum_constraints(
                         #### fill condition matrix
                         (
                             B_CRF.loc[line],
-                            B_CRF.loc[_change_index_4_DATUM(line, "RS_DE")],
+                            B_CRF.loc[
+                                _change_index_in_multiindex(line, "Type", "RS_DE")
+                            ],
                         ) = _fill_constraint_matrix_4_DATUM(
                             [
                                 GLOB_SOU[code]["x0_RF"].loc[line],
                                 GLOB_SOU[code]["x0_RF"].loc[
-                                    _change_index_4_DATUM(line, "RS_DE")
+                                    _change_index_in_multiindex(line, "Type", "RS_DE")
                                 ],
                             ],
                             "CRF",
@@ -519,14 +537,20 @@ def generate_matrix_for_datum_constraints(
                         #### fill condition matrix
                         (
                             B_CRF.loc[line],
-                            B_CRF.loc[_change_index_4_DATUM(line, "RS_DE")],
-                            B_CRF.loc[_change_index_4_DATUM(line, "RS_VRA")],
-                            B_CRF.loc[_change_index_4_DATUM(line, "RS_VDE")],
+                            B_CRF.loc[
+                                _change_index_in_multiindex(line, "Type", "RS_DE")
+                            ],
+                            B_CRF.loc[
+                                _change_index_in_multiindex(line, "Type", "RS_VRA")
+                            ],
+                            B_CRF.loc[
+                                _change_index_in_multiindex(line, "Type", "RS_VDE")
+                            ],
                         ) = _fill_constraint_matrix_4_DATUM(
                             [
                                 GLOB_SOU[code].x0_RF.loc[line],
                                 GLOB_SOU[code].x0_RF.loc[
-                                    _change_index_4_DATUM(line, "RS_DE")
+                                    _change_index_in_multiindex(line, "Type", "RS_DE")
                                 ],
                                 0,
                                 0,
@@ -773,29 +797,6 @@ def _form_constraint_matrix_4_DATUM(case, N_index) -> tuple[pd.DataFrame, pd.Ser
     )
 
     return B_empty, ref_coord
-
-
-def _change_index_4_DATUM(index, param_type) -> tuple:
-    """This function is used to change the first element of a tuple (=index from a Multiindex Dataframe).
-
-    :param index: index of Multiindex Dataframe
-    :type index: tuple
-    :param param_type: new first element
-    :type param_type: str
-
-    :return: new index
-    :rtype: tuple
-
-    External calls:
-    Generated by: Lisa Kern, 02-2023
-    Updates:
-    """
-
-    index_list = list(index)
-    index_list[0] = param_type
-    index_tuple = tuple(index_list)
-
-    return index_tuple
 
 
 def _fill_constraint_matrix_4_DATUM(ref_coord, TRFOrCRF) -> np.array:

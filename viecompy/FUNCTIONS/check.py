@@ -7,6 +7,8 @@ import glob
 import os
 import time
 import copy
+import re
+from . import transform
 
 LOG = logging.getLogger(__name__)
 
@@ -76,6 +78,7 @@ def check_input_parameterization(ParamGS) -> dict:
                 + ERROR_COLOR[1]
             )
             exit()
+        ParamGS["VELXYZ_refepoch"] = transform.year2mjd(ParamGS["VELXYZ_refepoch"])
 
     # check if station coordinates are fixed AND seasonal variations are estimated (otherwise variations are fixed)
     if (
@@ -172,7 +175,8 @@ def check_input_parameterization(ParamGS) -> dict:
 
 
 def get_input_folder_content(path2InputFolder) -> dict:
-    """This function collects content of input folder and saves list of filenames and modification date.
+    """This function collects content of input folder and saves list of filenames and modification date. Furthermore,
+    it checks the suffixes of the SINEX files from the input folder and checks whether they are consistent.
 
     :param path2InputFolder: path to input folder
     :type path2InputFolder: str
@@ -193,11 +197,37 @@ def get_input_folder_content(path2InputFolder) -> dict:
         os.path.basename(file).split()[-1] for file in list_of_sessions_in_folder_paths
     ]
 
+    # check SINEX suffix
+    sinex_name_format = [
+        r"[0-9]{2}[a-z]{3}[0-9]{2}[a-z]{2}_[a-z]{3}[0-9]{4}[a-z]{1}.snx",
+        r"[0-9]{8}-[a-z0-9]{3}[0-9]{3}_[a-z]{3}[0-9]{4}[a-z]{1}.snx",
+    ]
+    check_format = [
+        True
+        for line in list_of_sessions_in_folder_files
+        if re.match(sinex_name_format[0], line.lower())
+        or re.match(sinex_name_format[1], line.lower())
+    ]
+    if all(check_format):
+        check_suffix = set(
+            [i.split("_")[1].split(".")[0] for i in list_of_sessions_in_folder_files]
+        )
+        if len(check_suffix) != 1:
+            LOG.error(
+                ERROR_COLOR[0]
+                + "The SINEX files within the selected input folder have different suffixes and therefore very likely "
+                "different session-wise a priori parameterization were used ..."
+                + ERROR_COLOR[1]
+            )
+            exit()
+
     # save modification date
     list_of_sessions_in_folder = {
         file: time.ctime(os.path.getmtime(list_of_sessions_in_folder_paths[i]))
         for i, file in enumerate(list_of_sessions_in_folder_files)
     }
+
+    # check_input_folder_content()
     return list_of_sessions_in_folder
 
 

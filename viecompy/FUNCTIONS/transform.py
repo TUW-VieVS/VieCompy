@@ -13,7 +13,7 @@ WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 def datetime2mjd(dt) -> float:
     """This function converts datetime to MJD.
-    :param dt: datetime
+    :param dt: date
     :type dt: datetime
 
     :return: modified Julian date
