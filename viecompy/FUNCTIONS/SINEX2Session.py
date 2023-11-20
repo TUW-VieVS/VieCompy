@@ -23,7 +23,7 @@ CRF_PATH = "viecompy/DATA/GLOB/CRF"
 
 
 class SessionInfo:
-    """Class with infomation on session
+    """Class with information on session
 
     :param TRF: a priori terrestrial reference frame
     :type TRF: str
@@ -63,7 +63,7 @@ class SessionInfo:
         self.TRF = TRF  # a priori TRF
         self.CRF = CRF  # a priori CRF
         self.number_of_observations = num_obs  # number of observations in session
-        self.number_of_unkowns = num_unk  # number of unknown parameters in session
+        self.number_of_unknowns = num_unk  # number of unknown parameters in session
         self.number_of_degrees_of_freedom = num_dof  # number of degrees of freedom
         self.vTPv = vTPv  # square sum of residuals (vTPv)
         self.lTPl = lTPl  # weighted square sum of observed-computed (lTPl)
@@ -73,7 +73,7 @@ class SessionInfo:
 
 
 class Station:
-    """Class with infomation on station
+    """Class with information on station
 
     :param name: station name
     :type name: str
@@ -126,7 +126,7 @@ class Station:
 
 
 class Source:
-    """Class with infomation on station
+    """Class with information on station
 
     :param name: source name (IERS)
     :type name: str
@@ -157,7 +157,7 @@ class Source:
 
 
 class Parameter:
-    """Class with infomation on parameters
+    """Class with information on parameters
 
     :param param_type: parameter type (XPO, YPO, UT1, ...)
     :type param_type: str
@@ -173,7 +173,7 @@ class Parameter:
 
 
 class Session:
-    """Class with infomation on session
+    """Class with information on session
 
     :param sess_STA: gathered information on stations
     :type sess_STA: dictionary of Station objects
@@ -339,15 +339,31 @@ def SINEX2Session(
         # generate Session objects
         LOG.info("B ... Saving information from SINEX files in Session objects ...")
 
-        sess_removed, sess_midnight, sess_dict = _generate_Session_parallel(
+        (
+            sess_removed,
+            sess_midnight,
+            sess_dict,
+            globalTRF_reference_epoch,
+            globalCRF_reference_epoch,
+        ) = _generate_Session_parallel(
             PARAMETERIZATION_MASTER,
             SNX_all,
             list_of_sinex_files,
             ParamGS["maxRMS"],
             GLOB_info["stations"]["codes"],
             GLOB_info["stations"]["user_defined_discontinuities"],
-            ParamGS["VELXYZ_refepoch"] if ParamGS["VELXYZ"] else [],
         )
+
+        GLOB_sessions["apriori_reference_frames"] = {
+            "TRF": {
+                "frame": PARAMETERIZATION_MASTER["TRF"],
+                "reference_epoch": globalTRF_reference_epoch,
+            },
+            "CRF": {
+                "frame": PARAMETERIZATION_MASTER["CRF"],
+                "reference_epoch": globalCRF_reference_epoch,
+            },
+        }
         GLOB_sessions["removed"].extend(sess_removed)
         GLOB_sessions["all"]["sessions"].update(sess_midnight)
         GLOB_sessions.update(sess_dict)
@@ -385,7 +401,7 @@ def SINEX2Session(
         return GLOB_sessions
 
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "SINEX2Session: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "SINEX2Session: an error occurred!" + ERROR_COLOR[1])
         exit()
 
 
@@ -517,8 +533,8 @@ def _generate_multiindex_4_NEQ(
                 col_code[idx] = SNX_sources[item][0]
 
     elif case == "NEQ":
-        col_startepoch = [0] * len(col_refepoch)
-        col_endepoch = [0] * len(col_refepoch)
+        col_startepoch = [None] * len(col_refepoch)
+        col_endepoch = [None] * len(col_refepoch)
 
         # adjust reference epoch for station/ source coordinates and replace source code with IERS name
         flag_sta = list(
@@ -604,7 +620,7 @@ def _collect_global_information(case, session_dict, global_dict) -> dict:
 
     :param case: station/source/parameter dictionary ("STA", "SOU", "PAR")
     :type case: str
-    :param session_dict: dictionary with sessionwise information
+    :param session_dict: dictionary with session-wise information
     :type session_dict: dict
     :param global_dict: dictionary with global information
     :type global_dict: dictionary
@@ -704,8 +720,7 @@ def _generate_Session_parallel(
     maxRMS,
     station_codes,
     user_defined_discontinuities,
-    globalTRF_reference_epoch,
-) -> tuple[list, dict, dict]:
+) -> tuple[list, dict, dict, float, float]:
     with concurrent.futures.ProcessPoolExecutor() as executor:
         result = executor.map(
             _generate_Session,
@@ -715,7 +730,6 @@ def _generate_Session_parallel(
             itertools.repeat(maxRMS),
             itertools.repeat(station_codes),
             itertools.repeat(user_defined_discontinuities),
-            itertools.repeat(globalTRF_reference_epoch),
         )
 
     # save result
@@ -733,8 +747,15 @@ def _generate_Session_parallel(
         for result_tuple in result
         if result_tuple[2] != []
     }
-
-    return sess_removed, sess_midnight, sess_dict
+    globalTRF_reference_epoch = result[0][3][0]
+    globalCRF_reference_epoch = result[0][3][1]
+    return (
+        sess_removed,
+        sess_midnight,
+        sess_dict,
+        globalTRF_reference_epoch,
+        globalCRF_reference_epoch,
+    )
 
 
 def _generate_Session(
@@ -744,7 +765,6 @@ def _generate_Session(
     maxRMS,
     station_codes,
     user_defined_discontinuities,
-    globalTRF_reference_epoch,
 ) -> tuple[str, float, Session]:
     """This function is used to generate Session object out of SNX object.
 
@@ -760,8 +780,6 @@ def _generate_Session(
     :type station_codes: dictionary
     :param user_defined_discontinuities: additional breaks defined by user
     :type user_defined_discontinuities: dictionary
-    :param globalTRF_reference_epoch: global reference epoch (selected velocity epoch if estimated, else [])
-    :type globalTRF_reference_epoch: float/[]
 
     :return: session name, midnight of session and Session object
     :rtype: str, float, object
@@ -894,7 +912,7 @@ def _generate_Session(
 
         for (
             param
-        ) in ATM:  # extract epochs of estimation per atmosperhic parameter per station
+        ) in ATM:  # extract epochs of estimation per atmospheric parameter per station
             param_dict = dict()
             for cdp in list(SNX.sites.keys()):
                 # Parameter object per parameter and station
@@ -913,8 +931,7 @@ def _generate_Session(
         ## define reference epoch of global solution
         # if velocities are estimated, the selected reference epoch is chosen
         # else the same reference epoch as of the a priori values is used
-        if globalTRF_reference_epoch == []:
-            globalTRF_reference_epoch = aprioriTRF["reference_epoch"]
+        globalTRF_reference_epoch = aprioriTRF["reference_epoch"]
         globalCRF_reference_epoch = aprioriCRF["reference_epoch"]
 
         ## generate MultiIndex DataFrames for x0, N, b
@@ -979,9 +996,14 @@ def _generate_Session(
             b,
             SNX.statistics["WEIGHTED_SQUARE_SUM_OF_O-C"],
         )
-        return current_sess_name, midnight_of_session, session
+        return (
+            current_sess_name,
+            midnight_of_session,
+            session,
+            [globalTRF_reference_epoch, globalCRF_reference_epoch],
+        )
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "_generate_Session: an error occured!" + ERROR_COLOR[1]
+            ERROR_COLOR[0] + "_generate_Session: an error occurred!" + ERROR_COLOR[1]
         )
         exit()

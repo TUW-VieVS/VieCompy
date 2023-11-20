@@ -147,7 +147,8 @@ def check_input_parameterization(ParamGS) -> dict:
     selected_method = ParamGS["cons_datum_method"]
     if selected_method not in allowed_methods:
         raise NotImplementedError(
-            f"Selected method {selected_method} for TRF/ CRF datum application not implemented! Please select one of the following: "
+            f"Selected method {selected_method} for TRF/ CRF datum application not implemented! Please select one of "
+            f"the following:"
             f"{', '.join(allowed_methods)}"
         )
 
@@ -403,7 +404,7 @@ def check_a_priori_parameterization(
             else:
                 if aprModel == "EOP" and set(est_EOP.values()) != {0}:
                     LOG.info("Adjusting a priori EOP values of session " + sess + "!")
-                    x0_ = adaptEOP(x0, default_aprModels["EOP"], x0_)
+                    # x0_ = adaptEOP(x0, default_aprModels["EOP"], x0_)
                 elif aprModel == "TRF" and est_STA:
                     LOG.info("Adjusting a priori TRF of session " + sess + "!")  # TODO
                     LOG.error("Not implemented yet!")
@@ -649,7 +650,6 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
             for line in check4sta:
                 stations_combined_names.remove(line)
         GLOB_info_stations["reduced"] = check4sta
-        del line
 
         ## datum stations
         checkreddat = list(
@@ -1141,17 +1141,17 @@ def check_parameterization_of_global_solution(
             if ParamGS[param] == 0:
                 nfix["EOP"] = nfix["EOP"] + len(global_parameters[param].epochs)
                 for mjd in global_parameters[param].epochs:
-                    index_fix = [*index_fix, (param, "----", mjd, 0.0, 0.0)]
+                    index_fix = [*index_fix, (param, "----", mjd, None, None)]
             ### EOPs are estimated
             if ParamGS[param] == 1:
                 nest["EOP"] = nest["EOP"] + len(global_parameters[param].epochs)
                 for mjd in global_parameters[param].epochs:
-                    index_est = [*index_est, (param, "----", mjd, 0.0, 0.0)]
+                    index_est = [*index_est, (param, "----", mjd, None, None)]
             # EOPs are reduced
             elif ParamGS[param] == 2:
                 nred["EOP"] = nred["EOP"] + len(global_parameters[param].epochs)
                 for mjd in global_parameters[param].epochs:
-                    index_red = [*index_red, (param, "----", mjd, 0.0, 0.0)]
+                    index_red = [*index_red, (param, "----", mjd, None, None)]
         ### Tropospheric parameters are always reduced
         elif param in {"TGETOT", "TGNTOT"}:
             for cdp in global_parameters[param].epochs:
@@ -1159,14 +1159,14 @@ def check_parameterization_of_global_solution(
                     global_parameters[param].epochs[cdp]
                 )
                 for mjd in global_parameters[param].epochs[cdp]:
-                    index_red = [*index_red, (param, cdp, mjd, 0.0, 0.0)]
+                    index_red = [*index_red, (param, cdp, mjd, None, None)]
         elif param == "TROTOT":
             for cdp in global_parameters[param].epochs:
                 nred["TROTOT"] = nred["TROTOT"] + len(
                     global_parameters[param].epochs[cdp]
                 )
                 for mjd in global_parameters[param].epochs[cdp]:
-                    index_red = [*index_red, (param, cdp, mjd, 0.0, 0.0)]
+                    index_red = [*index_red, (param, cdp, mjd, None, None)]
 
     ## calculate dimensions for new N-matrix = number of estimated global parameters
     number_est = sum(nest.values())
@@ -1372,7 +1372,7 @@ def check_fulfillment_of_datum_constraints(
     :param ref_TRF_CRF: reference coordinates of conventional frame
     :type ref_TRF_CRF: dictionary with MultiIndex DataFrames
     :param apply_datum_cond: conditions to be applied (TRF and CRF)
-    :type apply_datum_cond: dictionary
+    :type apply_datum_cond: dict
 
     :return: dictionary with fulfillment of datum constraints
     :rtype: dictionary

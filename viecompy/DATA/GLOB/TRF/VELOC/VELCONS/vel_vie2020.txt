@@ -1,5 +1,4 @@
 % stations with breaks, where the estimated velocity should be constant for the given intervals 
-% SOLN is taken from a priori TRF, if no SOLN are given, ties for all intervals
 ZELENCHK
 MEDICINA 
 DSS65   

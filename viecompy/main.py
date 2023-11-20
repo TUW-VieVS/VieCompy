@@ -52,7 +52,6 @@ except ModuleNotFoundError:
     from viecompy.FUNCTIONS import transform
     from viecompy.FUNCTIONS import write
 
-
 LOG = logging.getLogger(__name__)
 
 OUT_PATH = pathlib.Path("viecompy/DATA/OUT")
@@ -163,8 +162,8 @@ def main(arguments, sys_VieCompy):
         )
 
         ## save pickle
-        with open(pickle_file, "wb") as file:
-            pickle.dump(GLOB_sessions, file)
+        # with open(pickle_file, "wb") as file:
+        #     pickle.dump(GLOB_sessions, file)
     del pickle_file, file
     ######################################### checking stations and sources ###########################################
     LOG.info("C ... Checking stations and sources")
@@ -173,7 +172,7 @@ def main(arguments, sys_VieCompy):
         GLOB_sessions, GLOB_info["sources"]
     )
 
-    ## Stations: get station participation in global adjustment and check for estimation of seasonal variations, axis offsets, APL regression coefficient, ...
+    ## Stations: get station participation in global adjustment
     GLOB_info["stations"] = check.check_station_information(
         GLOB_sessions, GLOB_info["stations"]
     )
@@ -242,59 +241,61 @@ def main(arguments, sys_VieCompy):
     ###################################################################################################################
     #                                       3. PREPARING GLOBAL NEQ                                                   #
     ###################################################################################################################
+    # adapt a priori values
     # expansion of normal equation system
     # applying soft constraints (absolute + relative)
     # session-wise reduction of NEQ
     # stacking of NEQ
     # check for velocity ties
-    # appying datum conditions
+    # applying datum conditions
 
     LOG.info("----------------------------------------------------------------")
     LOG.info("|                       3. Preparing NEQs                      |")
     LOG.info("----------------------------------------------------------------")
 
-    # generate one series with all a priori values
     glob_N, glob_b, glob_x0 = {}, {}, {}
     for sess in list(GLOB_sessions["all"]["sessions"].keys()):
         glob_N[sess] = GLOB_sessions[sess].N
         glob_b[sess] = GLOB_sessions[sess].b
         glob_x0[sess] = GLOB_sessions[sess].x0
-        if "x0" in locals():
-            if len(x0) != len(GLOB_solution["estimate"]["parameter"]):
-                x0 = x0.combine_first(glob_x0[sess])
-                x0 = x0.filter(GLOB_solution["estimate"]["parameter"])
-        else:
-            x0 = glob_x0[sess]
-            x0 = x0.filter(GLOB_solution["estimate"]["parameter"])
-    del sess
-    GLOB_solution["x0"] = x0
+
+    GLOB_solution["x0"] = adaptNEQ.adapt_x0(
+        glob_x0,
+        GLOB_solution["reduce"]["parameter"] + GLOB_solution["fix"]["parameter"],
+        GLOB_solution["estimate"]["parameter"],
+        GLOB_info["stations"]["codes"],
+        [
+            GLOB_info["stations"]["velcons"] if ParamGS["consider_velcons"] else [],
+            GLOB_info["stations"]["velties"] if ParamGS["consider_velties"] else [],
+        ],
+    )
 
     # define reference epoch of global solution
-    # if velocities are estimated, the selected reference epoch is choosen
-    # else the same reference epoch as of the a priori values is used
+    ## if velocities are estimated, the selected reference epoch for velocity determination is chosen
+    ## else the individual reference epochs of the a priori values is used
     if ParamGS["VELXYZ"]:
-        GLOB_solution["reference_epoch"] = ParamGS["VELXYZ_refepoch"]
-    else:
-        GLOB_solution["reference_epoch"] = max(
-            set(list(x0["STAX"].index.get_level_values("Ref_Epoch"))),
-            key=list(x0["STAX"].index.get_level_values("Ref_Epoch")).count,
+        GLOB_solution["TRF_reference_epoch"] = ParamGS["VELXYZ_refepoch"]
+        LOG.info(
+            " ... Station velocities are estimated: the reference epoch of the global solution is "
+            + str(GLOB_solution["TRF_reference_epoch"])
         )
-    LOG.info(
-        " ... The reference epoch of the global solution is "
-        + str(GLOB_solution["reference_epoch"])
-    )
-    del x0
+    else:
+        apriori_TRF_reference_epochs_stationwise = {
+            cdp: GLOB_sessions["all"]["stations"][cdp]["epoch"]
+            for cdp in GLOB_sessions["all"]["stations"]
+        }
+        GLOB_solution["TRF_reference_epoch"] = apriori_TRF_reference_epochs_stationwise
 
     ################################### expansion of normal equation system ###########################################
     LOG.info("A ... Expansion of NEQs")
     if ParamGS["VELXYZ"]:
         LOG.debug("... adding station velocity information to NEQs")
-        glob_N, glob_b, glob_x0 = adaptNEQ.expandNEQ_veloctity(
+        glob_N, glob_b, glob_x0 = adaptNEQ.expandNEQ_velocity(
             "TRF", glob_N, glob_b, glob_x0, GLOB_sessions, ParamGS["VELXYZ_refepoch"]
         )
     elif ParamGS["VELRADE"]:
         LOG.debug("... adding source velocity information to NEQs")
-        glob_N, glob_b, glob_x0 = adaptNEQ.expandNEQ_veloctity(
+        glob_N, glob_b, glob_x0 = adaptNEQ.expandNEQ_velocity(
             "CRF",
             glob_N,
             glob_b,
@@ -358,6 +359,7 @@ def main(arguments, sys_VieCompy):
     if ParamGS["VELXYZ"] and (
         ParamGS["consider_velcons"] or ParamGS["consider_velties"]
     ):
+        # update dict
         GLOB_solution["constraints"]["velocity"] = {}
         GLOB_solution["constraints"]["velocity"]["velcons"] = (
             GLOB_info["stations"]["velcons"] if ParamGS["consider_velcons"] else []
@@ -365,16 +367,16 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["constraints"]["velocity"]["velties"] = (
             GLOB_info["stations"]["velties"] if ParamGS["consider_velties"] else []
         )
-        GLOB_solution["constraints"]["velocity"][
-            "B"
-        ] = applyCONS.generate_matrix_for_velocity_constraints(
+
+        # form constraint matrix
+        (
+            GLOB_solution["constraints"]["velocity"]["B"],
+            GLOB_solution["constraints"]["velocity"]["total_number_of_constraints"],
+        ) = applyCONS.generate_matrix_for_velocity_constraints(
             GLOB_solution["N"],
             GLOB_solution["constraints"]["velocity"]["velcons"],
             GLOB_solution["constraints"]["velocity"]["velties"],
             GLOB_info["stations"]["codes"],
-        )
-        GLOB_solution["constraints"]["velocity"]["total_number_of_constraints"] = len(
-            GLOB_solution["constraints"]["velocity"]["B"].columns
         )
     else:
         LOG.debug("... no velocity ties are considered ... continuing process")
@@ -500,7 +502,7 @@ def main(arguments, sys_VieCompy):
     GLOB_solution["dx"], GLOB_solution["x"], GLOB_solution["Q"] = solve.solveGLOBS(
         GLOB_solution["N"],
         GLOB_solution["b"],
-        GLOB_solution["reference_epoch"],
+        GLOB_solution["TRF_reference_epoch"],
         GLOB_solution["x0"],
     )
 
@@ -592,6 +594,7 @@ def main(arguments, sys_VieCompy):
     if ParamGS["STAXYZ"]:
         write.writeCatalog(
             "TRF",
+            GLOB_info,
             GLOB_solution["x"],
             GLOB_solution["standard_deviation"],
             GLOB_sessions["all"]["stations"],

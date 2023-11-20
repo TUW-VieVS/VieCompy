@@ -49,6 +49,6 @@ consider_velties = 0
 reduce_stations = 1
 reduce_sources = 0
 fix_sources = 0
-est_BWS = 0
+est_BWS = 1
 maxRMS = 9e99
 plot = 0

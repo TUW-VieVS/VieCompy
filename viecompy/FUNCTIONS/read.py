@@ -137,7 +137,7 @@ def get_parameter_for_GS(filepath) -> dict:
         exit()
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "get_parameter_for_GS: an error occured!" + ERROR_COLOR[1]
+            ERROR_COLOR[0] + "get_parameter_for_GS: an error occurred!" + ERROR_COLOR[1]
         )
         exit()
 
@@ -166,7 +166,7 @@ def get_path_for_GS(filepath) -> dict:
         exit()
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "get_path_for_GS: an error occured!" + ERROR_COLOR[1]
+            ERROR_COLOR[0] + "get_path_for_GS: an error occurred!" + ERROR_COLOR[1]
         )
         exit()
 
@@ -342,7 +342,7 @@ def read_input_files(ParamGS, PathGS) -> dict:
         return GLOB_info
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "read_input_files: an error occured!" + ERROR_COLOR[1]
+            ERROR_COLOR[0] + "read_input_files: an error occurred!" + ERROR_COLOR[1]
         )
         exit()
 
@@ -395,7 +395,7 @@ def _read_files(filepath) -> list:
             )
             exit()
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "_read_files: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "_read_files: an error occurred!" + ERROR_COLOR[1])
         exit()
 
 
@@ -423,7 +423,7 @@ def _read_discont_file(filepath) -> dict:
             data, ["DISCONTINUITY/EPOCHS", "DISCONTINUITY/ESTIMATES"]
         )
 
-        # extract additonal antenna breaks
+        # extract additional antenna breaks
         additional_epochs_estimates = {}
         for line in block_epochs:
             if line.startswith("*"):  # ignore comments
@@ -466,7 +466,7 @@ def _read_discont_file(filepath) -> dict:
                     elif len(sol_cdp_estimates) != 6:
                         LOG.error(
                             ERROR_COLOR[0]
-                            + "_read_discont_file: an error occured!"
+                            + "_read_discont_file: an error occurred!"
                             + ERROR_COLOR[1]
                         )
 
@@ -532,7 +532,7 @@ def _read_discont_file(filepath) -> dict:
         exit()
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "readVLBIDiscont: an error occured!" + ERROR_COLOR[1]
+            ERROR_COLOR[0] + "readVLBIDiscont: an error occurred!" + ERROR_COLOR[1]
         )
         exit()
 
@@ -773,7 +773,7 @@ def read_a_priori_TRF(
         exit()
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "read_a_priori_TRF: an error occured!" + ERROR_COLOR[1]
+            ERROR_COLOR[0] + "read_a_priori_TRF: an error occurred!" + ERROR_COLOR[1]
         )
         exit()
 
@@ -789,7 +789,7 @@ def read_a_priori_CRF(
     :type crf_file: str
     :param SOU_in_SNX_IERS_designator: list of IERS designations of sources observed in session
     :type SOU_in_SNX_IERS_designator: list
-    :param SOU_in_SNX_ICRF_designator: list of ICRF designations of sources observed in session
+    :param SOU_in_SNX_ICRF_designator: ICRF designations of sources observed in session
     :type SOU_in_SNX_ICRF_designator: list
 
     :return: dictionary with source information
@@ -809,9 +809,12 @@ def read_a_priori_CRF(
 
         # check selected reference frame
         implemented_formats = [
-            r"ICRF J[0-9]{6}\.[0-9][+-][0-9]{6} {4}[0-9]{4}[+-][0-9]{3}",  # ICRF format [ICRF designator  IERS designator ...]
-            r"[0-9]{4}[+-][0-9]{3} {2}J[0-9]{6}\.[0-9][+-][0-9]{6}",  # IVS_ScrNamesTable format [IERS designator  ICRF designator ...]
-            r"[0-9]{4}[+-][0-9]{3} {6}[0-9]{2} [0-9]{2} [0-9]{2}\.[0-9]{6}",  # VieVS format[IERS designator  hh mm ss.ssssss ...]
+            # ICRF format [ICRF designator  IERS designator ...]
+            r"ICRF J[0-9]{6}\.[0-9][+-][0-9]{6} {4}[0-9]{4}[+-][0-9]{3}",
+            # IVS_ScrNamesTable format [IERS designator  ICRF designator ...]
+            r"[0-9]{4}[+-][0-9]{3} {2}J[0-9]{6}\.[0-9][+-][0-9]{6}",
+            # VieVS format[IERS designator  hh mm ss.ssssss ...]
+            r"[0-9]{4}[+-][0-9]{3} {6}[0-9]{2} [0-9]{2} [0-9]{2}\.[0-9]{6}",
             r"ICRF J[0-9]{6}\.[0-9][+-][0-9]{6} {2}[0-9]{4}[+-][0-9]{3}",
         ]  # VieVS ICRF format
 
@@ -1078,7 +1081,7 @@ def read_a_priori_CRF(
                         )
                         del selected_soln
 
-                    else:  # if coordinates are missing, collect them and afterwards search for them in IVS_SrcNamesTable
+                    else:  # if coordinates are missing, collect them and afterwards search for them
                         missing_sources.append([sou, SOU_in_SNX_ICRF_designator[i_sou]])
 
         # check if we need backup CRF
@@ -1207,7 +1210,7 @@ def read_a_priori_CRF(
         exit()
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "read_a_priori_CRF: an error occured!" + ERROR_COLOR[1]
+            ERROR_COLOR[0] + "read_a_priori_CRF: an error occurred!" + ERROR_COLOR[1]
         )
         exit()
 
@@ -1283,7 +1286,7 @@ def _add_additional_breaks(epochs_estimates, epochs_estimates_add) -> dict:
     except:
         LOG.error(
             ERROR_COLOR[0]
-            + "_add_additional_breaks: an error occured!"
+            + "_add_additional_breaks: an error occurred!"
             + ERROR_COLOR[1]
         )
 
@@ -1351,14 +1354,14 @@ def _extract_TRF_epochs_estimates(case, data) -> dict:
                     float(soln.split()[1]),
                     float(soln.split()[2]),
                     float(soln.split()[3]),
-                    0,
-                    0,
-                    0,
-                ]
-                uncertainties = [
                     float(soln.split()[4]),
                     float(soln.split()[5]),
                     float(soln.split()[6]),
+                ]
+                uncertainties = [
+                    0,
+                    0,
+                    0,
                     0,
                     0,
                     0,
@@ -1396,7 +1399,7 @@ def _find_epoch(current_cdp, current_mjd, epochs_estimates_in_trf):
     :param epochs_estimates_in_trf: dictionary with epochs, estimates, uncertainties per solution id
     :type epochs_estimates_in_trf: dictionary
 
-    :return: dictionary of selected solution id (if epochs_estimates_in_trf is empty - new entry with zeros is generated)
+    :return: dictionary of selected solution id (if epochs_estimates_in_trf is empty, new entry with zeros is generated)
     :rtype: dictionary
 
     External calls:
@@ -1440,7 +1443,7 @@ def _find_epoch(current_cdp, current_mjd, epochs_estimates_in_trf):
                         break
         else:
             selected_soln = []
-    else:  # epochs_estimates_in_trf == [] - station is not found in a priori TRF - estimates and uncertainties are set to 0
+    else:  # station is not found in a priori TRF - estimates and uncertainties are set to 0
         selected_soln = {
             "epoch": [current_mjd, current_mjd],
             "ref_epoch": 57023.0,

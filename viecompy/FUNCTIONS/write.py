@@ -39,9 +39,9 @@ def writeGLOBAL(
     :type variance_factor_a_posteriori: float
     :param GLOB_info: information on global solution regarding stations and sources
     :type GLOB_info: dictionary
-    :param GLOB_stations: objects of class Station
+    :param GLOB_stations: station information
     :type GLOB_stations: dictionary of objects
-    :param GLOB_sources: objects of class Source
+    :param GLOB_sources: source information
     :type GLOB_sources: dictionary of objects
     :param ParamGS: parameter of global solution
     :type ParamGS: dictionary
@@ -411,7 +411,7 @@ def writeGLOBAL(
             file.write(block_separator)
 
     except:
-        LOG.error(ERROR_COLOR[0] + "writeGLOBAL: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "writeGLOBAL: an error occurred!" + ERROR_COLOR[1])
         print(traceback.format_exc())
         exit()
 
@@ -534,7 +534,7 @@ def writeBACKWARD(
                         file.write("-TRO/CORRECTIONS\n")
                         file.write(block_separator)
     except:
-        LOG.error(ERROR_COLOR[0] + "writeBACKWARD: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "writeBACKWARD: an error occurred!" + ERROR_COLOR[1])
         print(traceback.format_exc())
         exit()
 
@@ -546,7 +546,7 @@ def _writeBACKWARD_TRF(
 
     :param list_of_reduced_parameter: reduced parameter
     :type list_of_reduced_parameter: set
-    :param list_of_sessions_sorted: sorted session list
+    :param list_of_sessions_sorted: sorted sessions
     :type list_of_sessions_sorted: list
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary
@@ -663,7 +663,7 @@ def _writeBACKWARD_CRF(
 
     :param list_of_reduced_parameter: reduced parameter
     :type list_of_reduced_parameter: set
-    :param list_of_sessions_sorted: sorted session list
+    :param list_of_sessions_sorted: sorted sessions
     :type list_of_sessions_sorted: list
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary
@@ -758,7 +758,7 @@ def _writeBACKWARD_EOP(
 
     :param list_of_reduced_parameter_types: reduced parameter types
     :type list_of_reduced_parameter_types: set
-    :param list_of_sessions_sorted: sorted session list
+    :param list_of_sessions_sorted: sorted sessions
     :type list_of_sessions_sorted: list
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary
@@ -812,7 +812,7 @@ def _writeBACKWARD_TRO(
 
     :param list_of_reduced_parameter_types: reduced parameter types
     :type list_of_reduced_parameter_types: set
-    :param list_of_sessions_sorted: sorted session list
+    :param list_of_sessions_sorted: sorted sessions
     :type list_of_sessions_sorted: list
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary
@@ -863,11 +863,13 @@ def _writeBACKWARD_TRO(
                     continue
 
 
-def writeCatalog(case, DX, MX, object_dict, x0, out_folder):
+def writeCatalog(case, GLOB_info, DX, MX, object_dict, x0, out_folder):
     """This function is used to write results of global solution to a file.
 
     :param case: TRF or CRF
     :type case: str
+    :param GLOB_info: information on global solution regarding stations and sources
+    :type GLOB_info: dictionary
     :param DX: corrections for coordinates (TRF or CRF)
     :type DX: MultiIndex DataFrame
     :param MX: standard deviation of estimates
@@ -892,77 +894,151 @@ def writeCatalog(case, DX, MX, object_dict, x0, out_folder):
         elif case == "CRF":
             out_path = out_folder / "CRF_catalog.txt"
 
-        reference_epoch = list(set(DX["STAX"].index.get_level_values("Ref_Epoch")))[0]
-        code_list = list(object_dict.keys())
+        reference_epochs = [
+            str(t) for t in set(DX["STAX"].index.get_level_values("Ref_Epoch"))
+        ]
+        sort_sta = sorted(
+            set([GLOB_info["stations"]["codes"][t[0]] for t in DX.loc["STAX"].index])
+        )
 
         with open(out_path, "w") as file:
             # 0: Headline
-            file.write(
-                "\t\t\t\tSTATION POSITIONS AT EPOCH "
-                + str(reference_epoch)
-                + " AND VELOCITIES (generated "
-                + str(datetime.datetime.now())
-                + ")\n"
-            )
-            file.write("\t\t\t\t\t\t\t\t\t\t\t\tVLBI STATIONS\n\n")
-            file.write(
-                "DOMES NB. SITE NAME        TECH. ID.        X/Vx       Y/Vy         Z/Vz         Sigmas                   DATA_START   DATA_END\n"
-            )
+            if est_velocity:
+                file.write(
+                    "\t\t\t\t\t\t\tSTATION POSITIONS AT EPOCH "
+                    + reference_epochs[0]
+                    + " AND VELOCITIES \n"
+                    + "\t\t\t\t\t\t\t\t\t\t\t\tVLBI STATIONS\n"
+                    + "\t\t\t\t\t\t\t\t\t(generated "
+                    + str(datetime.datetime.now())
+                    + ")\n"
+                )
+                file.write(
+                    "\nDOMES NB. SITE NAME\t\t   TECH. ID.\t\tX/Vx\t\t  Y/Vy\t\t\tZ/Vz\t Sigmas\t\t\t\t\tDATA_START   DATA_END\n"
+                )
+            else:
+                file.write(
+                    "\t\t\t\t\t\t\tSTATION POSITIONS AT EPOCHS "
+                    + ", ".join(reference_epochs)
+                    + " AND VELOCITIES* \n"
+                    + "\t\t\t\t\t\t\t\t\t\t\t\tVLBI STATIONS\n"
+                    + "\t\t\t\t\t\t(generated "
+                    + str(datetime.datetime.now())
+                    + ", (*)velocities were not estimated!)\n"
+                )
+                file.write(
+                    "\nDOMES NB. SITE NAME\t\t   TECH. ID.\t\tX/Vx\t\t  Y/Vy\t\t\tZ/Vz\t Sigmas\t\t\t\t\tDATA_REF   DATA_START   DATA_END  \n"
+                )
+
             file.write(
                 "\t\t\t\t\t\t\t\t\t ------------------------------m/m/y-----------------------------\n"
             )
             file.write(
-                "----------------------------------------------------------------------------------------------------------------------------------\n"
+                "----------------------------------------------------------------------------------------------------------------------------------------\n"
             )
-            for code in code_list:
+            for sta in sort_sta:
+                code = list(GLOB_info["stations"]["codes"].keys())[
+                    list(GLOB_info["stations"]["codes"].values()).index(sta)
+                ]
                 if code in DX["STAX"]:
                     for epoch in DX["STAX", code].index:
                         ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
-                        line = _format_catalog(
-                            "TRF",
-                            [
-                                object_dict[code]["DOMES"],
-                                object_dict[code]["name"],
-                                "VLBI",
-                                code,
-                                DX.loc["STAX", code, ref_epoch, start_epoch, end_epoch],
-                                DX.loc["STAY", code, ref_epoch, start_epoch, end_epoch],
-                                DX.loc["STAZ", code, ref_epoch, start_epoch, end_epoch],
-                                MX.loc["STAX", code, ref_epoch, start_epoch, end_epoch],
-                                MX.loc["STAY", code, ref_epoch, start_epoch, end_epoch],
-                                MX.loc["STAZ", code, ref_epoch, start_epoch, end_epoch],
-                                start_epoch,
-                                end_epoch,
-                                DX.loc["VELX", code, ref_epoch, start_epoch, end_epoch]
-                                if est_velocity
-                                else object_dict[code]["x0_RF"].loc[
-                                    "VELX", code, ref_epoch, start_epoch, end_epoch
+                        if est_velocity:
+                            line = _format_catalog(
+                                "TRF",
+                                [
+                                    object_dict[code]["DOMES"],
+                                    object_dict[code]["name"],
+                                    "VLBI",
+                                    code,
+                                    DX.loc[
+                                        "STAX", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    DX.loc[
+                                        "STAY", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    DX.loc[
+                                        "STAZ", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "STAX", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "STAY", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "STAZ", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    [],
+                                    start_epoch,
+                                    end_epoch,
+                                    DX.loc[
+                                        "VELX", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    DX.loc[
+                                        "VELY", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    DX.loc[
+                                        "VELZ", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "VELX", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "VELY", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "VELZ", code, ref_epoch, start_epoch, end_epoch
+                                    ],
                                 ],
-                                DX.loc["VELY", code, ref_epoch, start_epoch, end_epoch]
-                                if est_velocity
-                                else object_dict[code]["x0_RF"].loc[
-                                    "VELX", code, ref_epoch, start_epoch, end_epoch
+                            )
+                        else:
+                            line = _format_catalog(
+                                "TRF",
+                                [
+                                    object_dict[code]["DOMES"],
+                                    object_dict[code]["name"],
+                                    "VLBI",
+                                    code,
+                                    DX.loc[
+                                        "STAX", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    DX.loc[
+                                        "STAY", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    DX.loc[
+                                        "STAZ", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "STAX", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "STAY", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "STAZ", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    ref_epoch,
+                                    start_epoch,
+                                    end_epoch,
+                                    object_dict[code]["x0_RF"].loc[
+                                        "VELX", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    object_dict[code]["x0_RF"].loc[
+                                        "VELY", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    object_dict[code]["x0_RF"].loc[
+                                        "VELZ", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    0,
+                                    0,
+                                    0,
                                 ],
-                                DX.loc["VELZ", code, ref_epoch, start_epoch, end_epoch]
-                                if est_velocity
-                                else object_dict[code]["x0_RF"].loc[
-                                    "VELX", code, ref_epoch, start_epoch, end_epoch
-                                ],
-                                MX.loc["VELX", code, ref_epoch, start_epoch, end_epoch]
-                                if est_velocity
-                                else 0,
-                                MX.loc["VELY", code, ref_epoch, start_epoch, end_epoch]
-                                if est_velocity
-                                else 0,
-                                MX.loc["VELZ", code, ref_epoch, start_epoch, end_epoch]
-                                if est_velocity
-                                else 0,
-                            ],
-                        )
+                            )
                         file.write(line)
 
     except:
-        LOG.error(ERROR_COLOR[0] + "writeCatalog: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "writeCatalog: an error occurred!" + ERROR_COLOR[1])
         print(traceback.format_exc())
         exit()
 
@@ -981,21 +1057,21 @@ def _format_list(in_type, in_list) -> list:
     """
 
     if len(in_list) == 0:
-        formated_list = " " + in_type + ": /\n"
+        formatting_list = " " + in_type + ": /\n"
     elif all(isinstance(item, list) for item in in_list):
-        formated_list = []
+        formatting_list = []
         for i, item in enumerate(in_list):
             if i == 0:
-                formated_list.append(" " + in_type + ":\n\t\t" + "\t\t".join(item))
+                formatting_list.append(" " + in_type + ":\n\t\t" + "\t\t".join(item))
             else:
-                formated_list.append(
+                formatting_list.append(
                     "                            :\n\t\t" + "\t\t".join(item)
                 )
-        formated_list = "\n".join(formated_list)
-        formated_list = formated_list + "\n"
+        formatting_list = "\n".join(formatting_list)
+        formatting_list = formatting_list + "\n"
     else:
-        formated_list = " " + in_type + ":\n\t\t" + "\n\t\t".join(in_list) + "\n"
-    return formated_list
+        formatting_list = " " + in_type + ":\n\t\t" + "\n\t\t".join(in_list) + "\n"
+    return formatting_list
 
 
 def _format_value(in_type, value) -> str:
@@ -1011,8 +1087,8 @@ def _format_value(in_type, value) -> str:
     Updates:
     """
 
-    formated_value = " " + in_type + ":\t" + str(value) + "\n"
-    return formated_value
+    formatting_value = " " + in_type + ":\t" + str(value) + "\n"
+    return formatting_value
 
 
 def _format_list_of_values(in_type, list_of_values) -> list:
@@ -1028,10 +1104,10 @@ def _format_list_of_values(in_type, list_of_values) -> list:
     Updates:
     """
     use_format = " {:s}:\t {:>+8f}, {:>+8f}, {:>+8f}\n"
-    formated_list = use_format.format(
+    formatting_list = use_format.format(
         in_type, list_of_values[0], list_of_values[1], list_of_values[2]
     )
-    return formated_list
+    return formatting_list
 
 
 def _format_GLOBAL(in_type, columns) -> str:
@@ -1085,7 +1161,7 @@ def _format_GLOBAL(in_type, columns) -> str:
             columns[3],
         )
     else:
-        raise RuntimeError("_format_GLOBAL: An error occured!")
+        raise RuntimeError("_format_GLOBAL: An error occurred!")
     return line
 
 
@@ -1187,7 +1263,7 @@ def _format_BACKWARD(in_type, columns) -> str:
             columns[5],
         )
     else:
-        raise RuntimeError("_format_BACKWARD: An error occured!")
+        raise RuntimeError("_format_BACKWARD: An error occurred!")
     return line
 
 
@@ -1204,32 +1280,61 @@ def _format_catalog(in_type, columns) -> str:
     Updates:
     """
 
-    format4TRF_x = "{:9s} {:8s}\t\t   {:4s} {:4s} {:>+13.4f} {:>+13.4f} {:>+13.4f}\t {:>6.4f} {:>6.4f} {:>6.4f}\t{:12s} {:12s}\n"
+    format4TRF_x_velest = (
+        "{:9s} {:8s}\t\t   {:4s} {:4s} {:>+13.4f} {:>+13.4f} {:>+13.4f}\t {:>6.4f} {:>6.4f} {:>6.4f}\t{"
+        ":12s} {:12s}\n"
+    )
+
+    format4TRF_x_novel = (
+        "{:9s} {:8s}\t\t   {:4s} {:4s} {:>+13.4f} {:>+13.4f} {:>+13.4f}\t {:>6.4f} {:>6.4f} {:>6.4f}\t{"
+        ":12s} {:12s} {:12s}\n"
+    )
     format4TRF_v = "\t\t\t\t\t\t\t\t\t {:>+13.4f} {:>+13.4f} {:>+13.4f}\t {:>6.4f} {:>6.4f} {:>6.4f}\n"
-    format4CRF = " {:8s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\t{:>10.3f}\t{:>10.3f}\t{:10s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\n"
+    format4CRF = (
+        "{:8s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\t{"
+        ":>10.3f}\t{:>10.3f}\t{:10s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{"
+        ":>+2.4f}\t{:>+2.4f}\n"
+    )
 
     if in_type == "TRF":
-        line_x = format4TRF_x.format(
-            columns[0],
-            columns[1],
-            columns[2],
-            columns[3],
-            round(columns[4], 4),
-            round(columns[5], 4),
-            round(columns[6], 4),
-            round(columns[7], 4),
-            round(columns[8], 4),
-            round(columns[9], 4),
-            str(round(columns[10], 4)),
-            str(round(columns[11], 4)),
-        )
+        if columns[10] != []:
+            line_x = format4TRF_x_novel.format(
+                columns[0],
+                columns[1],
+                columns[2],
+                columns[3],
+                round(columns[4], 4),
+                round(columns[5], 4),
+                round(columns[6], 4),
+                round(columns[7], 4),
+                round(columns[8], 4),
+                round(columns[9], 4),
+                str(round(columns[10], 4)),
+                str(round(columns[11], 4)),
+                str(round(columns[12], 4)),
+            )
+        else:
+            line_x = format4TRF_x_velest.format(
+                columns[0],
+                columns[1],
+                columns[2],
+                columns[3],
+                round(columns[4], 4),
+                round(columns[5], 4),
+                round(columns[6], 4),
+                round(columns[7], 4),
+                round(columns[8], 4),
+                round(columns[9], 4),
+                str(round(columns[11], 4)),
+                str(round(columns[12], 4)),
+            )
         line_v = format4TRF_v.format(
-            round(columns[12], 4),
             round(columns[13], 4),
             round(columns[14], 4),
             round(columns[15], 4),
             round(columns[16], 4),
             round(columns[17], 4),
+            round(columns[18], 4),
         )
         line = line_x + line_v
 
@@ -1273,24 +1378,6 @@ def _format_catalog(in_type, columns) -> str:
             round(mde0_dms, 4),
         )
 
-    elif in_type == "EOP":
-        line = format4EOP.format(
-            columns[0],
-            round(columns[1], 6),
-            round(columns[2], 6),
-            round(columns[3], 3),
-            columns[4],
-        )
-
-    elif in_type == "TRO":
-        line = format4TRO.format(
-            columns[0],
-            columns[1],
-            round(columns[2], 6),
-            round(columns[3], 6),
-            round(columns[4], 3),
-            columns[5],
-        )
     else:
-        raise RuntimeError("_format_BACKWARD: An error occured!")
+        raise RuntimeError("_format_BACKWARD: An error occurred!")
     return line

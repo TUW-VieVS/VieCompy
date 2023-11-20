@@ -50,7 +50,7 @@ MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch", "Start_Epoch", "End_Epoch"]
 
 
 def solveGLOBS(
-    N_global, b_global, referenceEpoch_global, x0_global
+    N_global, b_global, TRF_reference_epoch, x0_global
 ) -> tuple[pd.Series, pd.Series, pd.DataFrame]:
     """This function is used to calculate the estimates of the global parameters and the cofactor-matrix.
 
@@ -58,8 +58,8 @@ def solveGLOBS(
     :type N_global: MultiIndex DataFrame
     :param b_global: stacked/ global and constrained right hand side vector
     :type b_global: MultiIndex DataFrame
-    :param referenceEpoch_global: reference epoch of global solution
-    :type referenceEpoch_global: float
+    :param TRF_reference_epoch: reference epoch of global solution
+    :type TRF_reference_epoch: float/ dict
     :param x0_global: a priori values of global solution
     :type x0_global: MultiIndex DataFrame
 
@@ -76,12 +76,12 @@ def solveGLOBS(
             np.linalg.inv(N_global.values), N_global.columns, N_global.index
         ).sort_index(level=["Code", "Type"])
 
-        # caclulate estimates
+        # calculate estimates
         dx_global = Q_global.dot(b_global).sort_index(level=["Code", "Type"])
 
         # calculate total estimates
         x_global, x0_global = _estimate_total_values(
-            dx_global, x0_global, referenceEpoch_global
+            dx_global, x0_global, TRF_reference_epoch
         )
 
         # check condition number of N
@@ -103,7 +103,7 @@ def solveGLOBS(
             )
             exit()
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "solveGLOBS: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "solveGLOBS: an error occurred!" + ERROR_COLOR[1])
         exit()
 
 
@@ -131,52 +131,64 @@ def _estimate_total_values(
         # TRF
         if "STAX" in dx_global.index.get_level_values("Type"):
             x0_STAX = x0_global[x0_global.index.get_level_values("Type") == "STAX"]
-            x0_STAX_wrong_ref_epoch = x0_STAX[
-                x0_STAX.index.get_level_values("Ref_Epoch") != global_ref_epoch
-            ].index
+
+            # check reference epoch
+            x0_STAX_wrong_ref_epoch = []
+            if isinstance(global_ref_epoch, dict):
+                # compare reference epoch of NEQ entries and a priori values
+                for x0_STAX_sta in x0_STAX.index:
+                    cdp, ref_epoch_in_N = x0_STAX_sta[1], x0_STAX_sta[2]
+                    if ref_epoch_in_N != global_ref_epoch[cdp]:
+                        x0_STAX_wrong_ref_epoch.append(x0_STAX_sta)
+            elif isinstance(global_ref_epoch, float):
+                # compare reference epoch of NEQ entries and epoch of velocity estimation
+                x0_STAX_wrong_ref_epoch = x0_STAX[
+                    x0_STAX.index.get_level_values("Ref_Epoch") != global_ref_epoch
+                ].index
 
             if len(x0_STAX_wrong_ref_epoch) > 0:
                 LOG.warning(
                     "The reference epoch of some a priori values needs to be adjusted ..."
                 )
 
-            for line in x0_STAX_wrong_ref_epoch:
-                old_ref_epoch = line[2]
-                index_old_ref_epoch = [
-                    line,
-                    _change_index_in_multiindex(line, "Type", "STAY"),
-                    _change_index_in_multiindex(line, "Type", "STAZ"),
-                    _change_index_in_multiindex(line, "Type", "VELX"),
-                    _change_index_in_multiindex(line, "Type", "VELY"),
-                    _change_index_in_multiindex(line, "Type", "VELZ"),
-                ]
-                x_old_ref_epoch = x0_global.loc[index_old_ref_epoch[:3]].values
-                vx_old_ref_epoch = x0_global.loc[index_old_ref_epoch[3:]].values
-
-                # calculate new a priori values at global reference epoch
-                x_new_ref_epoch = (
-                    x_old_ref_epoch
-                    + vx_old_ref_epoch * (old_ref_epoch - global_ref_epoch) / 365.25
-                )
-                vx_new_ref_epoch = vx_old_ref_epoch
-                index_new_ref_epoch = [
-                    _change_index_in_multiindex(line, "Ref_Epoch", global_ref_epoch)
-                    for line in index_old_ref_epoch
-                ]
-
-                index_new_ref_epoch = pd.MultiIndex.from_tuples(
-                    index_new_ref_epoch,
-                    names=MULTIINDEX_LEVELS,
-                )
-                x0_global = pd.concat(
-                    [
-                        x0_global,
-                        pd.Series(
-                            [*x_new_ref_epoch, *vx_new_ref_epoch],
-                            index=index_new_ref_epoch,
-                        ),
+                for line in x0_STAX_wrong_ref_epoch:
+                    old_ref_epoch = line[2]
+                    index_old_ref_epoch = [
+                        line,
+                        _change_index_in_multiindex(line, "Type", "STAY"),
+                        _change_index_in_multiindex(line, "Type", "STAZ"),
+                        _change_index_in_multiindex(line, "Type", "VELX"),
+                        _change_index_in_multiindex(line, "Type", "VELY"),
+                        _change_index_in_multiindex(line, "Type", "VELZ"),
                     ]
-                )
+                    x_old_ref_epoch = x0_global.loc[index_old_ref_epoch[:3]].values
+                    vx_old_ref_epoch = x0_global.loc[index_old_ref_epoch[3:]].values
+
+                    # calculate new a priori values at global reference epoch
+                    x_new_ref_epoch = (
+                        x_old_ref_epoch
+                        + vx_old_ref_epoch * (global_ref_epoch - old_ref_epoch) / 365.25
+                    )
+                    vx_new_ref_epoch = vx_old_ref_epoch
+                    index_new_ref_epoch = [
+                        _change_index_in_multiindex(line, "Ref_Epoch", global_ref_epoch)
+                        for line in index_old_ref_epoch
+                    ]
+
+                    index_new_ref_epoch = pd.MultiIndex.from_tuples(
+                        index_new_ref_epoch,
+                        names=MULTIINDEX_LEVELS,
+                    )
+                    x0_global = pd.concat(
+                        [
+                            x0_global,
+                            pd.Series(
+                                [*x_new_ref_epoch, *vx_new_ref_epoch],
+                                index=index_new_ref_epoch,
+                            ),
+                        ]
+                    )
+                    x0_global = x0_global.drop(index_old_ref_epoch, errors="ignore")
 
         # calculate total estimates
         x = (
@@ -187,7 +199,7 @@ def _estimate_total_values(
     except Exception:
         LOG.error(
             ERROR_COLOR[0]
-            + "_estimate_total_values: an error occured!"
+            + "_estimate_total_values: an error occurred!"
             + ERROR_COLOR[1]
         )
         exit()
@@ -246,7 +258,7 @@ def solveBWS_parallel(GLOB_sessions, dx_global, Q_global) -> dict:
             GLOB_sessions[sess] = result_dict
         return GLOB_sessions
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "solveBWS: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "solveBWS: an error occurred!" + ERROR_COLOR[1])
         print(traceback.format_exc())
         exit()
 
@@ -278,7 +290,7 @@ def _backward_solution_per_session(
     x = x0.add(dx).sort_index(level=["Code", "Type"]).filter(index_reduced)
     sess_dict.BWS.add_Results(dx.sort_index(), x.sort_index())
 
-    # cofaktormatrix Q
+    # cofactor-matrix Q
     Q22 = invN22.add(invN22.dot(N21).dot(Q_global_filtered).dot(N12).dot(invN22))
     sess_dict.BWS.add_CofactorMatrix(Q22.sort_index())
     return sess_dict
@@ -296,7 +308,7 @@ def solveCOVAR(
     num_red_param,
     num_fix_param,
 ) -> tuple[dict, int, int, int, float, float, pd.DataFrame, pd.Series]:
-    """This function is used to derivate the covariance information of the global estimates and session-wise
+    """This function is used to determine the covariance information of the global estimates and session-wise
     reduced estimates.
 
     :param b_global: stacked/ global and constrained right hand side vector
@@ -320,7 +332,7 @@ def solveCOVAR(
     :param num_fix_param: number of fixed parameters
     :type num_fix_param: integer
 
-    :return: standard deviation of estimates of global solution and updated GLOB_session (results of backward solution added)
+    :return: standard deviation of estimates of global solution and updated GLOB_session (results added)
     :rtype: MultiIndex DataFrame
 
     External calls:
@@ -343,7 +355,7 @@ def solveCOVAR(
         for sess in iter_sessions:
             dof_sess = GLOB_sessions[sess].info.number_of_degrees_of_freedom
             num_obs_sess = GLOB_sessions[sess].info.number_of_observations
-            num_unk_sess = GLOB_sessions[sess].info.number_of_unkowns
+            num_unk_sess = GLOB_sessions[sess].info.number_of_unknowns
             num_of_prev_cons_sess = (
                 dof_sess - num_obs_sess + num_unk_sess
             )  # number of previously applied constraints
@@ -365,7 +377,7 @@ def solveCOVAR(
         C_global = sigma0_2_global * Q_global
         std_global = _extract_standard_deviation(C_global)
 
-        # caclulate covariance matrix / standard deviation of session-wise parameters
+        # calculate covariance matrix / standard deviation of session-wise parameters
         if hasattr(GLOB_sessions[sess].BWS, "Q"):
             if 1:
                 LOG.error(ERROR_COLOR[0] + "CHECK COVAR 4 BWS!" + ERROR_COLOR[1])
@@ -383,7 +395,7 @@ def solveCOVAR(
                         vTPv_BWS / dof_BWS
                     )  # variance of unit weight a posteriori
 
-                    # derive covariance matrices and extract variances/ standard deviations for sessionwise parameters
+                    # derive covariance matrices and extract variances/ standard deviations for session-wise parameters
                     C_BWS = sigma0_2_BWS * GLOB_sessions[sess].BWS.Q
                     std_BWS = _extract_standard_deviation(C_BWS)
                     GLOB_sessions[sess].BWS.add_CovarianceInfo(C_BWS, std_BWS)
@@ -400,14 +412,14 @@ def solveCOVAR(
         )
 
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "solveCOVAR: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "solveCOVAR: an error occurred!" + ERROR_COLOR[1])
         exit()
 
 
 def _extract_standard_deviation(Covar) -> pd.Series:
     """This function is used to extract and calculate the standard deviation from a given covariance matrix.
 
-    :param Covar: covariance matric
+    :param Covar: covariance matrix
     :type Covar: DataFrame
 
     :return: standard deviation
@@ -429,7 +441,7 @@ def _extract_standard_deviation(Covar) -> pd.Series:
     if not all(var.values > 0):
         LOG.warning(
             WARNING_COLOR[0]
-            + "The covariance matrix contains large/ negative variances due to possible numerical issues - the solution may not be reasonable!"
-            + WARNING_COLOR[1]
+            + "The covariance matrix contains large/ negative variances due to possible numerical issues - the "
+            "solution may not be reasonable!" + WARNING_COLOR[1]
         )
     return std

@@ -83,8 +83,8 @@ def generate_matrix_for_velocity_constraints(
     velcons_to_be_considered: dict,
     velties_to_be_considered: list,
     cdp2name: dict,
-) -> pd.DataFrame:
-    """This function is used to generate the constraint matrix for velocity ties (constant verlocity over certain
+) -> tuple[pd.DataFrame, int]:
+    """This function is used to generate the constraint matrix for velocity ties (constant velocity over certain
     intervals of station, velocity ties between stations).
 
     :param N_free: stacked normal equation matrix (no datum applied = free)
@@ -294,11 +294,11 @@ def generate_matrix_for_velocity_constraints(
         B_vtie = B_vtie.transpose()
         del new_index, i
 
-        return B_vtie
+        return B_vtie, len(B_vtie.columns)
     except:
         LOG.error(
             ERROR_COLOR[0]
-            + "generate_matrix_for_velocity_constraints.py: an error occured! "
+            + "generate_matrix_for_velocity_constraints.py: an error occurred! "
             + ERROR_COLOR[1]
         )
 
@@ -335,7 +335,7 @@ def generate_matrix_for_datum_constraints(
     method_scaling_CRF: str,
     N_free: pd.DataFrame,
     apply_datum_cond: dict,
-) -> pd.DataFrame:
+) -> tuple[pd.DataFrame, dict, int]:
     """This function is used to form the constraint matrix for the application of the no-net-translation (NNT),
     no-net-rotation (NNR), no-net-scale (NNS) conditions on station coordinates and velocities and NNR, translation in
     declination d_z conditions on source coordinates.
@@ -352,7 +352,7 @@ def generate_matrix_for_datum_constraints(
     :type datum_CRF: list
     :param GLOB_SOU: objects of class Source
     :type GLOB_SOU: dictionary of objects
-    :param method_scaling_CRF: scaling mathod
+    :param method_scaling_CRF: scaling method
     :type method_scaling_CRF: DataFrame
     :param N_free: stacked normal equation matrix (no datum applied = free)
     :type N_free: DataFrame
@@ -579,7 +579,7 @@ def generate_matrix_for_datum_constraints(
             if method_scaling_CRF != "None":
                 LOG.error(
                     ERROR_COLOR[0]
-                    + "applyDATUM: Scaling of constraint matrix for CRF datum definition has not been implemtned yet!"
+                    + "applyDATUM: Scaling of constraint matrix for CRF datum definition has not been implemented yet!"
                     + ERROR_COLOR[1]
                 )
 
@@ -596,7 +596,7 @@ def generate_matrix_for_datum_constraints(
     except Exception:
         LOG.error(
             ERROR_COLOR[0]
-            + "generate_matrix_for_datum_constraints.py: an error occured!"
+            + "generate_matrix_for_datum_constraints.py: an error occurred!"
             + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -620,12 +620,12 @@ def applyDATUM(
     :type B: DataFrame
     :param method_scaling_TRF: scaling method [{"sqrtN" OR "None"} AND {"RE_const" OR "RE_calc" OR "None"}]
     :type method_scaling_TRF: list of strs
-    :param method_scaling_CRF: scaling mathod
+    :param method_scaling_CRF: scaling method
     :type method_scaling_CRF: DataFrame
     :param N_free: stacked normal equation matrix (no datum applied = free)
-    :type N_free: DataFrame
+    :type N_free: pd.DataFrame
     :param b_free: stacked right hand side vector (no datum applied = free)
-    :type b_free: DataFrame
+    :type b_free: pd.Series
     :param apply_datum_cond: conditions to be applied (TRF and CRF)
     :type apply_datum_cond: dictionary
     :param method_datum: method of datum constraint application {"Helmert rendering" (conditions with infinite weight)
@@ -649,7 +649,7 @@ def applyDATUM(
             apply_datum_cond["TRF"], apply_datum_cond["CRF"], method_scaling_TRF
         )
 
-        ################################################## print summary ##################################################
+        ################################################## print summary ##############################################
         N_index = N_free.columns.to_list()
 
         ## TRF
@@ -690,11 +690,11 @@ def applyDATUM(
             LOG.info(f"(" + apply_datum_cond["CRF"] + ")")
             LOG.info(f" - method for scaling constraint matrix: " + method_scaling_CRF)
 
-        ## Helmert rendering using conditions with infinte weight (expand N matrix by rows and columns of B)
+        ## Helmert rendering using conditions with infinite weight (expand N matrix by rows and columns of B)
         if method_datum == "Helmert Rendering":
             N_datum, b_datum = _apply_datum_using_conditions(N_free, b_free, B)
 
-        ## NNT/NNR using constraints with covariances (form Moore-Penrose Pseudoinverse and perform matrix addition)
+        ## NNT/NNR using constraints with covariances (form Moore-Penrose Pseudo inverse and perform matrix addition)
         elif method_datum == "Constraints with Covariances (H)":
             N_datum, b_datum = _apply_datum_using_constraints_and_covariances(
                 N_free, b_free, B, covar_datum, "H"
@@ -713,7 +713,7 @@ def applyDATUM(
         N_datum = N_datum.fillna(0)
         return N_datum, b_datum
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "applyDATUM.py: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "applyDATUM.py: an error occurred!" + ERROR_COLOR[1])
         print(traceback.format_exc())
         exit()
 
@@ -871,7 +871,7 @@ def _fill_constraint_matrix_4_DATUM(ref_coord, TRFOrCRF) -> np.array:
             ]
         )
         B_entry[1] = np.array([sin_ra, -cos_ra, 0, -1, 0, 0, 0])
-        if len(ref_coord) == 4:  # B_CRF = B_CRFVEL
+        if len(ref_coord) == 4:
             B_entry[2] = np.array(  # VRA
                 [
                     0,
@@ -959,7 +959,7 @@ def _scale_constraint_matrix_4_DATUM(B, ref_coord, method_scaling) -> pd.DataFra
     :param ref_coord: reference coordinates of conventional frame
     :type ref_coord: MultiIndex Dataframe
     :param method_scaling: method of scaling [translation, rotation]
-    :type method_scaling: lsit of strs
+    :type method_scaling: list of strs
 
     :return: scaled matrix
     :rtype: MultiIndex Dataframe
@@ -1027,7 +1027,7 @@ def _scale_constraint_matrix_4_DATUM(B, ref_coord, method_scaling) -> pd.DataFra
 
 
 def _apply_datum_using_conditions(N_free, b_free, B) -> tuple[pd.DataFrame, pd.Series]:
-    """This function performs: Helmert rendering using conditions with infinte weight (expand N matrix by rows and
+    """This function performs: Helmert rendering using conditions with infinite weight (expand N matrix by rows and
     columns of B).
 
     :param N_free: normal matrix without datum
@@ -1063,7 +1063,7 @@ def _apply_datum_using_conditions(N_free, b_free, B) -> tuple[pd.DataFrame, pd.S
 def _apply_datum_using_constraints_and_covariances(
     N_free, b_free, B, covar_datum, case
 ) -> tuple[pd.DataFrame, pd.Series]:
-    """This function performs: Helmert rendering using conditions with infinte weight (expand N matrix by rows and
+    """This function performs: Helmert rendering using conditions with infinite weight (expand N matrix by rows and
     columns of B).
 
     :param N_free: normal matrix without datum
@@ -1346,7 +1346,7 @@ def _form_constraint_matrix_4_SOFT(
             set([tmp[1] for tmp in indices_param])
         )  # get list of stations or '----' (EOPs)
 
-        # if parameter station-dependent, generate station-wise H-matrizes and combine them to one block H-matrix/
+        # if parameter station-dependent, generate station-wise H-matrices and combine them to one block H-matrix/
         # else generate H-matrix (EOPs)
         for i_stat in stat_list:
             flag_stat = [tmp[1].startswith(i_stat) for tmp in indices_param]
@@ -1389,7 +1389,7 @@ def _form_constraint_matrix_4_SOFT(
     except Exception:
         LOG.error(
             ERROR_COLOR[0]
-            + "_form_constraint_matrix_4_SOFT: an error occured!"
+            + "_form_constraint_matrix_4_SOFT: an error occurred!"
             + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
