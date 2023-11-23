@@ -765,7 +765,7 @@ def _generate_Session(
     maxRMS,
     station_codes,
     user_defined_discontinuities,
-) -> tuple[str, float, Session]:
+) -> tuple[str, float, Session, list]:
     """This function is used to generate Session object out of SNX object.
 
     :param parameterization_session: a priori parameterization of input sessions
@@ -897,6 +897,12 @@ def _generate_Session(
                 )
                 sess_SOU[sou] = source
             del SOU_IERS_designator, sou
+        else:
+            aprioriCRF = {
+                "x0": pd.Series(),
+                "x0_unc": pd.Series(),
+                "reference_epoch": [],
+            }
 
         ########################################### Parameter object ##############################################
         ############### get information of current session
@@ -977,7 +983,7 @@ def _generate_Session(
             [
                 x0_RF,
                 x0_SINEX.sort_index().drop(
-                    index=["STAX", "STAY", "STAZ", "RS_RA", "RS_DE"]
+                    index=["STAX", "STAY", "STAZ", "RS_RA", "RS_DE"], errors="ignore"
                 ),
             ]
         )

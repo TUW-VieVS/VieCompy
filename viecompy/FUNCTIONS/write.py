@@ -426,7 +426,7 @@ def writeBACKWARD(
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
     :param list_of_reduced_parameter: list of reduced parameters [type, code]
-    :type list_of_reduced_parameter: set of tuples
+    :type list_of_reduced_parameter: list of tuples
     :param out_folder: full path of output file
     :type out_folder: str
 

@@ -3,8 +3,12 @@ AUTOSAVE_FOLDER = "viecompy"
 GUI_DEFAULTS = {
     "QCheckBox": {
         # General settings
-        "self.tab_general.input.cb_max_variance": False,
+        "self.tab_general.others.cb_max_variance": False,
         "self.tab_general.others.cb_bws": False,
+        "self.tab_general.others.cb_out_bws_trf": False,
+        "self.tab_general.others.cb_out_bws_eop": False,
+        "self.tab_general.others.cb_out_bws_tropo": False,
+        "self.tab_general.others.cb_catalog": True,
         "self.tab_general.others.cb_plot": False,
         # Parameterization/General
         "self.tab_param_general.additional.cb_estimate_STAVEL": False,
@@ -47,7 +51,7 @@ GUI_DEFAULTS = {
         # General settings
         "self.tab_general.input.path_in.edit": "viecompy/DATA/SNX/",
         "self.tab_general.input.path_out": "",
-        "self.tab_general.input.max_variance": "",
+        "self.tab_general.others.max_variance": "",
         # Parameterization/General
         "self.tab_param_general.soft.trop.le_rel": "1.5",
         "self.tab_param_general.soft.trop.le_abs": "",
@@ -72,7 +76,7 @@ GUI_DEFAULTS = {
         "self.tab_param_datum.trf.path_reduced_stations.edit": "viecompy/DATA/GLOB/TRF/REDUCE/",
         "self.tab_param_datum.trf.path_velocity_ties.edit": "viecompy/DATA/GLOB/TRF/VELOC/VELTIES/",
         "self.tab_param_datum.trf.path_constant_velocity.edit": "viecompy/DATA/GLOB/TRF/VELOC/VELCONS/",
-        "self.tab_param_datum.crf.path_datum_sources.edit": "viecompy/DATA/GLOB/CRF/DATUM/",
+        "self.tab_param_datum.crf.path_datum_sources.edit": "viecompy/DATA/GLOB/CRF/DATUM/icrf3sx_defining_IERS_OK.txt",
         "self.tab_param_datum.crf.path_reduced_sources.edit": "viecompy/DATA/GLOB/CRF/REDUCE/",
         "self.tab_param_datum.crf.path_fixed_sources.edit": "viecompy/DATA/GLOB/CRF/FIXED/",
     },
@@ -108,12 +112,9 @@ GUI_TO_PARAMS = {
         "PWCK": 2,
         "RQCK": 2,
         "BDCO": 2,
-        "ACR": 0,
-        "ACE": 0,
-        "ACN": 0,
-        "ASR": 0,
-        "ASE": 0,
-        "ASN": 0,
+        "AR": 0,
+        "AE": 0,
+        "AN": 0,
     },
     "fix_est_red": (  # specify the name of the radiobuttons without the "self."
         (
@@ -245,8 +246,12 @@ GUI_TO_PARAMS = {
         ),
     ),
     "checkboxes": (
-        ("est_BWS", "tab_general.others.cb_bws"),
-        ("plot", "tab_general.others.cb_plot"),
+        ("est_bws", "tab_general.others.cb_bws"),
+        ("out_bws_trf", "tab_general.others.cb_out_bws_trf"),
+        ("out_bws_eop", "tab_general.others.cb_out_bws_eop"),
+        ("out_bws_tropo", "tab_general.others.cb_out_bws_tropo"),
+        ("out_catalog", "tab_general.others.cb_catalog"),
+        ("out_plot", "tab_general.others.cb_plot"),
         ("VELXYZ", "tab_param_general.additional.cb_estimate_STAVEL"),
         ("VELRADE", "tab_param_general.additional.cb_estimate_SOUVEL"),
         ("add_breaks", "tab_param_datum.trf.cb_additional_breaks"),
@@ -277,8 +282,8 @@ GUI_TO_PARAMS = {
     "checkbox_lineedits": (
         (
             "maxRMS",
-            "tab_general.input.cb_max_variance",
-            "tab_general.input.max_variance",
+            "tab_general.others.cb_max_variance",
+            "tab_general.others.max_variance",
         ),
         (
             "VELXYZ_refepoch",

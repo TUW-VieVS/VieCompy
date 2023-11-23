@@ -404,7 +404,7 @@ def yydoysssss2mjd(yydoysssss) -> float:
 
 
 def year2mjd(year):
-    if isinstance(year, int):
+    if isinstance(year, int) or isinstance(year, float):
         year = int(year)
         rem = year - year
         base = datetime.datetime(year, 1, 1)

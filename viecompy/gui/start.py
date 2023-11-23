@@ -47,7 +47,6 @@ class Logo(QGroupBox):
         )
         labelImage.setPixmap(pixmap)
         labelImage.setScaledContents(True)
-        # self.setCentralWidget(label)
         self.resize(pixmap.width(), pixmap.height())
         vbox.addWidget(labelImage)
 

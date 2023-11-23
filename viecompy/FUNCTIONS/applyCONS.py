@@ -40,6 +40,18 @@ KNOWN_PARAMETERS = (
     "VELX",
     "VELY",
     "VELZ",
+    "ARCsa",
+    "AECsa",
+    "ANCsa",
+    "ARSsa",
+    "AESsa",
+    "ANSsa",
+    "ARCa",
+    "AECa",
+    "ANCa",
+    "ARSa",
+    "AESa",
+    "ANSa",
 )
 
 REGEX_ABS_CONSTRAINT = re.compile(r"cons_.*_abs_.*")
@@ -1026,7 +1038,9 @@ def _scale_constraint_matrix_4_DATUM(B, ref_coord, method_scaling) -> pd.DataFra
     return B
 
 
-def _apply_datum_using_conditions(N_free, b_free, B) -> tuple[pd.DataFrame, pd.Series]:
+def _apply_datum_using_conditions(
+    N_free, b_free, B
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """This function performs: Helmert rendering using conditions with infinite weight (expand N matrix by rows and
     columns of B).
 

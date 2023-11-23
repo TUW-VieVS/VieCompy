@@ -151,6 +151,12 @@ def display_warning_button_checked(cb, gl):
     gl.setVisible(cb)
 
 
+def display_cb_options_button_checked(cb, *args):
+    """Displays label if checkbox is enabled."""
+    for a in args:
+        a.setVisible(cb)
+
+
 def toggle_label_le_visibility(dd, text, la, le):
     """If certain option in dropdown menu is selected, make label and lineedit file visible."""
     if dd.currentText() != text:

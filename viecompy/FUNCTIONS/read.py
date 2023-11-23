@@ -293,26 +293,22 @@ def read_input_files(ParamGS, PathGS) -> dict:
                 GLOB_info["stations"]["velties"] = _read_files(PathGS["sta_velties"])
 
         # stations where seasonal harmonics of station positions need to be estimated
-        GLOB_info["stations"]["stseason"] = []
-        if ParamGS["ACR"] == 1 or ParamGS["ACE"] == 1 or ParamGS["ACN"] == 1:
+        if ParamGS["AR"] == 1 or ParamGS["AE"] == 1 or ParamGS["AN"] == 1:
             ## seasonal variations in station position
-            GLOB_info["stations"]["seasonalVar"] = {
+            GLOB_info["stations"]["seasonal_variations"] = {
                 "frequency_cpsd": np.array([0.005461, 0.002730375267416]),
-            }  # semi-annual (ssa), annual (365.25 solar days)
+            }  # semi-annual (sa, 182.6167 solar days), annual (a, 365.25 solar days)
             sol2sid = 366.2422 / 365.2422  # ratio between solar and sideral day
-            GLOB_info["stations"]["seasonalVar"]["period_sid"] = (
-                1 / GLOB_info["stations"]["seasonalVar"]["frequency_cpsd"]
+            GLOB_info["stations"]["seasonal_variations"]["period_sid"] = (
+                1 / GLOB_info["stations"]["seasonal_variations"]["frequency_cpsd"]
             )  # periods sideral day
-            GLOB_info["stations"]["seasonalVar"]["period_sol"] = (
-                GLOB_info["stations"]["seasonalVar"]["period_sid"] / sol2sid
+            GLOB_info["stations"]["seasonal_variations"]["period_sol"] = (
+                GLOB_info["stations"]["seasonal_variations"]["period_sid"] / sol2sid
             )  # periods solar day
-            GLOB_info["stations"]["seasonalVar"]["amplitude_cs"] = {
-                "Ar": [1, 1],
-                "Ae": [1, 1],
-                "An": [1, 1],
-            }  # cosine and sine amplitudes are always estimated together for all stations!
 
-            GLOB_info["stations"]["stseason"] = _read_files(PathGS["sta_stseason"])
+            GLOB_info["stations"]["seasonal_variations"]["stations"] = _read_files(
+                PathGS["sta_stseason"]
+            )
 
         if ParamGS["SOURADE"] == 1:
             # path to file with source names for NNT/NNR condition
@@ -372,7 +368,9 @@ def _read_files(filepath) -> list:
 
             # read file
             for line in data:
-                if line.startswith("%"):  # ignore comments
+                if (
+                    line.startswith("%") or line.strip() == ""
+                ):  # ignore comments and empty lines
                     continue
                 entries = line.split()
                 entries = [t.strip() for t in entries]

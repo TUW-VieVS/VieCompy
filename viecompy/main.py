@@ -11,7 +11,6 @@ Updates: """
 VieCompy = {"version": 1.0, "git commit": 1, "SINEX version": 2.02}
 
 import os.path
-import shutil
 import logging.config
 import argparse
 import pathlib
@@ -105,7 +104,7 @@ def main(arguments, sys_VieCompy):
     )
 
     ## create output folder for backward solution of session-wise reduced parameters
-    if ParamGS["est_BWS"] == 1:
+    if ParamGS["est_bws"] == 1:
         LOG.debug(f"Results of backward solution will be saved!")
 
     ############################################# read input files ####################################################
@@ -178,7 +177,7 @@ def main(arguments, sys_VieCompy):
     )
 
     # plotting station + source activity and station network
-    if ParamGS["plot"]:
+    if ParamGS["out_plot"]:
         LOG.info(
             "\nPlotting source and station activity and network of global solution ..."
         )
@@ -220,7 +219,7 @@ def main(arguments, sys_VieCompy):
             os.path.join(OUT_PATH, PathGS["out"]),
             "station_network.pdf",
         )
-    if ParamGS["plot"]:
+    if ParamGS["out_plot"]:
         LOG.info("\nPlots are saved to DATA/OUT/" + PathGS["out"] + "!")
 
     ########################################### analyse parameters ####################################################
@@ -288,21 +287,34 @@ def main(arguments, sys_VieCompy):
 
     ################################### expansion of normal equation system ###########################################
     LOG.info("A ... Expansion of NEQs")
-    if ParamGS["VELXYZ"]:
-        LOG.debug("... adding station velocity information to NEQs")
-        glob_N, glob_b, glob_x0 = adaptNEQ.expandNEQ_velocity(
-            "TRF", glob_N, glob_b, glob_x0, GLOB_sessions, ParamGS["VELXYZ_refepoch"]
-        )
-    elif ParamGS["VELRADE"]:
-        LOG.debug("... adding source velocity information to NEQs")
-        glob_N, glob_b, glob_x0 = adaptNEQ.expandNEQ_velocity(
-            "CRF",
-            glob_N,
-            glob_b,
-            glob_x0,
-            GLOB_sessions,
-            2000,  # for sources take standard epoch 2000
-        )
+    station_seasonal_variations = (
+        GLOB_info["stations"]["seasonal_variations"]
+        if (ParamGS["AR"] or ParamGS["AE"] or ParamGS["AN"])
+        else {}
+    )
+
+    # station/ source velocities
+    if ParamGS["VELXYZ"] or ParamGS["VELRADE"]:
+        if ParamGS["VELXYZ"]:
+            glob_N, glob_b, glob_x0 = adaptNEQ.expandNEQ_motion(
+                "TRF",
+                glob_N,
+                glob_b,
+                glob_x0,
+                GLOB_sessions,
+                ParamGS["VELXYZ_refepoch"],
+                station_seasonal_variations,
+            )
+        if ParamGS["VELRADE"]:
+            glob_N, glob_b, glob_x0 = adaptNEQ.expandNEQ_motion(
+                "CRF",
+                glob_N,
+                glob_b,
+                glob_x0,
+                GLOB_sessions,
+                2000,  # for sources take standard epoch 2000
+                {},
+            )
     else:
         LOG.debug("... nothing to add ... continuing process")
 
@@ -518,7 +530,7 @@ def main(arguments, sys_VieCompy):
 
     ######################## backward solution - estimate session-wise reduced paramater ##############################
     LOG.info("B ... Backward solution: Estimating session-wise reduced parameters")
-    if ParamGS["est_BWS"] == 1:
+    if ParamGS["est_bws"] == 1:
         start_time_solveBWS = time.time()
         GLOB_sessions = solve.solveBWS_parallel(
             GLOB_sessions, GLOB_solution["dx"], GLOB_solution["Q"]
@@ -581,26 +593,46 @@ def main(arguments, sys_VieCompy):
     )
 
     # write estimates and standard deviations of reduced parameters to file
-    if ParamGS["est_BWS"] == 1:
-        list_of_reduced_parameter = set(
-            [(t[0], t[1]) for t in GLOB_solution["reduce"]["parameter"]]
+    if ParamGS["est_bws"] == 1:
+        list_of_reduced_parameter = list(
+            set([(t[0], t[1]) for t in GLOB_solution["reduce"]["parameter"]])
         )
+        if ParamGS["out_bws_trf"] != 1:
+            list_of_reduced_parameter = [
+                param
+                for param in list_of_reduced_parameter
+                if param[0] not in ["STAX", "STAY", "STAZ"]
+            ]
+        if ParamGS["out_bws_eop"] != 1:
+            list_of_reduced_parameter = [
+                param
+                for param in list_of_reduced_parameter
+                if param[0] not in ["XPO", "YPO", "UT", "NUT_DX", "NUT_DY"]
+            ]
+        if ParamGS["out_bws_tropo"] != 1:
+            list_of_reduced_parameter = [
+                param
+                for param in list_of_reduced_parameter
+                if param[0] not in ["TROTOT", "TGNTOT", "TGETOT"]
+            ]
+
         write.writeBACKWARD(
             GLOB_sessions, list_of_reduced_parameter, OUT_PATH / PathGS["out"]
         )
 
     # print catalog
-    LOG.info("B ... Print catalogs")
-    if ParamGS["STAXYZ"]:
-        write.writeCatalog(
-            "TRF",
-            GLOB_info,
-            GLOB_solution["x"],
-            GLOB_solution["standard_deviation"],
-            GLOB_sessions["all"]["stations"],
-            GLOB_solution["x0"],
-            OUT_PATH / PathGS["out"],
-        )
+    if ParamGS["out_catalog"]:
+        LOG.info("B ... Print catalogs")
+        if ParamGS["STAXYZ"]:
+            write.writeCatalog(
+                "TRF",
+                GLOB_info,
+                GLOB_solution["x"],
+                GLOB_solution["standard_deviation"],
+                GLOB_sessions["all"]["stations"],
+                GLOB_solution["x0"],
+                OUT_PATH / PathGS["out"],
+            )
 
     LOG.info(
         f"--- The processing took %s seconds! ---" % (time.time() - start_time_main)

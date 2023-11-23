@@ -6,6 +6,7 @@ import logging
 import traceback
 
 from .adaptNEQ import _change_index_in_multiindex
+from .SINEX2Session import Session
 
 LOG = logging.getLogger(__name__)
 
@@ -264,8 +265,8 @@ def solveBWS_parallel(GLOB_sessions, dx_global, Q_global) -> dict:
 
 
 def _backward_solution_per_session(
-    sess_dict: dict, dx_global: pd.Series, Q_global: pd.DataFrame
-) -> dict:
+    sess_dict: Session, dx_global: pd.Series, Q_global: pd.DataFrame
+) -> Session:
     """Calculate backward solution per session"""
 
     x0 = sess_dict.x0

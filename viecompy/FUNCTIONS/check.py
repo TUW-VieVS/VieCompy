@@ -26,7 +26,7 @@ def check_input_parameterization(ParamGS) -> dict:
     :param ParamGS: parameter of global solution
     :type ParamGS: dictionary
 
-    :return: updated dictionary
+    :return: updated parameter collection
     :rtype: dictionary
 
     External calls:
@@ -81,21 +81,35 @@ def check_input_parameterization(ParamGS) -> dict:
         ParamGS["VELXYZ_refepoch"] = transform.year2mjd(ParamGS["VELXYZ_refepoch"])
 
     # check if station coordinates are fixed AND seasonal variations are estimated (otherwise variations are fixed)
-    if (
-        (ParamGS["STAXYZ"] == 0)
-        and (ParamGS["ACR"] == 1)
-        or (ParamGS["STAXYZ"] == 0)
-        and (ParamGS["ACE"] == 1)
-        or (ParamGS["STAXYZ"] == 0)
-        and (ParamGS["ACN"] == 1)
-    ):
-        ParamGS["ACR"], ParamGS["ASR"] = 0, 0
-        ParamGS["ACE"], ParamGS["ASE"] = 0, 0
-        ParamGS["ACN"], ParamGS["ASN"] = 0, 0
+    if ParamGS["AR"] == 2 or ParamGS["AE"] == 2 or ParamGS["AN"] == 2:
+        ParamGS["AR"] = 0
+        ParamGS["AE"] = 0
+        ParamGS["AN"] = 0
+        LOG.warning(
+            WARNING_COLOR[0]
+            + "Seasonal variations of station position cannot be reduced! Seasonal variations will be fixed!"
+            + WARNING_COLOR[1]
+        )
+
+    seasonalVAR = ParamGS["AR"] or ParamGS["AE"] or ParamGS["AN"]
+    if ParamGS["STAXYZ"] == 0 and seasonalVAR == 1:
+        ParamGS["AR"] = 0
+        ParamGS["AE"] = 0
+        ParamGS["AN"] = 0
         LOG.warning(
             WARNING_COLOR[0]
             + "Seasonal variations of station position cannot be estimated if the station "
             "coordinates are fixed! Seasonal variations will be fixed!"
+            + WARNING_COLOR[1]
+        )
+    if ParamGS["VELXYZ"] == 0 and seasonalVAR == 1:
+        ParamGS["AR"] = 0
+        ParamGS["AE"] = 0
+        ParamGS["AN"] = 0
+        LOG.warning(
+            WARNING_COLOR[0]
+            + "Seasonal variations of station position cannot be estimated if the station "
+            "velocities are fixed! Seasonal variations will be fixed!"
             + WARNING_COLOR[1]
         )
 
@@ -456,7 +470,7 @@ def check_a_priori_parameterization(
     )
 
     # except Exception:
-    #    LOG.error((ERROR_COLOR[0] + 'adaptAPR.py: an error occured!' + ERROR_COLOR[1])
+    #    LOG.error((ERROR_COLOR[0] + 'adaptAPR.py: an error occurred!' + ERROR_COLOR[1])
     #    print(traceback.format_exc())
     #    exit()
 
@@ -523,7 +537,7 @@ def _adapt_EOP(x0_used, x0_eop_wanted_file, x0_wanted):
 def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
     """This function makes a list with all stations participating in the selected sessions and checks their activity
     within the individual sessions. Furthermore, it is checked if there are stations in the global adjustment for which
-    seasonal variations, axis offsets, APL regression coefficient, ... need to be considered.
+    seasonal variations, ... need to be considered.
 
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
@@ -559,7 +573,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                 ]
             )
         del name, cdp
-        stations_combined_names = stations_sess1_names
+        stations_in_global_adjustment = stations_sess1_names
 
         if len(iter_sessions) > 1:
             GLOB_info_stations["activity"] = np.concatenate(
@@ -590,9 +604,9 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                 refepoch = GLOB_sessions[sess].stations[code].epochs_RF[0]
                 startepoch = GLOB_sessions[sess].stations[code].epochs_RF[1]
                 if sta in GLOB_info_stations["all"]:
-                    GLOB_info_stations["activity"][stations_combined_names.index(sta)][
-                        i
-                    ] = 1
+                    GLOB_info_stations["activity"][
+                        stations_in_global_adjustment.index(sta)
+                    ][i] = 1
                     if refepoch not in list(
                         GLOB_info_stations["all"][sta]
                     ):  # check if reference epoch is already in dict
@@ -616,7 +630,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                                 ]
                             )  # add reference epoch
                 else:
-                    stations_combined_names.append(sta)
+                    stations_in_global_adjustment.append(sta)
                     GLOB_info_stations["all"][sta] = {refepoch: []}
                     GLOB_info_stations["all"][sta][refepoch].append(
                         [
@@ -625,7 +639,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                         ]
                     )  # add reference epoch
                     GLOB_info_stations["codes"][code] = sta
-                    if len(stations_combined_names) >= len(
+                    if len(stations_in_global_adjustment) >= len(
                         GLOB_info_stations["activity"]
                     ):
                         new_ant = np.zeros(len(iter_sessions))
@@ -644,11 +658,11 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
         # check list of stations (reduced, ties, ...)
         ## reduced stations
         check4sta = list(
-            set(GLOB_info_stations["reduced"]) & set(stations_combined_names)
+            set(GLOB_info_stations["reduced"]) & set(stations_in_global_adjustment)
         )
         if len(check4sta) > 0:
             for line in check4sta:
-                stations_combined_names.remove(line)
+                stations_in_global_adjustment.remove(line)
         GLOB_info_stations["reduced"] = check4sta
 
         ## datum stations
@@ -660,13 +674,13 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                 "Some stations are reduced AND selected as datum station! They will be reduced ..."
             )
         check4sta = list(
-            set(GLOB_info_stations["datum"]) & set(stations_combined_names)
+            set(GLOB_info_stations["datum"]) & set(stations_in_global_adjustment)
         )
         GLOB_info_stations["datum"] = check4sta
 
         ## fixed stations
         check4sta = list(
-            set(GLOB_info_stations["fixed"]) & set(stations_combined_names)
+            set(GLOB_info_stations["fixed"]) & set(stations_in_global_adjustment)
         )
         GLOB_info_stations["fixed"] = check4sta
 
@@ -675,7 +689,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
         for sta_entry in velties_stations:
             mask = []
             for sta in sta_entry:
-                if sta in stations_combined_names:
+                if sta in stations_in_global_adjustment:
                     mask.append(True)
                 else:
                     mask.append(False)
@@ -690,7 +704,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
         ## constant velocities
         velcons_stations = copy.deepcopy(GLOB_info_stations["velcons"])
         for sta_entry in velcons_stations:
-            if sta_entry not in stations_combined_names:
+            if sta_entry not in stations_in_global_adjustment:
                 del GLOB_info_stations["velcons"][sta_entry]
             del sta_entry
 
@@ -709,22 +723,27 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                 ERROR_COLOR[0]
                 + "Additional breaks have been introduced for stations ("
                 + " ,".join(check4sta)
-                + ") which are defined to have constant velocity over certain epochs. How this should be handled has not been implemented yet..."
-                + ERROR_COLOR[1]
+                + ") which are defined to have constant velocity over certain epochs. How this should be handled has "
+                "not been implemented yet..." + ERROR_COLOR[1]
             )
             exit()
 
         ### seasonal variations
-        check4sta = list(
-            set(GLOB_info_stations["stseason"]) & set(stations_combined_names)
-        )
-        GLOB_info_stations["stseason"] = check4sta
+        if "seasonal_variations" in GLOB_info_stations:
+            check4sta = list(
+                set(GLOB_info_stations["seasonal_variations"]["stations"])
+                & set(stations_in_global_adjustment)
+            )
+            GLOB_info_stations["seasonal_variations"]["stations"] = check4sta
+
+            if len(check4sta) == 0:
+                GLOB_info_stations["seasonal_variations"] = {}
 
         return GLOB_info_stations
     except Exception:
         LOG.error(
             ERROR_COLOR[0]
-            + "check_station_information: an error occured!"
+            + "check_station_information: an error occurred!"
             + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -834,8 +853,8 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> dict:
                         del new_sou
                     else:
                         GLOB_info_sources["activity"][j][i] = 1
-
-            del i, sess, j, code, sou
+                del j, code, sou
+            del i, sess
         del sources_sess1
 
         # check which sources are datum/ reduced/ fixed
@@ -874,7 +893,7 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> dict:
     except Exception:
         LOG.error(
             ERROR_COLOR[0]
-            + "check_source_information: an error occured!"
+            + "check_source_information: an error occurred!"
             + ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -908,7 +927,7 @@ def check_NEQ(GLOB_sessions, ParamGS):
                     "cons_",
                     "est_",
                     "maxRMS",
-                    "plot",
+                    "out_",
                     "reduce_stations",
                     "reduce_sources",
                     "fix_sources",
@@ -928,7 +947,7 @@ def check_NEQ(GLOB_sessions, ParamGS):
                     continue
                 elif param == "SOURADE" and "RS_RA" in N_type:
                     continue
-                elif param in ["VELXYZ", "VELRADE"]:
+                elif param in ["VELXYZ", "VELRADE", "AR", "AE", "AN"]:
                     continue
                 else:
                     est_param_missing_in_N.append(param)
@@ -937,14 +956,14 @@ def check_NEQ(GLOB_sessions, ParamGS):
 
         if est_param_missing_in_N:
             raise RuntimeError(
-                f"The following to be estimated parameters are not included in the "
+                f"The following to-be estimated parameters are not included in the "
                 f"N-matrix of session {sess}: {', '.join(est_param_missing_in_N)}"
             )
     red_param_missing_in_N = set(red_param_missing_in_N)
     if red_param_missing_in_N:
         LOG.warning(
             WARNING_COLOR[0]
-            + f"The following to be session-wise reduced parameters are not included "
+            + f"The following to-be session-wise reduced parameters are not included "
             f"in some/ all NEQs: {', '.join(red_param_missing_in_N)}"
             + WARNING_COLOR[1],
         )
@@ -1046,44 +1065,40 @@ def check_parameterization_of_global_solution(
                 del new_index
 
     ### seasonal variations of station positions
-    nest["Ar"], nest["Ae"], nest["An"] = 0, 0, 0
-    for line in GLOB_info["stations"]["stseason"]:
-        if ParamGS["ACR"] == 1:  # amplitudes (semi-annual, annual)
-            nest["Ar"] = (
-                GLOB_info["stations"]["seasonalVar"]["amplitude_cs"]["Ar"].count(1) * 2
-            )
-            index_est = [
-                *index_est,
-                ("ACR_ssa", line),
-                ("ASR_ssa", line),
-                ("ACR_a", line),
-                ("ACR_a", line),
-            ]
-        if ParamGS["ACE"] == 1:
-            nest["Ae"] = (
-                GLOB_info["stations"]["seasonalVar"]["amplitude_cs"]["Ae"].count(1) * 2
-            )
-            index_est = [
-                *index_est,
-                ("ACR_ssa", line),
-                ("ASR_ssa", line),
-                ("ACR_a", line),
-                ("ACR_a", line),
-            ]
-        if ParamGS["ACN"] == 1:
-            nest["An"] = (
-                GLOB_info["stations"]["seasonalVar"]["amplitude_cs"]["An"].count(1) * 2
-            )
-            index_est = [
-                *index_est,
-                ("ACR_ssa", line),
-                ("ASR_ssa", line),
-                ("ACR_a", line),
-                ("ACR_a", line),
-            ]
-    nest["seasA"] = (nest["Ar"] + nest["Ae"] + nest["An"]) * len(
-        GLOB_info["stations"]["stseason"]
-    )
+    nest["AR"], nest["AE"], nest["AN"] = 0, 0, 0
+    if ParamGS["AR"] or ParamGS["AE"] or ParamGS["AN"]:
+        for sta in GLOB_info["stations"]["seasonal_variations"]["stations"]:
+            cdp = name2cdp[sta]
+            ref_ep = list(GLOB_info["stations"]["all"][sta].keys())[0]
+            for ep in GLOB_info["stations"]["all"][sta][ref_ep]:
+                if ParamGS["AR"] == 1:  # amplitudes (semi-annual, annual)
+                    nest["AR"] = nest["AR"] + 2
+                    index_est = [
+                        *index_est,
+                        ("ARCsa", cdp, ref_ep, ep[0], ep[1]),
+                        ("ARSsa", cdp, ref_ep, ep[0], ep[1]),
+                        ("ARCa", cdp, ref_ep, ep[0], ep[1]),
+                        ("ARSa", cdp, ref_ep, ep[0], ep[1]),
+                    ]
+                if ParamGS["AE"] == 1:
+                    nest["AE"] = nest["AE"] + 2
+                    index_est = [
+                        *index_est,
+                        ("AECsa", cdp, ref_ep, ep[0], ep[1]),
+                        ("AESsa", cdp, ref_ep, ep[0], ep[1]),
+                        ("AECa", cdp, ref_ep, ep[0], ep[1]),
+                        ("AESa", cdp, ref_ep, ep[0], ep[1]),
+                    ]
+                if ParamGS["AN"] == 1:
+                    nest["AN"] = nest["AN"] + 2
+                    index_est = [
+                        *index_est,
+                        ("ANCsa", cdp, ref_ep, ep[0], ep[1]),
+                        ("ANSsa", cdp, ref_ep, ep[0], ep[1]),
+                        ("ANCa", cdp, ref_ep, ep[0], ep[1]),
+                        ("ANSa", cdp, ref_ep, ep[0], ep[1]),
+                    ]
+    nest["seasA"] = nest["AR"] + nest["AE"] + nest["AN"]
 
     ## Source
     ### coordinates

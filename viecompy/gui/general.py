@@ -6,6 +6,7 @@ import glob
 
 from PyQt5.QtWidgets import QCheckBox
 from PyQt5.QtWidgets import QGroupBox
+from PyQt5.QtWidgets import QGridLayout
 from PyQt5.QtWidgets import QHBoxLayout
 from PyQt5.QtWidgets import QLabel
 from PyQt5.QtWidgets import QLineEdit
@@ -13,7 +14,7 @@ from PyQt5.QtWidgets import QVBoxLayout
 from PyQt5.QtWidgets import QWidget
 
 from .common import add_connect_radiobutton
-from .common import add_connect_lineedit
+from .common import display_cb_options_button_checked
 from .common import FileSelect
 from .common import disable_on_button_checked
 from .common import display_warning_button_checked
@@ -43,34 +44,45 @@ class Main(QWidget):
 class InputOutputFiles(QGroupBox):
     def __init__(self, write_gui_settings: Callable):
         super().__init__("Input/ Output folder")
-        vbox = QVBoxLayout()
 
         # input
-        widget_path_in = QWidget()
-        hbox_in = QHBoxLayout()
-        hbox_in.setContentsMargins(0, 0, 0, 0)
-        label_path_in = QLabel("Input folder (path to folder with SINEX files):")
+        self.label_path_in = QLabel("Input folder (path to folder with SINEX files):")
         self.path_in = FileSelect(write_gui_settings, get_function=get_folder)
-        hbox_in.addWidget(label_path_in)
-        hbox_in.addWidget(self.path_in)
-        widget_path_in.setLayout(hbox_in)
 
         # output
-        widget_path_out = QWidget()
-        hbox_out = QHBoxLayout()
-        hbox_out.setContentsMargins(0, 0, 0, 0)
-        label_path_out = QLabel("Output folder:")
+        self.label_path_out = QLabel("Output folder:")
         self.path_out = QLineEdit()
         self.path_out.textChanged.connect(lambda: write_gui_settings())
-        hbox_out.addWidget(label_path_out)
-        hbox_out.addWidget(self.path_out)
-        widget_path_out.setLayout(hbox_out)
+
+        # add widgets
+        # layout
+        grid_layout = QGridLayout()
+        grid_layout.addWidget(self.label_path_in, 0, 0)
+        grid_layout.addWidget(self.path_in, 0, 1)
+
+        grid_layout.addWidget(self.label_path_out, 1, 0)
+        grid_layout.addWidget(self.path_out, 1, 1)
+
+        self.setLayout(grid_layout)
+
+    def check(self) -> List[str]:
+        errors = []
+        if os.path.isdir(self.path_in.edit.text()):
+            if len(glob.glob(self.path_in.edit.text() + "/*.snx")) == 0:
+                errors.append("Input path includes no SINEX files!")
+        else:
+            errors.append("Input path is not a directory")
+        if self.path_out.text() == "":
+            errors.append("Output folder is not defined")
+
+        return errors
+
+
+class Others(QGroupBox):
+    def __init__(self, write_gui_settings: Callable):
+        super().__init__("Others")
 
         # max a posteriori variance
-        widget_max_variance = QWidget()
-        hbox_max_variance = QHBoxLayout()
-        hbox_max_variance.setContentsMargins(0, 0, 0, 0)
-
         self.cb_max_variance = QCheckBox(
             "Exclude sessions with high a posteriori variances (select maximum value)"
         )
@@ -88,7 +100,7 @@ class InputOutputFiles(QGroupBox):
 
         ## warning label
         max_variance_warning = (
-            "Warning! It is not recommened to exclude sessions due to high RMS!"
+            "Warning! It is not recommended to exclude sessions due to high RMS!"
         )
         self.max_variance_warning = QLabel(max_variance_warning, self)
         self.max_variance_warning.setStyleSheet("color: red")
@@ -99,28 +111,72 @@ class InputOutputFiles(QGroupBox):
                 self.cb_max_variance.isChecked(), self.max_variance_warning
             )
         )
+        add_connect_radiobutton(write_gui_settings, self.cb_max_variance)
 
-        hbox_max_variance.addWidget(self.cb_max_variance)
-        hbox_max_variance.addWidget(self.max_variance)
-        hbox_max_variance.addWidget(self.max_variance_warning)
-        widget_max_variance.setLayout(hbox_max_variance)
+        # estimate backward solution
+        self.cb_bws = QCheckBox(
+            "Perform a backward solution (calculate session-wise reduced parameters)"
+        )
 
-        # add widgets
-        vbox.addWidget(widget_path_in)
-        vbox.addWidget(widget_path_out)
-        vbox.addWidget(widget_max_variance)
+        self.label_bws_out = QLabel("... generate output files for:")
+        self.label_bws_out.setVisible(False)
 
-        self.setLayout(vbox)
+        ## generate TRF output
+        self.cb_out_bws_trf = QCheckBox("station coordinates")
+        self.cb_out_bws_trf.setVisible(False)
+        ## generate EOP output
+        self.cb_out_bws_eop = QCheckBox("EOP")
+        self.cb_out_bws_eop.setVisible(False)
+        ## generate TRO output
+        self.cb_out_bws_tropo = QCheckBox("troposphere")
+        self.cb_out_bws_tropo.setVisible(False)
+
+        self.cb_bws.stateChanged.connect(
+            lambda: display_cb_options_button_checked(
+                self.cb_bws.isChecked(),
+                self.label_bws_out,
+                self.cb_out_bws_trf,
+                self.cb_out_bws_eop,
+                self.cb_out_bws_tropo,
+            )
+        )
+
+        # generate TRF/CRF catalogs
+        self.cb_catalog = QCheckBox("Generate TRF/CRF catalogs")
+
+        # create plots
+        self.cb_plot = QCheckBox("Generate plots (station/source activity and network)")
+
+        add_connect_radiobutton(
+            write_gui_settings,
+            self.cb_bws,
+            self.cb_out_bws_trf,
+            self.cb_out_bws_eop,
+            self.cb_out_bws_tropo,
+            self.cb_catalog,
+            self.cb_plot,
+        )
+
+        # layout
+        grid_layout = QGridLayout()
+        grid_layout.addWidget(self.cb_max_variance, 0, 0)
+        grid_layout.addWidget(self.max_variance, 0, 1, 1, 3)
+        grid_layout.addWidget(self.max_variance_warning, 0, 4)
+
+        grid_layout.addWidget(self.cb_bws, 1, 0)
+        grid_layout.addWidget(self.label_bws_out, 1, 1)
+        grid_layout.addWidget(self.cb_out_bws_trf, 1, 2)
+        grid_layout.addWidget(self.cb_out_bws_eop, 1, 3)
+        grid_layout.addWidget(self.cb_out_bws_tropo, 1, 4)
+
+        grid_layout.addWidget(self.cb_catalog, 2, 0)
+
+        grid_layout.addWidget(self.cb_plot, 3, 0)
+
+        self.setLayout(grid_layout)
 
     def check(self) -> List[str]:
         errors = []
-        if os.path.isdir(self.path_in.edit.text()):
-            if len(glob.glob(self.path_in.edit.text() + "/*.snx")) == 0:
-                errors.append("Input path includes no SINEX files!")
-        else:
-            errors.append("Input path is not a directory")
-        if self.path_out.text() == "":
-            errors.append("Output folder is not defined")
         if self.cb_max_variance.isChecked():
             err_msg = "Invalid value for max variance"
             try:
@@ -131,27 +187,3 @@ class InputOutputFiles(QGroupBox):
                 if max_var <= 0:
                     errors.append(err_msg)
         return errors
-
-
-class Others(QGroupBox):
-    def __init__(self, write_gui_settings: Callable):
-        super().__init__("Others")
-
-        # estimate backward solution
-        self.cb_bws = QCheckBox(
-            "Perform a backward solution (calculate session-wise reduced parameters)"
-        )
-
-        # create plots
-        self.cb_plot = QCheckBox("Create plots (activity and network)")
-
-        add_connect_radiobutton(write_gui_settings, self.cb_bws, self.cb_plot)
-
-        vbox = QVBoxLayout()
-        vbox.addWidget(self.cb_bws)
-        vbox.addWidget(self.cb_plot)
-
-        self.setLayout(vbox)
-
-    def check(self) -> List[str]:
-        return []

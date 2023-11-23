@@ -60,10 +60,9 @@ if __name__ == "__main__":
         def __init__(self):
             super().__init__()
             self.setWindowTitle("VieCompy")
-            self.setWindowIcon(
-                QtGui.QIcon(QtGui.QPixmap("viecompy/gui/VieCompy_signet.png"))
-            )
-            self.setGeometry(300, 200, 1000, 600)
+            icon = QtGui.QIcon("viecompy/gui/VieCompy_signet.png")
+            self.setWindowIcon(icon)
+            self.setGeometry(300, 200, 1200, 600)
 
             # generate tabs
             self.current_gui_settings = copy.deepcopy(gui.configs.gui.GUI_DEFAULTS)
@@ -79,7 +78,7 @@ if __name__ == "__main__":
             self.tabs.addTab(self.tab_param_datum, "Parameterization/Datum")
 
             ## connect input of tabs
-            ### check if station coordinates are estimated + estimate velocites
+            ### check if station coordinates are estimated + estimate velocities
             self.tab_param_general.general.rb_ant_coords_est.toggled.connect(
                 lambda: common.disable_on_button_checked(
                     self.tab_param_general.general.rb_ant_coords_est.isChecked(),
@@ -88,7 +87,7 @@ if __name__ == "__main__":
                 )
             )
 
-            ### check if source coordinates are estimated + estimate velocites
+            ### check if source coordinates are estimated + estimate velocities
             self.tab_param_general.general.rb_source_coords_est.toggled.connect(
                 lambda: common.disable_on_button_checked(
                     self.tab_param_general.general.rb_source_coords_est.isChecked(),
@@ -101,12 +100,15 @@ if __name__ == "__main__":
             self.tab_param_general.general.rb_ant_coords_est.toggled.connect(
                 lambda: common.disable_on_button_checked(
                     self.tab_param_general.general.rb_ant_coords_est.isChecked(),
+                    self.tab_general.others.cb_catalog,
                     self.tab_param_datum.trf.cb_estimate_scale,
                     self.tab_param_datum.trf.label_path_datum_stations,
                     self.tab_param_datum.trf.path_datum_stations,
                     self.tab_param_datum.trf.cb_reduce_stations,
+                    self.tab_param_datum.trf.cb_additional_breaks,
                     self.tab_param_datum.trf.cb_constant_velocity,
                     self.tab_param_datum.trf.cb_velocity_ties,
+                    self.tab_param_datum.constraints.cb_apply_mc,
                     self.tab_param_datum.constraints.trf_scale_transl,
                     self.tab_param_datum.constraints.trf_scale_rot,
                 )
@@ -116,6 +118,7 @@ if __name__ == "__main__":
             self.tab_param_general.general.rb_source_coords_est.toggled.connect(
                 lambda: common.disable_on_button_checked(
                     self.tab_param_general.general.rb_source_coords_est.isChecked(),
+                    self.tab_general.others.cb_catalog,
                     self.tab_param_datum.crf.cb_estimate_dz,
                     self.tab_param_datum.crf.label_path_datum_sources,
                     self.tab_param_datum.crf.path_datum_sources,
@@ -165,6 +168,7 @@ if __name__ == "__main__":
             # gui_settings = toml.load(gui.configs.gui.GUI_SETTINGS_FILE)
             gui_settings = {}
             self.load_gui_settings(gui_settings, defaults=gui.configs.gui.GUI_DEFAULTS)
+            self.show()
 
         def load_gui_settings(self, settings: dict, defaults: dict = None):
             if len(settings) == 0:
