@@ -139,9 +139,16 @@ def disable_on_button_checked(val, *args):
         a.setEnabled(val)
 
 
-def disable_on_2buttons_checked(val1, val2, *args):
+def disable_on_2buttons_checked_OR(val1, val2, *args):
     """Sets all a in args to setEnabled(false) or (true) if one of the two val are true"""
     val = val1 or val2
+    for a in args:
+        a.setEnabled(val)
+
+
+def disable_on_2buttons_checked_AND(val1, val2, *args):
+    """Sets all a in args to setEnabled(false) or (true) if one of the two val are true"""
+    val = val1 and val2
     for a in args:
         a.setEnabled(val)
 

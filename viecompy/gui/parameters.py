@@ -17,6 +17,7 @@ from PyQt5.QtWidgets import QWidget
 
 from .common import add_connect_radiobutton
 from .common import disable_on_button_checked
+from .common import display_cb_options_button_checked
 from .common import display_warning_button_checked
 from .common import exact_one_selected_of
 from .common import group_together
@@ -226,6 +227,34 @@ class AdditionalParameter(QGroupBox):
     def __init__(self, write_gui_settings: Callable):
         super().__init__("Additional parameters")
 
+        # estimate seasonal variations of station coordinates
+        self.cb_estimate_STAVAR = QCheckBox(
+            "Estimate station seasonal harmonic signal (annual + semi-annual)"
+        )
+
+        self.cb_estimate_AR = QCheckBox("Radial")  # Radial-component
+        self.cb_estimate_AE = QCheckBox("East")  # East-component
+        self.cb_estimate_AN = QCheckBox("North")  # North-component
+
+        self.path_STAVAR = FileSelect(write_gui_settings)
+
+        self.cb_estimate_STAVAR.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_estimate_STAVAR.isChecked(),
+                self.cb_estimate_AR,
+                self.cb_estimate_AE,
+                self.cb_estimate_AN,
+                self.path_STAVAR.edit,
+                self.path_STAVAR.load,
+            )
+        )
+
+        self.cb_estimate_AR.setEnabled(False)
+        self.cb_estimate_AE.setEnabled(False)
+        self.cb_estimate_AN.setEnabled(False)
+        self.path_STAVAR.edit.setEnabled(False)
+        self.path_STAVAR.load.setEnabled(False)
+
         # TRF - VEL
         self.cb_estimate_STAVEL = QCheckBox(
             "Estimate station velocity (select reference epoch [years])"
@@ -233,28 +262,42 @@ class AdditionalParameter(QGroupBox):
         self.cb_estimate_STAVEL.toggled.connect(lambda: write_gui_settings())
         self.le_estimate_STAVEL = QLineEdit()
         self.le_estimate_STAVEL.textChanged.connect(lambda: write_gui_settings())
+
+        self.le_estimate_STAVEL.setEnabled(False)
+
         self.cb_estimate_STAVEL.stateChanged.connect(
             lambda: disable_on_button_checked(
                 self.cb_estimate_STAVEL.isChecked(),
                 self.le_estimate_STAVEL,
             )
         )
-        self.le_estimate_STAVEL.setEnabled(False)
 
         # CRF - VEL
         self.cb_estimate_SOUVEL = QCheckBox("Estimate source velocity")
 
         add_connect_radiobutton(
-            write_gui_settings, self.cb_estimate_STAVEL, self.cb_estimate_SOUVEL
+            write_gui_settings,
+            self.cb_estimate_STAVEL,
+            self.cb_estimate_SOUVEL,
+            self.cb_estimate_STAVAR,
+            self.cb_estimate_AR,
+            self.cb_estimate_AE,
+            self.cb_estimate_AN,
         )
 
         # add widgets
         # layout
         grid_layout = QGridLayout()
-        grid_layout.addWidget(self.cb_estimate_STAVEL, 0, 0)
-        grid_layout.addWidget(self.le_estimate_STAVEL, 0, 1)
+        grid_layout.addWidget(self.cb_estimate_STAVAR, 0, 0)
+        grid_layout.addWidget(self.cb_estimate_AR, 0, 1)
+        grid_layout.addWidget(self.cb_estimate_AE, 0, 2)
+        grid_layout.addWidget(self.cb_estimate_AN, 0, 3)
+        grid_layout.addWidget(self.path_STAVAR, 0, 4)
 
-        grid_layout.addWidget(self.cb_estimate_SOUVEL, 1, 0)
+        grid_layout.addWidget(self.cb_estimate_STAVEL, 1, 0)
+        grid_layout.addWidget(self.le_estimate_STAVEL, 1, 1, 1, 4)
+
+        grid_layout.addWidget(self.cb_estimate_SOUVEL, 2, 0)
 
         self.setLayout(grid_layout)
 

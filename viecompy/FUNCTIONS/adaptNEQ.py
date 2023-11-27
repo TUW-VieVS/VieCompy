@@ -322,9 +322,6 @@ def _motion_transformation_per_session(
         S, q0, ut_index = _linear_motion_transformation_matrix_per_session(
             TRForCRF, N, object_dict, t0_yr, ti_mjd
         )
-        # S, q0, ut_index = _linear_motion_transformation_matrix_per_session_new(
-        #     TRForCRF, N, object_dict, t0_yr, ti_mjd
-        # )
     elif len(station_seasonal_variations) != 0:
         (
             S,
@@ -380,129 +377,62 @@ def _linear_motion_transformation_matrix_per_session(
     # check if station or source velocities should be added (define indices and reference epoch)
     if TRForCRF == "TRF":
         search_index = ["STAX", "STAY", "STAZ"]
-        new_index = ["VELX", "VELY", "VELZ"]
+        add_index = ["VELX", "VELY", "VELZ"]
     elif TRForCRF == "CRF":
         search_index = ["RS_RA", "RS_DE"]
-        new_index = ["RS_VRA", "RS_VDE"]
+        add_index = ["RS_VRA", "RS_VDE"]
         # t0_mjd = transform.datetime2mjd(datetime.datetime(t0_yr, 1, 1))
     else:
         raise RuntimeError
 
-    # get indices of N
-    N_indices = N.columns.to_list()
-
     u = len(N)  # number of unknowns
     u_add = len(N.loc[(search_index[0])]) * len(
-        search_index
+        add_index
     )  # number of to be added parameters
 
     # generate transformation matrix S and get a priori values of added parameters q0
     S = pd.DataFrame(np.zeros([u, u_add]), index=N.columns)  # transformation matrix S
     q0 = pd.Series(np.zeros(u_add))  # additional parameters = velocities at t0
 
-    q0_index, ut_index = (
-        [],
-        [],
-    )  # set up list of indices for q0 and affected parameter ut (= coordinates)
-    add_index = (
+    q0_index = []  # additional a priori values
+    ut_index = []  # affected parameter ut (= coordinates)
+    tmp_index = (
         0  # temporary index of additional parameters (is then replaced with q0_index)
     )
-    for line in N_indices:
-        if line[0] in search_index:
+    dt = (
+        ti_mjd - t0_mjd
+    )  # delta time (t0 = reference epoch selected by user, ti = midnight of beginning of session day)
+
+    for line in N.index:
+        if line[0] == search_index[0]:
+            Si_indices = [
+                line,
+                _change_index_in_multiindex(line, "Type", search_index[1]),
+                _change_index_in_multiindex(line, "Type", search_index[2]),
+            ]
+
             # get a priori information (station or source object)
             station_object = object_dict[line[1]]
 
-            ## generate new indices
-            new_i = new_index[search_index.index(line[0])]
+            Si_VEL = _transformation_matrix_linear_motion(dt)
 
-            ## collect q0 and set up S-matrix
-            q0.loc[add_index] = (
-                station_object["x0_RF"].loc[new_i, line[1], line[2], line[3], line[4]]
-                if TRForCRF == "TRF"
-                else 0
-            )
-            q0_index.append(
-                _change_index_in_multiindex(line, "Type", new_i)
-            )  # indices for q0 (additional parameter)
-            S.loc[line][add_index] = (
-                ti_mjd
-                - t0_mjd  # (t0 = reference epoch selected by user, ti = midnight of beginning of session day)
-            ) / 365.25  # delta time in [years]
-            ut_index.append(line)
-            add_index = add_index + 1
+            ## generate new indices, collect q0
+            for i, ai in enumerate(add_index):
+                u_index_full = _change_index_in_multiindex(line, "Type", add_index[i])
+                if TRForCRF == "TRF":
+                    q0.loc[tmp_index + i] = station_object["x0_RF"].loc[u_index_full]
+
+                q0_index.append(u_index_full)
+
+            S.loc[Si_indices, tmp_index : tmp_index + len(add_index) - 1] = Si_VEL
+
+            ut_index.extend(Si_indices)
+            tmp_index = tmp_index + len(add_index)
 
     # replace temporary indices with correct ones
     q0_index = pd.MultiIndex.from_tuples(q0_index, names=MULTIINDEX_LEVELS)
     q0 = q0.set_axis(q0_index)
     S = S.set_axis(q0_index, axis=1)
-
-    return S, q0, ut_index
-
-
-def _linear_motion_transformation_matrix_per_session_new(
-    TRForCRF, N, object_dict, t0_mjd, ti_mjd
-) -> tuple[pd.DataFrame, pd.Series, list]:
-    """Create transformation matrix for the expansion of NEQ by linear motion for single session.
-
-    :param TRForCRF: "TRF" or "CRF"
-    :type TRForCRF: str
-    :param N: normal equation matrix
-    :type N: Dataframe
-    :param object_dict: session information
-    :type object_dict: Session object
-    :param t0_mjd: reference epoch for velocity estimation [in mjd]
-    :type t0_mjd: int/float
-    :param ti_mjd: reference epoch of session (midnight of session) [in mjd]
-    :type ti_mjd: int/float
-
-    :return: transformation matrix S, additional a priori values q0 and list of affected parameter
-    :rtype: pandas DataFrame, Series, list
-
-    External calls:
-    Generated by: Lisa Kern, 10-2023
-    Updates:
-    """
-    # define indices
-    if TRForCRF == "TRF":
-        search_index = ["STAX", "STAY", "STAZ"]
-        new_index = ["VELX", "VELY", "VELZ"]
-    elif TRForCRF == "CRF":
-        search_index = ["RS_RA", "RS_DE"]
-        new_index = ["RS_VRA", "RS_VDE"]
-    else:
-        raise RuntimeError
-
-    # get indices of N
-    N_indices = N.columns.to_list()
-
-    # generate transformation matrix S and get a priori values of added parameters q0
-    u_add_index = pd.MultiIndex.from_tuples([], names=MULTIINDEX_LEVELS)
-    S = pd.DataFrame(index=N.index, columns=u_add_index)  # transformation matrix S
-    # S = S.sort_index()
-    q0 = pd.Series(index=u_add_index)  # additional parameters = vel at t0
-
-    ut_index = (
-        []
-    )  # set up list of indices for q0 and affected parameter ut (= coordinates)
-    for line in N_indices:
-        if line[0] in search_index:
-            # get a priori information (station or source object)
-            station_object = object_dict[line[1]]
-
-            ## generate new indices
-            s_new_index = _change_index_in_multiindex(
-                line, "Type", new_index[search_index.index(line[0])]
-            )
-
-            ## collect q0 and set up S-matrix
-            q0.loc[s_new_index] = (
-                station_object["x0_RF"].loc[s_new_index] if TRForCRF == "TRF" else 0
-            )
-            S.loc[line, s_new_index] = (
-                ti_mjd
-                - t0_mjd  # (t0 = reference epoch selected by user, ti = midnight of beginning of session day)
-            ) / 365.25  # delta time in [years]
-            ut_index.append(line)
 
     return S, q0, ut_index
 
@@ -532,103 +462,155 @@ def _linear_trigonometric_motion_transformation_matrix_per_session(
     """
     # define new indices
     search_index = ["STAX", "STAY", "STAZ"]
-    new_index = [
-        ["VELX", "VELY", "VELZ"],  # linear station motion
-        ["ARCsa", "AECsa", "ANCsa"],  # cosine amplitude (semi-annual)
-        ["ARSsa", "AESsa", "ANSsa"],  # sine amplitude (semi-annual)
-        ["ARCa", "AECa", "ANCa"],  # cosine amplitude (annual)
-        ["ARSa", "AESa", "ANSa"],
-    ]  # sine amplitude (annual)
+    add_index = [
+        "VELX",
+        "VELY",
+        "VELZ",  # linear station motion
+        "ARCsa",
+        "AECsa",
+        "ANCsa",  # cosine amplitude (semi-annual)
+        "ARSsa",
+        "AESsa",
+        "ANSsa",  # sine amplitude (semi-annual)
+        "ARCa",
+        "AECa",
+        "ANCa",  # cosine amplitude (annual)
+        "ARSa",
+        "AESa",
+        "ANSa",  # sine amplitude (annual)
+    ]
 
+    # frequencies annual/ semi-annual
     omega_sa = station_seasonal_variations["frequency_cpsd"][0]
     omega_a = station_seasonal_variations["frequency_cpsd"][1]
 
-    # get indices of N
-    N_indices = N.columns.to_list()
+    u = len(N)  # number of unknowns
+    u_add = len(N.loc[(search_index[0])]) * len(
+        add_index
+    )  # number of to be added parameters
 
     # generate transformation matrix S and get a priori values of added parameters q0
-    u_add_index = pd.MultiIndex.from_tuples([], names=MULTIINDEX_LEVELS)
-    S = pd.DataFrame(index=N.columns, columns=u_add_index)  # transformation matrix S
-    S = S.sort_index()
-    q0 = pd.Series(
-        index=u_add_index
-    )  # additional parameters = vel at t0, cosine and sine amplitudes of seasonal
+    S = pd.DataFrame(np.zeros([u, u_add]), index=N.columns)  # transformation matrix S
+    q0 = pd.Series(np.zeros(u_add))  # additional parameters = velocities at t0
 
-    ut_index = (
-        []
-    )  # set up list of indices for q0 and affected parameter ut (= coordinates)
+    q0_index = []  # additional a priori values
+    ut_index = []  # affected parameter ut (= coordinates)
+    tmp_index = (
+        0  # temporary index of additional parameters (is then replaced with q0_index)
+    )
+    dt = (
+        ti_mjd - t0_mjd
+    )  # delta time (t0 = reference epoch selected by user, ti = midnight of beginning of session day)
 
-    dt = ti_mjd - t0_mjd  # delta time
-    for line in N_indices:
-        if line[0] in search_index:
+    for line in N.index:
+        if line[0] == search_index[0]:
+            Si_indices = [
+                line,
+                _change_index_in_multiindex(line, "Type", search_index[1]),
+                _change_index_in_multiindex(line, "Type", search_index[2]),
+            ]
+
             # get a priori information (station or source object)
             station_object = object_dict[line[1]]
 
-            ell = transform.xyz2ell(
-                [
-                    station_object["x0_RF"].loc[line],
-                    station_object["x0_RF"].loc[
-                        _change_index_in_multiindex(line, "Type", "STAY")
-                    ],
-                    station_object["x0_RF"].loc[
-                        _change_index_in_multiindex(line, "Type", "STAZ")
-                    ],
-                ]
+            # get transformation matrix for cosine/ sine, annual/ semi-annual amplitudes
+            Si_VEL = _transformation_matrix_linear_motion(dt)
+            Si_ACS_sa_a = _transformation_matrix_seasonal_variation(
+                line, station_object["x0_RF"], [omega_sa, omega_a], dt
             )
-            phi, lam = ell[1], ell[0]
+            Si = np.concatenate([Si_VEL, Si_ACS_sa_a], axis=1)
 
-            R_ren2xyz = np.array(
-                [
-                    [
-                        np.cos(phi) * np.cos(lam),
-                        -np.sin(lam),
-                        -np.sin(phi) * np.cos(lam),
-                    ],
-                    [
-                        np.cos(phi) * np.sin(lam),
-                        np.cos(lam),
-                        -np.sin(phi) * np.sin(lam),
-                    ],
-                    [np.sin(phi), 0, np.cos(phi)],
-                ]
-            )
-            Si_vel = []
-            Si_ACa = R_ren2xyz * np.cos(omega_a * dt)
-            Si_ASa = R_ren2xyz * np.sin(omega_a * dt)
-            Si_ACsa = R_ren2xyz * np.cos(omega_sa * dt)
-            Si_ASsa = R_ren2xyz * np.sin(omega_sa * dt)
+            ## generate new indices, collect q0
+            for i, ai in enumerate(add_index):
+                u_index_full = _change_index_in_multiindex(line, "Type", add_index[i])
+                if ai in add_index[0:3]:  # linear station motion
+                    q0.loc[tmp_index + i] = station_object["x0_RF"].loc[u_index_full]
 
-            ## generate new indices
-            sta_new_index = [
-                new_index[0][search_index.index(line[0])],
-                new_index[1][search_index.index(line[0])],
-                new_index[2][search_index.index(line[0])],
-                new_index[3][search_index.index(line[0])],
-                new_index[4][search_index.index(line[0])],
-            ]
+                q0_index.append(u_index_full)
+            S.loc[Si_indices, tmp_index : tmp_index + len(add_index) - 1] = Si
 
-            ## collect q0 and set up S-matrix
-            for i, ni in enumerate(sta_new_index):
-                new_index_full = _change_index_in_multiindex(
-                    line, "Type", sta_new_index[i]
-                )
-                add_x0 = 0
-                if ni in new_index[0]:  # linear station motion
-                    add_x0 = station_object["x0_RF"].loc[new_index_full]
-                    add_si = dt / 365.25  # delta time in [years]
-                elif ni in new_index[1]:  # cosine amplitude (semi-annual)
-                    add_si = np.cos(dt * omega_sa)
-                elif ni in new_index[1]:  # sine amplitude (semi-annual)
-                    add_si = np.sin(dt * omega_sa)
-                elif ni in new_index[1]:  # cosine amplitude (annual)
-                    add_si = np.cos(dt * omega_a)
-                elif ni in new_index[1]:  # sine amplitude (semi-annual)
-                    add_si = np.sin(dt * omega_a)
-                q0.loc[new_index_full] = add_x0
-                S.loc[line, new_index_full] = add_si
-                ut_index.append(line)
-
+            ut_index.extend(Si_indices)
+            tmp_index = tmp_index + len(add_index)
+    # replace temporary indices with correct ones
+    q0_index = pd.MultiIndex.from_tuples(q0_index, names=MULTIINDEX_LEVELS)
+    q0 = q0.set_axis(q0_index)
+    S = S.set_axis(q0_index, axis=1)
     return S, q0, ut_index
+
+
+def _transformation_matrix_linear_motion(dt):
+    """This function generates the station-wise transformation matrix for the expansion of N by a linear motion.
+
+    :param dt: delta time in days
+    :type dt: float
+
+    :return: transformation matrix S
+    :rtype: numpy array
+
+    External calls:
+    Generated by: Lisa Kern, 11-2023
+    Updates:
+    """
+    dt_yr = dt / 365.25  # transform to dt [years]
+    Si_VEL = np.identity(3) * dt_yr
+    return Si_VEL
+
+
+def _transformation_matrix_seasonal_variation(line, x0, freq, dt):
+    """This function generates the station-wise transformation matrix for the expansion of N by a linear motion and
+    annual/semi-annual, cosine/sine amplitudes in REN system.
+
+    :param line: current index
+    :type line: tuple
+    :param x0: a priori values from reference frame
+    :type x0: Dataframe
+    :param freq: frequencies
+    :type freq: list
+    :param dt: delta time in days
+    :type dt: float
+
+    :return: transformation matrix S
+    :rtype: numpy array
+
+    External calls:
+    Generated by: Lisa Kern, 11-2023
+    Updates:
+    """
+    # get ellipsoidal coordinates for transformation of XYZ-REN
+    ell = transform.xyz2ell(
+        [
+            x0.loc[line],
+            x0.loc[_change_index_in_multiindex(line, "Type", "STAY")],
+            x0.loc[_change_index_in_multiindex(line, "Type", "STAZ")],
+        ]
+    )
+    phi, lam = ell[1], ell[0]
+
+    # prepare transformation matrix (rotation)
+    R_ren2xyz = np.array(
+        [
+            [
+                np.cos(phi) * np.cos(lam),
+                -np.sin(lam),
+                -np.sin(phi) * np.cos(lam),
+            ],
+            [
+                np.cos(phi) * np.sin(lam),
+                np.cos(lam),
+                -np.sin(phi) * np.sin(lam),
+            ],
+            [np.sin(phi), 0, np.cos(phi)],
+        ]
+    )
+
+    # S matrices per station
+    Si_ACsa = R_ren2xyz * np.cos(freq[0] * dt)
+    Si_ASsa = R_ren2xyz * np.sin(freq[0] * dt)
+    Si_ACa = R_ren2xyz * np.cos(freq[1] * dt)
+    Si_ASa = R_ren2xyz * np.sin(freq[1] * dt)
+    Si_ACS_sa_a = np.concatenate([Si_ACsa, Si_ASsa, Si_ACa, Si_ASa], axis=1)
+
+    return Si_ACS_sa_a
 
 
 def reduceNEQ_parallel(
@@ -675,8 +657,8 @@ def reduceNEQ_parallel(
             b_red[sess],
             lTPl_red[sess],
             GLOB_sessions[sess],
-            x,
-            y,
+            number_reduced_parameters_sess,
+            number_fixed_parameters_sess,
         ) = _reduction_per_session(
             sess,
             glob_N[sess],
@@ -689,8 +671,8 @@ def reduceNEQ_parallel(
             i,
             len(iter_sessions),
         )
-        number_reduced_parameters += x
-        number_fixed_parameters += y
+        number_reduced_parameters += number_reduced_parameters_sess
+        number_fixed_parameters += number_fixed_parameters_sess
 
     # session-wise reduction of N, b and lTPl
     # with concurrent.futures.ProcessPoolExecutor() as executor:

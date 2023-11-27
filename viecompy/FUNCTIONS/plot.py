@@ -16,7 +16,7 @@ WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 def plot_activity(
     TRForCRF,
-    acitivity_mask,
+    activity_mask,
     list_of_sessions,
     list_of_names,
     datum,
@@ -29,8 +29,8 @@ def plot_activity(
 
     :param TRForCRF: indicates if TRF or CRF
     :type TRForCRF: str
-    :param acitivity_mask: mask for activity of stations/ sources in sessions
-    :type acitivity_mask: boolean mask (0 = not participating in session, 1 = participating)
+    :param activity_mask: mask for activity of stations/ sources in sessions
+    :type activity_mask: boolean mask (0 = not participating in session, 1 = participating)
     :param list_of_sessions: session names
     :type list_of_sessions: list of strs
     :param list_of_names: station/ source names of all sessions combined
@@ -57,21 +57,39 @@ def plot_activity(
         fig, ax = plt.subplots()
 
         for i_s, s in enumerate(list_of_sessions):
-            activity = acitivity_mask[:, i_s]
-            x_index = np.where(activity == 1)
-            x_index = list(x_index[0])
+            activity = activity_mask[:, i_s]
+            active_index = np.where(activity == 1)
+            active_index = list(active_index[0])
 
-            ax.scatter(x_index, [i_s] * len(x_index), s=5, c="black", zorder=1)
+            inactive_index = np.where(activity == 0)
+            inactive_index = list(inactive_index[0])
+
+            ax.scatter(
+                active_index,
+                [i_s] * len(active_index),
+                s=5,
+                c="black",
+                marker="o",
+                zorder=1,
+            )
+            ax.scatter(
+                inactive_index,
+                [i_s] * len(inactive_index),
+                s=10,
+                edgecolor="red",
+                facecolor="None",
+                zorder=1,
+            )
 
         plt.yticks(list(range(0, num_sess, 1)), list_of_sessions, fontsize=7)
-        plt.ylim([-1, num_sess + 1])
+        plt.ylim([-1, num_sess])
         plt.xticks(
             list(range(0, num, 1)),
             list_of_names,
             rotation=90,
             fontsize=7,
         )
-        plt.xlim([-1, num + 1])
+        plt.xlim([-1, num])
 
         # check whether sources or stations
         if TRForCRF == "TRF":
@@ -212,6 +230,24 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
                 )
             if len(ra_remaining) != 0:
                 ax.scatter(ra_remaining, de_remaining, c="black")
+
+            plt.plot([0, 24], [0, 0], c="grey", linestyle=":", linewidth=1.5, zorder=0)
+            plt.plot(
+                [0, 24], [45, 45], c="grey", linestyle=":", linewidth=1.5, zorder=0
+            )
+            plt.plot(
+                [0, 24], [-45, -45], c="grey", linestyle=":", linewidth=1.5, zorder=0
+            )
+
+            plt.plot(
+                [6, 6], [-90, 90], c="grey", linestyle=":", linewidth=1.5, zorder=0
+            )
+            plt.plot(
+                [12, 12], [-90, 90], c="grey", linestyle=":", linewidth=1.5, zorder=0
+            )
+            plt.plot(
+                [18, 18], [-90, 90], c="grey", linestyle=":", linewidth=1.5, zorder=0
+            )
 
             plt.ylim([-90, 90])
             plt.xlim([0, 24])

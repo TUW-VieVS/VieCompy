@@ -82,10 +82,20 @@ if __name__ == "__main__":
             self.tab_param_general.general.rb_ant_coords_est.toggled.connect(
                 lambda: common.disable_on_button_checked(
                     self.tab_param_general.general.rb_ant_coords_est.isChecked(),
+                    self.tab_param_general.additional.cb_estimate_STAVAR,
+                    self.tab_param_general.additional.cb_estimate_AR,
+                    self.tab_param_general.additional.cb_estimate_AE,
+                    self.tab_param_general.additional.cb_estimate_AN,
+                    self.tab_param_general.additional.path_STAVAR,
                     self.tab_param_general.additional.cb_estimate_STAVEL,
                     self.tab_param_general.additional.le_estimate_STAVEL,
                 )
             )
+            self.tab_param_general.additional.cb_estimate_AR.setEnabled(False)
+            self.tab_param_general.additional.cb_estimate_AE.setEnabled(False)
+            self.tab_param_general.additional.cb_estimate_AN.setEnabled(False)
+            self.tab_param_general.additional.path_STAVAR.setEnabled(False)
+            self.tab_param_general.additional.le_estimate_STAVEL.setEnabled(False)
 
             ### check if source coordinates are estimated + estimate velocities
             self.tab_param_general.general.rb_source_coords_est.toggled.connect(
@@ -140,7 +150,7 @@ if __name__ == "__main__":
 
             ### check if station or source coordinates are estimated + datum definition
             self.tab_param_general.general.rb_ant_coords_est.toggled.connect(
-                lambda: common.disable_on_2buttons_checked(
+                lambda: common.disable_on_2buttons_checked_OR(
                     self.tab_param_general.general.rb_ant_coords_est.isChecked(),
                     self.tab_param_general.general.rb_source_coords_est.isChecked(),
                     self.tab_param_datum.constraints.dd_method,
@@ -148,7 +158,7 @@ if __name__ == "__main__":
             )
 
             self.tab_param_general.general.rb_source_coords_est.toggled.connect(
-                lambda: common.disable_on_2buttons_checked(
+                lambda: common.disable_on_2buttons_checked_OR(
                     self.tab_param_general.general.rb_source_coords_est.isChecked(),
                     self.tab_param_general.general.rb_ant_coords_est.isChecked(),
                     self.tab_param_datum.constraints.dd_method,

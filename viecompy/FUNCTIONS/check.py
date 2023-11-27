@@ -1066,39 +1066,84 @@ def check_parameterization_of_global_solution(
 
     ### seasonal variations of station positions
     nest["AR"], nest["AE"], nest["AN"] = 0, 0, 0
+    nfix["AR"], nfix["AE"], nfix["AN"] = 0, 0, 0
     if ParamGS["AR"] or ParamGS["AE"] or ParamGS["AN"]:
-        for sta in GLOB_info["stations"]["seasonal_variations"]["stations"]:
+        for sta in GLOB_info["stations"]["all"]:
             cdp = name2cdp[sta]
             ref_ep = list(GLOB_info["stations"]["all"][sta].keys())[0]
             for ep in GLOB_info["stations"]["all"][sta][ref_ep]:
                 if ParamGS["AR"] == 1:  # amplitudes (semi-annual, annual)
-                    nest["AR"] = nest["AR"] + 2
-                    index_est = [
-                        *index_est,
-                        ("ARCsa", cdp, ref_ep, ep[0], ep[1]),
-                        ("ARSsa", cdp, ref_ep, ep[0], ep[1]),
-                        ("ARCa", cdp, ref_ep, ep[0], ep[1]),
-                        ("ARSa", cdp, ref_ep, ep[0], ep[1]),
-                    ]
+                    if (
+                        sta in GLOB_info["stations"]["seasonal_variations"]["stations"]
+                        and sta not in GLOB_info["stations"]["reduced"]
+                        and sta not in GLOB_info["stations"]["fixed"]
+                    ):  # and sta not reduced or fixed
+                        nest["AR"] = nest["AR"] + 4
+                        index_est = [
+                            *index_est,
+                            ("ARCsa", cdp, ref_ep, ep[0], ep[1]),
+                            ("ARSsa", cdp, ref_ep, ep[0], ep[1]),
+                            ("ARCa", cdp, ref_ep, ep[0], ep[1]),
+                            ("ARSa", cdp, ref_ep, ep[0], ep[1]),
+                        ]
+                    else:
+                        nfix["AR"] = nfix["AR"] + 4
+                        index_fix = [
+                            *index_fix,
+                            ("ARCsa", cdp, ref_ep, ep[0], ep[1]),
+                            ("ARSsa", cdp, ref_ep, ep[0], ep[1]),
+                            ("ARCa", cdp, ref_ep, ep[0], ep[1]),
+                            ("ARSa", cdp, ref_ep, ep[0], ep[1]),
+                        ]
                 if ParamGS["AE"] == 1:
-                    nest["AE"] = nest["AE"] + 2
-                    index_est = [
-                        *index_est,
-                        ("AECsa", cdp, ref_ep, ep[0], ep[1]),
-                        ("AESsa", cdp, ref_ep, ep[0], ep[1]),
-                        ("AECa", cdp, ref_ep, ep[0], ep[1]),
-                        ("AESa", cdp, ref_ep, ep[0], ep[1]),
-                    ]
+                    if (
+                        sta in GLOB_info["stations"]["seasonal_variations"]["stations"]
+                        and sta not in GLOB_info["stations"]["reduced"]
+                        and sta not in GLOB_info["stations"]["fixed"]
+                    ):  # and sta not reduced or fixed
+                        nest["AE"] = nest["AE"] + 4
+                        index_est = [
+                            *index_est,
+                            ("AECsa", cdp, ref_ep, ep[0], ep[1]),
+                            ("AESsa", cdp, ref_ep, ep[0], ep[1]),
+                            ("AECa", cdp, ref_ep, ep[0], ep[1]),
+                            ("AESa", cdp, ref_ep, ep[0], ep[1]),
+                        ]
+                    else:
+                        nfix["AE"] = nfix["AE"] + 4
+                        index_fix = [
+                            *index_fix,
+                            ("AECsa", cdp, ref_ep, ep[0], ep[1]),
+                            ("AESsa", cdp, ref_ep, ep[0], ep[1]),
+                            ("AECa", cdp, ref_ep, ep[0], ep[1]),
+                            ("AESa", cdp, ref_ep, ep[0], ep[1]),
+                        ]
                 if ParamGS["AN"] == 1:
-                    nest["AN"] = nest["AN"] + 2
-                    index_est = [
-                        *index_est,
-                        ("ANCsa", cdp, ref_ep, ep[0], ep[1]),
-                        ("ANSsa", cdp, ref_ep, ep[0], ep[1]),
-                        ("ANCa", cdp, ref_ep, ep[0], ep[1]),
-                        ("ANSa", cdp, ref_ep, ep[0], ep[1]),
-                    ]
+                    if (
+                        sta in GLOB_info["stations"]["seasonal_variations"]["stations"]
+                        and sta not in GLOB_info["stations"]["reduced"]
+                        and sta not in GLOB_info["stations"]["fixed"]
+                    ):  # and sta not reduced or fixed
+                        nest["AN"] = nest["AN"] + 4
+                        index_est = [
+                            *index_est,
+                            ("ANCsa", cdp, ref_ep, ep[0], ep[1]),
+                            ("ANSsa", cdp, ref_ep, ep[0], ep[1]),
+                            ("ANCa", cdp, ref_ep, ep[0], ep[1]),
+                            ("ANSa", cdp, ref_ep, ep[0], ep[1]),
+                        ]
+                    else:
+                        nfix["AN"] = nfix["AN"] + 4
+                        index_fix = [
+                            *index_fix,
+                            ("ANCsa", cdp, ref_ep, ep[0], ep[1]),
+                            ("ANSsa", cdp, ref_ep, ep[0], ep[1]),
+                            ("ANCa", cdp, ref_ep, ep[0], ep[1]),
+                            ("ANSa", cdp, ref_ep, ep[0], ep[1]),
+                        ]
+
     nest["seasA"] = nest["AR"] + nest["AE"] + nest["AN"]
+    nfix["seasA"] = nfix["AR"] + nfix["AE"] + nfix["AN"]
 
     ## Source
     ### coordinates
@@ -1116,7 +1161,7 @@ def check_parameterization_of_global_solution(
                 #### all sources are fixed
                 if ParamGS["SOURADE"] == 0:
                     nfix["RS"] = nfix["RS"] + 2
-                    index_fix = [*index_fix, *new_index]
+                    index_fix = [*index_fix, *new_index[0:2]]
                 #### sources are estimated - check if some are reduced/fixed
                 elif ParamGS["SOURADE"] == 1:
                     ##### source is estimated (= not reduced or fixed)

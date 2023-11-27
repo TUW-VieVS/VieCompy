@@ -347,7 +347,8 @@ def solveCOVAR(
         num_unk_glob = len(b_global)
         num_obs_all, num_unk_all, num_cons_all = (
             0,
-            num_unk_glob + num_red_param + num_fix_param,
+            # num_unk_glob + num_red_param + num_fix_param,
+            num_unk_glob + num_red_param,
             num_cons_soft + num_cons_datum + num_cons_vel,
         )
 
