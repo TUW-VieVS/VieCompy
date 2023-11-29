@@ -35,14 +35,16 @@ GUI_DEFAULTS = {
         "self.tab_param_general.soft.nuty.cb_abs": False,
         # Parameterization/Datum
         "self.tab_param_datum.trf.cb_additional_breaks": False,
-        "self.tab_param_datum.trf.cb_estimate_scale": False,
         "self.tab_param_datum.trf.cb_reduce_stations": False,
         "self.tab_param_datum.trf.cb_velocity_ties": False,
         "self.tab_param_datum.trf.cb_constant_velocity": False,
         "self.tab_param_datum.crf.cb_reduce_sources": False,
         "self.tab_param_datum.crf.cb_fix_sources": False,
-        "self.tab_param_datum.crf.cb_estimate_dz": False,
-        "self.tab_param_datum.constraints.cb_apply_mc": False,
+        "self.tab_param_datum.constraints.cb_apply_TRF_NNT": True,
+        "self.tab_param_datum.constraints.cb_apply_TRF_NNR": True,
+        "self.tab_param_datum.constraints.cb_apply_TRF_NNS": False,
+        "self.tab_param_datum.constraints.cb_apply_CRF_NNR": True,
+        "self.tab_param_datum.constraints.cb_apply_CRF_dz": False,
     },
     "QComboBox": {
         # Parameterization/Datum
@@ -58,7 +60,7 @@ GUI_DEFAULTS = {
         "self.tab_general.others.max_variance": "",
         # Parameterization/General
         "self.tab_param_general.additional.path_STAVAR.edit": "viecompy/DATA/GLOB/TRF/STSEASON/",
-        "self.tab_param_general.additional.le_estimate_STAVEL": "2015",
+        "self.tab_param_general.additional.le_estimate_STAVEL": "",
         "self.tab_param_general.soft.trop.le_rel": "1.5",
         "self.tab_param_general.soft.trop.le_abs": "",
         "self.tab_param_general.soft.grad_e.le_rel": "0.05",
@@ -113,14 +115,7 @@ GUI_DEFAULTS = {
 GUI_SETTINGS_FILE = "viecompy/.gui_settings"
 
 GUI_TO_PARAMS = {
-    "constants": {
-        "PWCK": 2,
-        "RQCK": 2,
-        "BDCO": 2,
-        "AR": 0,
-        "AE": 0,
-        "AN": 0,
-    },
+    "constants": {},
     "fix_est_red": (  # specify the name of the radiobuttons without the "self."
         (
             "STAXYZ",
@@ -266,11 +261,13 @@ GUI_TO_PARAMS = {
         ("reduce_stations", "tab_param_datum.trf.cb_reduce_stations"),
         ("consider_velcons", "tab_param_datum.trf.cb_constant_velocity"),
         ("consider_velties", "tab_param_datum.trf.cb_velocity_ties"),
-        ("est_scale", "tab_param_datum.trf.cb_estimate_scale"),
-        ("est_dz", "tab_param_datum.crf.cb_estimate_dz"),
         ("reduce_sources", "tab_param_datum.crf.cb_reduce_sources"),
         ("fix_sources", "tab_param_datum.crf.cb_fix_sources"),
-        ("cons_datum_apply_MC", "tab_param_datum.constraints.cb_apply_mc"),
+        ("cons_datum_TRF_NNT", "tab_param_datum.constraints.cb_apply_TRF_NNT"),
+        ("cons_datum_TRF_NNR", "tab_param_datum.constraints.cb_apply_TRF_NNR"),
+        ("cons_datum_TRF_NNS", "tab_param_datum.constraints.cb_apply_TRF_NNS"),
+        ("cons_datum_CRF_NNR", "tab_param_datum.constraints.cb_apply_CRF_NNR"),
+        ("cons_datum_CRF_dz", "tab_param_datum.constraints.cb_apply_CRF_dz"),
     ),
     "dropdowns": (
         ("cons_datum_method", "tab_param_datum.constraints.dd_method"),

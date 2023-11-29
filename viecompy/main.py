@@ -413,19 +413,8 @@ def main(arguments, sys_VieCompy):
         ## check rank defect
         # check.check_rank_defect(GLOB_solution["N"])
 
-        ## check for datum constraints
-        apply_datum_cond = check.check_for_datum_constraints(
-            ParamGS["cons_datum_apply_MC"],
-            ParamGS["est_scale"],
-            1 if ParamGS["VELXYZ"] == 1 else 0,
-            1 if ParamGS["SOURADE"] == 1 else 0,
-            ParamGS["est_dz"],
-            int(ParamGS["XPO"])
-            + int(ParamGS["YPO"])
-            + int(ParamGS["UT"])
-            + int(ParamGS["NUT_X"])
-            + int(ParamGS["NUT_Y"]),
-        )
+        ## check datum constraints
+        apply_datum_cond = check.check_datum_constraints(ParamGS)
 
         ## update dictionary
         GLOB_solution["constraints"]["datum"]["TRF"] = {}
@@ -433,9 +422,7 @@ def main(arguments, sys_VieCompy):
             {
                 "scaling_translation": ParamGS["cons_datum_TRF_scaling_translation"],
                 "scaling_rotation": ParamGS["cons_datum_TRF_scaling_rotation"],
-                "apply_minimum_constraints": ParamGS["cons_datum_apply_MC"],
                 "apply_conditions": apply_datum_cond["TRF"],
-                "estimate_scale": ParamGS["est_scale"],
                 "estimate_velocities": 1 if ParamGS["VELXYZ"] == 1 else 0,
                 "selected_covariance4datum_constraints": ParamGS["cons_datum_TRF_covar"]
                 if ParamGS["cons_datum_method"]
@@ -452,7 +439,6 @@ def main(arguments, sys_VieCompy):
             {
                 "scaling_rotation": ParamGS["cons_datum_CRF_scaling_rotation"],
                 "apply_conditions": apply_datum_cond["CRF"],
-                "estimate_dz": ParamGS["est_dz"],
             }
         )
         ## generate datum matrix

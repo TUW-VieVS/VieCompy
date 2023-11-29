@@ -22,9 +22,6 @@ KNOWN_PARAMETERS = (
     "TROTOT",
     "TGNTOT",
     "TGETOT",
-    "PWCLK",
-    "RQCLK",
-    "BDCO",
     "XPO",
     "YPO",
     "UT",
@@ -581,10 +578,11 @@ def generate_matrix_for_datum_constraints(
 
         ############################################ scale condition matrix ###########################################
         ## TRF
-        if method_scaling_TRF[0] != "None" or method_scaling_TRF[1] != "None":
-            B_TRF = _scale_constraint_matrix_4_DATUM(
-                B_TRF, ref_coord["TRF"], method_scaling_TRF
-            )
+        if apply_datum_cond["TRF"] != "":
+            if method_scaling_TRF[0] != "None" or method_scaling_TRF[1] != "None":
+                B_TRF = _scale_constraint_matrix_4_DATUM(
+                    B_TRF, ref_coord["TRF"], method_scaling_TRF
+                )
 
         ## CRF
         if apply_datum_cond["CRF"] != "":
@@ -686,7 +684,7 @@ def applyDATUM(
                 + "/ "
                 + method_scaling_TRF[1]
             )
-        else:
+        elif "NNT" in apply_datum_cond["TRF"]:
             LOG.info(
                 f" - method for scaling constraint matrix (NNT): "
                 + method_scaling_TRF[0]
@@ -711,26 +709,29 @@ def applyDATUM(
             LOG.info(f" - method for scaling constraint matrix: " + method_scaling_CRF)
 
         ## Helmert rendering using conditions with infinite weight (expand N matrix by rows and columns of B)
-        if method_datum == "Helmert Rendering":
-            N_datum, b_datum = _apply_datum_using_conditions(N_free, b_free, B)
+        if len(B.columns) == 0:
+            N_datum, b_datum = N_free, b_free
+        else:
+            if method_datum == "Helmert Rendering":
+                N_datum, b_datum = _apply_datum_using_conditions(N_free, b_free, B)
 
-        ## NNT/NNR using constraints with covariances (form Moore-Penrose Pseudo inverse and perform matrix addition)
-        elif method_datum == "Constraints with Covariances (H)":
-            N_datum, b_datum = _apply_datum_using_constraints_and_covariances(
-                N_free, b_free, B, covar_datum, "H"
+            ## NNT/NNR using constraints with covariances (form Moore-Penrose Pseudo inverse and perform matrix addition)
+            elif method_datum == "Constraints with Covariances (H)":
+                N_datum, b_datum = _apply_datum_using_constraints_and_covariances(
+                    N_free, b_free, B, covar_datum, "H"
+                )
+
+            ## form BTPB and perform matrix addition (see Angermann et al. 2004)
+            elif method_datum == "Constraints with Covariances (B)":
+                N_datum, b_datum = _apply_datum_using_constraints_and_covariances(
+                    N_free, b_free, B, covar_datum, "B"
+                )
+
+            N_datum.index.names, N_datum.columns.names = (
+                MULTIINDEX_LEVELS,
+                MULTIINDEX_LEVELS,
             )
-
-        ## form BTPB and perform matrix addition (see Angermann et al. 2004)
-        elif method_datum == "Constraints with Covariances (B)":
-            N_datum, b_datum = _apply_datum_using_constraints_and_covariances(
-                N_free, b_free, B, covar_datum, "B"
-            )
-
-        N_datum.index.names, N_datum.columns.names = (
-            MULTIINDEX_LEVELS,
-            MULTIINDEX_LEVELS,
-        )
-        N_datum = N_datum.fillna(0)
+            N_datum = N_datum.fillna(0)
         return N_datum, b_datum
     except Exception:
         LOG.error(ERROR_COLOR[0] + "applyDATUM.py: an error occurred!" + ERROR_COLOR[1])
@@ -944,6 +945,17 @@ def _drop_columns_in_constraint_matrix_4_DATUM(
                     "TRF_Rz_rate",
                 ]
             )
+        if "NNT" not in datum_method:  # drop translation + rates if no NNT applied
+            drop_col.extend(
+                [
+                    "TRF_Tx",
+                    "TRF_Ty",
+                    "TRF_Tz",
+                    "TRF_Tx_rate",
+                    "TRF_Ty_rate",
+                    "TRF_Tz_rate",
+                ]
+            )
         if not est_velocity:  # drop all rates if no velocities estimated
             if "VELX" in [t[0] for t in list(B.index)]:
                 B = B.drop(["VELX", "VELY", "VELZ"], axis=0, level="Type")
@@ -990,11 +1002,16 @@ def _scale_constraint_matrix_4_DATUM(B, ref_coord, method_scaling) -> pd.DataFra
     """
 
     # check scaling method
-    if method_scaling[0] == "sqrtN":
-        num_of_datum_TRF = (B.loc[:, ["TRF_Tx"]] == 1).sum()[0]
-        scale_NNT = np.sqrt(num_of_datum_TRF)
-    elif method_scaling[0] == "None":
-        scale_NNT = 1
+    if "TRF_Tx" in B:
+        if method_scaling[0] == "sqrtN":
+            num_of_datum_TRF = (B.loc[:, ["TRF_Tx"]] == 1).sum()[0]
+            scale_NNT = np.sqrt(num_of_datum_TRF)
+        elif method_scaling[0] == "None":
+            scale_NNT = 1
+        scale_columns = ["TRF_Tx", "TRF_Ty", "TRF_Tz"]
+        if "TRF_Tx_rate" in B:
+            scale_columns.extend(["TRF_Tx_rate", "TRF_Ty_rate", "TRF_Tz_rate"])
+        B.loc[:, scale_columns] = B.loc[:, scale_columns] / scale_NNT
 
     if "TRF_Rx" in B:
         if method_scaling[1] == "RE_const":
@@ -1010,33 +1027,10 @@ def _scale_constraint_matrix_4_DATUM(B, ref_coord, method_scaling) -> pd.DataFra
         elif method_scaling[1] == "None":
             scale_NNR = 1
 
-    # scaling of conditions
-    if "TRF_Tx_rate" in B:
-        xyz_cols = [
-            "TRF_Tx",
-            "TRF_Ty",
-            "TRF_Tz",
-            "TRF_Tx_rate",
-            "TRF_Ty_rate",
-            "TRF_Tz_rate",
-        ]
-        B.loc[:, xyz_cols] = B.loc[:, xyz_cols] / scale_NNT
-        if "TRF_Rx" in B:
-            rot_cols = [
-                "TRF_Rx",
-                "TRF_Ry",
-                "TRF_Rz",
-                "TRF_Rx_rate",
-                "TRF_Ry_rate",
-                "TRF_Rz_rate",
-            ]
-            B.loc[:, rot_cols] = B.loc[:, rot_cols] / scale_NNR
-    else:
-        trans_cols = ["TRF_Tx", "TRF_Ty", "TRF_Tz"]
-        B.loc[:, trans_cols] = B.loc[:, trans_cols] / scale_NNT
-        if "TRF_Rx" in B:
-            rot_cols = ["TRF_Rx", "TRF_Ry", "TRF_Rz"]
-            B.loc[:, rot_cols] = B.loc[:, rot_cols] / scale_NNR
+        scale_columns = ["TRF_Rx", "TRF_Ry", "TRF_Rz"]
+        if "TRF_Rx_rate" in B:
+            scale_columns.extend(["TRF_Rx_rate", "TRF_Ry_rate", "TRF_Rz_rate"])
+        B.loc[:, scale_columns] = B.loc[:, scale_columns] / scale_NNR
 
     # check column length (should be ~1)
     col_len = np.zeros(len(B.columns))
@@ -1078,7 +1072,7 @@ def _apply_datum_using_conditions(
         ],
         axis=0,
     )
-    b_datum = pd.concat([b_free, null[("TRF_Tx", "----", 99999)].squeeze()])
+    b_datum = pd.concat([b_free, null[null.index[0]]])
     return N_datum, b_datum
 
 
@@ -1491,17 +1485,6 @@ def _check_constraint_unit_4_SOFT(
             LOG.error(
                 ERROR_COLOR[0]
                 + "_check_constraint_unit_4_SOFT: Constraints for polar motion and nutation need to be specified in [mas]!"
-                + ERROR_COLOR[1]
-            )
-
-    # piecewise linear clock offsets
-    elif parameter in ["PWCLK"]:
-        if input_cons_unit == "cm":
-            used_cons_value = input_cons_value
-        else:
-            LOG.error(
-                ERROR_COLOR[0]
-                + "_check_constraint_unit_4_SOFT: Constraints for piecewise linear clock offsets need to be specified in [cm]!"
                 + ERROR_COLOR[1]
             )
 

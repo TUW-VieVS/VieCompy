@@ -102,75 +102,86 @@ def writeGLOBAL(
 
             # 2: TRF/PARAMETERIZATION
             file.write("+TRF/PARAMETERIZATION\n")
-            if info_constraints["datum"]["TRF"]["apply_conditions"]:
-                if ParamGS["cons_datum_method"] in [
-                    "Constraints with Covariances (H)",
-                    "Constraints with Covariances (B)",
-                ]:
-                    datum_definition = _format_value(
-                        "datum definition",
-                        info_constraints["datum"]["TRF"]["apply_conditions"]
-                        + " ("
-                        + info_constraints["datum"]["method"]
-                        + ", variance = "
-                        + str(ParamGS["cons_datum_TRF_covar"])
-                        + " mm)",
-                    )
-                else:
-                    datum_definition = _format_value(
-                        "datum definition",
-                        info_constraints["datum"]["TRF"]["apply_conditions"]
-                        + " ("
-                        + info_constraints["datum"]["method"]
-                        + ")",
-                    )
+            if info_constraints["datum"]["TRF"]["apply_conditions"] == "":
+                datum_definition = _format_value("datum definition", "/")
+            elif ParamGS["cons_datum_method"] in [
+                "Constraints with Covariances (H)",
+                "Constraints with Covariances (B)",
+            ]:
+                datum_definition = _format_value(
+                    "datum definition",
+                    info_constraints["datum"]["TRF"]["apply_conditions"]
+                    + " ("
+                    + info_constraints["datum"]["method"]
+                    + ", variance = "
+                    + str(ParamGS["cons_datum_TRF_covar"])
+                    + " mm)",
+                )
+            elif ParamGS["cons_datum_method"] == "Helmert Rendering":
+                datum_definition = _format_value(
+                    "datum definition",
+                    info_constraints["datum"]["TRF"]["apply_conditions"]
+                    + " ("
+                    + info_constraints["datum"]["method"]
+                    + ")",
+                )
 
+            if "NNT" in info_constraints["datum"]["TRF"]["apply_conditions"]:
+                datum_definition_fulfillment_NNT = _format_list_of_values(
+                    "datum definition fulfillment (NNT)",
+                    info_constraints["datum"]["fulfillment_of_constraints"][
+                        "TRF_NNT"
+                    ].to_list(),
+                )
+            if "NNR" in info_constraints["datum"]["TRF"]["apply_conditions"]:
                 if "NNT" in info_constraints["datum"]["TRF"]["apply_conditions"]:
-                    datum_definition_fulfillment_NNT = _format_list_of_values(
-                        "datum definition fulfillment (NNT)",
-                        info_constraints["datum"]["fulfillment_of_constraints"][
-                            "TRF_NNT"
-                        ].to_list(),
-                    )
-                if "NNR" in info_constraints["datum"]["TRF"]["apply_conditions"]:
                     datum_definition_fulfillment_NNR = _format_list_of_values(
                         "                             (NNR)",
                         info_constraints["datum"]["fulfillment_of_constraints"][
                             "TRF_NNR"
                         ].to_list(),
                     )
+                else:
+                    datum_definition_fulfillment_NNT = _format_list_of_values(
+                        "datum definition fulfillment (NNR)",
+                        info_constraints["datum"]["fulfillment_of_constraints"][
+                            "TRF_NNR"
+                        ].to_list(),
+                    )
 
-                list_of_datum_stations = _format_list(
-                    "datum stations", sorted(GLOB_info["stations"]["datum"])
-                )
-                list_of_reduced_stations = _format_list(
-                    "reduced stations", sorted(GLOB_info["stations"]["reduced"])
-                )
-                list_of_fixed_stations = _format_list(
-                    "fixed stations", sorted(GLOB_info["stations"]["fixed"])
-                )
-                list_of_velconst_stations = _format_list(
-                    "stations with constant velocity",
-                    sorted(GLOB_info["stations"]["velcons"]),
-                )
-                list_of_velties_stations = _format_list(
-                    "stations with velocity ties",
-                    sorted(GLOB_info["stations"]["velties"]),
-                )
-                file.writelines(
-                    [
-                        datum_definition,
-                        datum_definition_fulfillment_NNT,
-                        datum_definition_fulfillment_NNR
-                        if "datum_definition_fulfillment_NNR" in locals()
-                        else "",
-                        list_of_datum_stations,
-                        list_of_reduced_stations,
-                        list_of_fixed_stations,
-                        list_of_velconst_stations,
-                        list_of_velties_stations,
-                    ]
-                )
+            list_of_datum_stations = _format_list(
+                "datum stations", sorted(GLOB_info["stations"]["datum"])
+            )
+            list_of_reduced_stations = _format_list(
+                "reduced stations", sorted(GLOB_info["stations"]["reduced"])
+            )
+            list_of_fixed_stations = _format_list(
+                "fixed stations", sorted(GLOB_info["stations"]["fixed"])
+            )
+            list_of_velconst_stations = _format_list(
+                "stations with constant velocity",
+                sorted(GLOB_info["stations"]["velcons"]),
+            )
+            list_of_velties_stations = _format_list(
+                "stations with velocity ties",
+                sorted(GLOB_info["stations"]["velties"]),
+            )
+            file.writelines(
+                [
+                    datum_definition,
+                    datum_definition_fulfillment_NNT
+                    if "datum_definition_fulfillment_NNT" in locals()
+                    else "",
+                    datum_definition_fulfillment_NNR
+                    if "datum_definition_fulfillment_NNR" in locals()
+                    else "",
+                    list_of_datum_stations,
+                    list_of_reduced_stations,
+                    list_of_fixed_stations,
+                    list_of_velconst_stations,
+                    list_of_velties_stations,
+                ]
+            )
             file.write("-TRF/PARAMETERIZATION\n")
             file.write(block_separator)
 

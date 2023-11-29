@@ -358,10 +358,6 @@ class Trf(QGroupBox):
     def __init__(self, write_gui_settings):
         super().__init__("Terrestrial Reference Frame")
 
-        # estimate scale
-        self.cb_estimate_scale = QCheckBox("Estimate scale (NNT/NNR + NNS)")
-        self.cb_estimate_scale.toggled.connect(lambda: write_gui_settings())
-
         # datum stations
         self.label_path_datum_stations = QLabel("Path to file with datum stations")
         self.path_datum_stations = FileSelect(write_gui_settings)
@@ -432,7 +428,6 @@ class Trf(QGroupBox):
 
         add_connect_radiobutton(
             write_gui_settings,
-            self.cb_estimate_scale,
             self.cb_reduce_stations,
             self.cb_additional_breaks,
             self.cb_velocity_ties,
@@ -442,22 +437,21 @@ class Trf(QGroupBox):
         # add widgets
         # layout
         grid_layout = QGridLayout()
-        grid_layout.addWidget(self.cb_estimate_scale, 0, 0)
 
-        grid_layout.addWidget(self.label_path_datum_stations, 1, 0)
-        grid_layout.addWidget(self.path_datum_stations, 1, 1)
+        grid_layout.addWidget(self.label_path_datum_stations, 0, 0)
+        grid_layout.addWidget(self.path_datum_stations, 0, 1)
 
-        grid_layout.addWidget(self.cb_reduce_stations, 2, 0)
-        grid_layout.addWidget(self.path_reduced_stations, 2, 1)
+        grid_layout.addWidget(self.cb_reduce_stations, 1, 0)
+        grid_layout.addWidget(self.path_reduced_stations, 1, 1)
 
-        grid_layout.addWidget(self.cb_additional_breaks, 3, 0)
-        grid_layout.addWidget(self.path_additional_breaks, 3, 1)
+        grid_layout.addWidget(self.cb_additional_breaks, 2, 0)
+        grid_layout.addWidget(self.path_additional_breaks, 2, 1)
 
-        grid_layout.addWidget(self.cb_velocity_ties, 4, 0)
-        grid_layout.addWidget(self.path_velocity_ties, 4, 1)
+        grid_layout.addWidget(self.cb_velocity_ties, 3, 0)
+        grid_layout.addWidget(self.path_velocity_ties, 3, 1)
 
-        grid_layout.addWidget(self.cb_constant_velocity, 5, 0)
-        grid_layout.addWidget(self.path_constant_velocity, 5, 1)
+        grid_layout.addWidget(self.cb_constant_velocity, 4, 0)
+        grid_layout.addWidget(self.path_constant_velocity, 4, 1)
 
         self.setLayout(grid_layout)
 
@@ -475,10 +469,6 @@ class Trf(QGroupBox):
 class Crf(QGroupBox):
     def __init__(self, write_gui_settings):
         super().__init__("Celestial Reference Frame")
-
-        # estimate dz
-        self.cb_estimate_dz = QCheckBox("Estimate dz (NNR + dz)")
-        self.cb_estimate_dz.toggled.connect(lambda: write_gui_settings())
 
         # datum sources
         self.label_path_datum_sources = QLabel("Path to file with datum sources")
@@ -515,7 +505,6 @@ class Crf(QGroupBox):
 
         add_connect_radiobutton(
             write_gui_settings,
-            self.cb_estimate_dz,
             self.cb_reduce_sources,
             self.cb_fix_sources,
         )
@@ -523,16 +512,15 @@ class Crf(QGroupBox):
         # add widgets
         # layout
         grid_layout = QGridLayout()
-        grid_layout.addWidget(self.cb_estimate_dz, 0, 0)
 
-        grid_layout.addWidget(self.label_path_datum_sources, 1, 0)
-        grid_layout.addWidget(self.path_datum_sources, 1, 1)
+        grid_layout.addWidget(self.label_path_datum_sources, 0, 0)
+        grid_layout.addWidget(self.path_datum_sources, 0, 1)
 
-        grid_layout.addWidget(self.cb_reduce_sources, 2, 0)
-        grid_layout.addWidget(self.path_reduced_sources, 2, 1)
+        grid_layout.addWidget(self.cb_reduce_sources, 1, 0)
+        grid_layout.addWidget(self.path_reduced_sources, 1, 1)
 
-        grid_layout.addWidget(self.cb_fix_sources, 3, 0)
-        grid_layout.addWidget(self.path_fixed_sources, 3, 1)
+        grid_layout.addWidget(self.cb_fix_sources, 2, 0)
+        grid_layout.addWidget(self.path_fixed_sources, 2, 1)
 
         self.setLayout(grid_layout)
 
@@ -549,21 +537,7 @@ class Crf(QGroupBox):
 
 class DatumConstraints(QGroupBox):
     def __init__(self, write_gui_settings):
-        super().__init__("Datum constraints & scaling methods")
-        # apply minimum constraints
-        self.cb_apply_mc = QCheckBox("Apply minimum constraints")
-
-        ## warning label
-        apply_mc_warning = "Attention! If only station coordinates are estimated - solely NNT is applied!"
-        self.apply_mc_warning = QLabel(apply_mc_warning, self)
-        self.apply_mc_warning.setStyleSheet("color: red")
-        self.apply_mc_warning.setVisible(False)
-
-        self.cb_apply_mc.stateChanged.connect(
-            lambda: display_warning_button_checked(
-                self.cb_apply_mc.isChecked(), self.apply_mc_warning
-            )
-        )
+        super().__init__("Datum constraints and scaling methods")
 
         # select datum method
         ## Dropdown menu
@@ -592,6 +566,15 @@ class DatumConstraints(QGroupBox):
             )
         )
 
+        # TRF constraints
+        self.cb_apply_TRF_NNT = QCheckBox("NNT")
+        self.cb_apply_TRF_NNR = QCheckBox("NNR")
+        self.cb_apply_TRF_NNS = QCheckBox("NNS")
+
+        # CRF constraints
+        self.cb_apply_CRF_NNR = QCheckBox("NNR")
+        self.cb_apply_CRF_dz = QCheckBox("dz")
+
         # TRF scaling
         self.trf_scale_transl = QComboBox()
         self.trf_scale_transl.addItems(
@@ -608,24 +591,40 @@ class DatumConstraints(QGroupBox):
         self.crf_scale_rot.addItems(("None",))
         self.crf_scale_rot.activated.connect(write_gui_settings)
 
-        add_connect_radiobutton(write_gui_settings, self.cb_apply_mc)
+        add_connect_radiobutton(
+            write_gui_settings,
+            self.cb_apply_TRF_NNT,
+            self.cb_apply_TRF_NNR,
+            self.cb_apply_TRF_NNS,
+            self.cb_apply_CRF_NNR,
+            self.cb_apply_CRF_dz,
+        )
 
         # layout
         grid_layout = QGridLayout()
-        grid_layout.addWidget(self.cb_apply_mc, 0, 0)
-        grid_layout.addWidget(self.apply_mc_warning, 0, 1, 1, 2)
 
-        grid_layout.addWidget(QLabel("Method"), 1, 0)
-        grid_layout.addWidget(self.dd_method, 1, 1, 1, 2)
-        grid_layout.addWidget(self.label_selectFE, 1, 3)
-        grid_layout.addWidget(self.le_selectFE, 1, 4)
+        grid_layout.addWidget(QLabel("Method"), 0, 0)
+        grid_layout.addWidget(self.dd_method, 0, 1, 1, 2)
+        grid_layout.addWidget(self.label_selectFE, 0, 3)
+        grid_layout.addWidget(self.le_selectFE, 0, 4)
 
-        grid_layout.addWidget(QLabel("TRF scaling translation/ rotation"), 2, 0)
-        grid_layout.addWidget(self.trf_scale_transl, 2, 1)
-        grid_layout.addWidget(self.trf_scale_rot, 2, 2)
+        grid_layout.addWidget(QLabel("Constraints"), 1, 0)
+        grid_layout.addWidget(QLabel("TRF"), 1, 1)
+        grid_layout.addWidget(self.cb_apply_TRF_NNT, 1, 2)
+        grid_layout.addWidget(self.cb_apply_TRF_NNR, 1, 3)
+        grid_layout.addWidget(self.cb_apply_TRF_NNS, 1, 4)
 
-        grid_layout.addWidget(QLabel("CRF scaling rotation"), 3, 0)
-        grid_layout.addWidget(self.crf_scale_rot, 3, 1)
+        grid_layout.addWidget(QLabel("CRF"), 2, 1)
+        grid_layout.addWidget(self.cb_apply_CRF_NNR, 2, 2)
+        grid_layout.addWidget(self.cb_apply_CRF_dz, 2, 3)
+
+        grid_layout.addWidget(QLabel("Scaling"), 3, 0)
+        grid_layout.addWidget(QLabel("TRF (translation/ rotation)"), 3, 1)
+        grid_layout.addWidget(self.trf_scale_transl, 3, 2)
+        grid_layout.addWidget(self.trf_scale_rot, 3, 3)
+
+        grid_layout.addWidget(QLabel("CRF (rotation)"), 4, 1)
+        grid_layout.addWidget(self.crf_scale_rot, 4, 2)
 
         grid_layout.setColumnStretch(0, 1)
         grid_layout.setColumnStretch(1, 1)

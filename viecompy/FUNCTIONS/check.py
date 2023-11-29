@@ -41,11 +41,17 @@ def check_input_parameterization(ParamGS) -> dict:
         )
         ## change TRF related input
         (
-            ParamGS["cons_datum_TRF_method"],
+            ParamGS["cons_datum_TRF_NNT"],
+            ParamGS["cons_datum_TRF_NNR"],
+            ParamGS["cons_datum_TRF_NNS"],
             ParamGS["cons_datum_TRF_scaling_translation"],
             ParamGS["cons_datum_TRF_scaling_rotation"],
-            ParamGS["est_scale"],
-        ) = ("", "", "", 0)
+        ) = (0, 0, 0, "", "")
+
+    if ParamGS["cons_datum_TRF_NNT"] == 0:
+        ParamGS["cons_datum_TRF_scaling_translation"] = "None"
+    if ParamGS["cons_datum_TRF_NNR"] == 0:
+        ParamGS["cons_datum_TRF_scaling_rotation"] = "None"
 
     # check if station velocities AND coordinates are estimated (otherwise velocities are fixed)
     if (ParamGS["STAXYZ"] == 0) and (ParamGS["VELXYZ"] == 1):
@@ -117,10 +123,22 @@ def check_input_parameterization(ParamGS) -> dict:
     if ParamGS["SOURADE"] == 0:
         ## change CRF related input
         (
+            ParamGS["cons_datum_CRF_NNR"],
+            ParamGS["cons_datum_CRF_dz"],
             ParamGS["cons_datum_CRF_method"],
             ParamGS["cons_datum_CRF_scaling_rotation"],
-            ParamGS["est_dz"],
-        ) = ("", "", 0)
+        ) = (0, 0, "", "")
+    else:
+        if ParamGS["cons_datum_CRF_NNR"] != 1:
+            ParamGS["cons_datum_CRF_NNR"] = 1
+            LOG.warning(
+                WARNING_COLOR[0]
+                + "Source velocities are estimated - NNR conditions need to be applied!"
+                + WARNING_COLOR[1]
+            )
+
+    if ParamGS["cons_datum_CRF_NNR"] == 0:
+        ParamGS["cons_datum_CRF_scaling_rotation"] = "None"
 
     # check if source velocities AND source coordinates are estimated (otherwise velocities are fixed)
     if (ParamGS["SOURADE"] == 0) and (ParamGS["VELRADE"] == 1):
@@ -132,20 +150,12 @@ def check_input_parameterization(ParamGS) -> dict:
         )
 
     # check if clock, zenith wet delays and tropospheric gradients are reduced
-    if (
-        ParamGS["PWCK"] != 2
-        or ParamGS["RQCK"] != 2
-        or ParamGS["TROTOT"] != 2
-        or ParamGS["TGNTOT"] != 2
-        or ParamGS["TGETOT"] != 2
-    ):
+    if ParamGS["TROTOT"] != 2 or ParamGS["TGNTOT"] != 2 or ParamGS["TGETOT"] != 2:
         (
-            ParamGS["PWCK"],
-            ParamGS["RQCK"],
             ParamGS["TROTOT"],
             ParamGS["TGNTOT"],
             ParamGS["TGETOT"],
-        ) = (2, 2, 2, 2, 2)
+        ) = (2, 2, 2)
         LOG.warning(
             WARNING_COLOR[0]
             + "Clock parameters, ZWDs and gradients will be reduced!"
@@ -1364,28 +1374,11 @@ def check_rank_defect(matrix):
         )
 
 
-def check_for_datum_constraints(
-    flag_apply_MC,
-    flag_est_scale,
-    flag_est_rates,
-    flag_est_sou,
-    flag_est_dz,
-    flag_est_eop,
-) -> dict:
+def check_datum_constraints(ParamGS) -> dict:
     """This function checks which datum constraints need to be introduced.
 
-    :param flag_apply_MC: check if minimum constraints should be applied, else 6 conditions are introduced
-    :type flag_apply_MC: 0 or 1
-    :param flag_est_scale: check if scale should be estimated
-    :type flag_est_scale: 0 or 1
-    :param flag_est_rates: check if station velocities should be estimated
-    :type flag_est_rates: 0 or 1
-    :param flag_est_sou: check if source coordinates should be estimated
-    :type flag_est_sou: 0 or 1
-    :param flag_est_dz: check if translation in declination should be estimated
-    :type flag_est_dz: 0 or 1
-    :param flag_est_eop: check if EOP should be estimated
-    :type flag_est_eop: 0 or 1
+    :param ParamGS: parameters of global solution
+    :type ParamGS: dictionary
 
     :return: dictionary with str of to-be applied conditions for stations and sources
     :rtype: dictionary
@@ -1395,31 +1388,62 @@ def check_for_datum_constraints(
     Updates:
     """
 
-    apply_datum_cond = {"TRF": "NNT", "CRF": ""}
-    print(f"Apply minimum constraints: " + "True" if flag_apply_MC else "False")
+    # get user input
+    user_defined_datum_cons_TRF = [
+        "NNT" if ParamGS["cons_datum_TRF_NNT"] else "",
+        "NNR" if ParamGS["cons_datum_TRF_NNR"] else "",
+        "NNS" if ParamGS["cons_datum_TRF_NNS"] else "",
+        "rates" if ParamGS["VELXYZ"] else "",
+    ]
+
+    user_defined_datum_cons_CRF = [
+        "NNR" if ParamGS["cons_datum_CRF_NNR"] else "",
+        "dz" if ParamGS["cons_datum_CRF_dz"] else "",
+        "rates" if ParamGS["VELRADE"] else "",
+    ]
+
+    est_EOP = (
+        int(ParamGS["XPO"])
+        + int(ParamGS["YPO"])
+        + int(ParamGS["UT"])
+        + int(ParamGS["NUT_X"])
+        + int(ParamGS["NUT_Y"])
+    )
 
     # TRF
-    if flag_apply_MC:  # if MC should be applied, check for estimation of EOP
-        if flag_est_eop != 0:
-            apply_datum_cond["TRF"] = (
-                apply_datum_cond["TRF"] + "+ NNR"
-            )  # EOP are not all fixed - apply NNR
-    else:
-        apply_datum_cond["TRF"] = apply_datum_cond["TRF"] + " + NNR"
-    if flag_est_scale:
-        apply_datum_cond["TRF"] = apply_datum_cond["TRF"] + " + NNS"
-    if flag_est_rates:
-        apply_datum_cond["TRF"] = apply_datum_cond["TRF"] + " + rates"
+    if ParamGS["STAXYZ"]:
+        if ParamGS["cons_datum_TRF_NNT"] != 1:
+            LOG.warning(
+                WARNING_COLOR[0]
+                + "For the estimation of station coordinates, NNT conditions should be "
+                "applied! This estimation might not work ..." + WARNING_COLOR[1]
+            )
+        if est_EOP and ParamGS["cons_datum_TRF_NNR"] != 1:
+            LOG.warning(
+                WARNING_COLOR[0]
+                + "For the estimation of EOPs, NNR conditions should be applied! This estimation "
+                "might not work ..." + WARNING_COLOR[1]
+            )
 
     # CRF
-    if (
-        flag_est_sou
-    ):  # if source coordinates are to-be estimated, apply NNR and check for application of dz
-        apply_datum_cond["CRF"] = "NNR"
-        if flag_est_dz:
-            apply_datum_cond["CRF"] = apply_datum_cond["CRF"] + " + dz"
+    if ParamGS["SOURADE"]:  # if source coordinates are to-be estimated, apply NNR
+        if ParamGS["cons_datum_CRF_NNR"] != 1:
+            LOG.warning(
+                WARNING_COLOR[0]
+                + "For the estimation of source coordinates, NNR conditions must be applied! "
+                "This estimation might not work ..." + WARNING_COLOR[1]
+            )
 
-    return apply_datum_cond
+    user_defined_datum_cons_TRF = [t for t in user_defined_datum_cons_TRF if t != ""]
+    user_defined_datum_cons_TRF = " + ".join(user_defined_datum_cons_TRF)
+    user_defined_datum_cons_CRF = [t for t in user_defined_datum_cons_CRF if t != ""]
+    user_defined_datum_cons_CRF = " + ".join(user_defined_datum_cons_CRF)
+    apply_datum_cons = {
+        "TRF": user_defined_datum_cons_TRF,
+        "CRF": user_defined_datum_cons_CRF,
+    }
+
+    return apply_datum_cons
 
 
 def check_fulfillment_of_datum_constraints(
@@ -1458,15 +1482,15 @@ def check_fulfillment_of_datum_constraints(
                 index=["TRF_Tx", "TRF_Ty", "TRF_Tz"],
             )
 
-        if any(abs(datum_cond_fulfillment["TRF_NNT"]) > 1e-9):
-            LOG.error(
-                ERROR_COLOR[0]
-                + "check_fulfillment_of_datum_constraints: TRF NNT conditions are not fulfilled (>1e-9)!"
-                + ERROR_COLOR[1]
-            )
-            print(datum_cond_fulfillment["TRF_NNT"])
-        else:
-            LOG.info("TRF NNT conditions are fulfilled (<1e-9)!")
+            if any(abs(datum_cond_fulfillment["TRF_NNT"]) > 1e-9):
+                LOG.error(
+                    ERROR_COLOR[0]
+                    + "check_fulfillment_of_datum_constraints: TRF NNT conditions are not fulfilled (>1e-9)!"
+                    + ERROR_COLOR[1]
+                )
+                print(datum_cond_fulfillment["TRF_NNT"])
+            else:
+                LOG.info("TRF NNT conditions are fulfilled (<1e-9)!")
 
         ## check NNR condition fulfillment
         if "NNR" in apply_datum_cond["TRF"]:

@@ -727,6 +727,7 @@ def _reduction_per_session(
     max_number_of_sessions: int,
 ) -> tuple[pd.DataFrame, pd.Series, float, Session, BACKWARD, int, int]:
     """Reduce NEQ per single session"""
+
     # print progress
     if current_number_of_session == int(max_number_of_sessions * 0.25):
         LOG.info(" 25 % of NEQs reduced ...")
@@ -744,6 +745,7 @@ def _reduction_per_session(
     b_index = b.index
     number_fixed_parameters = sum((1 for ind in index_fix if ind in b_index))
 
+    bws_sol = []
     # reduction
     if N22.empty:  # no parameters are reduced
         N_red = N11
@@ -775,6 +777,7 @@ def _reduction_per_session(
         ):  # save session-wise N22, N21 and b2 for backward solution in Session class
             sess_dict.add_BWS(BACKWARD())
             bws_sol = BACKWARD(N12, N21, N22, invN22, b2, lTPl_red)
+
     return (
         N_red,
         b_red,

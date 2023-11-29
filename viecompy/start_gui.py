@@ -111,14 +111,15 @@ if __name__ == "__main__":
                 lambda: common.disable_on_button_checked(
                     self.tab_param_general.general.rb_ant_coords_est.isChecked(),
                     self.tab_general.others.cb_catalog,
-                    self.tab_param_datum.trf.cb_estimate_scale,
                     self.tab_param_datum.trf.label_path_datum_stations,
                     self.tab_param_datum.trf.path_datum_stations,
                     self.tab_param_datum.trf.cb_reduce_stations,
                     self.tab_param_datum.trf.cb_additional_breaks,
                     self.tab_param_datum.trf.cb_constant_velocity,
                     self.tab_param_datum.trf.cb_velocity_ties,
-                    self.tab_param_datum.constraints.cb_apply_mc,
+                    self.tab_param_datum.constraints.cb_apply_TRF_NNT,
+                    self.tab_param_datum.constraints.cb_apply_TRF_NNR,
+                    self.tab_param_datum.constraints.cb_apply_TRF_NNS,
                     self.tab_param_datum.constraints.trf_scale_transl,
                     self.tab_param_datum.constraints.trf_scale_rot,
                 )
@@ -129,23 +130,25 @@ if __name__ == "__main__":
                 lambda: common.disable_on_button_checked(
                     self.tab_param_general.general.rb_source_coords_est.isChecked(),
                     self.tab_general.others.cb_catalog,
-                    self.tab_param_datum.crf.cb_estimate_dz,
                     self.tab_param_datum.crf.label_path_datum_sources,
                     self.tab_param_datum.crf.path_datum_sources,
                     self.tab_param_datum.crf.cb_reduce_sources,
                     self.tab_param_datum.crf.path_reduced_sources,
                     self.tab_param_datum.crf.cb_fix_sources,
                     self.tab_param_datum.crf.path_fixed_sources,
+                    self.tab_param_datum.constraints.cb_apply_CRF_NNR,
+                    self.tab_param_datum.constraints.cb_apply_CRF_dz,
                     self.tab_param_datum.constraints.crf_scale_rot,
                 )
             )
-            self.tab_param_datum.crf.cb_estimate_dz.setEnabled(False)
             self.tab_param_datum.crf.label_path_datum_sources.setEnabled(False)
             self.tab_param_datum.crf.path_datum_sources.setEnabled(False)
             self.tab_param_datum.crf.cb_reduce_sources.setEnabled(False)
             self.tab_param_datum.crf.path_reduced_sources.setEnabled(False)
             self.tab_param_datum.crf.cb_fix_sources.setEnabled(False)
             self.tab_param_datum.crf.path_fixed_sources.setEnabled(False)
+            self.tab_param_datum.constraints.cb_apply_CRF_NNR.setEnabled(False)
+            self.tab_param_datum.constraints.cb_apply_CRF_dz.setEnabled(False)
             self.tab_param_datum.constraints.crf_scale_rot.setEnabled(False)
 
             ### check if station or source coordinates are estimated + datum definition

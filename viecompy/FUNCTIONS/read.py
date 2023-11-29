@@ -125,7 +125,6 @@ def get_parameter_for_GS(filepath) -> dict:
 
     try:
         parameterGS = toml.load(filepath)
-        parameterGS["BDCO"] = 2
 
         return parameterGS
     except FileNotFoundError:

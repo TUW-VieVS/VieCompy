@@ -1,10 +1,7 @@
 #######################################################################################################################
-#                                   Parameterization for Global Solution                                              #
+#                                        Parameterization for Global Solution                                         #
 #######################################################################################################################
-################################ fixed/ estimated/ reduced parameters (0/ 1/ 2) #######################################
-PWCK = 2
-RQCK = 2
-BDCO = 2
+#################################### fixed/ estimated/ reduced parameters (0/ 1/ 2) ###################################
 TROTOT = 2
 TGNTOT = 2
 TGETOT = 2
@@ -29,16 +26,18 @@ cons_YPO_rel_mas = 10
 cons_UT_rel_mas = 10
 cons_NUT_X_rel_mas = 0.0001
 cons_NUT_Y_rel_mas = 0.0001
-############################################ datum constraints/ scaling ###############################################
-cons_datum_apply_MC = 0
+############################################# datum constraints/ scaling ##############################################
+cons_datum_TRF_NNT = 1
+cons_datum_TRF_NNR = 1
+cons_datum_TRF_NNS = 0
+cons_datum_CRF_NNR = 1
+cons_datum_CRF_dz = 1
 cons_datum_method = "Helmert Rendering"       # ["Helmert Rendering", "Constraints with Covariances (H)", "Constraints with Covariances (B)"]
 cons_datum_TRF_covar = 1                      # [mm] only used when selecting "Constraints with Covariances (H)" or "Constraints with Covariances (B)"
 cons_datum_TRF_scaling_translation = "None"   # ["None", "sqrtN"]
 cons_datum_TRF_scaling_rotation = "RE_const"  # ["RE_const", "RE_calc", "None"]
 cons_datum_CRF_scaling_rotation = "None"
-est_scale = 0
-est_dz = 1
-#################################################### others ###########################################################
+####################################################### others ########################################################
 maxRMS = 9e99
 VELXYZ_refepoch = 2015
 add_breaks = 0
@@ -47,6 +46,7 @@ consider_velties = 0
 reduce_stations = 1
 reduce_sources = 0
 fix_sources = 0
+############################################# backward solution / output ##############################################
 est_bws = 1
 out_bws_trf = 1
 out_bws_eop = 1
