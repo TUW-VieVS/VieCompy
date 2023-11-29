@@ -669,12 +669,16 @@ def applyDATUM(
             [t[0] for t in N_index]
         )  # check if velocities are to be estimated
 
-        LOG.info("Terrestrial reference frame:")
-        LOG.info(" - applying constraints for: ")
-        LOG.info("station coordinates")
         if est_VX:
-            LOG.info("station velocities")
-        LOG.info("(" + apply_datum_cond["TRF"] + ")")
+            LOG.info(
+                "Terrestrial reference frame: applying constraints for station coordinates and velocities "
+                "(" + apply_datum_cond["TRF"] + ")"
+            )
+        else:
+            LOG.info(
+                "Terrestrial reference frame: applying constraints for station coordinates "
+                "(" + apply_datum_cond["TRF"] + ")"
+            )
         if "NNT" in apply_datum_cond["TRF"] and "NNR" in apply_datum_cond["TRF"]:
             LOG.info(
                 f" - method for scaling constraint matrix (NNT/NNR): "
@@ -694,12 +698,16 @@ def applyDATUM(
         )  # check if velocities are to be estimated
 
         if apply_datum_cond["CRF"] != "":
-            LOG.info("Celestial reference frame:")
-            LOG.info(" - applying constraints for: ")
-            LOG.info("source coordinates")
             if est_VRA:
-                LOG.info("source velocities")
-            LOG.info(f"(" + apply_datum_cond["CRF"] + ")")
+                LOG.info(
+                    "Celestial reference frame: applying constraints for source coordinates and velocities "
+                    "(" + apply_datum_cond["CRF"] + ")"
+                )
+            else:
+                LOG.info(
+                    "Celestial reference frame: applying constraints for source coordinates "
+                    "(" + apply_datum_cond["CRF"] + ")"
+                )
             LOG.info(f" - method for scaling constraint matrix: " + method_scaling_CRF)
 
         ## Helmert rendering using conditions with infinite weight (expand N matrix by rows and columns of B)

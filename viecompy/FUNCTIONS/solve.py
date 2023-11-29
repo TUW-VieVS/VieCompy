@@ -4,15 +4,20 @@ import numpy as np
 import pandas as pd
 import logging
 import traceback
+import pathlib
+import pickle
 
 from .adaptNEQ import _change_index_in_multiindex
 from .SINEX2Session import Session
+from .adaptNEQ import BACKWARD
 
 LOG = logging.getLogger(__name__)
 
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
+
+OUT_PATH = pathlib.Path("viecompy/DATA/OUT")
 
 TRANSFORMATION_PARAMETERS = [
     "TRF_Tx",
@@ -206,7 +211,7 @@ def _estimate_total_values(
         exit()
 
 
-def solveBWS_parallel(GLOB_sessions, dx_global, Q_global) -> dict:
+def solveBWS_parallel(GLOB_sessions, dx_global, Q_global, x0_global, PathGS) -> dict:
     """This function is used to calculate the estimates of the session-wise reduced parameters and the cofactor matrix
     per session.
 
@@ -216,6 +221,10 @@ def solveBWS_parallel(GLOB_sessions, dx_global, Q_global) -> dict:
     :type dx_global: MultiIndex DataFrame
     :param Q_global: cofactor matrix
     :type Q_global: MultiIndex DataFrame
+    :param x0_global: a priori values of global solution
+    :type x0_global: MultiIndex DataFrame
+    :param PathGS: paths of global solution
+    :type PathGS: dictionary
 
     :return: updated GLOB_sessions (results of backward solution added)
     :rtype: dictionary of objects
@@ -246,13 +255,19 @@ def solveBWS_parallel(GLOB_sessions, dx_global, Q_global) -> dict:
 
         iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
 
+        ## load data for backward solution
+        with open(OUT_PATH / PathGS["out"] / "bws_data.pickle", "rb") as file:
+            BWS_data = pickle.load(file)
+
         ## session-wise determination of reduced parameters
         with concurrent.futures.ThreadPoolExecutor() as executor:
             result = executor.map(
                 _backward_solution_per_session,
                 [GLOB_sessions[x] for x in iter_sessions],
+                [BWS_data[x] for x in iter_sessions],
                 itertools.repeat(dx_global),
                 itertools.repeat(Q_global),
+                itertools.repeat(x0_global),
             )
         result = list(result)
         for sess, result_dict in zip(iter_sessions, result):
@@ -265,22 +280,29 @@ def solveBWS_parallel(GLOB_sessions, dx_global, Q_global) -> dict:
 
 
 def _backward_solution_per_session(
-    sess_dict: Session, dx_global: pd.Series, Q_global: pd.DataFrame
+    sess_dict: Session,
+    bws_sol: BACKWARD,
+    dx_global: pd.Series,
+    Q_global: pd.DataFrame,
+    x0_global: pd.Series,
 ) -> Session:
     """Calculate backward solution per session"""
 
-    x0 = sess_dict.x0
+    x0_sess = sess_dict.x0
     N22, invN22, N21, N12, b2 = (
-        sess_dict.BWS.N22,
-        sess_dict.BWS.invN22,
-        sess_dict.BWS.N21,
-        sess_dict.BWS.N12,
-        sess_dict.BWS.b2,
+        bws_sol.N22,
+        bws_sol.invN22,
+        bws_sol.N21,
+        bws_sol.N12,
+        bws_sol.b2,
     )
     # filter global solution
     index_reduced = N22.index
-    dx_global_filtered = dx_global.filter(N12.index)
-    Q_global_filtered = Q_global.filter(N12.index, axis=0).filter(N12.index, axis=1)
+    index_estimated = N12.index
+    dx_global_filtered = dx_global.filter(index_estimated)
+    Q_global_filtered = Q_global.filter(index_estimated, axis=0).filter(
+        index_estimated, axis=1
+    )
 
     # session-wise reduced estimates
     minuend = invN22.dot(b2)
@@ -288,6 +310,9 @@ def _backward_solution_per_session(
     dx = minuend.subtract(subtrahend)
 
     # total values (x0 + dx)
+    x0_sess = x0_sess.filter(index_reduced)
+    x0_global = x0_global.filter(index_reduced)
+    x0 = x0_sess.append(x0_global)
     x = x0.add(dx).sort_index(level=["Code", "Type"]).filter(index_reduced)
     sess_dict.BWS.add_Results(dx.sort_index(), x.sort_index())
 

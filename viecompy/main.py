@@ -90,10 +90,17 @@ def main(arguments, sys_VieCompy):
 
     ## save final parameterization of global solution
     if os.path.exists(OUT_PATH / PathGS["out"]):
-        if os.path.exists(OUT_PATH / PathGS["out"] / "global_parameterization.toml"):
-            os.remove(OUT_PATH / PathGS["out"] / "global_parameterization.toml")
-        if os.path.exists(OUT_PATH / PathGS["out"] / "session_parameterization.toml"):
-            os.remove(OUT_PATH / PathGS["out"] / "session_parameterization.toml")
+        remove_dir = [
+            "global_parameterization.toml",
+            "session_parameterization.toml",
+            "bws_data.pickle",
+        ]
+        _ = [
+            os.remove(OUT_PATH / PathGS["out"] / rd)
+            for rd in remove_dir
+            if os.path.exists(OUT_PATH / PathGS["out"] / rd)
+        ]
+        del remove_dir, _
     os.makedirs(OUT_PATH / PathGS["out"], exist_ok=True)
     out_file_params = OUT_PATH / PathGS["out"] / "global_parameterization.toml"
     with open(out_file_params, "w") as file:
@@ -165,7 +172,7 @@ def main(arguments, sys_VieCompy):
         #     pickle.dump(GLOB_sessions, file)
     del pickle_file, file
     ######################################### checking stations and sources ###########################################
-    LOG.info("C ... Checking stations and sources")
+    LOG.info("B ... Checking stations and sources")
     ## Sources: get source participation in global adjustment
     GLOB_info["sources"] = check.check_source_information(
         GLOB_sessions, GLOB_info["sources"]
@@ -223,7 +230,7 @@ def main(arguments, sys_VieCompy):
         LOG.info("\nPlots are saved to DATA/OUT/" + PathGS["out"] + "!")
 
     ########################################### analyse parameters ####################################################
-    LOG.info("D ... Analyse parameters")
+    LOG.info("C ... Analyse parameters")
     ## check if parameters are in N-matrices
     check.check_NEQ(GLOB_sessions, ParamGS)
 
@@ -252,15 +259,15 @@ def main(arguments, sys_VieCompy):
     LOG.info("|                       3. Preparing NEQs                      |")
     LOG.info("----------------------------------------------------------------")
 
-    glob_N, glob_b, glob_x0 = {}, {}, {}
+    ############################################ adapt a priori values ################################################
+    LOG.info("A ... Collect/adapt a priori values")
+    glob_N, glob_b = {}, {}
     for sess in list(GLOB_sessions["all"]["sessions"].keys()):
         glob_N[sess] = GLOB_sessions[sess].N
         glob_b[sess] = GLOB_sessions[sess].b
-        glob_x0[sess] = GLOB_sessions[sess].x0
 
-    GLOB_solution["x0"] = adaptNEQ.adapt_x0(
-        glob_x0,
-        GLOB_solution["reduce"]["parameter"] + GLOB_solution["fix"]["parameter"],
+    GLOB_solution["x0"], GLOB_solution["mx0"] = adaptNEQ.adapt_x0(
+        GLOB_sessions["all"]["a priori"],
         GLOB_solution["estimate"]["parameter"],
         GLOB_info["stations"]["codes"],
         [
@@ -268,6 +275,7 @@ def main(arguments, sys_VieCompy):
             GLOB_info["stations"]["velties"] if ParamGS["consider_velties"] else [],
         ],
     )
+    del GLOB_sessions["all"]["a priori"]
 
     # define reference epoch of global solution
     ## if velocities are estimated, the selected reference epoch for velocity determination is chosen
@@ -286,7 +294,7 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["TRF_reference_epoch"] = apriori_TRF_reference_epochs_stationwise
 
     ################################### expansion of normal equation system ###########################################
-    LOG.info("A ... Expansion of NEQs")
+    LOG.info("B ... Expansion of NEQs")
     station_seasonal_variations = (
         GLOB_info["stations"]["seasonal_variations"]
         if (ParamGS["AR"] or ParamGS["AE"] or ParamGS["AN"])
@@ -296,21 +304,21 @@ def main(arguments, sys_VieCompy):
     # station/ source velocities
     if ParamGS["VELXYZ"] or ParamGS["VELRADE"]:
         if ParamGS["VELXYZ"]:
-            glob_N, glob_b, glob_x0 = adaptNEQ.expandNEQ_motion(
+            glob_N, glob_b, GLOB_solution["x0"] = adaptNEQ.expandNEQ_motion(
                 "TRF",
                 glob_N,
                 glob_b,
-                glob_x0,
+                GLOB_solution["x0"],
                 GLOB_sessions,
                 ParamGS["VELXYZ_refepoch"],
                 station_seasonal_variations,
             )
         if ParamGS["VELRADE"]:
-            glob_N, glob_b, glob_x0 = adaptNEQ.expandNEQ_motion(
+            glob_N, glob_b, GLOB_solution["x0"] = adaptNEQ.expandNEQ_motion(
                 "CRF",
                 glob_N,
                 glob_b,
-                glob_x0,
+                GLOB_solution["x0"],
                 GLOB_sessions,
                 2000,  # for sources take standard epoch 2000
                 {},
@@ -319,7 +327,7 @@ def main(arguments, sys_VieCompy):
         LOG.debug("... nothing to add ... continuing process")
 
     ############################## applying parameter constraints (absolute + relative) ###############################
-    LOG.info("B ... Applying soft constraints")
+    LOG.info("C ... Applying soft constraints")
     GLOB_solution["constraints"] = {}
     GLOB_solution["constraints"]["soft"] = {}
     start_time_applySOFT = time.time()
@@ -333,9 +341,10 @@ def main(arguments, sys_VieCompy):
         f"--- The application of soft constraints per session took %s seconds! ---"
         % ((time.time() - start_time_applySOFT) / len(glob_N))
     )
+    del start_time_applySOFT
 
     ################################### reduction of normal equation systems ##########################################
-    LOG.info("C ... Session-wise reduction of NEQs")
+    LOG.info("D ... Session-wise reduction of NEQs")
     start_time_reduceNEQ = time.time()
     (
         red_N,
@@ -353,21 +362,23 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["reduce"]["parameter"],
         GLOB_solution["fix"]["parameter"],
         ParamGS,
+        PathGS,
     )
     LOG.info(
         f"--- The reduction per session took %s seconds! ---"
-        % ((time.time() - start_time_reduceNEQ) / len(glob_N))
+        % ((time.time() - start_time_reduceNEQ) / len(GLOB_sessions["all"]["sessions"]))
     )
+    del glob_N, glob_b, start_time_reduceNEQ
 
     ################################## stacking of normal equation systems ############################################
-    LOG.info("D ... Stacking of NEQs")
+    LOG.info("E ... Stacking of NEQs")
     GLOB_solution["N"], GLOB_solution["b"], GLOB_solution["lTPl"] = adaptNEQ.stackNEQ(
         red_N, red_b, red_lTPl
     )
     del red_N, red_b, red_lTPl
 
     ######################################## check for velocity ties ##################################################
-    LOG.info("E ... Check for velocity ties")
+    LOG.info("F ... Check for velocity ties")
     if ParamGS["VELXYZ"] and (
         ParamGS["consider_velcons"] or ParamGS["consider_velties"]
     ):
@@ -394,7 +405,7 @@ def main(arguments, sys_VieCompy):
         LOG.debug("... no velocity ties are considered ... continuing process")
 
     ##################################### applying datum conditions ###################################################
-    LOG.info("F ... Applying datum constraints")
+    LOG.info("G ... Applying datum constraints")
     if ParamGS["STAXYZ"] == 1 or ParamGS["SOURADE"] == 1:
         GLOB_solution["constraints"]["datum"] = {}
         GLOB_solution["constraints"]["datum"]["method"] = ParamGS["cons_datum_method"]
@@ -502,7 +513,7 @@ def main(arguments, sys_VieCompy):
     ###################################################################################################################
     # global solution (final inversion) - estimate global parameter
     # check NNT/ NNR condition
-    # backward solution - estimate session-wise reduced paramater
+    # backward solution - estimate session-wise reduced parameter
     # derivation of covariance information for global and session-wise parameter
 
     LOG.info("----------------------------------------------------------------")
@@ -528,17 +539,25 @@ def main(arguments, sys_VieCompy):
             apply_datum_cond,
         )
 
-    ######################## backward solution - estimate session-wise reduced paramater ##############################
+    ######################## backward solution - estimate session-wise reduced parameter ##############################
     LOG.info("B ... Backward solution: Estimating session-wise reduced parameters")
     if ParamGS["est_bws"] == 1:
         start_time_solveBWS = time.time()
         GLOB_sessions = solve.solveBWS_parallel(
-            GLOB_sessions, GLOB_solution["dx"], GLOB_solution["Q"]
+            GLOB_sessions,
+            GLOB_solution["dx"],
+            GLOB_solution["Q"],
+            GLOB_solution["x0"],
+            PathGS,
         )
         LOG.info(
             f"--- The backward solution per session took %s seconds! ---"
-            % ((time.time() - start_time_solveBWS) / len(glob_N))
+            % (
+                (time.time() - start_time_solveBWS)
+                / len(GLOB_sessions["all"]["sessions"])
+            )
         )
+        del start_time_solveBWS
 
     ################## derivation of covariance information for global and session-wise parameter #####################
     LOG.info("C ... Derivation of covariance information")
@@ -597,19 +616,19 @@ def main(arguments, sys_VieCompy):
         list_of_reduced_parameter = list(
             set([(t[0], t[1]) for t in GLOB_solution["reduce"]["parameter"]])
         )
-        if ParamGS["out_bws_trf"] != 1:
+        if ParamGS["out_bws_trf"] == 0:
             list_of_reduced_parameter = [
                 param
                 for param in list_of_reduced_parameter
                 if param[0] not in ["STAX", "STAY", "STAZ"]
             ]
-        if ParamGS["out_bws_eop"] != 1:
+        if ParamGS["out_bws_eop"] == 0:
             list_of_reduced_parameter = [
                 param
                 for param in list_of_reduced_parameter
-                if param[0] not in ["XPO", "YPO", "UT", "NUT_DX", "NUT_DY"]
+                if param[0] not in ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]
             ]
-        if ParamGS["out_bws_tropo"] != 1:
+        if ParamGS["out_bws_tropo"] == 0:
             list_of_reduced_parameter = [
                 param
                 for param in list_of_reduced_parameter
@@ -617,7 +636,11 @@ def main(arguments, sys_VieCompy):
             ]
 
         write.writeBACKWARD(
-            GLOB_sessions, list_of_reduced_parameter, OUT_PATH / PathGS["out"]
+            GLOB_sessions,
+            GLOB_solution["x0"],
+            GLOB_solution["mx0"],
+            list_of_reduced_parameter,
+            OUT_PATH / PathGS["out"],
         )
 
     # print catalog
@@ -637,6 +660,7 @@ def main(arguments, sys_VieCompy):
     LOG.info(
         f"--- The processing took %s seconds! ---" % (time.time() - start_time_main)
     )
+    del start_time_main
 
 
 def file_path(path):

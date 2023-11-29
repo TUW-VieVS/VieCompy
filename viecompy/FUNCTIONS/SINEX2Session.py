@@ -183,13 +183,11 @@ class Session:
     :type session_info: SessionInfo object
     :param dict_parameter: gathered information on parameters
     :type dict_parameter: dictionary of Parameter objects
-    :param x0: a priori values with right reference epochs (combination of x0_aprTRF + x0_SINEX)
-    :type x0: multiIndex DataFrame
     :param x0_SINEX: a priori values at mid-session epoch (extracted from SINEX file)
     :type x0_SINEX: multiIndex DataFrame
     :param x0_RF: a priori values at reference epoch from a priori TRF file
     :type x0_RF: multiIndex DataFrame
-    :param mx0_RF: a priori uncertainties at reference epoch from a priori TRF file
+    :param mx0_RF: a priori uncertainties at reference epoch from a priori RF file
     :type mx0_RF: multiIndex DataFrame
     :param N: normal equation matrix
     :type N: multiIndex DataFrame
@@ -207,7 +205,6 @@ class Session:
         sess_sources,
         session_info,
         dict_parameter,
-        x0,
         x0_SINEX,
         x0_RF,
         mx0_RF,
@@ -219,12 +216,11 @@ class Session:
         self.sources = sess_sources  # gathered information on sources
         self.info = session_info  # gathered information on session
         self.parameters = dict_parameter  # gathered information on parameters
-        self.x0 = x0  # a priori values with right reference epochs (combination of x0_aprTRF + x0_SINEX)
-        self.x0_SINEX = x0_SINEX  # a priori values at mid session epoch from SINEX
-        self.x0_RF = (
+        self.x0 = x0_SINEX  # a priori values at mid session epoch from SINEX
+        self.x0_glob = (
             x0_RF  # a priori values from a priori reference frame at reference epoch
         )
-        self.mx0_RF = mx0_RF  # a priori uncertainties from a priori reference frame at reference epoch
+        self.mx0_glob = mx0_RF  # a priori uncertainties from a priori reference frame at reference epoch
         self.N = N  # normal equation matrix
         self.b = b  # right hand side vector
         self.lTPl = lTPl  # lTPl
@@ -282,6 +278,23 @@ def SINEX2Session(
                     ("sources", dict()),
                     ("parameters", dict()),
                     ("files", list_of_sinex_files),
+                    (
+                        "a priori",
+                        {
+                            "x0": pd.Series(
+                                [],
+                                index=pd.MultiIndex.from_tuples(
+                                    (), names=MULTIINDEX_LEVELS
+                                ),
+                            ),
+                            "mx0": pd.Series(
+                                [],
+                                index=pd.MultiIndex.from_tuples(
+                                    (), names=MULTIINDEX_LEVELS
+                                ),
+                            ),
+                        },
+                    ),
                 ]
             )
             GLOB_sessions[
@@ -337,7 +350,6 @@ def SINEX2Session(
         del SNX_MASTER
 
         # generate Session objects
-        LOG.info("B ... Saving information from SINEX files in Session objects ...")
 
         (
             sess_removed,
@@ -386,6 +398,13 @@ def SINEX2Session(
                 GLOB_sessions[sess].parameters,
                 GLOB_sessions["all"]["parameters"],
             )
+            ## a priori values
+            GLOB_sessions["all"]["a priori"] = _collect_global_information(
+                "x0",
+                [GLOB_sessions[sess].x0_glob, GLOB_sessions[sess].mx0_glob],
+                GLOB_sessions["all"]["a priori"],
+            )
+            del GLOB_sessions[sess].x0_glob, GLOB_sessions[sess].mx0_glob
 
         # print skipped/ removed sessions due to high RMS
         if len(GLOB_sessions["removed"]) != 0:
@@ -621,9 +640,9 @@ def _collect_global_information(case, session_dict, global_dict) -> dict:
     :param case: station/source/parameter dictionary ("STA", "SOU", "PAR")
     :type case: str
     :param session_dict: dictionary with session-wise information
-    :type session_dict: dict
+    :type session_dict: dict / list
     :param global_dict: dictionary with global information
-    :type global_dict: dictionary
+    :type global_dict: dictionary / list
 
     :return: dictionary with global information
     :rtype: dictionary
@@ -709,6 +728,14 @@ def _collect_global_information(case, session_dict, global_dict) -> dict:
                         set(global_dict[identifier].epochs[cdp])
                     )
                     global_dict[identifier].epochs[cdp].sort()
+
+    elif case == "x0":
+        global_dict["x0"] = global_dict["x0"].append(
+            session_dict[0][~session_dict[0].index.isin(global_dict["x0"].index)]
+        )
+        global_dict["mx0"] = global_dict["mx0"].append(
+            session_dict[1][~session_dict[1].index.isin(global_dict["mx0"].index)]
+        )
 
     return global_dict
 
@@ -994,7 +1021,6 @@ def _generate_Session(
             sess_SOU,
             session_info,
             sess_parameter,
-            x0,
             x0_SINEX,
             x0_RF,
             mx0_RF,

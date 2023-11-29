@@ -418,6 +418,8 @@ def writeGLOBAL(
 
 def writeBACKWARD(
     GLOB_sessions,
+    glob_x0,
+    glob_mx0,
     list_of_reduced_parameter,
     out_folder,
 ):
@@ -425,6 +427,10 @@ def writeBACKWARD(
 
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
+    :param glob_x0: values of a priori values
+    :type glob_x0: pandas Series
+    :param glob_mx0: uncertainties of a priori values
+    :type glob_mx0: pandas Series
     :param list_of_reduced_parameter: list of reduced parameters [type, code]
     :type list_of_reduced_parameter: list of tuples
     :param out_folder: full path of output file
@@ -481,6 +487,8 @@ def writeBACKWARD(
                             list_of_reduced_parameter,
                             list_of_sessions_sorted,
                             GLOB_sessions,
+                            glob_x0,
+                            glob_mx0,
                             file,
                         )
                         file.write("-TRF/COORDINATES\n")
@@ -540,7 +548,12 @@ def writeBACKWARD(
 
 
 def _writeBACKWARD_TRF(
-    list_of_reduced_parameter, list_of_sessions_sorted, GLOB_sessions, file
+    list_of_reduced_parameter,
+    list_of_sessions_sorted,
+    GLOB_sessions,
+    glob_x0,
+    glob_mx0,
+    file,
 ):
     """This function is used to write TRF estimate sof backward solution to file.
 
@@ -550,6 +563,10 @@ def _writeBACKWARD_TRF(
     :type list_of_sessions_sorted: list
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary
+    :param glob_x0: values of a priori values
+    :type glob_x0: pandas Series
+    :param glob_mx0: uncertainties of a priori values
+    :type glob_mx0: pandas Series
     :param file: file
     :type file: TextIOWrapper
 
@@ -563,14 +580,12 @@ def _writeBACKWARD_TRF(
 
     for cdp_red_sta in list_of_reduced_STA:
         for sess in list_of_sessions_sorted:
-            x = GLOB_sessions[sess].BWS.x
+            sess_x = GLOB_sessions[sess].BWS.x
             # std = GLOB_sessions[sess].BWS.std
-            x0 = GLOB_sessions[sess].x0
-            x0_unc = GLOB_sessions[sess].mx0_RF
 
-            find_red_sta = set([t[1] for t in x.index])
+            find_red_sta = set([t[1] for t in sess_x.index])
             if cdp_red_sta in find_red_sta:
-                for epoch in x.loc["STAX", cdp_red_sta].keys():
+                for epoch in sess_x.loc["STAX", cdp_red_sta].keys():
                     ref_epoch, start_epoch, end_epoch = (
                         epoch[0],
                         epoch[1],
@@ -580,21 +595,21 @@ def _writeBACKWARD_TRF(
                         "TRF",
                         [
                             GLOB_sessions[sess].stations[cdp_red_sta].name,
-                            x.loc[
+                            sess_x.loc[
                                 "STAX",
                                 cdp_red_sta,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            x.loc[
+                            sess_x.loc[
                                 "STAY",
                                 cdp_red_sta,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            x.loc[
+                            sess_x.loc[
                                 "STAZ",
                                 cdp_red_sta,
                                 ref_epoch,
@@ -607,42 +622,42 @@ def _writeBACKWARD_TRF(
                             ref_epoch,
                             GLOB_sessions["all"]["sessions"][sess],
                             sess,
-                            x0.loc[
+                            glob_x0.loc[
                                 "STAX",
                                 cdp_red_sta,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            x0.loc[
+                            glob_x0.loc[
                                 "STAY",
                                 cdp_red_sta,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            x0.loc[
+                            glob_x0.loc[
                                 "STAZ",
                                 cdp_red_sta,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            x0_unc.loc[
+                            glob_mx0.loc[
                                 "STAX",
                                 cdp_red_sta,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            x0_unc.loc[
+                            glob_mx0.loc[
                                 "STAY",
                                 cdp_red_sta,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            x0_unc.loc[
+                            glob_mx0.loc[
                                 "STAZ",
                                 cdp_red_sta,
                                 ref_epoch,
@@ -657,7 +672,12 @@ def _writeBACKWARD_TRF(
 
 
 def _writeBACKWARD_CRF(
-    list_of_reduced_parameter, list_of_sessions_sorted, GLOB_sessions, file
+    list_of_reduced_parameter,
+    list_of_sessions_sorted,
+    GLOB_sessions,
+    glob_x0,
+    glob_mx0,
+    file,
 ):
     """This function is used to write CRF estimate sof backward solution to file.
 
@@ -667,6 +687,10 @@ def _writeBACKWARD_CRF(
     :type list_of_sessions_sorted: list
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary
+    :param glob_x0: values of a priori values
+    :type glob_x0: pandas Series
+    :param glob_mx0: uncertainties of a priori values
+    :type glob_mx0: pandas Series
     :param file: file
     :type file: TextIOWrapper
 
@@ -680,14 +704,12 @@ def _writeBACKWARD_CRF(
 
     for name_red_sou in list_of_reduced_SOU:
         for sess in list_of_sessions_sorted:
-            x = GLOB_sessions[sess].BWS.x
+            sess_x = GLOB_sessions[sess].BWS.x
             # std = GLOB_sessions[sess].BWS.std
-            x0 = GLOB_sessions[sess].x0
-            x0_unc = GLOB_sessions[sess].mx0_RF
 
-            find_red_sou = set([t[1] for t in x.index])
+            find_red_sou = set([t[1] for t in sess_x.index])
             if name_red_sou in find_red_sou:
-                for epoch in x.loc["RS_RA", name_red_sou].keys():
+                for epoch in sess_x.loc["RS_RA", name_red_sou].keys():
                     ref_epoch, start_epoch, end_epoch = (
                         epoch[0],
                         epoch[1],
@@ -697,14 +719,14 @@ def _writeBACKWARD_CRF(
                         "CRF",
                         [
                             name_red_sou,
-                            x.loc[
+                            sess_x.loc[
                                 "RS_RA",
                                 name_red_sou,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            x.loc[
+                            sess_x.loc[
                                 "RS_DE",
                                 name_red_sou,
                                 ref_epoch,
@@ -716,28 +738,28 @@ def _writeBACKWARD_CRF(
                             ref_epoch,
                             GLOB_sessions["all"]["sessions"][sess],
                             sess,
-                            x0.loc[
+                            glob_x0.loc[
                                 "RS_RA",
                                 name_red_sou,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            x0.loc[
+                            glob_x0.loc[
                                 "RS_DE",
                                 name_red_sou,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            x0_unc.loc[
+                            glob_mx0.loc[
                                 "RS_RA",
                                 name_red_sou,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            x0_unc.loc[
+                            glob_mx0.loc[
                                 "RS_DE",
                                 name_red_sou,
                                 ref_epoch,
