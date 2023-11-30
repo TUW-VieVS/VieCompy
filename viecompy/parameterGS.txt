@@ -12,6 +12,7 @@ VELRADE = 0
 AR = 0
 AE = 0
 AN = 0
+# EOP = 0
 XPO = 2
 YPO = 2
 UT = 2

@@ -133,6 +133,14 @@ class FileSelect(QWidget):
         self.setLayout(hbox)
 
 
+def combine_radiobuttons_on_check(val, master_args, *args):
+    if val:
+        for i_ma, ma in enumerate(master_args):
+            value_ma = ma.isChecked()
+            for a in args[i_ma]:
+                a.setChecked(value_ma)
+
+
 def disable_on_button_checked(val, *args):
     """Sets all a in args to setEnabled(false) or (true)"""
     for a in args:

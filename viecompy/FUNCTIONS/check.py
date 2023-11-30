@@ -34,6 +34,8 @@ def check_input_parameterization(ParamGS) -> dict:
     Updates:
     """
 
+    flag2status = {0: "fixed", 1: "estimated", 2: "reduced"}
+
     # check if station coordinates are estimated
     if ParamGS["STAXYZ"] == 0:
         LOG.warning(
@@ -147,6 +149,22 @@ def check_input_parameterization(ParamGS) -> dict:
             WARNING_COLOR[0]
             + "Source velocities cannot be estimated without source coordinates! Source velocities "
             "will be fixed!" + WARNING_COLOR[1]
+        )
+
+    # check if "EOP" is defined, if yes apply value to all EOPs
+    if "EOP" in ParamGS:
+        ParamGS["XPO"] = ParamGS["EOP"]
+        ParamGS["YPO"] = ParamGS["EOP"]
+        ParamGS["UT"] = ParamGS["EOP"]
+        ParamGS["NUT_X"] = ParamGS["EOP"]
+        ParamGS["NUT_Y"] = ParamGS["EOP"]
+
+        LOG.warning(
+            WARNING_COLOR[0]
+            + "All EOPs will be "
+            + flag2status[ParamGS["EOP"]]
+            + "!"
+            + WARNING_COLOR[1]
         )
 
     # check if clock, zenith wet delays and tropospheric gradients are reduced

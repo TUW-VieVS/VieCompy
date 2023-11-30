@@ -168,6 +168,36 @@ if __name__ == "__main__":
                 )
             )
 
+            ### check if Checkbox "Use for all EOP" is checked -> use checkbox input from XPO for all EOP
+            self.tab_param_general.general.cb_all_eop.toggled.connect(
+                lambda: common.combine_radiobuttons_on_check(
+                    self.tab_param_general.general.cb_all_eop.isChecked(),
+                    [
+                        self.tab_param_general.general.rb_xpo_fix,
+                        self.tab_param_general.general.rb_xpo_est,
+                        self.tab_param_general.general.rb_xpo_red,
+                    ],
+                    [
+                        self.tab_param_general.general.rb_ypo_fix,
+                        self.tab_param_general.general.rb_ut1_fix,
+                        self.tab_param_general.general.rb_nutdx_fix,
+                        self.tab_param_general.general.rb_nutdy_fix,
+                    ],
+                    [
+                        self.tab_param_general.general.rb_ypo_est,
+                        self.tab_param_general.general.rb_ut1_est,
+                        self.tab_param_general.general.rb_nutdx_est,
+                        self.tab_param_general.general.rb_nutdy_est,
+                    ],
+                    [
+                        self.tab_param_general.general.rb_ypo_red,
+                        self.tab_param_general.general.rb_ut1_red,
+                        self.tab_param_general.general.rb_nutdx_red,
+                        self.tab_param_general.general.rb_nutdy_red,
+                    ],
+                )
+            )
+
             # define layout
             vbox_main = QVBoxLayout()
             vbox_main.addWidget(self.tabs)
