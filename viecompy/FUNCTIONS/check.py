@@ -110,16 +110,6 @@ def check_input_parameterization(ParamGS) -> dict:
             "coordinates are fixed! Seasonal variations will be fixed!"
             + WARNING_COLOR[1]
         )
-    if ParamGS["VELXYZ"] == 0 and seasonalVAR == 1:
-        ParamGS["AR"] = 0
-        ParamGS["AE"] = 0
-        ParamGS["AN"] = 0
-        LOG.warning(
-            WARNING_COLOR[0]
-            + "Seasonal variations of station position cannot be estimated if the station "
-            "velocities are fixed! Seasonal variations will be fixed!"
-            + WARNING_COLOR[1]
-        )
 
     # check if source coordinates are estimated
     if ParamGS["SOURADE"] == 0:

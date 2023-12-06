@@ -105,7 +105,7 @@ def mjd2datetime(mjd) -> datetime:
         )
         exit()
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "datetime2mjd: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "datetime2mjd: an error occurred!" + ERROR_COLOR[1])
         exit()
 
 
@@ -141,7 +141,7 @@ def deg2rad(d, m, s) -> float:
         )
         exit()
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "hms2rad: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "hms2rad: an error occurred!" + ERROR_COLOR[1])
         exit()
 
 
@@ -182,7 +182,7 @@ def dms2d(d, m, s):
             return d_float * sign
 
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "dms2d: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "dms2d: an error occurred!" + ERROR_COLOR[1])
         exit()
 
 
@@ -190,7 +190,7 @@ def ell2xyz(coord_ell) -> list:
     """This function is used to transform ellipsoidal coordinates [lat, lon, h] in [rad/m] to cartesian coordinates
     [x, y, z] in [m].
 
-    :param coord_ell: ellipsodial coordinates [lat, lon, h]
+    :param coord_ell: ellipsoidal coordinates [lat, lon, h]
     :type coord_ell: list of floats
 
     :return: cartesian coordinates [x, y, z]
@@ -225,7 +225,7 @@ def ell2xyz(coord_ell) -> list:
         )
         exit()
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "ell2xyz: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "ell2xyz: an error occurred!" + ERROR_COLOR[1])
         exit()
 
 
@@ -258,7 +258,7 @@ def hms2days(h, m, s) -> float:
         )
         exit()
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "hms2days: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "hms2days: an error occurred!" + ERROR_COLOR[1])
         exit()
 
 
@@ -287,7 +287,7 @@ def hms2rad(input_value) -> float:
             return dms
 
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "hms2rad: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "hms2rad: an error occurred!" + ERROR_COLOR[1])
         exit()
 
 
@@ -342,7 +342,7 @@ def xyz2ell(coord_xyz) -> list:
         )
         exit()
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "xyz2ell: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "xyz2ell: an error occurred!" + ERROR_COLOR[1])
         exit()
 
 
@@ -380,7 +380,7 @@ def yydoysssss2datetime(yydoysssss) -> datetime:
         exit()
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "yydoysssss2datetime: an error occured!" + ERROR_COLOR[1]
+            ERROR_COLOR[0] + "yydoysssss2datetime: an error occurred!" + ERROR_COLOR[1]
         )
         exit()
 

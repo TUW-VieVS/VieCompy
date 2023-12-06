@@ -58,6 +58,9 @@ def writeGLOBAL(
     """
 
     try:
+        DX = DX.sort_index()
+        MX = MX.sort_index()
+
         out_path = out_folder / "global_estimates.txt"
         list_of_estimated_parameter = set([item[0] for item in DX.index])
         with open(out_path, "w") as file:
@@ -75,9 +78,10 @@ def writeGLOBAL(
             number_of_sessions = _format_value(
                 "number of sessions in global adjustment", len(list_of_sessions)
             )
+            sort_sess = sorted(list_of_sessions, key=lambda x: list_of_sessions[x])
             sessions_in_GS = _format_list(
                 "sessions in global adjustment",
-                list(list_of_sessions.keys()),
+                list(sort_sess),
             )
             maxRMS = _format_value("maximal RMS", ParamGS["maxRMS"])
             removed_sessions = _format_list(
@@ -265,6 +269,137 @@ def writeGLOBAL(
                         )
                         file.write(line)
             file.write("-TRF/VELOCITIES\n")
+            file.write(block_separator)
+
+            # 3C: TRF/SEASONAL_VARIATION
+            file.write("+TRF/SEASONAL_VARIATION\n")
+
+            check4amplitudes = {
+                "AR": "ARa" in list_of_estimated_parameter,
+                "AE": "AEa" in list_of_estimated_parameter,
+                "AN": "ANa" in list_of_estimated_parameter,
+            }
+            indices_per_amplitude = {
+                "AR": [["ARsa", "phiRsa"], ["ARa", "phiRa"]],
+                "AE": [["AEsa", "phiEsa"], ["AEa", "phiEa"]],
+                "AN": [["ANsa", "phiNsa"], ["ANa", "phiNa"]],
+            }
+
+            if True in check4amplitudes.values():
+                list_of_estimated_amplitudes = [
+                    k for k in check4amplitudes if check4amplitudes[k] == True
+                ]
+                file.write(
+                    "* period [solar days], amplitudes in REN and formal errors [cm], phases in REN and formal errors [deg]\n"
+                )
+                file.write(
+                    "* station period\t\tAR\t\t\tAE\t\t\tAN\t\t\tmAR\t\t\tmAE\t\t\tmAN\t\tphiR\tphiE\tphiN\tmphiR\tmphiE\tmphiN\n"
+                )
+
+                sort_sta = sorted(
+                    set(
+                        [
+                            GLOB_info["stations"]["codes"][t[0]]
+                            for t in DX.loc[
+                                indices_per_amplitude[list_of_estimated_amplitudes[0]][
+                                    0
+                                ][0]
+                            ].index
+                        ]
+                    )
+                )
+
+                for sta in sort_sta:
+                    cdp = list(GLOB_info["stations"]["codes"].keys())[
+                        list(GLOB_info["stations"]["codes"].values()).index(sta)
+                    ]
+                    file.write(" {:8s}\n".format(sta))
+
+                    for epoch in DX.loc[
+                        indices_per_amplitude[list_of_estimated_amplitudes[0]][0][0],
+                        cdp,
+                    ].index:
+                        ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
+
+                        for period in range(0, 2):
+                            values_p = np.zeros(12)
+                            for ampl in check4amplitudes.keys():
+                                if check4amplitudes[ampl]:
+                                    if ampl == "AR":
+                                        values_p[0], values_p[6] = [
+                                            DX.loc[
+                                                t,
+                                                cdp,
+                                                ref_epoch,
+                                                start_epoch,
+                                                end_epoch,
+                                            ]
+                                            for t in indices_per_amplitude[ampl][period]
+                                        ]
+                                        values_p[3], values_p[9] = [
+                                            MX.loc[
+                                                t,
+                                                cdp,
+                                                ref_epoch,
+                                                start_epoch,
+                                                end_epoch,
+                                            ]
+                                            for t in indices_per_amplitude[ampl][period]
+                                        ]
+                                    elif ampl == "AE":
+                                        values_p[1], values_p[7] = [
+                                            DX.loc[
+                                                t,
+                                                cdp,
+                                                ref_epoch,
+                                                start_epoch,
+                                                end_epoch,
+                                            ]
+                                            for t in indices_per_amplitude[ampl][period]
+                                        ]
+                                        values_p[4], values_p[10] = [
+                                            MX.loc[
+                                                t,
+                                                cdp,
+                                                ref_epoch,
+                                                start_epoch,
+                                                end_epoch,
+                                            ]
+                                            for t in indices_per_amplitude[ampl][period]
+                                        ]
+                                    else:
+                                        values_p[2], values_p[8] = [
+                                            DX.loc[
+                                                t,
+                                                cdp,
+                                                ref_epoch,
+                                                start_epoch,
+                                                end_epoch,
+                                            ]
+                                            for t in indices_per_amplitude[ampl][period]
+                                        ]
+                                        values_p[5], values_p[11] = [
+                                            MX.loc[
+                                                t,
+                                                cdp,
+                                                ref_epoch,
+                                                start_epoch,
+                                                end_epoch,
+                                            ]
+                                            for t in indices_per_amplitude[ampl][period]
+                                        ]
+                            values_p[0:6] = values_p[0:6] * 100  # m -> cm
+                            line = _format_GLOBAL(
+                                "TRF_amplitudes",
+                                [
+                                    GLOB_info["stations"]["seasonal_variations"][
+                                        "period_sol"
+                                    ][period],
+                                    values_p,
+                                ],
+                            )
+                            file.write(line)
+            file.write("-TRF/SEASONAL_VARIATION\n")
             file.write(block_separator)
 
             # 4: EOP/PARAMETERIZATION
@@ -1160,6 +1295,7 @@ def _format_GLOBAL(in_type, columns) -> str:
     format4TRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>10.3f}\t{:>10.3f}\t{:>10.3f}\n"
     format4CRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>10.3f}\t{:>10.3f}\t{:>10.3f}\n"
     format4EOP = " {:8s}\t{:>+10.4f}\t{:>+10.4f}\t{:>10.3f}\n"
+    format4Amplitudes = "\t\t{:>8.4f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+5.1f}\t{:>+5.1f}\t{:>+5.1f}\t{:>+5.1f}\t{:>+5.1f}\t{:>+5.1f}\n"
 
     if in_type == "TRF":
         line = format4TRF.format(
@@ -1193,6 +1329,23 @@ def _format_GLOBAL(in_type, columns) -> str:
             round(columns[2], 4),
             columns[3],
         )
+    elif in_type == "TRF_amplitudes":
+        line = format4Amplitudes.format(
+            round(columns[0], 4),
+            round(columns[1][0], 3),
+            round(columns[1][1], 3),
+            round(columns[1][2], 3),
+            round(columns[1][3], 3),
+            round(columns[1][4], 3),
+            round(columns[1][5], 3),
+            round(columns[1][6], 1),
+            round(columns[1][7], 1),
+            round(columns[1][8], 1),
+            round(columns[1][9], 1),
+            round(columns[1][10], 1),
+            round(columns[1][11], 1),
+        )
+
     else:
         raise RuntimeError("_format_GLOBAL: An error occurred!")
     return line

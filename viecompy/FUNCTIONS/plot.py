@@ -103,7 +103,7 @@ def plot_activity(
         plt.close()
 
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "plot_activity: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "plot_activity: an error occurred!" + ERROR_COLOR[1])
         exit()
 
 
@@ -258,5 +258,5 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
         fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
 
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "plot_network: an error occured!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "plot_network: an error occurred!" + ERROR_COLOR[1])
         exit()

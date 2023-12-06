@@ -1,5 +1,5 @@
 import concurrent.futures
-import logging
+import logging.config
 import datetime
 import math
 import os
@@ -11,6 +11,8 @@ import numpy as np
 import pandas as pd
 
 from . import transform
+
+logging.config.fileConfig(os.path.join("viecompy", "logging.conf"))
 
 LOG = logging.getLogger(__name__)
 
@@ -298,6 +300,7 @@ def read_input_files(ParamGS, PathGS) -> dict:
                 "frequency_cpsd": np.array([0.005461, 0.002730375267416]),
             }  # semi-annual (sa, 182.6167 solar days), annual (a, 365.25 solar days)
             sol2sid = 366.2422 / 365.2422  # ratio between solar and sideral day
+            GLOB_info["stations"]["seasonal_variations"]["sol2sid"] = sol2sid
             GLOB_info["stations"]["seasonal_variations"]["period_sid"] = (
                 1 / GLOB_info["stations"]["seasonal_variations"]["frequency_cpsd"]
             )  # periods sideral day
@@ -1583,11 +1586,11 @@ def readSNX(
             + " (a priori parameterization is saved in output folder) ..."
         )
     elif current_number_of_session == int(max_number_of_sessions * 0.25):
-        LOG.info("25 % of SINEX files read ...")
+        print("25 % of SINEX files read ...")
     elif current_number_of_session == int(max_number_of_sessions * 0.5):
-        LOG.info("50 % of SINEX files read ...")
+        print("50 % of SINEX files read ...")
     elif current_number_of_session == int(max_number_of_sessions * 0.75):
-        LOG.info("75 % of SINEX files read ...")
+        print("75 % of SINEX files read ...")
 
     with open(os.path.join(filepath_in, filename), "r") as f:
         data = f.readlines()

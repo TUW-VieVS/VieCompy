@@ -60,24 +60,39 @@ ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 
+def _print_block(text, block_line):
+    len_text = len(text)
+    len_block = len(block_line)
+    spaces = max(0, (len_block - len_text) // 2) - 1
+    line = "|" + " " * spaces + text + " " * spaces + "|"
+    return line
+
+
 def main(arguments, sys_VieCompy):
-    start_time_main = time.time()
-    LOG.info("----------------------------------------------------------------")
-    LOG.info(
-        "|         VieCompy - Vienna Combination Software (v"
-        + str(sys_VieCompy["version"])
-        + ")        |"
+    block_line = (
+        "-----------------------------------------------------------------------------------------------------"
+        "----------------------------------------------"
     )
-    LOG.info("----------------------------------------------------------------")
+
+    start_time_main = time.time()
+    LOG.info(block_line)
+    LOG.info(
+        _print_block(
+            "VieCompy - Vienna Combination Software (v"
+            + str(sys_VieCompy["version"])
+            + ")",
+            block_line,
+        )
+    )
+    LOG.info(block_line)
     ###################################################################################################################
     #                                              1. Initialization                                                  #
     ###################################################################################################################
     # parameterization for global solution
     # read input files
-
-    LOG.info("----------------------------------------------------------------")
-    LOG.info("|                      1. Initialization                       |")
-    LOG.info("----------------------------------------------------------------")
+    LOG.info(block_line)
+    LOG.info(_print_block("1. Initialization", block_line))
+    LOG.info(block_line)
 
     ###################################### parameterization for global solution #######################################
     LOG.info("A ... Checking parameterization for global solution")
@@ -107,7 +122,7 @@ def main(arguments, sys_VieCompy):
         toml.dump(ParamGS, file)
         toml.dump(PathGS, file)
     LOG.debug(
-        f"Parameters and Paths used in the global solution are saved in {out_file_params}!"
+        f"Parameters and Paths used in the global solution are saved in global_parameterization.toml!"
     )
 
     ## create output folder for backward solution of session-wise reduced parameters
@@ -126,10 +141,9 @@ def main(arguments, sys_VieCompy):
     # saving information from SINEX files in Session objects
     # checking stations and sources
     # analyse parameters
-
-    LOG.info("----------------------------------------------------------------")
-    LOG.info("|                 2. Processing of SINEX files                 |")
-    LOG.info("----------------------------------------------------------------")
+    LOG.info(block_line)
+    LOG.info(_print_block("2. Processing of SINEX files ", block_line))
+    LOG.info(block_line)
 
     ##################### reading SINEX files and extracting information for global solution ##########################
     LOG.info(
@@ -254,10 +268,9 @@ def main(arguments, sys_VieCompy):
     # stacking of NEQ
     # check for velocity ties
     # applying datum conditions
-
-    LOG.info("----------------------------------------------------------------")
-    LOG.info("|                       3. Preparing NEQs                      |")
-    LOG.info("----------------------------------------------------------------")
+    LOG.info(block_line)
+    LOG.info(_print_block("3. Preparing NEQs", block_line))
+    LOG.info(block_line)
 
     ############################################ adapt a priori values ################################################
     LOG.info("A ... Collect/adapt a priori values")
@@ -295,15 +308,13 @@ def main(arguments, sys_VieCompy):
 
     ################################### expansion of normal equation system ###########################################
     LOG.info("B ... Expansion of NEQs")
-    station_seasonal_variations = (
-        GLOB_info["stations"]["seasonal_variations"]
-        if (ParamGS["AR"] or ParamGS["AE"] or ParamGS["AN"])
-        else {}
-    )
+    est_linear_TRF_motion = ParamGS["VELXYZ"]
+    est_harmonic_TRF_motion = ParamGS["AR"] or ParamGS["AE"] or ParamGS["AN"]
+    est_linear_CRF_motion = ParamGS["VELRADE"]
 
     # station/ source velocities
-    if ParamGS["VELXYZ"] or ParamGS["VELRADE"]:
-        if ParamGS["VELXYZ"]:
+    if est_linear_TRF_motion or est_linear_CRF_motion or est_harmonic_TRF_motion:
+        if est_linear_TRF_motion or est_harmonic_TRF_motion:
             glob_N, glob_b, GLOB_solution["x0"] = adaptNEQ.expandNEQ_motion(
                 "TRF",
                 glob_N,
@@ -311,9 +322,13 @@ def main(arguments, sys_VieCompy):
                 GLOB_solution["x0"],
                 GLOB_sessions,
                 ParamGS["VELXYZ_refepoch"],
-                station_seasonal_variations,
+                est_linear_TRF_motion,
+                est_harmonic_TRF_motion,
+                GLOB_info["stations"]["seasonal_variations"]
+                if est_harmonic_TRF_motion
+                else {},
             )
-        if ParamGS["VELRADE"]:
+        if est_linear_CRF_motion:
             glob_N, glob_b, GLOB_solution["x0"] = adaptNEQ.expandNEQ_motion(
                 "CRF",
                 glob_N,
@@ -321,10 +336,13 @@ def main(arguments, sys_VieCompy):
                 GLOB_solution["x0"],
                 GLOB_sessions,
                 2000,  # for sources take standard epoch 2000
+                est_linear_CRF_motion,
+                0,
                 {},
             )
     else:
         LOG.debug("... nothing to add ... continuing process")
+    del est_linear_TRF_motion, est_harmonic_TRF_motion, est_linear_CRF_motion
 
     ############################## applying parameter constraints (absolute + relative) ###############################
     LOG.info("C ... Applying soft constraints")
@@ -354,7 +372,7 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["estimate"]["total_number_of_parameters"],
         GLOB_solution["reduce"]["total_number_of_parameters"],
         GLOB_solution["fix"]["total_number_of_parameters"],
-    ) = adaptNEQ.reduceNEQ_parallel(
+    ) = adaptNEQ.reduceNEQ_NOTparallel(
         glob_N,
         glob_b,
         GLOB_sessions,
@@ -501,10 +519,9 @@ def main(arguments, sys_VieCompy):
     # check NNT/ NNR condition
     # backward solution - estimate session-wise reduced parameter
     # derivation of covariance information for global and session-wise parameter
-
-    LOG.info("----------------------------------------------------------------")
-    LOG.info("|                 4. Global/ backward solution                 |")
-    LOG.info("----------------------------------------------------------------")
+    LOG.info(block_line)
+    LOG.info(_print_block("4. Global/ backward solution", block_line))
+    LOG.info(block_line)
 
     ############################## global solution - estimate global parameter ########################################
     LOG.info("A ... Global solution: Estimating global parameters")
@@ -571,14 +588,20 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["fix"]["total_number_of_parameters"],
     )
 
+    #################################### derive additional parameter and variances ####################################
+    if ParamGS["AR"] or ParamGS["AE"] or ParamGS["AN"]:
+        LOG.info("D ... Derivation of additional parameter and variances")
+        GLOB_solution["dx"], GLOB_solution["standard_deviation"] = solve.solve4addParam(
+            GLOB_solution["dx"], GLOB_solution["standard_deviation"]
+        )
+
     ###################################################################################################################
     #                                              5. GENERATE OUTPUT                                                 #
     ###################################################################################################################
     # generate output (.txt, ...)
-
-    LOG.info("----------------------------------------------------------------")
-    LOG.info("|                      5. Generate output                      |")
-    LOG.info("----------------------------------------------------------------")
+    LOG.info(block_line)
+    LOG.info(_print_block("5. Generate output", block_line))
+    LOG.info(block_line)
 
     ######################################### generate output #########################################################
     LOG.info("A ... Print estimates of global/backward solution")

@@ -7,6 +7,9 @@ from .SINEX2Session import Session
 from . import transform
 import pathlib
 import pickle
+import concurrent
+import itertools
+import time
 
 logging.config.fileConfig(os.path.join("viecompy", "logging.conf"))
 
@@ -213,7 +216,9 @@ def expandNEQ_motion(
     glob_x0,
     GLOB_sessions,
     referenceEpoch,
-    station_seasonal_variations,
+    flag_linear_motion,
+    flag_harmonic_motion,
+    harmonic_variations,
 ) -> tuple[dict, dict, dict]:
     """This function is used to introduce/add the station or source motion information to the N-, b-matrices and x0.
 
@@ -227,10 +232,14 @@ def expandNEQ_motion(
     :type glob_x0: pandas Series
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
-    :param referenceEpoch: reference epoch for velocity estimation [in years]
+    :param referenceEpoch: reference epoch for motion estimation [in years]
     :type referenceEpoch: int
-    :param station_seasonal_variations: information on seasonal variations of station coordinates (if to-be estimated)
-    :type station_seasonal_variations: dict
+    :param flag_linear_motion: if linear motion should be estimated
+    :type flag_linear_motion: 0 or 1
+    :param flag_harmonic_motion: if harmonic motion should be estimated
+    :type flag_harmonic_motion: 0 or 1
+    :param harmonic_variations: information on seasonal variations of station coordinates (if to-be estimated)
+    :type harmonic_variations: dict
 
     :return: normal equation matrices, right hand side vectors and a priori values with added velocities
     :rtype: dictionary
@@ -240,12 +249,16 @@ def expandNEQ_motion(
     Updates:
     """
 
-    if TRForCRF == "TRF" and len(station_seasonal_variations) == 0:
-        LOG.debug("... adding linear station motion information to NEQs")
-    elif TRForCRF == "TRF" and len(station_seasonal_variations) != 0:
-        LOG.debug("... adding linear-trigonometric station motion information to NEQs")
-    elif TRForCRF == "CRF":
-        station_seasonal_variations = {}
+    if TRForCRF == "TRF":
+        if flag_linear_motion and flag_harmonic_motion:
+            LOG.debug(
+                "... adding linear and harmonic station motion information to NEQs"
+            )
+        elif flag_linear_motion:
+            LOG.debug("... adding linear station motion information to NEQs")
+        elif flag_harmonic_motion:
+            LOG.debug("... adding harmonic station motion information to NEQs")
+    elif TRForCRF == "CRF" and flag_linear_motion:
         LOG.debug("... adding linear source motion information to NEQs")
     else:
         exit()
@@ -257,8 +270,8 @@ def expandNEQ_motion(
     if time_span < 2.5:
         LOG.warning(
             WARNING_COLOR[0]
-            + "Warning! Solution is not covering a reasonable time span for estimating station velocities (<2.5 years)!"
-            " Reconsider estimating motion information ..." + WARNING_COLOR[1]
+            + "Warning! Solution is not covering a reasonable time span for estimating station motion (<2.5 years)!"
+            + WARNING_COLOR[1]
         )
 
     # session-wise expansion of NEQ
@@ -276,14 +289,25 @@ def expandNEQ_motion(
             GLOB_sessions["all"]["stations"],
             referenceEpoch,
             GLOB_sessions["all"]["sessions"][sess],
-            station_seasonal_variations,
+            flag_linear_motion,
+            flag_harmonic_motion,
+            harmonic_variations,
         )
 
     return glob_N_tilde, glob_b_tilde, glob_x0_tilde
 
 
 def _motion_transformation_per_session(
-    TRForCRF, N, b, x0, object_dict, t0_yr, ti_mjd, station_seasonal_variations
+    TRForCRF,
+    N,
+    b,
+    x0,
+    object_dict,
+    t0_yr,
+    ti_mjd,
+    flag_linear_motion,
+    flag_harmonic_motion,
+    harmonic_variations,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """perform transformation for the expansion of NEQ by linear motion for single session.
 
@@ -301,8 +325,12 @@ def _motion_transformation_per_session(
     :type t0_yr: int/float
     :param ti_mjd: reference epoch of session (midnight of session) [in mjd]
     :type ti_mjd: int
-    :param station_seasonal_variations: information on seasonal variations of station coordinates (if to-be estimated)
-    :type station_seasonal_variations: dict
+    :param flag_linear_motion: if linear motion should be estimated
+    :type flag_linear_motion: 0 or 1
+    :param flag_harmonic_motion: if harmonic motion should be estimated
+    :type flag_harmonic_motion: 0 or 1
+    :param harmonic_variations: information on seasonal variations of station coordinates (if to-be estimated)
+    :type harmonic_variations: dict
 
     :return: normal equation matrix, right hand side vector and additional a priori values
     :rtype: pandas Dataframe, Series
@@ -313,18 +341,48 @@ def _motion_transformation_per_session(
     """
 
     # generate transformation matrix S and get a priori values of added parameters q0
-    if len(station_seasonal_variations) == 0:
-        S, q0, ut_index = _linear_motion_transformation_matrix_per_session(
+    ## linear motion
+    tmp = pd.MultiIndex.from_tuples([], names=MULTIINDEX_LEVELS)
+    S_linear, q0_linear, ut_index_linear = (
+        pd.DataFrame(index=tmp, columns=tmp),
+        pd.Series(index=tmp),
+        [],
+    )
+    S_harmonic, q0_harmonic, ut_index_harmonic = (
+        pd.DataFrame(index=tmp, columns=tmp),
+        pd.Series(index=tmp),
+        [],
+    )
+    if flag_linear_motion:
+        (
+            S_linear,
+            q0_linear,
+            ut_index_linear,
+        ) = _linear_motion_transformation_matrix_per_session(
             TRForCRF, N, object_dict, t0_yr, ti_mjd
         )
-    elif len(station_seasonal_variations) != 0:
+    ## harmonic motion
+    if flag_harmonic_motion:
         (
-            S,
-            q0,
-            ut_index,
-        ) = _linear_trigonometric_motion_transformation_matrix_per_session(
-            N, object_dict, t0_yr, ti_mjd, station_seasonal_variations
+            S_harmonic,
+            q0_harmonic,
+            ut_index_harmonic,
+        ) = _harmonic_motion_transformation_matrix_per_session(
+            N, object_dict, t0_yr, ti_mjd, harmonic_variations
         )
+
+    if flag_linear_motion == 0 and flag_harmonic_motion == 1:
+        print(
+            WARNING_COLOR[0]
+            + "Solutions where no linear motion but harmonic seasonal variations were estimated "
+            "showed to have a systematic offset in phi of any multiple of 70° in comparison to "
+            "VieVS!" + WARNING_COLOR[1]
+        )
+
+    # combine motions - if necessary
+    S = pd.concat([S_linear, S_harmonic], axis=1)
+    q0 = pd.concat([q0_linear, q0_harmonic])
+    ut_index = list(set(ut_index_linear + ut_index_harmonic))
 
     # extend NEQ and x0
     NS = N.dot(S)
@@ -342,7 +400,7 @@ def _motion_transformation_per_session(
     b_tilde = pd.concat([b, Stb.squeeze()])
 
     q0 = q0.squeeze()
-    x0_tilde = x0.append(q0[~q0.index.isin(x0.index)])
+    x0_tilde = pd.concat([x0, q0[~q0.index.isin(x0.index)]])
 
     return N_tilde, b_tilde, x0_tilde
 
@@ -409,8 +467,7 @@ def _linear_motion_transformation_matrix_per_session(
 
             # get a priori information (station or source object)
             station_object = object_dict[line[1]]
-
-            Si_VEL = _transformation_matrix_linear_motion(dt)
+            Si = _transformation_matrix_linear_motion(dt)
 
             ## generate new indices, collect q0
             for i, ai in enumerate(add_index):
@@ -420,7 +477,7 @@ def _linear_motion_transformation_matrix_per_session(
 
                 q0_index.append(u_index_full)
 
-            S.loc[Si_indices, tmp_index : tmp_index + len(add_index) - 1] = Si_VEL
+            S.loc[Si_indices, tmp_index : tmp_index + len(add_index) - 1] = Si
 
             ut_index.extend(Si_indices)
             tmp_index = tmp_index + len(add_index)
@@ -433,8 +490,8 @@ def _linear_motion_transformation_matrix_per_session(
     return S, q0, ut_index
 
 
-def _linear_trigonometric_motion_transformation_matrix_per_session(
-    N, object_dict, t0_mjd, ti_mjd, station_seasonal_variations
+def _harmonic_motion_transformation_matrix_per_session(
+    N, object_dict, t0_mjd, ti_mjd, harmonic_variations
 ) -> tuple[pd.DataFrame, pd.Series, list]:
     """Create transformation matrix for the expansion of NEQ by linear-trigonometric motion for single session.
 
@@ -446,8 +503,8 @@ def _linear_trigonometric_motion_transformation_matrix_per_session(
     :type t0_mjd: int/float
     :param ti_mjd: reference epoch of session (midnight of session) [in mjd]
     :type ti_mjd: int/float
-    :param station_seasonal_variations: information on seasonal variations of station coordinates (if to-be estimated)
-    :type station_seasonal_variations: dict
+    :param harmonic_variations: information on seasonal variations of station coordinates (if to-be estimated)
+    :type harmonic_variations: dict
 
     :return: transformation matrix S, additional a priori values q0 and list of affected parameter
     :rtype: pandas DataFrame, Series, list
@@ -459,26 +516,23 @@ def _linear_trigonometric_motion_transformation_matrix_per_session(
     # define new indices
     search_index = ["STAX", "STAY", "STAZ"]
     add_index = [
-        "VELX",
-        "VELY",
-        "VELZ",  # linear station motion
-        "ARCsa",
-        "AECsa",
-        "ANCsa",  # cosine amplitude (semi-annual)
-        "ARSsa",
-        "AESsa",
-        "ANSsa",  # sine amplitude (semi-annual)
+        "ARCsa",  # seasonal harmonic variations in station position
         "ARCa",
-        "AECa",
-        "ANCa",  # cosine amplitude (annual)
+        "ARSsa",
         "ARSa",
+        "AECsa",
+        "AECa",
+        "AESsa",
         "AESa",
-        "ANSa",  # sine amplitude (annual)
+        "ANCsa",
+        "ANCa",
+        "ANSsa",
+        "ANSa",
     ]
 
-    # frequencies annual/ semi-annual
-    omega_sa = station_seasonal_variations["frequency_cpsd"][0]
-    omega_a = station_seasonal_variations["frequency_cpsd"][1]
+    # periods of annual/ semi-annual signal
+    P_sa = harmonic_variations["period_sol"][0]
+    P_a = harmonic_variations["period_sol"][1]
 
     u = len(N)  # number of unknowns
     u_add = len(N.loc[(search_index[0])]) * len(
@@ -510,18 +564,13 @@ def _linear_trigonometric_motion_transformation_matrix_per_session(
             station_object = object_dict[line[1]]
 
             # get transformation matrix for cosine/ sine, annual/ semi-annual amplitudes
-            Si_VEL = _transformation_matrix_linear_motion(dt)
-            Si_ACS_sa_a = _transformation_matrix_seasonal_variation(
-                line, station_object["x0_RF"], [omega_sa, omega_a], dt
+            Si = transformation_matrix_harmonic_variation(
+                line, station_object["x0_RF"], [P_sa, P_a], dt
             )
-            Si = np.concatenate([Si_VEL, Si_ACS_sa_a], axis=1)
 
             ## generate new indices, collect q0
             for i, ai in enumerate(add_index):
                 u_index_full = _change_index_in_multiindex(line, "Type", add_index[i])
-                if ai in add_index[0:3]:  # linear station motion
-                    q0.loc[tmp_index + i] = station_object["x0_RF"].loc[u_index_full]
-
                 q0_index.append(u_index_full)
             S.loc[Si_indices, tmp_index : tmp_index + len(add_index) - 1] = Si
 
@@ -548,11 +597,11 @@ def _transformation_matrix_linear_motion(dt):
     Updates:
     """
     dt_yr = dt / 365.25  # transform to dt [years]
-    Si_VEL = np.identity(3) * dt_yr
-    return Si_VEL
+    Si = np.identity(3) * dt_yr
+    return Si
 
 
-def _transformation_matrix_seasonal_variation(line, x0, freq, dt):
+def transformation_matrix_harmonic_variation(line, x0, P_sa_a, dt):
     """This function generates the station-wise transformation matrix for the expansion of N by a linear motion and
     annual/semi-annual, cosine/sine amplitudes in REN system.
 
@@ -560,8 +609,8 @@ def _transformation_matrix_seasonal_variation(line, x0, freq, dt):
     :type line: tuple
     :param x0: a priori values from reference frame
     :type x0: Dataframe
-    :param freq: frequencies
-    :type freq: list
+    :param P_sa_a: periods of semi-annual and annual signal
+    :type P_sa_a: list
     :param dt: delta time in days
     :type dt: float
 
@@ -580,36 +629,51 @@ def _transformation_matrix_seasonal_variation(line, x0, freq, dt):
             x0.loc[_change_index_in_multiindex(line, "Type", "STAZ")],
         ]
     )
-    phi, lam = ell[1], ell[0]
+    phi, lam = ell[0], ell[1]
 
     # prepare transformation matrix (rotation)
     R_ren2xyz = np.array(
         [
             [
                 np.cos(phi) * np.cos(lam),
-                -np.sin(lam),
-                -np.sin(phi) * np.cos(lam),
+                np.cos(phi) * np.sin(lam),
+                np.sin(phi),
             ],
             [
-                np.cos(phi) * np.sin(lam),
+                -np.sin(lam),
                 np.cos(lam),
-                -np.sin(phi) * np.sin(lam),
+                0,
             ],
-            [np.sin(phi), 0, np.cos(phi)],
+            [-np.sin(phi) * np.cos(lam), -np.sin(phi) * np.sin(lam), np.cos(phi)],
         ]
     )
 
-    # S matrices per station
-    Si_ACsa = R_ren2xyz * np.cos(freq[0] * dt)
-    Si_ASsa = R_ren2xyz * np.sin(freq[0] * dt)
-    Si_ACa = R_ren2xyz * np.cos(freq[1] * dt)
-    Si_ASa = R_ren2xyz * np.sin(freq[1] * dt)
-    Si_ACS_sa_a = np.concatenate([Si_ACsa, Si_ASsa, Si_ACa, Si_ASa], axis=1)
+    # transformation matrices per station
+    P_sa, P_a = P_sa_a[0], P_sa_a[1]
+    cosPsa = np.cos((dt / P_sa) * 2 * np.pi)
+    cosPa = np.cos((dt / P_a) * 2 * np.pi)
+    sinPsa = np.sin((dt / P_sa) * 2 * np.pi)
+    sinPa = np.sin((dt / P_a) * 2 * np.pi)
 
-    return Si_ACS_sa_a
+    pACr = np.array([[cosPsa, 0, 0], [cosPa, 0, 0]]).dot(R_ren2xyz)
+    pASr = np.array([[sinPsa, 0, 0], [sinPa, 0, 0]]).dot(R_ren2xyz)
+
+    pACe = np.array([[0, cosPsa, 0], [0, cosPa, 0]]).dot(R_ren2xyz)
+    pASe = np.array([[0, sinPsa, 0], [0, sinPa, 0]]).dot(R_ren2xyz)
+
+    pACn = np.array([[0, 0, cosPsa], [0, 0, cosPa]]).dot(R_ren2xyz)
+    pASn = np.array([[0, 0, sinPsa], [0, 0, sinPa]]).dot(R_ren2xyz)
+
+    Si_Ar = np.concatenate([pACr, pASr], axis=0)
+    Si_Ae = np.concatenate([pACe, pASe], axis=0)
+    Si_An = np.concatenate([pACn, pASn], axis=0)
+    Si = np.concatenate([Si_Ar, Si_Ae, Si_An], axis=0)
+    Si = Si.transpose()
+
+    return Si
 
 
-def reduceNEQ_parallel(
+def reduceNEQ_NOTparallel(
     glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS, PathGS
 ) -> tuple[dict, dict, dict, dict, int, int, int]:
     """This function is used to split the NEQs in two parts: (1) the global parameters and (2) the session-wise
@@ -673,35 +737,95 @@ def reduceNEQ_parallel(
         )
         number_reduced_parameters += number_reduced_parameters_sess
         number_fixed_parameters += number_fixed_parameters_sess
-
     # save data for backward solution
     if ParamGS["est_bws"]:
         with open(OUT_PATH / PathGS["out"] / "bws_data.pickle", "wb") as new_file:
             pickle.dump(BWS_sol, new_file)
 
+    return (
+        N_red,
+        b_red,
+        lTPl_red,
+        GLOB_sessions,
+        number_estimated_parameters,
+        number_reduced_parameters,
+        number_fixed_parameters,
+    )
+
+
+def reduceNEQ_parallel(
+    glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS, PathGS
+) -> tuple[dict, dict, dict, dict, int, int, int]:
+    """This function is used to split the NEQs in two parts: (1) the global parameters and (2) the session-wise
+    reduced parameter and form the reduced normal equation system for stacking. If necessary, N21, N22 and b2
+    are saved for the calculation of the backward solution.
+
+    :param glob_N: normal equation matrices per session
+    :type glob_N: dictionary with MultiIndex DataFrames
+    :param glob_b: right hand side vectors per session
+    :type glob_b: dictionary
+    :param GLOB_sessions: objects of class Session
+    :type GLOB_sessions: dictionary of objects
+    :param index_est: indices of parameters which are estimated
+    :type index_est: list of tuples
+    :param index_red: indices of parameters which are reduced
+    :type index_red: list of tuples
+    :param index_fix: indices of parameters which are fixed
+    :type index_fix: list of tuples
+    :param ParamGS: parameter of global solution
+    :type ParamGS: dictionary
+    :param PathGS: paths of global solution
+    :type PathGS: dictionary
+
+    :return: reduced normal equation matrices, right hand side vectors and lTPl values
+    :rtype: dictionary
+    :return: updated GLOB_sessions (data for backward solution [N22, invN22, N21, N12, b2, lTPl] added)
+    :rtype: dictionary of objects
+    :return: number of all reduced parameters
+    :rtype: integer
+
+    External calls:
+    Generated by: Lisa Kern, 09-2022
+    Updates:
+    """
+    number_estimated_parameters = len(index_est)
+
+    iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
     # session-wise reduction of N, b and lTPl
-    # with concurrent.futures.ProcessPoolExecutor() as executor:
-    #     result = executor.map(
-    #         _reduction_per_session,
-    #         list(glob_N.keys()),
-    #         [x for x in glob_N.values()],
-    #         [x for x in glob_b.values()],
-    #         [GLOB_sessions[x] for x in iter_sessions],
-    #         itertools.repeat(index_est),
-    #         itertools.repeat(index_red),
-    #         itertools.repeat(index_fix),
-    #         itertools.repeat(ParamGS["est_bws"]),
-    #         list(range(0, len(glob_N))),
-    #         itertools.repeat(len(glob_N)),
-    #     )
-    # result = list(result)
-    #  N_red = {sess: result_tuple[0] for sess, result_tuple in zip(glob_N, result)}
-    # b_red = {sess: result_tuple[1] for sess, result_tuple in zip(glob_b, result)}
-    # lTPl_red = {sess: result_tuple[2] for sess, result_tuple in zip(glob_N, result)}
-    # for sess, result_tuple in zip(iter_sessions, result):
-    #     GLOB_sessions[sess] = result_tuple[3]
-    # number_reduced_parameters = np.sum((result_tuple[4] for result_tuple in result))
-    # number_fixed_parameters = np.sum((result_tuple[5] for result_tuple in result))
+    start_time = time.time()
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        result = executor.map(
+            _reduction_per_session,
+            list(glob_N.keys()),
+            [x for x in glob_N.values()],
+            [x for x in glob_b.values()],
+            [GLOB_sessions[x].lTPl for x in iter_sessions],
+            itertools.repeat(index_est),
+            itertools.repeat(index_red),
+            itertools.repeat(index_fix),
+            itertools.repeat(ParamGS["est_bws"]),
+            list(range(0, len(glob_N))),
+            itertools.repeat(len(glob_N)),
+        )
+    result = list(result)
+    LOG.info(
+        f"--- The old reduction took %s seconds! ---" % ((time.time() - start_time))
+    )
+    N_red = {sess: result_tuple[0] for sess, result_tuple in zip(glob_N, result)}
+    b_red = {sess: result_tuple[1] for sess, result_tuple in zip(glob_b, result)}
+    lTPl_red = {sess: result_tuple[2] for sess, result_tuple in zip(glob_N, result)}
+    for sess, result_tuple in zip(iter_sessions, result):
+        GLOB_sessions[sess] = result_tuple[3]
+    BWS_sol = {
+        sess: result_tuple[4] for sess, result_tuple in zip(iter_sessions, result)
+    }
+    number_reduced_parameters = np.sum((result_tuple[5] for result_tuple in result))
+    number_fixed_parameters = np.sum((result_tuple[6] for result_tuple in result))
+
+    # save data for backward solution
+    if ParamGS["est_bws"]:
+        with open(OUT_PATH / PathGS["out"] / "bws_data.pickle", "wb") as new_file:
+            pickle.dump(BWS_sol, new_file)
 
     return (
         N_red,
@@ -739,11 +863,17 @@ def _reduction_per_session(
     # splitting matrices for reduction
     N_filter_est_0 = N.filter(index_est, axis=0)
     N11 = N_filter_est_0.filter(index_est, axis=1)
+    N11.index, N11.columns = N11.index.set_names(
+        MULTIINDEX_LEVELS
+    ), N11.columns.set_names(MULTIINDEX_LEVELS)
     N22 = N.filter(index_red, axis=0).filter(index_red, axis=1)
+    N22.index, N22.columns = N22.index.set_names(
+        MULTIINDEX_LEVELS
+    ), N22.columns.set_names(MULTIINDEX_LEVELS)
     b1 = b.filter(index_est, axis=0)
+    b1.index = b1.index.set_names(MULTIINDEX_LEVELS)
     number_reduced_parameters = len(N22)
-    b_index = b.index
-    number_fixed_parameters = sum((1 for ind in index_fix if ind in b_index))
+    number_fixed_parameters = sum((1 for ind in index_fix if ind in b.index))
 
     bws_sol = []
     # reduction
@@ -763,9 +893,14 @@ def _reduction_per_session(
             )
 
         b2 = b.filter(index_red, axis=0)
+        b2.index = b2.index.set_names(MULTIINDEX_LEVELS)
+
         ## reduce N11
         invN22 = pd.DataFrame(np.linalg.inv(N22.values), N22.columns, N22.index)
         N12 = N_filter_est_0.filter(index_red, axis=1)
+        N12.index, N12.columns = N12.index.set_names(
+            MULTIINDEX_LEVELS
+        ), N12.columns.set_names(MULTIINDEX_LEVELS)
         N21 = N12.transpose()
         N_red = N11.subtract(N12.dot(invN22).dot(N21))
         b_red = b1.subtract(N12.dot(invN22).dot(b2))

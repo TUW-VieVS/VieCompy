@@ -730,11 +730,17 @@ def _collect_global_information(case, session_dict, global_dict) -> dict:
                     global_dict[identifier].epochs[cdp].sort()
 
     elif case == "x0":
-        global_dict["x0"] = global_dict["x0"].append(
-            session_dict[0][~session_dict[0].index.isin(global_dict["x0"].index)]
+        global_dict["x0"] = pd.concat(
+            [
+                global_dict["x0"],
+                session_dict[0][~session_dict[0].index.isin(global_dict["x0"].index)],
+            ]
         )
-        global_dict["mx0"] = global_dict["mx0"].append(
-            session_dict[1][~session_dict[1].index.isin(global_dict["mx0"].index)]
+        global_dict["mx0"] = pd.concat(
+            [
+                global_dict["mx0"],
+                session_dict[1][~session_dict[1].index.isin(global_dict["mx0"].index)],
+            ]
         )
 
     return global_dict
