@@ -75,116 +75,29 @@ def writeGLOBAL(
             file.write(block_separator)
 
             # 1: GLOBAL SOLUTION
-            number_of_sessions = _format_value(
-                "number of sessions in global adjustment", len(list_of_sessions)
-            )
-            sort_sess = sorted(list_of_sessions, key=lambda x: list_of_sessions[x])
-            sessions_in_GS = _format_list(
-                "sessions in global adjustment",
-                list(sort_sess),
-            )
-            maxRMS = _format_value("maximal RMS", ParamGS["maxRMS"])
-            removed_sessions = _format_list(
-                "sessions removed from global adjustment due to high RMS",
+            file.write("+GLOBAL SOLUTION\n")
+            _writeGLOBAL_GS(
+                list_of_sessions,
                 list_of_removed_sessions,
+                ParamGS["maxRMS"],
+                variance_factor_a_posteriori,
+                file,
             )
-            variance = _format_value(
-                "variance factor a posteriori", round(variance_factor_a_posteriori, 5)
-            )
-            file.writelines(
-                [
-                    "+GLOBAL SOLUTION\n",
-                    number_of_sessions,
-                    sessions_in_GS,
-                    maxRMS,
-                    removed_sessions,
-                    variance,
-                    "-GLOBAL SOLUTION\n",
-                ]
-            )
+            file.write("-GLOBAL SOLUTION\n")
             file.write(block_separator)
 
             # 2: TRF/PARAMETERIZATION
             file.write("+TRF/PARAMETERIZATION\n")
-            if info_constraints["datum"]["TRF"]["apply_conditions"] == "":
-                datum_definition = _format_value("datum definition", "/")
-            elif ParamGS["cons_datum_method"] in [
-                "Constraints with Covariances (H)",
-                "Constraints with Covariances (B)",
-            ]:
-                datum_definition = _format_value(
-                    "datum definition",
-                    info_constraints["datum"]["TRF"]["apply_conditions"]
-                    + " ("
-                    + info_constraints["datum"]["method"]
-                    + ", variance = "
-                    + str(ParamGS["cons_datum_TRF_covar"])
-                    + " mm)",
-                )
-            elif ParamGS["cons_datum_method"] == "Helmert Rendering":
-                datum_definition = _format_value(
-                    "datum definition",
-                    info_constraints["datum"]["TRF"]["apply_conditions"]
-                    + " ("
-                    + info_constraints["datum"]["method"]
-                    + ")",
-                )
-
-            if "NNT" in info_constraints["datum"]["TRF"]["apply_conditions"]:
-                datum_definition_fulfillment_NNT = _format_list_of_values(
-                    "datum definition fulfillment (NNT)",
-                    info_constraints["datum"]["fulfillment_of_constraints"][
-                        "TRF_NNT"
-                    ].to_list(),
-                )
-            if "NNR" in info_constraints["datum"]["TRF"]["apply_conditions"]:
-                if "NNT" in info_constraints["datum"]["TRF"]["apply_conditions"]:
-                    datum_definition_fulfillment_NNR = _format_list_of_values(
-                        "                             (NNR)",
-                        info_constraints["datum"]["fulfillment_of_constraints"][
-                            "TRF_NNR"
-                        ].to_list(),
-                    )
-                else:
-                    datum_definition_fulfillment_NNT = _format_list_of_values(
-                        "datum definition fulfillment (NNR)",
-                        info_constraints["datum"]["fulfillment_of_constraints"][
-                            "TRF_NNR"
-                        ].to_list(),
-                    )
-
-            list_of_datum_stations = _format_list(
-                "datum stations", sorted(GLOB_info["stations"]["datum"])
-            )
-            list_of_reduced_stations = _format_list(
-                "reduced stations", sorted(GLOB_info["stations"]["reduced"])
-            )
-            list_of_fixed_stations = _format_list(
-                "fixed stations", sorted(GLOB_info["stations"]["fixed"])
-            )
-            list_of_velconst_stations = _format_list(
-                "stations with constant velocity",
-                sorted(GLOB_info["stations"]["velcons"]),
-            )
-            list_of_velties_stations = _format_list(
-                "stations with velocity ties",
-                sorted(GLOB_info["stations"]["velties"]),
-            )
-            file.writelines(
-                [
-                    datum_definition,
-                    datum_definition_fulfillment_NNT
-                    if "datum_definition_fulfillment_NNT" in locals()
-                    else "",
-                    datum_definition_fulfillment_NNR
-                    if "datum_definition_fulfillment_NNR" in locals()
-                    else "",
-                    list_of_datum_stations,
-                    list_of_reduced_stations,
-                    list_of_fixed_stations,
-                    list_of_velconst_stations,
-                    list_of_velties_stations,
-                ]
+            _writeGLOBAL_TRFPARAM(
+                info_constraints,
+                ParamGS["cons_datum_TRF_covar"],
+                ParamGS["cons_datum_method"],
+                GLOB_info["stations"]["datum"],
+                GLOB_info["stations"]["reduced"],
+                GLOB_info["stations"]["fixed"],
+                GLOB_info["stations"]["velcons"],
+                GLOB_info["stations"]["velties"],
+                file,
             )
             file.write("-TRF/PARAMETERIZATION\n")
             file.write(block_separator)
@@ -196,38 +109,7 @@ def writeGLOBAL(
                     "* station\t\t   dx [cm]\t\t   dy [cm]\t\t   dz [cm]\t\t   mx [cm]\t\t   my [cm]\t\t   mz [cm]\t   epoch\t   start\t   end\n"
                 )
 
-                sort_sta = sorted(
-                    set(
-                        [
-                            GLOB_info["stations"]["codes"][t[0]]
-                            for t in DX.loc["STAX"].index
-                        ]
-                    )
-                )
-
-                for sta in sort_sta:
-                    cdp = list(GLOB_info["stations"]["codes"].keys())[
-                        list(GLOB_info["stations"]["codes"].values()).index(sta)
-                    ]
-                    for epoch in DX.loc["STAX", cdp].keys():
-                        ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
-                        line = _format_GLOBAL(
-                            "TRF",
-                            [
-                                sta,
-                                DX.loc["STAX", cdp, ref_epoch, start_epoch, end_epoch],
-                                DX.loc["STAY", cdp, ref_epoch, start_epoch, end_epoch],
-                                DX.loc["STAZ", cdp, ref_epoch, start_epoch, end_epoch],
-                                MX.loc["STAX", cdp, ref_epoch, start_epoch, end_epoch],
-                                MX.loc["STAY", cdp, ref_epoch, start_epoch, end_epoch],
-                                MX.loc["STAZ", cdp, ref_epoch, start_epoch, end_epoch],
-                                ref_epoch,
-                                start_epoch,
-                                end_epoch,
-                            ],
-                        )
-                        file.write(line)
-
+                _writeGLOBAL_TRF("STA", DX, MX, GLOB_info["stations"]["codes"], file)
             file.write("-TRF/COORDINATES\n")
             file.write(block_separator)
 
@@ -237,37 +119,7 @@ def writeGLOBAL(
                 file.write(
                     "* station\t\t  vx [cm/y]\t\t  vy [cm/y]\t\t  vz [cm/y]\t\t  mvx [cm/y]\t  mvy [cm/y]\t  mvz [cm/y]\tepoch\t   start\t   end\n"
                 )
-                sort_sta = sorted(
-                    set(
-                        [
-                            GLOB_info["stations"]["codes"][t[0]]
-                            for t in DX.loc["VELX"].index
-                        ]
-                    )
-                )
-
-                for sta in sort_sta:
-                    cdp = list(GLOB_info["stations"]["codes"].keys())[
-                        list(GLOB_info["stations"]["codes"].values()).index(sta)
-                    ]
-                    for epoch in DX.loc["VELX", cdp].keys():
-                        ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
-                        line = _format_GLOBAL(
-                            "TRF",
-                            [
-                                sta,
-                                DX.loc["VELX", cdp, ref_epoch, start_epoch, end_epoch],
-                                DX.loc["VELY", cdp, ref_epoch, start_epoch, end_epoch],
-                                DX.loc["VELZ", cdp, ref_epoch, start_epoch, end_epoch],
-                                MX.loc["VELX", cdp, ref_epoch, start_epoch, end_epoch],
-                                MX.loc["VELY", cdp, ref_epoch, start_epoch, end_epoch],
-                                MX.loc["VELZ", cdp, ref_epoch, start_epoch, end_epoch],
-                                ref_epoch,
-                                start_epoch,
-                                end_epoch,
-                            ],
-                        )
-                        file.write(line)
+                _writeGLOBAL_TRF("VEL", DX, MX, GLOB_info["stations"]["codes"], file)
             file.write("-TRF/VELOCITIES\n")
             file.write(block_separator)
 
@@ -286,140 +138,35 @@ def writeGLOBAL(
             }
 
             if True in check4amplitudes.values():
-                list_of_estimated_amplitudes = [
-                    k for k in check4amplitudes if check4amplitudes[k] == True
-                ]
                 file.write(
                     "* period [solar days], amplitudes in REN and formal errors [cm], phases in REN and formal errors [deg]\n"
                 )
                 file.write(
                     "* station period\t\tAR\t\t\tAE\t\t\tAN\t\t\tmAR\t\t\tmAE\t\t\tmAN\t\tphiR\tphiE\tphiN\tmphiR\tmphiE\tmphiN\n"
                 )
-
-                sort_sta = sorted(
-                    set(
-                        [
-                            GLOB_info["stations"]["codes"][t[0]]
-                            for t in DX.loc[
-                                indices_per_amplitude[list_of_estimated_amplitudes[0]][
-                                    0
-                                ][0]
-                            ].index
-                        ]
-                    )
+                _writeGLOBAL_SEASA(
+                    DX,
+                    MX,
+                    GLOB_info["stations"]["codes"],
+                    check4amplitudes,
+                    indices_per_amplitude,
+                    GLOB_info["stations"]["seasonal_variations"]["period_sol"],
+                    file,
                 )
-
-                for sta in sort_sta:
-                    cdp = list(GLOB_info["stations"]["codes"].keys())[
-                        list(GLOB_info["stations"]["codes"].values()).index(sta)
-                    ]
-                    file.write(" {:8s}\n".format(sta))
-
-                    for epoch in DX.loc[
-                        indices_per_amplitude[list_of_estimated_amplitudes[0]][0][0],
-                        cdp,
-                    ].index:
-                        ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
-
-                        for period in range(0, 2):
-                            values_p = np.zeros(12)
-                            for ampl in check4amplitudes.keys():
-                                if check4amplitudes[ampl]:
-                                    if ampl == "AR":
-                                        values_p[0], values_p[6] = [
-                                            DX.loc[
-                                                t,
-                                                cdp,
-                                                ref_epoch,
-                                                start_epoch,
-                                                end_epoch,
-                                            ]
-                                            for t in indices_per_amplitude[ampl][period]
-                                        ]
-                                        values_p[3], values_p[9] = [
-                                            MX.loc[
-                                                t,
-                                                cdp,
-                                                ref_epoch,
-                                                start_epoch,
-                                                end_epoch,
-                                            ]
-                                            for t in indices_per_amplitude[ampl][period]
-                                        ]
-                                    elif ampl == "AE":
-                                        values_p[1], values_p[7] = [
-                                            DX.loc[
-                                                t,
-                                                cdp,
-                                                ref_epoch,
-                                                start_epoch,
-                                                end_epoch,
-                                            ]
-                                            for t in indices_per_amplitude[ampl][period]
-                                        ]
-                                        values_p[4], values_p[10] = [
-                                            MX.loc[
-                                                t,
-                                                cdp,
-                                                ref_epoch,
-                                                start_epoch,
-                                                end_epoch,
-                                            ]
-                                            for t in indices_per_amplitude[ampl][period]
-                                        ]
-                                    else:
-                                        values_p[2], values_p[8] = [
-                                            DX.loc[
-                                                t,
-                                                cdp,
-                                                ref_epoch,
-                                                start_epoch,
-                                                end_epoch,
-                                            ]
-                                            for t in indices_per_amplitude[ampl][period]
-                                        ]
-                                        values_p[5], values_p[11] = [
-                                            MX.loc[
-                                                t,
-                                                cdp,
-                                                ref_epoch,
-                                                start_epoch,
-                                                end_epoch,
-                                            ]
-                                            for t in indices_per_amplitude[ampl][period]
-                                        ]
-                            values_p[0:6] = values_p[0:6] * 100  # m -> cm
-                            line = _format_GLOBAL(
-                                "TRF_amplitudes",
-                                [
-                                    GLOB_info["stations"]["seasonal_variations"][
-                                        "period_sol"
-                                    ][period],
-                                    values_p,
-                                ],
-                            )
-                            file.write(line)
             file.write("-TRF/SEASONAL_VARIATION\n")
             file.write(block_separator)
 
             # 4: EOP/PARAMETERIZATION
-            fer012 = {0: "fixed", 1: "estimated", 2: "reduced"}
-            xpo = _format_value("XPO", fer012[ParamGS["XPO"]])
-            ypo = _format_value("YPO", fer012[ParamGS["YPO"]])
-            ut = _format_value("UT", fer012[ParamGS["UT"]])
-            nutx = _format_value("NUT_X", fer012[ParamGS["NUT_X"]])
-            nuty = _format_value("NUT_Y", fer012[ParamGS["NUT_Y"]])
-            file.writelines(
-                [
-                    "+EOP/PARAMETERIZATION\n",
-                    xpo,
-                    ypo,
-                    ut,
-                    nutx,
-                    nuty,
-                    "-EOP/PARAMETERIZATION\n",
-                ]
+            file.write("+EOP/PARAMETERIZATION\n")
+            _writeGLOBAL_EOPPARAM(
+                ParamGS["XPO"],
+                ParamGS["YPO"],
+                ParamGS["UT"],
+                ParamGS["NUT_X"],
+                ParamGS["NUT_Y"],
+                file,
             )
+            file.write("-EOP/PARAMETERIZATION\n")
             file.write(block_separator)
 
             # 4: EOP/CORRECTIONS
@@ -428,69 +175,19 @@ def writeGLOBAL(
             check4EOP.sort()
             if len(check4EOP) != 0:
                 file.write("* parameter dx [mas/ms] mx [mas/ms]\t\tepoch\n")
-                for est_eop in check4EOP:
-                    for epoch in DX.loc[est_eop, "----"].keys():
-                        ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
-                        line = _format_GLOBAL(
-                            "EOP",
-                            [
-                                est_eop,
-                                DX.loc[
-                                    est_eop,
-                                    "----",
-                                    ref_epoch,
-                                    start_epoch,
-                                    end_epoch,
-                                ],
-                                0,
-                                ref_epoch,
-                            ],
-                        )
-                        file.write(line)
+                _writeGLOBAL_EOP(DX, check4EOP, file)
             file.write("-EOP/CORRECTIONS\n")
             file.write(block_separator)
 
             # 5: CRF/PARAMETERIZATION
             file.write("+CRF/PARAMETERIZATION\n")
-            if info_constraints["datum"]["CRF"]["apply_conditions"]:
-                datum_definition = _format_value(
-                    "datum definition",
-                    info_constraints["datum"]["CRF"]["apply_conditions"]
-                    + " ("
-                    + info_constraints["datum"]["method"]
-                    + ")",
-                )
-
-                if "NNR" in info_constraints["datum"]["TRF"]["apply_conditions"]:
-                    datum_definition_fulfillment = _format_list_of_values(
-                        "datum definition fulfillment (NNR): ",
-                        list(
-                            info_constraints["datum"]["fulfillment_of_constraints"][
-                                "TRF_NNR"
-                            ].values
-                        ),
-                    )
-
-                list_of_datum_sources = _format_list(
-                    "datum sources", sorted(GLOB_info["sources"]["datum"])
-                )
-                list_of_reduced_sources = _format_list(
-                    "reduced sources", sorted(GLOB_info["sources"]["reduced"])
-                )
-                list_of_fixed_sources = _format_list(
-                    "fixed sources", sorted(GLOB_info["sources"]["fixed"])
-                )
-                file.writelines(
-                    [
-                        datum_definition,
-                        datum_definition_fulfillment
-                        if "datum_definition_fulfillment" in locals()
-                        else "",
-                        list_of_datum_sources,
-                        list_of_reduced_sources,
-                        list_of_fixed_sources,
-                    ]
-                )
+            _writeGLOBAL_CRFPARAM(
+                info_constraints,
+                GLOB_info["sources"]["datum"],
+                GLOB_info["sources"]["reduced"],
+                GLOB_info["sources"]["fixed"],
+                file,
+            )
             file.write("-CRF/PARAMETERIZATION\n")
             file.write(block_separator)
 
@@ -500,24 +197,7 @@ def writeGLOBAL(
                 file.write(
                     "* source\t\t   dra [ms]\t\t   dde [mas]\t   mra [ms]\t\t   mde [mas]\tepoch\t   start\t   end\n"
                 )
-                sort_sou = sorted([t[0] for t in DX.loc["RS_RA"].index])
-                for sou in sort_sou:
-                    for epoch in DX.loc["RS_RA", sou].keys():
-                        ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
-                        line = _format_GLOBAL(
-                            "CRF",
-                            [
-                                sou,
-                                DX.loc["RS_RA", sou, ref_epoch, start_epoch, end_epoch],
-                                DX.loc["RS_DE", sou, ref_epoch, start_epoch, end_epoch],
-                                MX.loc["RS_RA", sou, ref_epoch, start_epoch, end_epoch],
-                                MX.loc["RS_DE", sou, ref_epoch, start_epoch, end_epoch],
-                                ref_epoch,
-                                start_epoch,
-                                end_epoch,
-                            ],
-                        )
-                        file.write(line)
+                _writeGLOBAL_CRF("SOU", DX, MX, file)
             file.write("-CRF/COORDINATES\n")
             file.write(block_separator)
 
@@ -527,32 +207,7 @@ def writeGLOBAL(
                 file.write(
                     "* source\tvra [ms/y]\t\tvde [mas/y]\t\tmvra [ms/y]\t\tmvde [mas/y]\t\tepoch\t\tstart\t\tend\n"
                 )
-                sort_sou = sorted([t[0] for t in DX.loc["RS_VRA"].index])
-                for sou in sort_sou:
-                    for epoch in DX.loc["RS_VRA", sou].keys():
-                        ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
-                        line = _format_GLOBAL(
-                            "CRF",
-                            [
-                                sou,
-                                DX.loc[
-                                    "RS_VRA", sou, ref_epoch, start_epoch, end_epoch
-                                ],
-                                DX.loc[
-                                    "RS_VDE", sou, ref_epoch, start_epoch, end_epoch
-                                ],
-                                MX.loc[
-                                    "RS_VRA", sou, ref_epoch, start_epoch, end_epoch
-                                ],
-                                MX.loc[
-                                    "RS_VDE", sou, ref_epoch, start_epoch, end_epoch
-                                ],
-                                ref_epoch,
-                                start_epoch,
-                                end_epoch,
-                            ],
-                        )
-                        file.write(line)
+                _writeGLOBAL_CRF("VEL", DX, MX, file)
             file.write("-CRF/VELOCITIES\n")
             file.write(block_separator)
 
@@ -560,6 +215,378 @@ def writeGLOBAL(
         LOG.error(ERROR_COLOR[0] + "writeGLOBAL: an error occurred!" + ERROR_COLOR[1])
         print(traceback.format_exc())
         exit()
+
+
+def _writeGLOBAL_GS(
+    list_of_sessions,
+    list_of_removed_sessions,
+    maxRMS,
+    variance_factor_a_posteriori,
+    file,
+):
+    number_of_sessions = _format_value(
+        "number of sessions in global adjustment", len(list_of_sessions)
+    )
+    sort_sess = sorted(list_of_sessions, key=lambda x: list_of_sessions[x])
+    sessions_in_GS = _format_list(
+        "sessions in global adjustment",
+        list(sort_sess),
+    )
+    maxRMS = _format_value("maximal RMS", maxRMS)
+    removed_sessions = _format_list(
+        "sessions removed from global adjustment due to high RMS",
+        list_of_removed_sessions,
+    )
+    variance = _format_value(
+        "variance factor a posteriori", round(variance_factor_a_posteriori, 5)
+    )
+    file.writelines(
+        [
+            number_of_sessions,
+            sessions_in_GS,
+            maxRMS,
+            removed_sessions,
+            variance,
+        ]
+    )
+
+
+def _writeGLOBAL_TRFPARAM(
+    info_constraints,
+    cons_datum_TRF_covar,
+    cons_datum_method,
+    datum_stations,
+    reduced_stations,
+    fixed_stations,
+    velcons_stations,
+    velties_stations,
+    file,
+):
+    if info_constraints["datum"]["TRF"]["apply_conditions"] == "":
+        datum_definition = _format_value("datum definition", "/")
+    elif cons_datum_method in [
+        "Constraints with Covariances (H)",
+        "Constraints with Covariances (B)",
+    ]:
+        datum_definition = _format_value(
+            "datum definition",
+            info_constraints["datum"]["TRF"]["apply_conditions"]
+            + " ("
+            + info_constraints["datum"]["method"]
+            + ", variance = "
+            + str(cons_datum_TRF_covar)
+            + " mm)",
+        )
+    elif cons_datum_method == "Helmert Rendering":
+        datum_definition = _format_value(
+            "datum definition",
+            info_constraints["datum"]["TRF"]["apply_conditions"]
+            + " ("
+            + info_constraints["datum"]["method"]
+            + ")",
+        )
+
+    if "NNT" in info_constraints["datum"]["TRF"]["apply_conditions"]:
+        datum_definition_fulfillment_NNT = _format_list_of_values(
+            "datum definition fulfillment (NNT)",
+            info_constraints["datum"]["fulfillment_of_constraints"][
+                "TRF_NNT"
+            ].to_list(),
+        )
+    if "NNR" in info_constraints["datum"]["TRF"]["apply_conditions"]:
+        if "NNT" in info_constraints["datum"]["TRF"]["apply_conditions"]:
+            datum_definition_fulfillment_NNR = _format_list_of_values(
+                "                             (NNR)",
+                info_constraints["datum"]["fulfillment_of_constraints"][
+                    "TRF_NNR"
+                ].to_list(),
+            )
+        else:
+            datum_definition_fulfillment_NNT = _format_list_of_values(
+                "datum definition fulfillment (NNR)",
+                info_constraints["datum"]["fulfillment_of_constraints"][
+                    "TRF_NNR"
+                ].to_list(),
+            )
+
+    list_of_datum_stations = _format_list("datum stations", sorted(datum_stations))
+    list_of_reduced_stations = _format_list(
+        "reduced stations", sorted(reduced_stations)
+    )
+    list_of_fixed_stations = _format_list("fixed stations", sorted(fixed_stations))
+    list_of_velconst_stations = _format_list(
+        "stations with constant velocity",
+        sorted(velcons_stations),
+    )
+    list_of_velties_stations = _format_list(
+        "stations with velocity ties",
+        sorted(velties_stations),
+    )
+    file.writelines(
+        [
+            datum_definition,
+            datum_definition_fulfillment_NNT
+            if "datum_definition_fulfillment_NNT" in locals()
+            else "",
+            datum_definition_fulfillment_NNR
+            if "datum_definition_fulfillment_NNR" in locals()
+            else "",
+            list_of_datum_stations,
+            list_of_reduced_stations,
+            list_of_fixed_stations,
+            list_of_velconst_stations,
+            list_of_velties_stations,
+        ]
+    )
+
+
+def _writeGLOBAL_TRF(STAorVEL, DX, MX, station_codes, file):
+    if STAorVEL == "STA":
+        indices = ["STAX", "STAY", "STAZ"]
+    elif STAorVEL == "VEL":
+        indices = ["VELX", "VELY", "VELZ"]
+
+    stations_sorted = sorted(
+        set([station_codes[t[0]] for t in DX.loc[indices[0]].index])
+    )
+
+    for sta in stations_sorted:
+        cdp = list(station_codes.keys())[list(station_codes.values()).index(sta)]
+        for epoch in DX.loc[indices[0], cdp].keys():
+            ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
+            line = _format_GLOBAL(
+                "TRF",
+                [
+                    sta,
+                    DX.loc[indices[0], cdp, ref_epoch, start_epoch, end_epoch],
+                    DX.loc[indices[1], cdp, ref_epoch, start_epoch, end_epoch],
+                    DX.loc[indices[2], cdp, ref_epoch, start_epoch, end_epoch],
+                    MX.loc[indices[0], cdp, ref_epoch, start_epoch, end_epoch],
+                    MX.loc[indices[1], cdp, ref_epoch, start_epoch, end_epoch],
+                    MX.loc[indices[2], cdp, ref_epoch, start_epoch, end_epoch],
+                    ref_epoch,
+                    start_epoch,
+                    end_epoch,
+                ],
+            )
+            file.write(line)
+
+
+def _writeGLOBAL_SEASA(
+    DX,
+    MX,
+    station_codes,
+    check4amplitudes,
+    indices_per_amplitude,
+    seasonal_variation_periods,
+    file,
+):
+    list_of_estimated_amplitudes = [
+        k for k in check4amplitudes if check4amplitudes[k] == True
+    ]
+    stations_sorted = sorted(
+        set(
+            [
+                station_codes[t[0]]
+                for t in DX.loc[
+                    indices_per_amplitude[list_of_estimated_amplitudes[0]][0][0]
+                ].index
+            ]
+        )
+    )
+
+    for sta in stations_sorted:
+        cdp = list(station_codes.keys())[list(station_codes.values()).index(sta)]
+        file.write(" {:8s}\n".format(sta))
+
+        for epoch in DX.loc[
+            indices_per_amplitude[list_of_estimated_amplitudes[0]][0][0],
+            cdp,
+        ].index:
+            ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
+
+            for period in range(0, 2):
+                values_p = np.zeros(12)
+                for ampl in check4amplitudes.keys():
+                    if check4amplitudes[ampl]:
+                        if ampl == "AR":
+                            values_p[0], values_p[6] = [
+                                DX.loc[
+                                    t,
+                                    cdp,
+                                    ref_epoch,
+                                    start_epoch,
+                                    end_epoch,
+                                ]
+                                for t in indices_per_amplitude[ampl][period]
+                            ]
+                            values_p[3], values_p[9] = [
+                                MX.loc[
+                                    t,
+                                    cdp,
+                                    ref_epoch,
+                                    start_epoch,
+                                    end_epoch,
+                                ]
+                                for t in indices_per_amplitude[ampl][period]
+                            ]
+                        elif ampl == "AE":
+                            values_p[1], values_p[7] = [
+                                DX.loc[
+                                    t,
+                                    cdp,
+                                    ref_epoch,
+                                    start_epoch,
+                                    end_epoch,
+                                ]
+                                for t in indices_per_amplitude[ampl][period]
+                            ]
+                            values_p[4], values_p[10] = [
+                                MX.loc[
+                                    t,
+                                    cdp,
+                                    ref_epoch,
+                                    start_epoch,
+                                    end_epoch,
+                                ]
+                                for t in indices_per_amplitude[ampl][period]
+                            ]
+                        else:
+                            values_p[2], values_p[8] = [
+                                DX.loc[
+                                    t,
+                                    cdp,
+                                    ref_epoch,
+                                    start_epoch,
+                                    end_epoch,
+                                ]
+                                for t in indices_per_amplitude[ampl][period]
+                            ]
+                            values_p[5], values_p[11] = [
+                                MX.loc[
+                                    t,
+                                    cdp,
+                                    ref_epoch,
+                                    start_epoch,
+                                    end_epoch,
+                                ]
+                                for t in indices_per_amplitude[ampl][period]
+                            ]
+                values_p[0:6] = values_p[0:6] * 100  # m -> cm
+                line = _format_GLOBAL(
+                    "TRF_amplitudes",
+                    [
+                        seasonal_variation_periods[period],
+                        values_p,
+                    ],
+                )
+                file.write(line)
+
+
+def _writeGLOBAL_EOPPARAM(xpo, ypo, ut, nutdx, nutdy, file):
+    fer012 = {0: "fixed", 1: "estimated", 2: "reduced"}
+    xpo = _format_value("XPO", fer012[xpo])
+    ypo = _format_value("YPO", fer012[ypo])
+    ut = _format_value("UT", fer012[ut])
+    nutx = _format_value("NUT_X", fer012[nutdx])
+    nuty = _format_value("NUT_Y", fer012[nutdy])
+    file.writelines(
+        [
+            xpo,
+            ypo,
+            ut,
+            nutx,
+            nuty,
+        ]
+    )
+
+
+def _writeGLOBAL_EOP(DX, check4EOP, file):
+    for est_eop in check4EOP:
+        for epoch in DX.loc[est_eop, "----"].keys():
+            ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
+            line = _format_GLOBAL(
+                "EOP",
+                [
+                    est_eop,
+                    DX.loc[
+                        est_eop,
+                        "----",
+                        ref_epoch,
+                        start_epoch,
+                        end_epoch,
+                    ],
+                    0,
+                    ref_epoch,
+                ],
+            )
+            file.write(line)
+
+
+def _writeGLOBAL_CRFPARAM(
+    info_constraints, datum_sources, reduced_sources, fixed_sources, file
+):
+    if info_constraints["datum"]["CRF"]["apply_conditions"]:
+        datum_definition = _format_value(
+            "datum definition",
+            info_constraints["datum"]["CRF"]["apply_conditions"]
+            + " ("
+            + info_constraints["datum"]["method"]
+            + ")",
+        )
+
+        if "NNR" in info_constraints["datum"]["CRF"]["apply_conditions"]:
+            datum_definition_fulfillment = _format_list_of_values(
+                "datum definition fulfillment (NNR): ",
+                list(
+                    info_constraints["datum"]["fulfillment_of_constraints"][
+                        "CRF_NNR"
+                    ].values
+                ),
+            )
+
+        list_of_datum_sources = _format_list("datum sources", sorted(datum_sources))
+        list_of_reduced_sources = _format_list(
+            "reduced sources", sorted(reduced_sources)
+        )
+        list_of_fixed_sources = _format_list("fixed sources", sorted(fixed_sources))
+        file.writelines(
+            [
+                datum_definition,
+                datum_definition_fulfillment
+                if "datum_definition_fulfillment" in locals()
+                else "",
+                list_of_datum_sources,
+                list_of_reduced_sources,
+                list_of_fixed_sources,
+            ]
+        )
+
+
+def _writeGLOBAL_CRF(SOUorVEL, DX, MX, file):
+    if SOUorVEL == "SOU":
+        indices = ["RS_RA", "RS_DE"]
+    elif SOUorVEL == "VEL":
+        indices = ["RS_VRA", "RS_VDE"]
+
+    sort_sou = sorted([t[0] for t in DX.loc[indices[0]].index])
+    for sou in sort_sou:
+        for epoch in DX.loc[indices[0], sou].keys():
+            ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
+            line = _format_GLOBAL(
+                "CRF",
+                [
+                    sou,
+                    DX.loc[indices[0], sou, ref_epoch, start_epoch, end_epoch],
+                    DX.loc[indices[1], sou, ref_epoch, start_epoch, end_epoch],
+                    MX.loc[indices[0], sou, ref_epoch, start_epoch, end_epoch],
+                    MX.loc[indices[1], sou, ref_epoch, start_epoch, end_epoch],
+                    ref_epoch,
+                    start_epoch,
+                    end_epoch,
+                ],
+            )
+            file.write(line)
 
 
 def writeBACKWARD(
@@ -1065,7 +1092,7 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, x0, out_folder):
         reference_epochs = [
             str(t) for t in set(DX["STAX"].index.get_level_values("Ref_Epoch"))
         ]
-        sort_sta = sorted(
+        stations_sorted = sorted(
             set([GLOB_info["stations"]["codes"][t[0]] for t in DX.loc["STAX"].index])
         )
 
@@ -1104,7 +1131,7 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, x0, out_folder):
             file.write(
                 "----------------------------------------------------------------------------------------------------------------------------------------\n"
             )
-            for sta in sort_sta:
+            for sta in stations_sorted:
                 code = list(GLOB_info["stations"]["codes"].keys())[
                     list(GLOB_info["stations"]["codes"].values()).index(sta)
                 ]

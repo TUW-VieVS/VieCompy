@@ -970,7 +970,9 @@ def _generate_Session(
         ## define reference epoch of global solution
         # if velocities are estimated, the selected reference epoch is chosen
         # else the same reference epoch as of the a priori values is used
-        globalTRF_reference_epoch = aprioriTRF["reference_epoch"]
+        globalTRF_reference_epoch = (
+            aprioriTRF["reference_epoch"] if "reference_epoch" in aprioriTRF else 57023
+        )
         globalCRF_reference_epoch = aprioriCRF["reference_epoch"]
 
         ## generate MultiIndex DataFrames for x0, N, b

@@ -165,6 +165,13 @@ def get_path_for_GS(filepath) -> dict:
             + ERROR_COLOR[1]
         )
         exit()
+    except toml.decoder.TomlDecodeError:
+        LOG.error(
+            ERROR_COLOR[0]
+            + "get_path_for_GS: pathGS.txt/.toml contains \ which can not be decoded!"
+            + ERROR_COLOR[1]
+        )
+        exit()
     except Exception:
         LOG.error(
             ERROR_COLOR[0] + "get_path_for_GS: an error occurred!" + ERROR_COLOR[1]
@@ -627,7 +634,7 @@ def read_a_priori_TRF(
                     missing_stations.update({station: [cdp, current_mjd]})
                     continue
 
-                ### bulid pandas series with a priori values
+                ### build pandas series with a priori values
                 (
                     aprioriTRF[cdp],
                     collected_indices,
@@ -683,7 +690,7 @@ def read_a_priori_TRF(
                         found_station = 0
                         selected_soln = _find_epoch(station, current_mjd, [])
 
-                    ### bulid pandas series with a priori values
+                    ### build pandas series with a priori values
                     (
                         aprioriTRF[cdp],
                         collected_indices,
@@ -707,6 +714,8 @@ def read_a_priori_TRF(
 
             ### find right epoch
             for i_sta, station in enumerate(STA_names):
+                if station == "WETTZELL":
+                    x = 0
                 cdp = STA_CDP[i_sta]
                 current_mjd = STA_firstObsMJD[i_sta]
                 selected_soln = _find_epoch(
@@ -726,7 +735,7 @@ def read_a_priori_TRF(
                     found_station = 0
                     selected_soln = _find_epoch(station, current_mjd, [])
 
-                ### bulid pandas series with a priori values
+                ### build pandas series with a priori values
                 (
                     aprioriTRF[cdp],
                     collected_indices,
@@ -909,7 +918,7 @@ def read_a_priori_CRF(
                     ],
                 }
 
-                ### bulid pandas series with a priori values
+                ### build pandas series with a priori values
                 (
                     aprioriCRF[sou],
                     collected_indices,
@@ -1020,7 +1029,7 @@ def read_a_priori_CRF(
                             ],
                         }
 
-                    ### bulid pandas series with a priori values
+                    ### build pandas series with a priori values
                     (
                         aprioriCRF[sou],
                         collected_indices,
@@ -1066,7 +1075,7 @@ def read_a_priori_CRF(
                                 0,
                             ],
                         }
-                        ### bulid pandas series with a priori values
+                        ### build pandas series with a priori values
                         (
                             aprioriCRF[sou],
                             collected_indices,
@@ -1164,7 +1173,7 @@ def read_a_priori_CRF(
                             0,
                         ],
                     }
-                ### bulid pandas series with a priori values
+                ### build pandas series with a priori values
                 (
                     aprioriCRF[sou],
                     collected_indices,
@@ -1279,6 +1288,44 @@ def _add_additional_breaks(epochs_estimates, epochs_estimates_add) -> dict:
                             1
                         ] = cdp_epochs_estimates[soln]["epoch"][0]
 
+                    ## define a priori values of additional interval
+                    dt_yr = (
+                        cdp_epochs_estimates[soln]["epoch"][0]
+                        - cdp_epochs_estimates[prev_soln]["epoch"][0]
+                    ) / 365.25
+                    prev_sol_apriori_coord = np.array(
+                        cdp_epochs_estimates[prev_soln]["estimates"][0:3]
+                    )
+                    prev_sol_apriori_vel = np.array(
+                        cdp_epochs_estimates[prev_soln]["estimates"][3:]
+                    )
+                    prev_sol_apriori_coord_unc = np.array(
+                        cdp_epochs_estimates[prev_soln]["uncertainties"][0:3]
+                    )
+                    prev_sol_apriori_vel_unc = np.array(
+                        cdp_epochs_estimates[prev_soln]["uncertainties"][3:]
+                    )
+                    sol_delta_coord = prev_sol_apriori_vel * dt_yr
+
+                    # x2 = x1 + dt*v1
+                    cdp_epochs_estimates[soln]["estimates"][0:3] = list(
+                        prev_sol_apriori_coord + sol_delta_coord
+                    )
+                    # v2 = v1
+                    cdp_epochs_estimates[soln]["estimates"][3:] = cdp_epochs_estimates[
+                        prev_soln
+                    ]["estimates"][3:]
+                    # mx2 = sqrt(mx1^2 + dt^2 * mv1^2)
+                    cdp_epochs_estimates[soln]["uncertainties"][3:] = list(
+                        np.sqrt(
+                            pow(prev_sol_apriori_coord_unc, 2)
+                            + pow(dt_yr, 2) * pow(prev_sol_apriori_vel_unc, 2)
+                        )
+                    )
+                    # mv2 = mv1
+                    cdp_epochs_estimates[soln]["uncertainties"][
+                        3:
+                    ] = cdp_epochs_estimates[prev_soln]["uncertainties"][3:]
                 epochs_estimates[cdp] = cdp_epochs_estimates
             else:  # if station not in a priori TRF - add to dictionary as first solution
                 epochs_estimates.update({cdp: epochs_estimates_add[cdp]})

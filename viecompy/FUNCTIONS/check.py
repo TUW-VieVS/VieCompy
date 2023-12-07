@@ -578,6 +578,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
         # first session
         stations_sess1_names, stations_sess1_cdps = [], []
         GLOB_info_stations["all"] = dict()
+        GLOB_info_stations["observation_interval"] = dict()
         for cdp in stations_sess1:
             name = stations_sess1[cdp].name
             refepoch = stations_sess1[cdp].epochs_RF[0]
@@ -590,6 +591,10 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                     stations_sess1[cdp].epochs_RF[2],
                 ]
             )
+            GLOB_info_stations["observation_interval"][name] = [
+                GLOB_sessions["all"]["sessions"][iter_sessions[0]],
+                GLOB_sessions["all"]["sessions"][iter_sessions[0]],
+            ]
         del name, cdp
         stations_in_global_adjustment = stations_sess1_names
 
@@ -615,6 +620,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
         )  # generate conversion dict
 
         for i, sess in enumerate(iter_sessions):
+            session_mjd = GLOB_sessions["all"]["sessions"][sess]
             if i == 0:  # skip first iteration
                 continue
             for code in GLOB_sessions[sess].stations:
@@ -647,6 +653,20 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                                     GLOB_sessions[sess].stations[code].epochs_RF[2],
                                 ]
                             )  # add reference epoch
+                    GLOB_info_stations["observation_interval"][sta][0] = (
+                        session_mjd
+                        if session_mjd
+                        < GLOB_info_stations["observation_interval"][sta][0]
+                        else GLOB_info_stations["observation_interval"][sta][0]
+                    )
+                    GLOB_info_stations["observation_interval"][sta][1] = (
+                        session_mjd
+                        if (
+                            session_mjd
+                            > GLOB_info_stations["observation_interval"][sta][1]
+                        )
+                        else GLOB_info_stations["observation_interval"][sta][1]
+                    )
                 else:
                     stations_in_global_adjustment.append(sta)
                     GLOB_info_stations["all"][sta] = {refepoch: []}
@@ -670,6 +690,10 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                         GLOB_info_stations["activity"][len(GLOB_info_stations["all"])][
                             i
                         ] = 1
+                    GLOB_info_stations["observation_interval"][sta] = [
+                        session_mjd,
+                        session_mjd,
+                    ]
             del i, sess, code, sta, refepoch
         del stations_sess1_names
 
