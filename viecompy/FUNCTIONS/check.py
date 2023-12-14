@@ -8,6 +8,8 @@ import os
 import time
 import copy
 import re
+import concurrent
+import itertools
 from . import transform
 
 LOG = logging.getLogger(__name__)
@@ -242,9 +244,12 @@ def get_input_folder_content(path2InputFolder) -> dict:
         or re.match(sinex_name_format[1], line.lower())
     ]
     if all(check_format):
-        check_suffix = set(
-            [i.split("_")[1].split(".")[0] for i in list_of_sessions_in_folder_files]
-        )
+        suffices = [
+            i.split("_")[1].split(".")[0] for i in list_of_sessions_in_folder_files
+        ]
+        suffices = list(filter(lambda x: x != "", suffices))
+        check_suffix = set(suffices)
+
         if len(check_suffix) != 1:
             LOG.error(
                 ERROR_COLOR[0]
@@ -628,6 +633,20 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                 refepoch = GLOB_sessions[sess].stations[code].epochs_RF[0]
                 startepoch = GLOB_sessions[sess].stations[code].epochs_RF[1]
                 if sta in GLOB_info_stations["all"]:
+                    if (
+                        isinstance(GLOB_info_stations["codes"][code], str)
+                        and GLOB_info_stations["codes"][code] != sta
+                    ):
+                        GLOB_info_stations["codes"][code] = [
+                            GLOB_info_stations["codes"][code],
+                            sta,
+                        ]
+                    elif (
+                        isinstance(GLOB_info_stations["codes"][code], list)
+                        and sta not in GLOB_info_stations["codes"][code]
+                    ):
+                        GLOB_info_stations["codes"][code].extend(sta)
+
                     GLOB_info_stations["activity"][
                         stations_in_global_adjustment.index(sta)
                     ][i] = 1
@@ -1022,8 +1041,6 @@ def check_parameterization_of_global_solution(
     :type ParamGS: dictionary
     :param GLOB_info: information on global solution regarding stations and sources
     :type GLOB_info: dictionary
-    :param GLOB_info: information on global solution regarding stations and sources
-    :type GLOB_info: dictionary
     :param global_parameters: objects of class Parameter
     :type global_parameters: dictionary of objects
 
@@ -1045,15 +1062,17 @@ def check_parameterization_of_global_solution(
         [],
         [],
     )  # indices of all estimated/ reduced/ fixed parameters
-    name2cdp = dict(
-        zip(
-            GLOB_info["stations"]["codes"].values(),
-            GLOB_info["stations"]["codes"].keys(),
-        )
-    )
+    name2cdp = {}
+    for k, v in GLOB_info["stations"]["codes"].items():
+        if isinstance(v, str):
+            name2cdp[v] = k
+        else:
+            for s in v:
+                name2cdp[s] = k
 
     ## Station
     ### coordinates and velocities
+    LOG.info(" ... processing station parameter")
     nest["STA"], nred["STA"], nfix["STA"] = 0, 0, 0
     nest["STA_VEL"], nred["STA_VEL"], nfix["STA_VEL"] = 0, 0, 0
 
@@ -1189,6 +1208,7 @@ def check_parameterization_of_global_solution(
 
     ## Source
     ### coordinates
+    LOG.info(" ... processing source parameter")
     nest["RS"], nred["RS"], nfix["RS"] = 0, 0, 0
     nest["RS_VEL"], nfix["RS_VEL"] = 0, 0
     for sou in GLOB_info["sources"]["all"]:
@@ -1235,6 +1255,7 @@ def check_parameterization_of_global_solution(
                         index_fix = [*index_fix, *new_index[0:2]]
 
     ## EOP, ZWD, tropo gradients - time steps
+    LOG.info(" ... processing EOP, atmospheric parameter")
     nest["EOP"], nred["EOP"], nfix["EOP"] = 0, 0, 0
     nred["TGENTOT"], nred["TROTOT"] = 0, 0
     for param in global_parameters.keys():
@@ -1255,22 +1276,24 @@ def check_parameterization_of_global_solution(
                 for mjd in global_parameters[param].epochs:
                     index_red = [*index_red, (param, "----", mjd, None, None)]
         ### Tropospheric parameters are always reduced
-        elif param in {"TGETOT", "TGNTOT"}:
-            for cdp in global_parameters[param].epochs:
-                nred["TGENTOT"] = nred["TGENTOT"] + len(
-                    global_parameters[param].epochs[cdp]
+        elif param in {"TGETOT", "TGNTOT", "TROTOT"}:
+            with concurrent.futures.ThreadPoolExecutor() as executor:
+                result = executor.map(
+                    _collect_indices,
+                    itertools.repeat(param),
+                    [x for x in global_parameters[param].epochs],  # cdps
+                    [x for x in global_parameters[param].epochs.values()],  # epochs
                 )
-                for mjd in global_parameters[param].epochs[cdp]:
-                    index_red = [*index_red, (param, cdp, mjd, None, None)]
-        elif param == "TROTOT":
-            for cdp in global_parameters[param].epochs:
-                nred["TROTOT"] = nred["TROTOT"] + len(
-                    global_parameters[param].epochs[cdp]
-                )
-                for mjd in global_parameters[param].epochs[cdp]:
-                    index_red = [*index_red, (param, cdp, mjd, None, None)]
+            result = list(result)
+            index_red_param = sum(
+                [list(itertools.chain(result[i])) for i, t in enumerate(result)], []
+            )
+            index_red = [*index_red, *index_red_param]
 
     ## calculate dimensions for new N-matrix = number of estimated global parameters
+    nred["TGENTOT"] = sum(1 for item in index_red if item[0] in {"TGETOT", "TGNTOT"})
+    nred["TROTOT"] = sum(1 for item in index_red if item[0] == "TROTOT")
+
     number_est = sum(nest.values())
     number_red = sum(nred.values())
     number_fix = sum(nfix.values())
@@ -1366,6 +1389,13 @@ def check_parameterization_of_global_solution(
             t = [sta for sta in GLOB_info["stations"]["fixed"]]
             LOG.info(f"The following stations are fixed: {', '.join(t)}")
     return list(set(index_est)), list(set(index_red)), list(set(index_fix))
+
+
+def _collect_indices(type, code, mjd):
+    index_type_code = []
+    for ep in mjd:
+        index_type_code = [*index_type_code, (type, code, ep, None, None)]
+    return index_type_code
 
 
 def check_rank_defect(matrix):

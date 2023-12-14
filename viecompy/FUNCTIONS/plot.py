@@ -72,16 +72,8 @@ def plot_activity(
                 marker="o",
                 zorder=1,
             )
-            ax.scatter(
-                inactive_index,
-                [i_s] * len(inactive_index),
-                s=10,
-                edgecolor="red",
-                facecolor="None",
-                zorder=1,
-            )
 
-        plt.yticks(list(range(0, num_sess, 1)), list_of_sessions, fontsize=7)
+        plt.yticks(list(range(0, num_sess, 1)), list_of_sessions, fontsize=5)
         plt.ylim([-1, num_sess])
         plt.xticks(
             list(range(0, num, 1)),
@@ -133,8 +125,13 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
         if TRForCRF == "TRF":
             region = [-180, 180, -90, 90]
             fig = pygmt.Figure()
-            fig.basemap(region=region, projection="Q15c", frame=True)
-            fig.coast(land="gray", water="white")
+            fig.coast(
+                region=region,
+                projection="N12c",
+                land="gray",
+                water="white",
+                frame="afg",
+            )
 
             lon_datum, lat_datum = [], []
             lon_reduced, lat_reduced = [], []
@@ -160,9 +157,9 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
 
                 fig.text(
                     text=station_dict["name"],
-                    x=lon + 13,
+                    x=lon + 10,
                     y=lat,
-                    font="5p",
+                    font="3p",
                 )
 
             if len(lon_datum) != 0:
@@ -170,8 +167,8 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
                     x=lon_datum,
                     y=lat_datum,
                     style="c0.1c",
-                    fill="red",
-                    pen="black",
+                    fill="orange",
+                    pen="orange",
                     label="datum station",
                 )
             if len(lon_reduced) != 0:
@@ -179,7 +176,7 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
                     x=lon_reduced,
                     y=lat_reduced,
                     style="c0.1c",
-                    fill="blue",
+                    fill="black",
                     pen="black",
                     label="session-wise reduced station",
                 )
@@ -188,21 +185,29 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
                     x=lon_remaining,
                     y=lat_remaining,
                     style="c0.1c",
-                    fill="black",
-                    pen="black",
+                    fill="blue",
+                    pen="blue",
                 )
 
             fig.legend()
+
         else:
-            fig, ax = plt.subplots()
+            region = [-180, 180, -90, 90]
+            fig = pygmt.Figure()
+            fig.basemap(
+                region=region,
+                projection="W12c",
+                frame=["xa30f15g30+lRa[°]", "ya15g15+lDe[°]"],
+            )
 
             ra_datum, de_datum = [], []
             ra_reduced, de_reduced = [], []
             ra_remaining, de_remaining = [], []
             for sou in list(GLOB_sessions["all"]["sources"].keys()):
                 source_dict = GLOB_sessions["all"]["sources"][sou]
-                ra = np.rad2deg(source_dict["x0_RF"].loc["RS_RA"].values[0]) / 15
+                ra = np.rad2deg(source_dict["x0_RF"].loc["RS_RA"].values[0])
                 de = np.rad2deg(source_dict["x0_RF"].loc["RS_DE"].values[0])
+                ra = ra - 360 if ra > 180 else ra
 
                 if source_dict["name"] in datum:
                     ra_datum.append(ra)
@@ -215,46 +220,32 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
                     de_remaining.append(de)
 
             if len(ra_datum) != 0:
-                ax.scatter(
-                    ra_datum,
-                    de_datum,
-                    c="red",
+                fig.plot(
+                    x=ra_datum,
+                    y=de_datum,
+                    style="c0.1c",
+                    fill="orange",
+                    pen="orange",
                     label="datum sources",
                 )
             if len(ra_reduced) != 0:
-                ax.scatter(
-                    ra_reduced,
-                    de_reduced,
-                    c="blue",
+                fig.plot(
+                    x=ra_reduced,
+                    y=de_reduced,
+                    style="c0.1c",
+                    fill="black",
+                    pen="black",
                     label="session-wise reduced sources",
                 )
             if len(ra_remaining) != 0:
-                ax.scatter(ra_remaining, de_remaining, c="black")
-
-            plt.plot([0, 24], [0, 0], c="grey", linestyle=":", linewidth=1.5, zorder=0)
-            plt.plot(
-                [0, 24], [45, 45], c="grey", linestyle=":", linewidth=1.5, zorder=0
-            )
-            plt.plot(
-                [0, 24], [-45, -45], c="grey", linestyle=":", linewidth=1.5, zorder=0
-            )
-
-            plt.plot(
-                [6, 6], [-90, 90], c="grey", linestyle=":", linewidth=1.5, zorder=0
-            )
-            plt.plot(
-                [12, 12], [-90, 90], c="grey", linestyle=":", linewidth=1.5, zorder=0
-            )
-            plt.plot(
-                [18, 18], [-90, 90], c="grey", linestyle=":", linewidth=1.5, zorder=0
-            )
-
-            plt.ylim([-90, 90])
-            plt.xlim([0, 24])
-            ax.set_xlabel("Ra [h]")
-            ax.set_ylabel("De [°]")
-            plt.legend()
-
+                fig.plot(
+                    x=ra_remaining,
+                    y=de_remaining,
+                    style="c0.1c",
+                    fill="blue",
+                    pen="blue",
+                )
+            fig.legend()
         fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
 
     except Exception:

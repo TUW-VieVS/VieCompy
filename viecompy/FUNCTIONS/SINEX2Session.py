@@ -5,6 +5,8 @@ import logging
 import time
 import concurrent
 import itertools
+import traceback
+import copy
 from . import read
 
 LOG = logging.getLogger(__name__)
@@ -334,7 +336,7 @@ def SINEX2Session(
                 % (str(len(list_of_sinex_files)), time.time() - start_time)
             )
 
-            ## perform a priori transformation TODO
+            ## perform a priori transformation
             if os.path.exists(
                 os.path.join(OUT_PATH + PathGS["out"], "remove_sessions.txt")
             ):
@@ -421,12 +423,13 @@ def SINEX2Session(
 
     except Exception:
         LOG.error(ERROR_COLOR[0] + "SINEX2Session: an error occurred!" + ERROR_COLOR[1])
+        print(traceback.format_exc())
         exit()
 
 
 def _get_station_information(
     list_of_CDPs, dict_CDP2name, SNX_sites_dict
-) -> tuple[list, list, list, list]:
+) -> tuple[list, list, list, list, dict]:
     """This function is used to get station related information (names of stations and first and last observation MJD).
 
     :param list_of_CDPs: list of CDPs
@@ -447,26 +450,50 @@ def _get_station_information(
     list_of_names = []
     list_of_firstObsMJD = []
     list_of_lastObsMJD = []
-
+    new_SNX_sites_dict = copy.deepcopy(SNX_sites_dict)
     for idx_sta, cdp in enumerate(SNX_sites_dict):
         # get station name
-        find_cdp = dict_CDP2name[cdp]
-        if isinstance(find_cdp[0], str):
-            list_of_names.append(find_cdp[0])  # list with station names of session
+        if cdp in dict_CDP2name:
+            find_cdp = dict_CDP2name[cdp]
+        else:
+            for k, v in dict_CDP2name.items():
+                if len(v) == 1:
+                    if SNX_sites_dict[cdp]["Description"] in v[0][1]:
+                        list_of_CDPs[idx_sta] = k
+                        find_cdp = v
+                        new_SNX_sites_dict[k] = new_SNX_sites_dict.pop(cdp)
+                        cdp = k
+                        break
+                else:
+                    for s in v:
+                        if SNX_sites_dict[cdp]["Description"] in s[1]:
+                            list_of_CDPs[idx_sta] = k
+                            find_cdp = [s]
+                            new_SNX_sites_dict[k] = new_SNX_sites_dict.pop(cdp)
+                            cdp = k
+                            break
+        if len(find_cdp) == 1:
+            list_of_names.append(find_cdp[0][0])  # list with station names of session
         else:
             for sta in find_cdp:
-                if SNX_sites_dict[cdp]["Description"] in sta[1].strip():
+                if new_SNX_sites_dict[cdp]["Description"] in sta[1].strip():
                     list_of_names.append(sta[0])
                     break
         list_of_firstObsMJD.append(
-            SNX_sites_dict[cdp]["first_obs"]
+            new_SNX_sites_dict[cdp]["first_obs"]
         )  # list of first observations per station [MJD]
         list_of_lastObsMJD.append(
-            SNX_sites_dict[cdp]["last_obs"]
+            new_SNX_sites_dict[cdp]["last_obs"]
         )  # list of first observations per station [MJD]
     del cdp, idx_sta
 
-    return list_of_names, list_of_firstObsMJD, list_of_lastObsMJD, list_of_CDPs
+    return (
+        list_of_names,
+        list_of_firstObsMJD,
+        list_of_lastObsMJD,
+        list_of_CDPs,
+        new_SNX_sites_dict,
+    )
 
 
 def _filter_dataframe(DF, index, value) -> pd.DataFrame:
@@ -754,6 +781,18 @@ def _generate_Session_parallel(
     station_codes,
     user_defined_discontinuities,
 ) -> tuple[list, dict, dict, float, float]:
+    for i, session in enumerate(list_of_sinex_files):
+        _generate_Session(
+            PARAMETERIZATION_MASTER,
+            SNX_all[i],
+            session,
+            maxRMS,
+            station_codes,
+            user_defined_discontinuities,
+            i + 1,
+            len(list_of_sinex_files),
+        )
+
     with concurrent.futures.ProcessPoolExecutor() as executor:
         result = executor.map(
             _generate_Session,
@@ -763,6 +802,8 @@ def _generate_Session_parallel(
             itertools.repeat(maxRMS),
             itertools.repeat(station_codes),
             itertools.repeat(user_defined_discontinuities),
+            list(range(1, len(list_of_sinex_files) + 1)),
+            itertools.repeat(len(list_of_sinex_files) + 1),
         )
 
     # save result
@@ -798,6 +839,8 @@ def _generate_Session(
     maxRMS,
     station_codes,
     user_defined_discontinuities,
+    current_number_of_session,
+    max_number_of_sessions,
 ) -> tuple[str, float, Session, list]:
     """This function is used to generate Session object out of SNX object.
 
@@ -813,6 +856,10 @@ def _generate_Session(
     :type station_codes: dictionary
     :param user_defined_discontinuities: additional breaks defined by user
     :type user_defined_discontinuities: dictionary
+    :param current_number_of_session: number of session
+    :type current_number_of_session: int
+    :param max_number_of_sessions: number of session
+    :type max_number_of_sessions: int
 
     :return: session name, midnight of session and Session object
     :rtype: str, float, object
@@ -824,22 +871,39 @@ def _generate_Session(
 
     try:
         current_sess_name = current_snx.split("_")[0]
+        # print(current_sess_name)
+
+        # print progress
+        if current_number_of_session == int(max_number_of_sessions * 0.25):
+            LOG.info("25 % of sessions processed ...")
+        elif current_number_of_session == int(max_number_of_sessions * 0.5):
+            LOG.info("50 % of sessions processed ...")
+        elif current_number_of_session == int(max_number_of_sessions * 0.75):
+            LOG.info("75 % of sessions processed ...")
+
+        ## define missing parameters (if no estimates are printed to SINEX, variance factor and vtpv are missing)
+        estimates_in_sinex = 1
+        if len(SNX.estimates) == 0:
+            estimates_in_sinex = 0
+            SNX.statistics["VARIANCE_FACTOR"] = None
+            SNX.statistics["SQUARE_SUM_OF_RESIDUALS_(VTPV)"] = None
 
         ## skip sessions with big a posteriori sigma
-        sigma0_2 = float(
-            SNX.statistics["VARIANCE_FACTOR"]
-        )  # variance factor/ variance of unit weight a posteriori
-        sigma0 = np.sqrt(sigma0_2)  # skip sessions with mo > maxRMS
-        if sigma0 > float(maxRMS):
-            return current_snx, [], []  # skip session with high RMS
-        else:
-            midnight_of_session = (
-                int(SNX.header["start_time_mjd"])
-                if (SNX.header["start_time_mjd"] - int(SNX.header["start_time_mjd"]))
-                < 0.5
-                else int(SNX.header["start_time_mjd"]) + 1
-            )  # list of sessions in global solution (midnight of session)
-        del sigma0_2, sigma0
+        if estimates_in_sinex:
+            sigma0_2 = float(
+                SNX.statistics["VARIANCE_FACTOR"]
+            )  # variance factor/ variance of unit weight a posteriori
+            sigma0 = np.sqrt(sigma0_2)  # skip sessions with mo > maxRMS
+            if sigma0 > float(maxRMS):
+                return current_sess_name, 0.0, None, []  # skip session with high RMS
+            del sigma0_2, sigma0
+
+        ## session reference epoch
+        midnight_of_session = (
+            int(SNX.header["start_time_mjd"])
+            if (SNX.header["start_time_mjd"] - int(SNX.header["start_time_mjd"])) < 0.5
+            else int(SNX.header["start_time_mjd"]) + 1
+        )  # list of sessions in global solution (midnight of session)
 
         ## get station information (names, first and last observations)
         (
@@ -847,6 +911,7 @@ def _generate_Session(
             STA_firstObsMJD,
             STA_lastObsMJD,
             STA_CDPs,
+            SNX.sites,
         ) = _get_station_information(list(SNX.sites.keys()), station_codes, SNX.sites)
 
         ## extract information from SNX object
@@ -881,30 +946,51 @@ def _generate_Session(
         for i, cdp in enumerate(STA_CDPs):
             ## collect station information from SINEX
             entries_with_cdp_in_SNX = _filter_dataframe(SNX.apriori, "Code", cdp)
-            if len(entries_with_cdp_in_SNX) != 0:
-                ### generate new object
-                station = Station(
-                    STA_names[i],
-                    SNX.sites[cdp]["DOMES"],
-                    SNX.sites[cdp]["ecc_type"],
-                    SNX.sites[cdp]["ecc_Up/X"],
-                    SNX.sites[cdp]["ecc_North/Y"],
-                    SNX.sites[cdp]["ecc_East/Z"],
-                    aprioriTRF[cdp],
-                )
-                sess_STA[cdp] = station
+            ## stations is not found in SNX - CDP changed?
+            if len(entries_with_cdp_in_SNX) == 0:
+                entries_with_cdp_in_SNX = _filter_dataframe(SNX.apriori, "Code", "0000")
+                if len(_filter_dataframe(entries_with_cdp_in_SNX, "Type", "STAX")) > 1:
+                    LOG.error(
+                        ERROR_COLOR[0]
+                        + "There are more stations with CDP 0 in SINEX file!"
+                        + ERROR_COLOR[1]
+                    )
+                    exit()
+                elif (
+                    len(_filter_dataframe(entries_with_cdp_in_SNX, "Type", "STAX")) == 1
+                ):
+                    ## replace placeholder CDP 0 with real CDP
+                    SNX.apriori["Code"] = SNX.apriori["Code"].replace("0000", cdp)
+                    SNX.NormalEquationVector["Code"] = SNX.NormalEquationVector[
+                        "Code"
+                    ].replace("0000", cdp)
+                    if estimates_in_sinex:
+                        SNX.estimates["Code"] = SNX.estimates["Code"].replace(
+                            "0000", cdp
+                        )
+                else:
+                    LOG.error(
+                        ERROR_COLOR[0]
+                        + f"SINEX2Session: No entries for station "
+                        + cdp
+                        + " were found in the SINEX file of session "
+                        + current_snx
+                        + "!"
+                        + ERROR_COLOR[1]
+                    )
+                    exit()
 
-            else:
-                LOG.error(
-                    ERROR_COLOR[0]
-                    + f"SINEX2Session: No entries for station "
-                    + station_codes[cdp]
-                    + " were found in the SINEX file of session "
-                    + current_snx
-                    + "!"
-                    + ERROR_COLOR[1]
-                )
-                exit()
+            ### generate new object
+            station = Station(
+                STA_names[i],
+                SNX.sites[cdp]["DOMES"],
+                SNX.sites[cdp]["ecc_type"],
+                SNX.sites[cdp]["ecc_Up/X"],
+                SNX.sites[cdp]["ecc_North/Y"],
+                SNX.sites[cdp]["ecc_East/Z"],
+                aprioriTRF[cdp],
+            )
+            sess_STA[cdp] = station
         del STA_names, STA_firstObsMJD, STA_lastObsMJD
 
         ########################################### Source object #################################################
@@ -932,8 +1018,12 @@ def _generate_Session(
             del SOU_IERS_designator, sou
         else:
             aprioriCRF = {
-                "x0": pd.Series(),
-                "x0_unc": pd.Series(),
+                "x0": pd.Series(
+                    index=pd.MultiIndex.from_tuples([], names=MULTIINDEX_LEVELS)
+                ),
+                "x0_unc": pd.Series(
+                    index=pd.MultiIndex.from_tuples([], names=MULTIINDEX_LEVELS)
+                ),
                 "reference_epoch": [],
             }
 
@@ -943,7 +1033,9 @@ def _generate_Session(
         for param in EOP:  # extract epochs of estimation per EOP
             # Parameter object per parameter
             param_epochs = list(
-                SNX.estimates.loc[SNX.estimates["Type"] == param]["Ref_Epoch"]
+                SNX.NormalEquationVector.loc[SNX.NormalEquationVector["Type"] == param][
+                    "Ref_Epoch"
+                ]
             )
             param_epochs.sort()
             parameter = Parameter(param, param_epochs)
@@ -955,9 +1047,9 @@ def _generate_Session(
             param_dict = dict()
             for cdp in list(SNX.sites.keys()):
                 # Parameter object per parameter and station
-                param_epochs_cdp = SNX.estimates.loc[
-                    SNX.estimates["Type"] == param
-                ].loc[SNX.estimates["Code"] == cdp]
+                param_epochs_cdp = SNX.NormalEquationVector.loc[
+                    SNX.NormalEquationVector["Type"] == param
+                ].loc[SNX.NormalEquationVector["Code"] == cdp]
                 param_epochs_cdp = list(param_epochs_cdp["Ref_Epoch"])
                 param_epochs_cdp.sort()
                 param_dict[cdp] = param_epochs_cdp
@@ -1046,4 +1138,5 @@ def _generate_Session(
         LOG.error(
             ERROR_COLOR[0] + "_generate_Session: an error occurred!" + ERROR_COLOR[1]
         )
+        print(traceback.format_exc())
         exit()

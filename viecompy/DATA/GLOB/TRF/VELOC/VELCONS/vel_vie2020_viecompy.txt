@@ -1,0 +1,30 @@
+% stations with breaks, where the estimated velocity should be constant for the given intervals 
+% start - end epoch is taken from a priori TRF
+%station Data_start1_ Data_end1___ Data_start2_ Data_end2___ ...
+ZELENCHK
+MEDICINA 
+DSS65   
+EFLSBERG
+MIURA   
+TATEYAMA
+WHTHORSE
+MOJAVE12
+DSS15   
+PRESIDIO
+YAKATAGA
+SOURDOGH
+FORTORDS
+NRAO85_3
+GGAO7108
+PIETOWN 
+TSUKUB32
+KASHIM11
+KASHIM34
+VERAMZSW
+CHICHI10
+AIRA    
+YEBES40M
+URUMQI     
+MK-VLBA  06:312:64950 17:346:86038 19:077:61210 20:324:64745
+OHIGGINS  
+SESHAN25

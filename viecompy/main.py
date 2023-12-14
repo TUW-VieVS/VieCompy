@@ -18,6 +18,7 @@ import toml
 import pickle
 import time
 import warnings
+import sys
 import pandas as pd
 
 warnings.simplefilter(action="ignore", category=FutureWarning)
@@ -182,8 +183,8 @@ def main(arguments, sys_VieCompy):
         )
 
         ## save pickle
-        # with open(pickle_file, "wb") as file:
-        #     pickle.dump(GLOB_sessions, file)
+        with open(pickle_file, "wb") as file:
+            pickle.dump(GLOB_sessions, file)
     del pickle_file, file
     ######################################### checking stations and sources ###########################################
     LOG.info("B ... Checking stations and sources")
@@ -314,6 +315,7 @@ def main(arguments, sys_VieCompy):
 
     # station/ source velocities
     if est_linear_TRF_motion or est_linear_CRF_motion or est_harmonic_TRF_motion:
+        start_time_expandNEQ = time.time()
         if est_linear_TRF_motion or est_harmonic_TRF_motion:
             glob_N, glob_b, GLOB_solution["x0"] = adaptNEQ.expandNEQ_motion(
                 "TRF",
@@ -340,6 +342,11 @@ def main(arguments, sys_VieCompy):
                 0,
                 {},
             )
+        LOG.info(
+            f"--- The expansion of NEQ per session took %s seconds! ---"
+            % ((time.time() - start_time_expandNEQ) / len(glob_N))
+        )
+        del start_time_expandNEQ
     else:
         LOG.debug("... nothing to add ... continuing process")
     del est_linear_TRF_motion, est_harmonic_TRF_motion, est_linear_CRF_motion
@@ -361,18 +368,18 @@ def main(arguments, sys_VieCompy):
     )
     del start_time_applySOFT
 
-    ################################### reduction of normal equation systems ##########################################
-    LOG.info("D ... Session-wise reduction of NEQs")
-    start_time_reduceNEQ = time.time()
+    ############################# reduction and stacking of normal equation systems ###################################
+    LOG.info("D ... Session-wise reduction and stacking of NEQs")
+    start_time_reduce_and_stackNEQ = time.time()
     (
-        red_N,
-        red_b,
-        red_lTPl,
+        GLOB_solution["N"],
+        GLOB_solution["b"],
+        GLOB_solution["lTPl"],
         GLOB_sessions,
         GLOB_solution["estimate"]["total_number_of_parameters"],
         GLOB_solution["reduce"]["total_number_of_parameters"],
         GLOB_solution["fix"]["total_number_of_parameters"],
-    ) = adaptNEQ.reduceNEQ_NOTparallel(
+    ) = adaptNEQ.reduce_and_stackNEQ(
         glob_N,
         glob_b,
         GLOB_sessions,
@@ -383,20 +390,20 @@ def main(arguments, sys_VieCompy):
         PathGS,
     )
     LOG.info(
-        f"--- The reduction per session took %s seconds! ---"
-        % ((time.time() - start_time_reduceNEQ) / len(GLOB_sessions["all"]["sessions"]))
+        f"--- The reduction and stacking per session took %s seconds! ---"
+        % (
+            (time.time() - start_time_reduce_and_stackNEQ)
+            / len(GLOB_sessions["all"]["sessions"])
+        )
     )
-    del glob_N, glob_b, start_time_reduceNEQ
 
-    ################################## stacking of normal equation systems ############################################
-    LOG.info("E ... Stacking of NEQs")
-    GLOB_solution["N"], GLOB_solution["b"], GLOB_solution["lTPl"] = adaptNEQ.stackNEQ(
-        red_N, red_b, red_lTPl
+    LOG.info(
+        f"The size of stacked N is approximately {sys.getsizeof(GLOB_solution['N']) / 1000000} megabytes with {len(GLOB_solution['N'])} columns and rows."
     )
-    del red_N, red_b, red_lTPl
+    del glob_N, glob_b, start_time_reduce_and_stackNEQ
 
     ######################################## check for velocity ties ##################################################
-    LOG.info("F ... Check for velocity ties")
+    LOG.info("E ... Check for velocity ties")
     if ParamGS["VELXYZ"] and (
         ParamGS["consider_velcons"] or ParamGS["consider_velties"]
     ):
@@ -423,7 +430,7 @@ def main(arguments, sys_VieCompy):
         LOG.debug("... no velocity ties are considered ... continuing process")
 
     ##################################### applying datum conditions ###################################################
-    LOG.info("G ... Applying datum constraints")
+    LOG.info("F ... Applying datum constraints")
     if ParamGS["STAXYZ"] == 1 or ParamGS["SOURADE"] == 1:
         GLOB_solution["constraints"]["datum"] = {}
         GLOB_solution["constraints"]["datum"]["method"] = ParamGS["cons_datum_method"]
@@ -520,7 +527,7 @@ def main(arguments, sys_VieCompy):
     # backward solution - estimate session-wise reduced parameter
     # derivation of covariance information for global and session-wise parameter
     LOG.info(block_line)
-    LOG.info(_print_block("4. Global/ backward solution", block_line))
+    LOG.info(_print_block("4. Global/ backward solution ", block_line))
     LOG.info(block_line)
 
     ############################## global solution - estimate global parameter ########################################

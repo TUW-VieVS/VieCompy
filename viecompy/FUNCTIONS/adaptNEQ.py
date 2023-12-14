@@ -1,4 +1,3 @@
-import os
 import numpy as np
 import pandas as pd
 import logging.config
@@ -10,8 +9,6 @@ import pickle
 import concurrent
 import itertools
 import time
-
-logging.config.fileConfig(os.path.join("viecompy", "logging.conf"))
 
 LOG = logging.getLogger(__name__)
 
@@ -122,11 +119,12 @@ def adapt_x0(x0, estimate_indices, cdp2name, vties):
     ### constant velocity
     constant_velocities = vties[0]
     for vtie in constant_velocities:
-        print("Attention! mx0 is not adapted...")
-        exit()
         cdp = [key for key, value in cdp2name.items() if value == vtie][0]
+
+        # get master velocity (first available epoch) and replace with velocities from other epochs
         master_x0 = x0[x0.index.get_level_values("Code") == cdp]
         master_x0_start_epochs = set(master_x0.index.get_level_values("Start_Epoch"))
+        master_x0_start_epochs = sorted(list(master_x0_start_epochs))
         if len(master_x0_start_epochs) > 1:
             for i_interval, interval in enumerate(constant_velocities[vtie]):
                 if i_interval == 0:
@@ -155,23 +153,25 @@ def adapt_x0(x0, estimate_indices, cdp2name, vties):
     ### velocity ties
     velocity_ties = vties[1]
     for vtie in velocity_ties:
-        print("Attention! mx0 is not adapted...")
-        exit()
         list_of_cdps_involved = [
             [key for key, value in cdp2name.items() if value == value_to_find][0]
             for value_to_find in vtie
         ]
 
-        # get master velocity and replace with other velocities
+        # get master velocity (first station, first available epoch) and replace with other velocities + uncertainties
         for i_cdp, cdp in enumerate(list_of_cdps_involved):
+            ## MASTER STATION
             if i_cdp == 0:
                 master_x0 = x0[x0.index.get_level_values("Code") == cdp]
+                master_mx0 = mx0[mx0.index.get_level_values("Code") == cdp]
                 master_x0_start_epochs = set(
                     master_x0.index.get_level_values("Start_Epoch")
                 )
                 master_x0_start_epochs = sorted(list(master_x0_start_epochs))
                 for i_start_epoch, start_epoch in enumerate(master_x0_start_epochs):
-                    if i_start_epoch == 0:
+                    ### MASTER EPOCH
+                    if i_start_epoch == 0:  # get values from first available epoch
+                        ## x0
                         master_x0_velocity = master_x0[
                             master_x0.index.get_level_values("Start_Epoch")
                             == start_epoch
@@ -181,31 +181,43 @@ def adapt_x0(x0, estimate_indices, cdp2name, vties):
                                 ["VELX", "VELY", "VELZ"]
                             )
                         ]
-                    else:
-                        x0.loc[
-                            ("VELX", cdp, slice(None), start_epoch)
-                        ] = master_x0_velocity.loc["VELX"]
-                        x0.loc[
-                            ("VELY", cdp, slice(None), start_epoch)
-                        ] = master_x0_velocity.loc["VELY"]
-                        x0.loc[
-                            ("VELZ", cdp, slice(None), start_epoch)
-                        ] = master_x0_velocity.loc["VELZ"]
+                        ## mx0
+                        master_mx0_velocity = master_mx0[
+                            master_mx0.index.get_level_values("Start_Epoch")
+                            == start_epoch
+                        ]
+                        master_mx0_velocity = master_mx0_velocity[
+                            master_mx0_velocity.index.get_level_values("Type").isin(
+                                ["VELX", "VELY", "VELZ"]
+                            )
+                        ]
+                    else:  # replace with master values
+                        for p in ["VELX", "VELY", "VELZ"]:
+                            ## x0
+                            x0.loc[
+                                (p, cdp, slice(None), start_epoch)
+                            ] = master_x0_velocity.loc[p].values
+                            ## mx0
+                            mx0.loc[
+                                (p, cdp, slice(None), start_epoch)
+                            ] = master_mx0_velocity.loc[p].values
+
+            ## SLAVE STATIONS
             else:
                 slave_x0 = x0[x0.index.get_level_values("Code") == cdp]
                 slave_x0_start_epochs = set(
                     slave_x0.index.get_level_values("Start_Epoch")
                 )
                 for start_epoch in slave_x0_start_epochs:
-                    x0.loc[
-                        ("VELX", cdp, slice(None), start_epoch)
-                    ] = master_x0_velocity.loc["VELX"].values
-                    x0.loc[
-                        ("VELY", cdp, slice(None), start_epoch)
-                    ] = master_x0_velocity.loc["VELY"].values
-                    x0.loc[
-                        ("VELZ", cdp, slice(None), start_epoch)
-                    ] = master_x0_velocity.loc["VELZ"].values
+                    for p in ["VELX", "VELY", "VELZ"]:
+                        ## x0
+                        x0.loc[
+                            (p, cdp, slice(None), start_epoch)
+                        ] = master_x0_velocity.loc[p].values
+                        ## mx0
+                        mx0.loc[
+                            (p, cdp, slice(None), start_epoch)
+                        ] = master_mx0_velocity.loc[p].values
     return x0, mx0
 
 
@@ -276,7 +288,7 @@ def expandNEQ_motion(
 
     # session-wise expansion of NEQ
     glob_N_tilde, glob_b_tilde, glob_x0_tilde = {}, {}, glob_x0
-    for sess in glob_N:
+    for i_sess, sess in enumerate(glob_N):
         (
             glob_N_tilde[sess],
             glob_b_tilde[sess],
@@ -292,6 +304,8 @@ def expandNEQ_motion(
             flag_linear_motion,
             flag_harmonic_motion,
             harmonic_variations,
+            i_sess + 1,
+            len(glob_N),
         )
 
     return glob_N_tilde, glob_b_tilde, glob_x0_tilde
@@ -308,6 +322,8 @@ def _motion_transformation_per_session(
     flag_linear_motion,
     flag_harmonic_motion,
     harmonic_variations,
+    current_number_of_session,
+    max_number_of_sessions,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """perform transformation for the expansion of NEQ by linear motion for single session.
 
@@ -331,6 +347,10 @@ def _motion_transformation_per_session(
     :type flag_harmonic_motion: 0 or 1
     :param harmonic_variations: information on seasonal variations of station coordinates (if to-be estimated)
     :type harmonic_variations: dict
+    :param current_number_of_session: number of session
+    :type current_number_of_session: int
+    :param max_number_of_sessions: number of session
+    :type max_number_of_sessions: int
 
     :return: normal equation matrix, right hand side vector and additional a priori values
     :rtype: pandas Dataframe, Series
@@ -339,6 +359,14 @@ def _motion_transformation_per_session(
     Generated by: Lisa Kern, 10-2023
     Updates:
     """
+
+    # print progress
+    if current_number_of_session == int(max_number_of_sessions * 0.25):
+        LOG.info("25 % of NEQ expanded ...")
+    elif current_number_of_session == int(max_number_of_sessions * 0.5):
+        LOG.info("50 % of NEQ expanded ...")
+    elif current_number_of_session == int(max_number_of_sessions * 0.75):
+        LOG.info("75 % of NEQ expanded ...")
 
     # generate transformation matrix S and get a priori values of added parameters q0
     ## linear motion
@@ -673,9 +701,9 @@ def transformation_matrix_harmonic_variation(line, x0, P_sa_a, dt):
     return Si
 
 
-def reduceNEQ_NOTparallel(
+def reduce_and_stackNEQ(
     glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS, PathGS
-) -> tuple[dict, dict, dict, dict, int, int, int]:
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict, int, int, int]:
     """This function is used to split the NEQs in two parts: (1) the global parameters and (2) the session-wise
     reduced parameter and form the reduced normal equation system for stacking. If necessary, N21, N22 and b2
     are saved for the calculation of the backward solution.
@@ -697,8 +725,8 @@ def reduceNEQ_NOTparallel(
     :param PathGS: paths of global solution
     :type PathGS: dictionary
 
-    :return: reduced normal equation matrices, right hand side vectors and lTPl values
-    :rtype: dictionary
+    :return: stacked normal equation matrices, right hand side vectors and lTPl values
+    :rtype: DataFrames
     :return: updated GLOB_sessions (data for backward solution [N22, invN22, N21, N12, b2, lTPl] added)
     :rtype: dictionary of objects
     :return: number of all reduced parameters
@@ -711,14 +739,14 @@ def reduceNEQ_NOTparallel(
     number_estimated_parameters = len(index_est)
 
     iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
-    N_red, b_red, lTPl_red = {}, {}, {}
     BWS_sol = {}
     number_reduced_parameters, number_fixed_parameters = 0, 0
     for i, sess in enumerate(iter_sessions):
+        ## reduce NEQ
         (
-            N_red[sess],
-            b_red[sess],
-            lTPl_red[sess],
+            N_red,
+            b_red,
+            lTPl_red,
             GLOB_sessions[sess],
             BWS_sol[sess],
             number_reduced_parameters_sess,
@@ -737,15 +765,23 @@ def reduceNEQ_NOTparallel(
         )
         number_reduced_parameters += number_reduced_parameters_sess
         number_fixed_parameters += number_fixed_parameters_sess
+
+        ## stack NEQ
+        if i == 0:
+            N_stack, b_stack, lTPl_stack = N_red, b_red, lTPl_red
+        else:
+            N_stack = N_stack.add(N_red, fill_value=0)
+            b_stack = b_stack.add(b_red, fill_value=0)
+            lTPl_stack = lTPl_stack + lTPl_red
     # save data for backward solution
     if ParamGS["est_bws"]:
         with open(OUT_PATH / PathGS["out"] / "bws_data.pickle", "wb") as new_file:
             pickle.dump(BWS_sol, new_file)
 
     return (
-        N_red,
-        b_red,
-        lTPl_red,
+        N_stack,
+        b_stack,
+        lTPl_stack,
         GLOB_sessions,
         number_estimated_parameters,
         number_reduced_parameters,
@@ -793,7 +829,7 @@ def reduceNEQ_parallel(
     iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
     # session-wise reduction of N, b and lTPl
     start_time = time.time()
-    with concurrent.futures.ThreadPoolExecutor() as executor:
+    with concurrent.futures.ProcessPoolExecutor() as executor:
         result = executor.map(
             _reduction_per_session,
             list(glob_N.keys()),
@@ -881,6 +917,7 @@ def _reduction_per_session(
         N_red = N11
         b_red = b1
         lTPl_red = sess_dict.lTPl
+        bws_sol = BACKWARD()
     else:
         ## check condition number of N22
         if np.linalg.cond(N22) > 1e16:  # threshold [Angermann et al. (2004)]
@@ -922,49 +959,3 @@ def _reduction_per_session(
         number_reduced_parameters,
         number_fixed_parameters,
     )
-
-
-def stackNEQ(red_N, red_b, red_lTPl) -> tuple[pd.DataFrame, pd.Series, float]:
-    """This function is used to stack the Normal equation matrix N and vector b as well as the lTPl values.
-
-    :return: reduced normal equation matrices, right hand side vectors and lTPl values
-        :rtype: dictionary
-
-        :param red_N: reduced normal equation matrices
-        :type red_N: dictionary with MultiIndex DataFrames
-        :param red_b: reduced right hand side vectors
-        :type red_b: dictionary with MultiIndex DataFrames
-        :param red_lTPl: reduced lTPl values
-        :type red_lTPl: dictionary
-
-        :return: stacked normal equation matrix, right hand side vector and lTPl value
-        :rtype: MultiIndex DataFrames
-
-        External calls:
-        Generated by: Lisa Kern, 07-2023
-        Updates:
-    """
-
-    try:
-        for sess in red_N:
-            stacked_N = (
-                stacked_N.add(red_N[sess], fill_value=0)
-                if "stacked_N" in locals()
-                else red_N[sess]
-            )
-            stacked_b = (
-                stacked_b.add(red_b[sess], fill_value=0)
-                if "stacked_b" in locals()
-                else red_b[sess]
-            )
-            stacked_lTPl = (
-                stacked_lTPl + red_lTPl[sess]
-                if "stacked_lTPl" in locals()
-                else red_lTPl[sess]
-            )
-
-        return stacked_N.fillna(0), stacked_b.fillna(0), stacked_lTPl
-    except Exception:
-        LOG.error(ERROR_COLOR[0] + "stackNEQ: an error occurred!" + ERROR_COLOR[1])
-        print(traceback.format_exc())
-        exit()

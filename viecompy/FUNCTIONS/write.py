@@ -1,6 +1,5 @@
 import numpy as np
 import datetime
-import traceback
 import logging
 from . import transform
 
@@ -213,7 +212,6 @@ def writeGLOBAL(
 
     except:
         LOG.error(ERROR_COLOR[0] + "writeGLOBAL: an error occurred!" + ERROR_COLOR[1])
-        print(traceback.format_exc())
         exit()
 
 
@@ -716,7 +714,6 @@ def writeBACKWARD(
                         file.write(block_separator)
     except:
         LOG.error(ERROR_COLOR[0] + "writeBACKWARD: an error occurred!" + ERROR_COLOR[1])
-        print(traceback.format_exc())
         exit()
 
 
@@ -1085,10 +1082,12 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, x0, out_folder):
         # filter TRF data
         if case == "TRF":
             out_path = out_folder / "TRF_catalog.txt"
+            out_path_vievs = out_folder / "TRF_catalog_vievs.txt"
             est_velocity = "VELX" in list(set(DX.index.get_level_values("Type")))
         elif case == "CRF":
             out_path = out_folder / "CRF_catalog.txt"
 
+        vievs_catalog = []
         reference_epochs = [
             str(t) for t in set(DX["STAX"].index.get_level_values("Ref_Epoch"))
         ]
@@ -1187,6 +1186,54 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, x0, out_folder):
                                     ],
                                 ],
                             )
+                            line_vievs = _format_catalog(
+                                "TRF_vievs",
+                                [
+                                    object_dict[code]["DOMES"],
+                                    object_dict[code]["name"],
+                                    "VLBI",
+                                    code,
+                                    DX.loc[
+                                        "STAX", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    DX.loc[
+                                        "STAY", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    DX.loc[
+                                        "STAZ", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "STAX", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "STAY", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "STAZ", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    ref_epoch,
+                                    start_epoch,
+                                    end_epoch,
+                                    DX.loc[
+                                        "VELX", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    DX.loc[
+                                        "VELY", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    DX.loc[
+                                        "VELZ", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "VELX", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "VELY", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "VELZ", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                ],
+                            )
                         else:
                             line = _format_catalog(
                                 "TRF",
@@ -1230,11 +1277,59 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, x0, out_folder):
                                     0,
                                 ],
                             )
+                            line_vievs = _format_catalog(
+                                "TRF_vievs",
+                                [
+                                    object_dict[code]["DOMES"],
+                                    object_dict[code]["name"],
+                                    "VLBI",
+                                    code,
+                                    DX.loc[
+                                        "STAX", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    DX.loc[
+                                        "STAY", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    DX.loc[
+                                        "STAZ", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "STAX", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "STAY", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    MX.loc[
+                                        "STAZ", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    ref_epoch,
+                                    start_epoch,
+                                    end_epoch,
+                                    object_dict[code]["x0_RF"].loc[
+                                        "VELX", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    object_dict[code]["x0_RF"].loc[
+                                        "VELY", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    object_dict[code]["x0_RF"].loc[
+                                        "VELZ", code, ref_epoch, start_epoch, end_epoch
+                                    ],
+                                    0,
+                                    0,
+                                    0,
+                                ],
+                            )
+                        vievs_catalog.append(line_vievs)
                         file.write(line)
+        # TRF catalog for VieVS
+        with open(out_path_vievs, "w") as file_vievs:
+            file_vievs.write(
+                "%station\t\t\tx [m]\t\t\ty [m]\t\t\tz [m]\t\tvx [m/y]\tvy [m/y]\tvz [m/y]\tepoch\t\tstart\t\tend\n"
+            )
+            file_vievs.writelines(vievs_catalog)
 
-    except:
+    except Exception:
         LOG.error(ERROR_COLOR[0] + "writeCatalog: an error occurred!" + ERROR_COLOR[1])
-        print(traceback.format_exc())
         exit()
 
 
@@ -1260,7 +1355,7 @@ def _format_list(in_type, in_list) -> list:
                 formatting_list.append(" " + in_type + ":\n\t\t" + "\t\t".join(item))
             else:
                 formatting_list.append(
-                    "                            :\n\t\t" + "\t\t".join(item)
+                    "                            \t\t" + "\t\t".join(item)
                 )
         formatting_list = "\n".join(formatting_list)
         formatting_list = formatting_list + "\n"
@@ -1503,6 +1598,8 @@ def _format_catalog(in_type, columns) -> str:
         ":12s} {:12s} {:12s}\n"
     )
     format4TRF_v = "\t\t\t\t\t\t\t\t\t {:>+13.4f} {:>+13.4f} {:>+13.4f}\t {:>6.4f} {:>6.4f} {:>6.4f}\n"
+    format4TRF_vievs = "{:9s}\t\t{:>+13.4f}\t{:>+13.4f}\t{:>+13.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:8s}\t{:8s}\t{:8s}\n"
+
     format4CRF = (
         "{:8s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\t{"
         ":>10.3f}\t{:>10.3f}\t{:10s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{"
@@ -1550,7 +1647,19 @@ def _format_catalog(in_type, columns) -> str:
             round(columns[18], 4),
         )
         line = line_x + line_v
-
+    elif in_type == "TRF_vievs":
+        line = format4TRF_vievs.format(
+            columns[1],
+            round(columns[4], 4),
+            round(columns[5], 4),
+            round(columns[6], 4),
+            round(columns[7], 4),
+            round(columns[8], 4),
+            round(columns[9], 4),
+            str(int(round(columns[10], 0))),
+            str(int(round(columns[11], 0))),
+            str(int(round(columns[12], 0))),
+        )
     elif in_type == "CRF":
         ra_dms, mra_dms = (
             transform.hms2rad([columns[1]]),

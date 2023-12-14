@@ -9,10 +9,9 @@ import itertools
 import pathlib
 import numpy as np
 import pandas as pd
+import traceback
 
 from . import transform
-
-logging.config.fileConfig(os.path.join("viecompy", "logging.conf"))
 
 LOG = logging.getLogger(__name__)
 
@@ -43,7 +42,7 @@ MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch", "Start_Epoch", "End_Epoch"]
 
 
 class SINEX:
-    """Class with infomation from SINEX file
+    """Class with information from SINEX file
 
     :param header: list with information from SINEX header
     :type header: dict
@@ -203,6 +202,7 @@ def read_input_files(ParamGS, PathGS) -> dict:
         ########################################### STATION INFORMATION ###############################################
         # CDP of stations ('ns-codes.txt')
         GLOB_info["stations"]["codes"] = dict()
+        sta_wo_cdp = []
         if os.path.exists(PathGS["ns_codes"]):  # check if file exists
             with open(PathGS["ns_codes"], "r") as file:
                 data = file.readlines()
@@ -214,17 +214,20 @@ def read_input_files(ParamGS, PathGS) -> dict:
                         line[4:12].replace(" ", ""),
                         line[28:].replace("\n", ""),
                     )
+                    if name == "--------":
+                        name = "X{:7s}".format(desc.replace(" ", "")[0:7])
                     if not cdp.startswith("--"):
                         if cdp in GLOB_info["stations"]["codes"]:
-                            GLOB_info["stations"]["codes"][cdp] = [
-                                GLOB_info["stations"]["codes"][cdp],
-                                [name, desc],
-                            ]
+                            GLOB_info["stations"]["codes"][cdp].append([name, desc])
                         else:
                             GLOB_info["stations"]["codes"][cdp] = [
-                                name,
-                                desc,
+                                [
+                                    name,
+                                    desc,
+                                ]
                             ]  # dictionary with CDP as key and station name and description as value
+                    else:
+                        sta_wo_cdp.append([name, desc])
         else:
             LOG.error(
                 ERROR_COLOR[0]
@@ -233,6 +236,19 @@ def read_input_files(ParamGS, PathGS) -> dict:
             )
             exit()
         del cdp, name
+
+        ## for stations with no CDP - define one
+        for i, line in enumerate(sta_wo_cdp):
+            new_cdp = "X{:03d}".format(i + 1)
+            if new_cdp in GLOB_info["stations"]["codes"]:
+                LOG.error(
+                    ERROR_COLOR[0]
+                    + "Manually defined CDP already exists!"
+                    + ERROR_COLOR[1]
+                )
+                exit()
+            else:
+                GLOB_info["stations"]["codes"][new_cdp] = [line]
 
         # additional position discontinuities/ breaks
         GLOB_info["stations"]["user_defined_discontinuities"] = dict()
@@ -385,6 +401,7 @@ def _read_files(filepath) -> list:
                 entries = [t.strip() for t in entries]
                 if "\\" in entries:
                     entries.remove("\\")
+                entries = [e.strip("\\") for e in entries]
                 if len(entries) == 1:
                     list_of_entries.append(entries[0])
                 else:
@@ -620,9 +637,10 @@ def read_a_priori_TRF(
             del block_epochs, block_estimate
 
             ### add additional breaks
-            epochs_estimates_in_trf = _add_additional_breaks(
-                epochs_estimates_in_trf, additional_breaks
-            )
+            if len(additional_breaks) != 0:
+                epochs_estimates_in_trf = _add_additional_breaks(
+                    epochs_estimates_in_trf, additional_breaks
+                )
             del additional_breaks
 
             ### find right epoch
@@ -654,7 +672,7 @@ def read_a_priori_TRF(
                     WARNING_COLOR[0]
                     + "No a priori coordinates ("
                     + trf_file
-                    + ") found for the following stations (vievsTRF coordinates are used ...): "
+                    + ") found for the following stations (checking vievsTrf_2020.txt ...): "
                     + ", ".join([t for t in missing_stations])
                     + WARNING_COLOR[1]
                 )
@@ -688,7 +706,7 @@ def read_a_priori_TRF(
                             + ERROR_COLOR[1]
                         )
                         found_station = 0
-                        selected_soln = _find_epoch(station, current_mjd, [])
+                        selected_soln = _find_epoch(station, current_mjd, {})
 
                     ### build pandas series with a priori values
                     (
@@ -714,8 +732,6 @@ def read_a_priori_TRF(
 
             ### find right epoch
             for i_sta, station in enumerate(STA_names):
-                if station == "WETTZELL":
-                    x = 0
                 cdp = STA_CDP[i_sta]
                 current_mjd = STA_firstObsMJD[i_sta]
                 selected_soln = _find_epoch(
@@ -733,7 +749,7 @@ def read_a_priori_TRF(
                         + ERROR_COLOR[1]
                     )
                     found_station = 0
-                    selected_soln = _find_epoch(station, current_mjd, [])
+                    selected_soln = _find_epoch(station, current_mjd, {})
 
                 ### build pandas series with a priori values
                 (
@@ -784,6 +800,7 @@ def read_a_priori_TRF(
         LOG.error(
             ERROR_COLOR[0] + "read_a_priori_TRF: an error occurred!" + ERROR_COLOR[1]
         )
+        print(traceback.format_exc())
         exit()
 
 
@@ -885,7 +902,7 @@ def read_a_priori_CRF(
                     idx_source = SOU_in_CRF_ICRF_designator.index(sou)
                     line = data[idx_source].split()
 
-                else:  # if coordinates are missing, collect them and afterwards search for them in vievsCRF
+                else:  # if coordinates are missing, collect them and afterward search for them in vievsCRF
                     missing_sources.append([sou, SOU_in_SNX_ICRF_designator[i_sou]])
                     continue
 
@@ -933,7 +950,7 @@ def read_a_priori_CRF(
                 )
                 del selected_soln
 
-            if missing_sources:  # if there are missing sources, check vievsCRF
+            if missing_sources:  # if there are missing sources, check vie2022b_sx
                 LOG.warning(
                     WARNING_COLOR[0]
                     + "No a priori coordinates ("
@@ -978,11 +995,11 @@ def read_a_priori_CRF(
                     ):  # check if ICRF designator is found
                         idx_source = SOU_in_CRF_ICRF_designator.index(sou_icrf)
                         line = data[idx_source].split()
-                    else:  # if coordinates are missing, collect them and afterwards search for them in vievsCRF
+                    else:  # if coordinates are missing, set 0
                         LOG.error(
                             ERROR_COLOR[0]
                             + "No a priori coordinates for source "
-                            + sou
+                            + sou_iers
                             + " found! Coordinates are set to zero!"
                             + ERROR_COLOR[1]
                         )
@@ -990,12 +1007,11 @@ def read_a_priori_CRF(
                             "defining source": 0,
                             "epoch": [0.0, 99999.0],
                             "mean_epoch": 55555.0,
-                            "ref_epoch": 0,
+                            "ref_epoch": 2000.0,
                             "estimates": [0, 0],
                             "uncertainties": [0, 0],
                         }
                         found_source = 0
-                        continue
 
                     if found_source:
                         ### extract estimates
@@ -1031,7 +1047,7 @@ def read_a_priori_CRF(
 
                     ### build pandas series with a priori values
                     (
-                        aprioriCRF[sou],
+                        aprioriCRF[sou_iers],
                         collected_indices,
                         collected_values,
                     ) = _generate_x0_dataframe(
@@ -1043,6 +1059,7 @@ def read_a_priori_CRF(
                         collected_values,
                     )
                     del selected_soln, found_source
+            missing_sources = []
         ################################################ VIEVSCRF #####################################################
         if case == "VieVS_format":
             ### extract block of information
@@ -1099,7 +1116,7 @@ def read_a_priori_CRF(
                 WARNING_COLOR[0]
                 + "No "
                 + crf_file
-                + " coordinates found for the following sources (IVS_SrcNamesTable coordinates are used ...): "
+                + " coordinates found for the following sources (checking IVS_SrcNamesTable.txt ...): "
                 + ", ".join([t[0] for t in missing_sources])
                 + WARNING_COLOR[1]
             )
@@ -1175,7 +1192,7 @@ def read_a_priori_CRF(
                     }
                 ### build pandas series with a priori values
                 (
-                    aprioriCRF[sou],
+                    aprioriCRF[sou_iers],
                     collected_indices,
                     collected_values,
                 ) = _generate_x0_dataframe(
@@ -1330,7 +1347,7 @@ def _add_additional_breaks(epochs_estimates, epochs_estimates_add) -> dict:
             else:  # if station not in a priori TRF - add to dictionary as first solution
                 epochs_estimates.update({cdp: epochs_estimates_add[cdp]})
 
-    except:
+    except Exception:
         LOG.error(
             ERROR_COLOR[0]
             + "_add_additional_breaks: an error occurred!"
@@ -1466,37 +1483,53 @@ def _find_epoch(current_cdp, current_mjd, epochs_estimates_in_trf):
                 selected_soln["epoch"] = [0.0, 99999.0]
 
             else:  # search for right epoch
-                for sol in cdp_epochs_estimates_in_trf:
-                    start_epoch = cdp_epochs_estimates_in_trf[sol]["epoch"][0]
-                    end_epoch = cdp_epochs_estimates_in_trf[sol]["epoch"][1]
+                available_soln = np.array(list(cdp_epochs_estimates_in_trf.keys()))
+                for i_sol, sol in enumerate(cdp_epochs_estimates_in_trf):
+                    current_soln = cdp_epochs_estimates_in_trf[sol]
+                    start_epoch = current_soln["epoch"][0]
+                    end_epoch = current_soln["epoch"][1]
+
+                    ## get epochs of next interval (to extend current interval - if necessary)
+                    if i_sol == len(available_soln) - 1:
+                        next_start_epoch = 99999.0
+                    else:
+                        next_soln = cdp_epochs_estimates_in_trf[
+                            str(available_soln[i_sol + 1])
+                        ]
+                        next_start_epoch = next_soln["epoch"][0]
+                        next_end_epoch = next_soln["epoch"][1]
 
                     ## if first epoch - set start to 0
-                    if end_epoch >= current_mjd and sol == min(
-                        np.array(list(cdp_epochs_estimates_in_trf.keys()))
-                    ):
+                    if next_start_epoch >= current_mjd and sol == min(available_soln):
                         selected_soln = cdp_epochs_estimates_in_trf[sol]
                         selected_soln["epoch"][0] = 0.0
+                        selected_soln["epoch"][
+                            1
+                        ] = next_start_epoch  # extend interval to start of next
                         break
                     ## if last epoch - set end to 99999
-                    elif start_epoch <= current_mjd and sol == max(
-                        np.array(list(cdp_epochs_estimates_in_trf.keys()))
-                    ):
+                    elif start_epoch <= current_mjd and sol == max(available_soln):
                         selected_soln = cdp_epochs_estimates_in_trf[sol]
                         selected_soln["epoch"][1] = 99999.0
                         break
                     # else use epochs from file
-                    elif (start_epoch <= current_mjd) and (current_mjd < end_epoch):
+                    elif (start_epoch <= current_mjd) and (
+                        current_mjd < next_start_epoch
+                    ):
                         selected_soln = cdp_epochs_estimates_in_trf[sol]
+                        selected_soln["epoch"][
+                            1
+                        ] = next_start_epoch  # extend interval to start of next
                         break
-        else:
-            selected_soln = []
-    else:  # station is not found in a priori TRF - estimates and uncertainties are set to 0
-        selected_soln = {
-            "epoch": [current_mjd, current_mjd],
-            "ref_epoch": 57023.0,
-            "estimates": [0, 0, 0, 0, 0, 0],
-            "uncertainties": [0, 0, 0, 0, 0, 0],
-        }
+            if "selected_soln" not in locals():  # interval not found
+                selected_soln = {
+                    "epoch": [current_mjd, current_mjd],
+                    "ref_epoch": 57023.0,
+                    "estimates": [0, 0, 0, 0, 0, 0],
+                    "uncertainties": [0, 0, 0, 0, 0, 0],
+                }
+    if "selected_soln" not in locals():  # station is not found in a priori TRF
+        selected_soln = []
     return selected_soln
 
 
@@ -1581,6 +1614,9 @@ def _generate_x0_dataframe(
 
 
 def readSNX_parallel(filepath_in, filepath_out, filenames, check_parameterization):
+    # for i_sess, sess in enumerate(filenames):
+    #     readSNX(filepath_in, filepath_out, sess, i_sess + 1, len(filenames) + 1, check_parameterization)
+
     with concurrent.futures.ProcessPoolExecutor() as executor:
         result = executor.map(
             readSNX,
@@ -1633,11 +1669,11 @@ def readSNX(
             + " (a priori parameterization is saved in output folder) ..."
         )
     elif current_number_of_session == int(max_number_of_sessions * 0.25):
-        print("25 % of SINEX files read ...")
+        LOG.info("25 % of SINEX files read ...")
     elif current_number_of_session == int(max_number_of_sessions * 0.5):
-        print("50 % of SINEX files read ...")
+        LOG.info("50 % of SINEX files read ...")
     elif current_number_of_session == int(max_number_of_sessions * 0.75):
-        print("75 % of SINEX files read ...")
+        LOG.info("75 % of SINEX files read ...")
 
     with open(os.path.join(filepath_in, filename), "r") as f:
         data = f.readlines()
@@ -1703,7 +1739,7 @@ def readSNX(
     #################################################### +SITE/ID #####################################################
     sites = {}
     for row in block_site_id:
-        sites[row[0:4]] = {
+        sites[row[0:4].strip()] = {
             "DOMES": row[8:17],
             "Description": row[20:42].strip(),
             "approx_lon": (
@@ -1907,11 +1943,15 @@ def _extract_SNX_block(data, list_of_blocks) -> list:
             elif line.startswith(end):
                 idx_end = i
                 break
-        extractedBlock = data[idx_start:idx_end]
-        extractedBlock = [t for t in extractedBlock if not t.startswith("*")]
-        extractedBlock = [t.strip() for t in extractedBlock]
+        if "idx_start" not in locals():
+            extractedBlock = []
+        else:
+            extractedBlock = data[idx_start:idx_end]
+            extractedBlock = [t for t in extractedBlock if not t.startswith("*")]
+            extractedBlock = [t[1:].rstrip() for t in extractedBlock]
+
+            del idx_start, idx_end
         blocks.append(extractedBlock)
-        del idx_start, idx_end
 
     return blocks
 

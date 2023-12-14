@@ -1,5 +1,0 @@
-% stations with breaks, where the estimated velocity should be constant for the given intervals 
-% start - end epoch is taken from a priori TRF
-%station Data_start1_ Data_end1___ Data_start2_ Data_end2___ ...
-TSUKUB32 08:133:61220 11:067:61058 11:094:61228 16:363:61195
-TIGOCONC 10:077:66678 11:042:66445 11:045:61401 14:150:66675

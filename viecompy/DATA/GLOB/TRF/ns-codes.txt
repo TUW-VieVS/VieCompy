@@ -167,7 +167,7 @@
  14 GOLDMARS 40405S001 1514 70-m DSS14 at Goldstone, CA, USA
  15 DSS15    40405S019 1515 34-m HEF at Goldstone, CA, USA
  34 DSS34    --------- ---- 34-m DSS34 at Tidbinbilla, Australia
- 36 DSS36    --------- ---- 34-m DSS36 at Tidbinbilla, Australia
+ 36 DSS36    50103S027 1536 34-m DSS36 at Tidbinbilla, Australia
  43 DSS43    --------- ---- 34-m Australia
  45 DSS45    50103S010 1545 34-m HEF at Tidbinbilla, Australia
  61 ROBLED32 13407S003 1561 DSS61 Robledo, Spain
