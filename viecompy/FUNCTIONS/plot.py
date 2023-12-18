@@ -219,14 +219,13 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
                     ra_remaining.append(ra)
                     de_remaining.append(de)
 
-            if len(ra_datum) != 0:
+            if len(ra_remaining) != 0:
                 fig.plot(
-                    x=ra_datum,
-                    y=de_datum,
+                    x=ra_remaining,
+                    y=de_remaining,
                     style="c0.1c",
-                    fill="orange",
-                    pen="orange",
-                    label="datum sources",
+                    fill="blue",
+                    pen="blue",
                 )
             if len(ra_reduced) != 0:
                 fig.plot(
@@ -237,13 +236,14 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
                     pen="black",
                     label="session-wise reduced sources",
                 )
-            if len(ra_remaining) != 0:
+            if len(ra_datum) != 0:
                 fig.plot(
-                    x=ra_remaining,
-                    y=de_remaining,
+                    x=ra_datum,
+                    y=de_datum,
                     style="c0.1c",
-                    fill="blue",
-                    pen="blue",
+                    fill="orange",
+                    pen="orange",
+                    label="datum sources",
                 )
             fig.legend()
         fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))

@@ -56,6 +56,7 @@ class SessionInfo:
         num_obs,
         num_unk,
         num_dof,
+        num_prev_est,
         vTPv,
         lTPl,
         variance_factor,
@@ -67,6 +68,9 @@ class SessionInfo:
         self.number_of_observations = num_obs  # number of observations in session
         self.number_of_unknowns = num_unk  # number of unknown parameters in session
         self.number_of_degrees_of_freedom = num_dof  # number of degrees of freedom
+        self.number_of_prev_estimated_parameters = (
+            num_prev_est  # number of estimated parameters in single-session solution
+        )
         self.vTPv = vTPv  # square sum of residuals (vTPv)
         self.lTPl = lTPl  # weighted square sum of observed-computed (lTPl)
         self.variance_factor = variance_factor  # variance factor
@@ -226,7 +230,7 @@ class Session:
         self.N = N  # normal equation matrix
         self.b = b  # right hand side vector
         self.lTPl = lTPl  # lTPl
-        self.BWS = []  # data for backward solution / results (placeholder)
+        self.BWS = {}  # data for backward solution / results (placeholder)
 
     def add_BWS(self, BWS_class):
         self.BWS = BWS_class
@@ -874,12 +878,12 @@ def _generate_Session(
         # print(current_sess_name)
 
         # print progress
-        if current_number_of_session == int(max_number_of_sessions * 0.25):
-            LOG.info("25 % of sessions processed ...")
-        elif current_number_of_session == int(max_number_of_sessions * 0.5):
-            LOG.info("50 % of sessions processed ...")
-        elif current_number_of_session == int(max_number_of_sessions * 0.75):
-            LOG.info("75 % of sessions processed ...")
+        milestones = max_number_of_sessions * np.arange(0, 1.1, 0.1)
+        milestones = list(milestones.astype(int))
+        if current_number_of_session in milestones:
+            LOG.info(
+                f" {milestones.index(current_number_of_session) * 10} % of sessions processed ..."
+            )
 
         ## define missing parameters (if no estimates are printed to SINEX, variance factor and vtpv are missing)
         estimates_in_sinex = 1
@@ -922,6 +926,7 @@ def _generate_Session(
             int(SNX.statistics["NUMBER_OF_OBSERVATIONS"]),
             int(SNX.statistics["NUMBER_OF_UNKNOWNS"]),
             int(SNX.statistics["NUMBER_OF_DEGREES_OF_FREEDOM"]),
+            len(SNX.NormalEquationMatrix),
             SNX.statistics["SQUARE_SUM_OF_RESIDUALS_(VTPV)"],
             SNX.statistics["WEIGHTED_SQUARE_SUM_OF_O-C"],
             SNX.statistics["VARIANCE_FACTOR"],

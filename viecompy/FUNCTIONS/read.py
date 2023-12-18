@@ -1668,12 +1668,12 @@ def readSNX(
             + filename
             + " (a priori parameterization is saved in output folder) ..."
         )
-    elif current_number_of_session == int(max_number_of_sessions * 0.25):
-        LOG.info("25 % of SINEX files read ...")
-    elif current_number_of_session == int(max_number_of_sessions * 0.5):
-        LOG.info("50 % of SINEX files read ...")
-    elif current_number_of_session == int(max_number_of_sessions * 0.75):
-        LOG.info("75 % of SINEX files read ...")
+    milestones = max_number_of_sessions * np.arange(0, 1.1, 0.1)
+    milestones = list(milestones.astype(int))
+    if current_number_of_session != 0 and current_number_of_session in milestones:
+        LOG.info(
+            f" {milestones.index(current_number_of_session) * 10} % of SINEX files read ..."
+        )
 
     with open(os.path.join(filepath_in, filename), "r") as f:
         data = f.readlines()
@@ -2207,6 +2207,8 @@ def _check_apriori_parameterization(slave, master) -> dict:
     error = {}
     for k in slave:
         if k == "BDCO":
+            continue
+        if k == "AntennaThermalDeformation":
             continue
         elif slave[k] != master[k]:
             error[k] = [master[k], slave[k]]

@@ -750,8 +750,8 @@ def _writeBACKWARD_TRF(
 
     for cdp_red_sta in list_of_reduced_STA:
         for sess in list_of_sessions_sorted:
-            sess_x = GLOB_sessions[sess].BWS.x
-            # std = GLOB_sessions[sess].BWS.std
+            sess_x = GLOB_sessions[sess].BWS["x"]
+            # std = GLOB_sessions[sess].BWS["std"]
 
             find_red_sta = set([t[1] for t in sess_x.index])
             if cdp_red_sta in find_red_sta:
@@ -764,7 +764,7 @@ def _writeBACKWARD_TRF(
                     line = _format_BACKWARD(
                         "TRF",
                         [
-                            GLOB_sessions[sess].stations[cdp_red_sta].name,
+                            GLOB_sessions["all"]["stations"][cdp_red_sta]["name"],
                             sess_x.loc[
                                 "STAX",
                                 cdp_red_sta,
@@ -874,8 +874,8 @@ def _writeBACKWARD_CRF(
 
     for name_red_sou in list_of_reduced_SOU:
         for sess in list_of_sessions_sorted:
-            sess_x = GLOB_sessions[sess].BWS.x
-            # std = GLOB_sessions[sess].BWS.std
+            sess_x = GLOB_sessions[sess].BWS["x"]
+            # std = GLOB_sessions[sess].BWS["std"]
 
             find_red_sou = set([t[1] for t in sess_x.index])
             if name_red_sou in find_red_sou:
@@ -965,8 +965,8 @@ def _writeBACKWARD_EOP(
     check4EOP.sort()
     for red_eop in check4EOP:
         for sess in list_of_sessions_sorted:
-            dx = GLOB_sessions[sess].BWS.dx
-            # std = GLOB_sessions[sess].BWS.std
+            dx = GLOB_sessions[sess].BWS["dx"]
+            # std = GLOB_sessions[sess].BWS["std"]
 
             find_red_eop = set([t[0] for t in dx.index])
             if red_eop in find_red_eop:
@@ -1019,8 +1019,8 @@ def _writeBACKWARD_TRO(
     check4TRO.sort()
     for red_tro in check4TRO:
         for sess in list_of_sessions_sorted:
-            dx = GLOB_sessions[sess].BWS.dx
-            # std = GLOB_sessions[sess].BWS.std
+            dx = GLOB_sessions[sess].BWS["dx"]
+            # std = GLOB_sessions[sess].BWS["std"]
 
             find_red_tro = set([t[0] for t in dx.index])
             if red_tro in find_red_tro:
@@ -1036,7 +1036,7 @@ def _writeBACKWARD_TRO(
                             "TRO",
                             [
                                 red_tro,
-                                GLOB_sessions[sess].stations[cdp].name,
+                                GLOB_sessions["all"]["stations"][cdp]["name"],
                                 dx.loc[
                                     red_tro,
                                     cdp,

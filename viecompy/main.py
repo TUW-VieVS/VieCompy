@@ -110,6 +110,7 @@ def main(arguments, sys_VieCompy):
             "global_parameterization.toml",
             "session_parameterization.toml",
             "bws_data.pickle",
+            "remove_sessions.txt",
         ]
         _ = [
             os.remove(OUT_PATH / PathGS["out"] / rd)
@@ -125,11 +126,13 @@ def main(arguments, sys_VieCompy):
     LOG.debug(
         f"Parameters and Paths used in the global solution are saved in global_parameterization.toml!"
     )
+    if ParamGS["est_bws"]:
+        os.makedirs(OUT_PATH / PathGS["out"] / "BWS_DATA", exist_ok=True)
 
     ## create output folder for backward solution of session-wise reduced parameters
     if ParamGS["est_bws"] == 1:
         LOG.debug(f"Results of backward solution will be saved!")
-
+    del out_file_params
     ############################################# read input files ####################################################
     LOG.info("B ... Reading input files")
     ## get information on stations and sources of global solution
@@ -185,16 +188,16 @@ def main(arguments, sys_VieCompy):
         ## save pickle
         with open(pickle_file, "wb") as file:
             pickle.dump(GLOB_sessions, file)
-    del pickle_file, file
+    del pickle_file, file, list_of_sessions_in_folder
     ######################################### checking stations and sources ###########################################
     LOG.info("B ... Checking stations and sources")
     ## Sources: get source participation in global adjustment
-    GLOB_info["sources"] = check.check_source_information(
+    GLOB_sessions, GLOB_info["sources"] = check.check_source_information(
         GLOB_sessions, GLOB_info["sources"]
     )
 
     ## Stations: get station participation in global adjustment
-    GLOB_info["stations"] = check.check_station_information(
+    GLOB_sessions, GLOB_info["stations"] = check.check_station_information(
         GLOB_sessions, GLOB_info["stations"]
     )
 
@@ -243,6 +246,7 @@ def main(arguments, sys_VieCompy):
         )
     if ParamGS["out_plot"]:
         LOG.info("\nPlots are saved to DATA/OUT/" + PathGS["out"] + "!")
+    del GLOB_info["sources"]["activity"], GLOB_info["stations"]["activity"]
 
     ########################################### analyse parameters ####################################################
     LOG.info("C ... Analyse parameters")
@@ -279,6 +283,10 @@ def main(arguments, sys_VieCompy):
     for sess in list(GLOB_sessions["all"]["sessions"].keys()):
         glob_N[sess] = GLOB_sessions[sess].N
         glob_b[sess] = GLOB_sessions[sess].b
+        GLOB_sessions[sess].info.number_of_prev_estimated_parameters = len(
+            GLOB_sessions[sess].N
+        )  # can be deleted!!
+        del GLOB_sessions[sess].N, GLOB_sessions[sess].b
 
     GLOB_solution["x0"], GLOB_solution["mx0"] = adaptNEQ.adapt_x0(
         GLOB_sessions["all"]["a priori"],
@@ -289,7 +297,7 @@ def main(arguments, sys_VieCompy):
             GLOB_info["stations"]["velties"] if ParamGS["consider_velties"] else [],
         ],
     )
-    del GLOB_sessions["all"]["a priori"]
+    del sess, GLOB_sessions["all"]["a priori"]
 
     # define reference epoch of global solution
     ## if velocities are estimated, the selected reference epoch for velocity determination is chosen
@@ -400,7 +408,13 @@ def main(arguments, sys_VieCompy):
     LOG.info(
         f"The size of stacked N is approximately {sys.getsizeof(GLOB_solution['N']) / 1000000} megabytes with {len(GLOB_solution['N'])} columns and rows."
     )
-    del glob_N, glob_b, start_time_reduce_and_stackNEQ
+    del (
+        glob_N,
+        glob_b,
+        start_time_reduce_and_stackNEQ,
+        GLOB_solution["estimate"]["parameter"],
+        (GLOB_solution)["fix"]["parameter"],
+    )
 
     ######################################## check for velocity ties ##################################################
     LOG.info("E ... Check for velocity ties")
@@ -487,7 +501,10 @@ def main(arguments, sys_VieCompy):
         )
 
         ## combine datum matrix and matrix with velocity constraints
-        if "velocity" in GLOB_solution["constraints"]:
+        if (
+            "velocity" in GLOB_solution["constraints"]
+            and GLOB_solution["constraints"]["velocity"]["B"] is not None
+        ):
             GLOB_solution["B"] = pd.concat(
                 [
                     GLOB_solution["constraints"]["datum"]["B"],
@@ -496,8 +513,10 @@ def main(arguments, sys_VieCompy):
                 axis=1,
             )
             GLOB_solution["B"] = GLOB_solution["B"].fillna(0)
+            del GLOB_solution["constraints"]["velocity"]["B"]
         else:
             GLOB_solution["B"] = GLOB_solution["constraints"]["datum"]["B"]
+            del GLOB_solution["constraints"]["datum"]["B"]
 
         ## apply datum conditions (and velocity constraints)
         (
@@ -518,6 +537,7 @@ def main(arguments, sys_VieCompy):
                 "selected_covariance4datum_constraints"
             ],
         )
+        del GLOB_solution["B"]
 
     ###################################################################################################################
     #                                             4. GLOBAL SOLUTION                                                  #
@@ -538,6 +558,7 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["TRF_reference_epoch"],
         GLOB_solution["x0"],
     )
+    del GLOB_solution["N"]
 
     # check NNT/ NNR condition - TODO
     if ParamGS["STAXYZ"] == 1 or ParamGS["SOURADE"] == 1:
@@ -548,6 +569,7 @@ def main(arguments, sys_VieCompy):
             GLOB_solution["reference_coordinates"],
             apply_datum_cond,
         )
+    del apply_datum_cond, GLOB_solution["reference_coordinates"]
 
     ######################## backward solution - estimate session-wise reduced parameter ##############################
     LOG.info("B ... Backward solution: Estimating session-wise reduced parameters")
@@ -594,6 +616,7 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["reduce"]["total_number_of_parameters"],
         GLOB_solution["fix"]["total_number_of_parameters"],
     )
+    del GLOB_solution["b"]
 
     #################################### derive additional parameter and variances ####################################
     if ParamGS["AR"] or ParamGS["AE"] or ParamGS["AN"]:

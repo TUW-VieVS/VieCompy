@@ -257,19 +257,16 @@ def solveBWS_parallel(GLOB_sessions, dx_global, Q_global, x0_global, PathGS) -> 
 
         iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
 
-        ## load data for backward solution
-        with open(OUT_PATH / PathGS["out"] / "bws_data.pickle", "rb") as file:
-            BWS_data = pickle.load(file)
-
         ## session-wise determination of reduced parameters
         with concurrent.futures.ThreadPoolExecutor() as executor:
             result = executor.map(
                 _backward_solution_per_session,
+                [x for x in iter_sessions],
                 [GLOB_sessions[x] for x in iter_sessions],
-                [BWS_data[x] for x in iter_sessions],
                 itertools.repeat(dx_global),
                 itertools.repeat(Q_global),
                 itertools.repeat(x0_global),
+                itertools.repeat(PathGS["out"]),
             )
         result = list(result)
         for sess, result_dict in zip(iter_sessions, result):
@@ -282,24 +279,21 @@ def solveBWS_parallel(GLOB_sessions, dx_global, Q_global, x0_global, PathGS) -> 
 
 
 def _backward_solution_per_session(
+    sess: str,
     sess_dict: Session,
-    bws_sol: BACKWARD,
     dx_global: pd.Series,
     Q_global: pd.DataFrame,
     x0_global: pd.Series,
+    out_path: str,
 ) -> Session:
     """Calculate backward solution per session"""
+    pickle_name = sess + ".pickle"
+    with open(OUT_PATH / out_path / "BWS_DATA" / pickle_name, "rb") as file:
+        bws_sol = pickle.load(file)
 
-    x0_sess = sess_dict.x0
-    N22, invN22, N21, N12, b2 = (
-        bws_sol.N22,
-        bws_sol.invN22,
-        bws_sol.N21,
-        bws_sol.N12,
-        bws_sol.b2,
-    )
+    invN22, N12, b2, x0 = (bws_sol.invN22, bws_sol.N12, bws_sol.b2, bws_sol.x0)
     # filter global solution
-    index_reduced = N22.index
+    index_reduced = N12.columns
     index_estimated = N12.index
     dx_global_filtered = dx_global.filter(index_estimated)
     Q_global_filtered = Q_global.filter(index_estimated, axis=0).filter(
@@ -308,19 +302,24 @@ def _backward_solution_per_session(
 
     # session-wise reduced estimates
     minuend = invN22.dot(b2)
+    N21 = N12.transpose()
     subtrahend = invN22.dot(N21).dot(dx_global_filtered)
     dx = minuend.subtract(subtrahend)
 
     # total values (x0 + dx)
-    x0_sess = x0_sess.filter(index_reduced)
+    x0_sess = x0.filter(index_reduced)
     x0_global = x0_global.filter(index_reduced)
     x0 = pd.concat([x0_sess, x0_global])
     x = x0.add(dx).sort_index(level=["Code", "Type"]).filter(index_reduced)
-    sess_dict.BWS.add_Results(dx.sort_index(), x.sort_index())
+    # sess_dict.BWS.add_Results(dx.sort_index(), x.sort_index())
+    sess_dict.BWS = {}  # can be deleted
+    sess_dict.BWS["dx"] = dx.sort_index()
+    sess_dict.BWS["x"] = x.sort_index()
 
     # cofactor-matrix Q
     Q22 = invN22.add(invN22.dot(N21).dot(Q_global_filtered).dot(N12).dot(invN22))
-    sess_dict.BWS.add_CofactorMatrix(Q22.sort_index())
+    # sess_dict.BWS.add_CofactorMatrix(Q22.sort_index())
+    sess_dict.BWS["Q22"] = Q22.sort_index()
     return sess_dict
 
 
@@ -388,7 +387,10 @@ def solveCOVAR(
             num_of_prev_cons_sess = (
                 dof_sess - num_obs_sess + num_unk_sess
             )  # number of previously applied constraints
-            num_of_prev_red_sess = num_unk_sess - len(GLOB_sessions[sess].N)
+            num_of_prev_red_sess = (
+                num_unk_sess
+                - GLOB_sessions[sess].info.number_of_prev_estimated_parameters
+            )
 
             num_obs_all += num_obs_sess
             num_unk_all += num_of_prev_red_sess

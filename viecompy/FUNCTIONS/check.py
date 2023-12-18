@@ -627,6 +627,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
         for i, sess in enumerate(iter_sessions):
             session_mjd = GLOB_sessions["all"]["sessions"][sess]
             if i == 0:  # skip first iteration
+                del GLOB_sessions[sess].stations
                 continue
             for code in GLOB_sessions[sess].stations:
                 sta = GLOB_sessions[sess].stations[code].name
@@ -713,7 +714,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                         session_mjd,
                         session_mjd,
                     ]
-            del i, sess, code, sta, refepoch
+            del i, GLOB_sessions[sess].stations, sess, code, sta, refepoch
         del stations_sess1_names
 
         # check list of stations (reduced, ties, ...)
@@ -800,7 +801,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
             if len(check4sta) == 0:
                 GLOB_info_stations["seasonal_variations"] = {}
 
-        return GLOB_info_stations
+        return GLOB_sessions, GLOB_info_stations
     except Exception:
         LOG.error(
             ERROR_COLOR[0]
@@ -866,6 +867,7 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> dict:
 
         for i, sess in enumerate(iter_sessions):
             if i == 0:  # skip first iteration
+                del GLOB_sessions[sess].sources
                 continue
             for j, code in enumerate(GLOB_sessions[sess].sources):
                 sou = GLOB_sessions[sess].sources[code].name
@@ -915,7 +917,7 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> dict:
                     else:
                         GLOB_info_sources["activity"][j][i] = 1
                 del j, code, sou
-            del i, sess
+            del i, GLOB_sessions[sess].sources, sess
         del sources_sess1
 
         # check which sources are datum/ reduced/ fixed
@@ -950,7 +952,7 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> dict:
         check4sou = list(set(GLOB_info_sources["datum"]) & set(sources_combined_names))
         GLOB_info_sources["datum"] = check4sou
 
-        return GLOB_info_sources
+        return GLOB_sessions, GLOB_info_sources
     except Exception:
         LOG.error(
             ERROR_COLOR[0]

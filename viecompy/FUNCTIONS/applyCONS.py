@@ -119,8 +119,8 @@ def generate_matrix_for_velocity_constraints(
             N_free.index.get_level_values("Type").isin(vel_types),
             N_free.index.get_level_values("Type").isin(vel_types),
         ]
-        B_vtie = np.zeros((1, len(N_vel)))
-        B_vtie = pd.DataFrame(B_vtie, columns=N_vel.columns)
+        # B_vtie = np.zeros((1, len(N_vel)))
+        B_vtie = pd.DataFrame([], columns=N_vel.columns)
         new_index, i = [], 0
 
         # check for velocity ties between stations
@@ -195,7 +195,7 @@ def generate_matrix_for_velocity_constraints(
                     )
                     i = i + 3
 
-        del veltie, list_of_cdps_involved, combinations_cdp_list
+            del veltie, list_of_cdps_involved, combinations_cdp_list
 
         # check for velocity ties between epochs of one station
         ## fill B_vtie
@@ -208,6 +208,8 @@ def generate_matrix_for_velocity_constraints(
                 ].columns
             )
             list_of_epochs_involved = velcons_to_be_considered[velcons]
+            if len(cdp_epochs_in_N) == 1:
+                continue
             if (
                 len(list_of_epochs_involved) > 1
             ):  # constant velocity for certain intervals
@@ -296,14 +298,17 @@ def generate_matrix_for_velocity_constraints(
                     )
                     i = i + 3
 
-        B_vtie = B_vtie.set_index(
-            pd.MultiIndex.from_tuples(new_index, names=MULTIINDEX_LEVELS)
-        )
-        B_vtie = B_vtie.fillna(0)
-        B_vtie = B_vtie.transpose()
-        del new_index, i
+        num_cons = len(B_vtie.index)
+        if len(new_index) != 0:
+            B_vtie = B_vtie.set_index(
+                pd.MultiIndex.from_tuples(new_index, names=MULTIINDEX_LEVELS)
+            )
+            B_vtie = B_vtie.fillna(0)
+            B_vtie = B_vtie.transpose()
+        else:
+            B_vtie = None
 
-        return B_vtie, len(B_vtie.columns)
+        return B_vtie, num_cons
     except:
         LOG.error(
             ERROR_COLOR[0]
