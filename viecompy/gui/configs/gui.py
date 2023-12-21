@@ -77,6 +77,7 @@ GUI_DEFAULTS = {
         "self.tab_param_general.soft.nutx.le_abs": "",
         "self.tab_param_general.soft.nuty.le_rel": "0.0001",
         "self.tab_param_general.soft.nuty.le_abs": "",
+        "self.tab_param_datum.constraints.le_selectFE": "1",
         # Parameterization/Datum
         "self.tab_param_datum.trf.path_additional_breaks.edit": "viecompy/DATA/GLOB/TRF/DISCONT/",
         "self.tab_param_datum.trf.path_datum_stations.edit": "viecompy/DATA/GLOB/TRF/DATUM/TRF_datum_vie2020.txt",

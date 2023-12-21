@@ -1,16 +1,12 @@
-import os.path
-
 import numpy as np
 import pandas as pd
 import logging.config
-import traceback
 from .SINEX2Session import Session
 from . import transform
 import pathlib
 import pickle
 import concurrent
 import itertools
-import time
 
 LOG = logging.getLogger(__name__)
 
@@ -119,7 +115,7 @@ def adapt_x0(x0, estimate_indices, cdp2name, vties):
     constant_velocities = vties[0]
     for vtie in constant_velocities:
         cdp = [key for key, value in cdp2name.items() if value == vtie][0]
-        selected_epochs_of_constant_velocities = constant_velocities[vtie]
+        selected_start_epochs_of_constant_velocities = constant_velocities[vtie]
 
         # get master velocity (first available epoch) and replace with velocities from other epochs
         master_x0 = x0[x0.index.get_level_values("Code") == cdp]
@@ -127,10 +123,8 @@ def adapt_x0(x0, estimate_indices, cdp2name, vties):
         master_x0_start_epochs = sorted(list(master_x0_start_epochs))
 
         # check which epochs should have constant velocity
-        if selected_epochs_of_constant_velocities != []:
-            selected_start_epochs = [
-                t[0] for t in selected_epochs_of_constant_velocities
-            ]
+        if selected_start_epochs_of_constant_velocities != []:
+            selected_start_epochs = selected_start_epochs_of_constant_velocities[0]
             start_epochs = list(
                 set(master_x0_start_epochs).intersection(set(selected_start_epochs))
             )
@@ -716,7 +710,7 @@ def transformation_matrix_harmonic_variation(line, x0, P_sa_a, dt):
 
 def reduce_and_stackNEQ(
     glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS, PathGS
-) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict, int, int, int]:
+) -> tuple[pd.DataFrame, pd.Series, float, dict, int, int, int]:
     """This function is used to split the NEQs in two parts: (1) the global parameters and (2) the session-wise
     reduced parameter and form the reduced normal equation system for stacking. If necessary, N21, N22 and b2
     are saved for the calculation of the backward solution.
@@ -753,6 +747,17 @@ def reduce_and_stackNEQ(
 
     iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
     number_reduced_parameters, number_fixed_parameters = 0, 0
+    index_est_mi = pd.MultiIndex.from_tuples(index_est, names=MULTIINDEX_LEVELS)
+    index_red_mi = pd.MultiIndex.from_tuples(index_red, names=MULTIINDEX_LEVELS)
+    index_fix_mi = pd.MultiIndex.from_tuples(index_fix, names=MULTIINDEX_LEVELS)
+    N_stack = pd.DataFrame(
+        np.zeros([len(index_est), len(index_est)]),
+        index=index_est_mi,
+        columns=index_est_mi,
+    )
+    b_stack = pd.Series(np.zeros(len(index_est)), index=index_est_mi)
+    lTPl_stack = 0.0
+
     for i, sess in enumerate(iter_sessions):
         ## reduce NEQ
         (
@@ -767,24 +772,24 @@ def reduce_and_stackNEQ(
             glob_N[sess],
             glob_b[sess],
             GLOB_sessions[sess],
-            index_est,
-            index_red,
-            index_fix,
+            index_est_mi,
+            index_red_mi,
+            index_fix_mi,
             ParamGS["est_bws"],
             PathGS["out"],
             i + 1,
             len(iter_sessions),
         )
+
+        del glob_N[sess], glob_b[sess]
         number_reduced_parameters += number_reduced_parameters_sess
         number_fixed_parameters += number_fixed_parameters_sess
 
         ## stack NEQ
-        if i == 0:
-            N_stack, b_stack, lTPl_stack = N_red, b_red, lTPl_red
-        else:
-            N_stack = N_stack.add(N_red, fill_value=0)
-            b_stack = b_stack.add(b_red, fill_value=0)
-            lTPl_stack = lTPl_stack + lTPl_red
+        N_stack = N_stack.add(N_red, fill_value=0)
+        b_stack = b_stack.add(b_red, fill_value=0)
+        lTPl_stack = lTPl_stack + lTPl_red
+        del N_red, b_red, lTPl_red
 
     return (
         N_stack,
@@ -797,9 +802,9 @@ def reduce_and_stackNEQ(
     )
 
 
-def reduceNEQ_parallel(
+def reduce_and_stackNEQ_parallel(
     glob_N, glob_b, GLOB_sessions, index_est, index_red, index_fix, ParamGS, PathGS
-) -> tuple[dict, dict, dict, dict, int, int, int]:
+) -> tuple[pd.DataFrame, pd.Series, float, dict, int, int, int]:
     """This function is used to split the NEQs in two parts: (1) the global parameters and (2) the session-wise
     reduced parameter and form the reduced normal equation system for stacking. If necessary, N21, N22 and b2
     are saved for the calculation of the backward solution.
@@ -835,46 +840,50 @@ def reduceNEQ_parallel(
     number_estimated_parameters = len(index_est)
 
     iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
+    number_reduced_parameters, number_fixed_parameters = 0, 0
+    N_stack_np = np.zeros([len(index_est), len(index_est)], dtype=np.int64)
+    b_stack_np = np.zeros(len(index_est), dtype=np.int64)
+    lTPl_stack = 0.0
     # session-wise reduction of N, b and lTPl
-    start_time = time.time()
-    with concurrent.futures.ProcessPoolExecutor() as executor:
+    with concurrent.futures.ThreadPoolExecutor() as executor:
         result = executor.map(
             _reduction_per_session,
             list(glob_N.keys()),
             [x for x in glob_N.values()],
             [x for x in glob_b.values()],
-            [GLOB_sessions[x].lTPl for x in iter_sessions],
+            [GLOB_sessions[x] for x in iter_sessions],
             itertools.repeat(index_est),
             itertools.repeat(index_red),
             itertools.repeat(index_fix),
             itertools.repeat(ParamGS["est_bws"]),
-            list(range(0, len(glob_N))),
-            itertools.repeat(len(glob_N)),
+            itertools.repeat(PathGS["out"]),
+            list(range(1, len(iter_sessions) + 1)),
+            itertools.repeat(len(iter_sessions) + 1),
         )
     result = list(result)
-    LOG.info(
-        f"--- The old reduction took %s seconds! ---" % ((time.time() - start_time))
-    )
-    N_red = {sess: result_tuple[0] for sess, result_tuple in zip(glob_N, result)}
-    b_red = {sess: result_tuple[1] for sess, result_tuple in zip(glob_b, result)}
-    lTPl_red = {sess: result_tuple[2] for sess, result_tuple in zip(glob_N, result)}
-    for sess, result_tuple in zip(iter_sessions, result):
-        GLOB_sessions[sess] = result_tuple[3]
-    BWS_sol = {
-        sess: result_tuple[4] for sess, result_tuple in zip(iter_sessions, result)
-    }
-    number_reduced_parameters = np.sum((result_tuple[5] for result_tuple in result))
-    number_fixed_parameters = np.sum((result_tuple[6] for result_tuple in result))
 
-    # save data for backward solution
-    if ParamGS["est_bws"]:
-        with open(OUT_PATH / PathGS["out"] / "bws_data.pickle", "wb") as new_file:
-            pickle.dump(BWS_sol, new_file)
+    for sess, result_tuple in zip(iter_sessions, result):
+        N_stack_np = N_stack_np + result_tuple[0]
+        b_stack_np = b_stack_np + result_tuple[1]
+        lTPl_stack += result_tuple[2]
+        GLOB_sessions[sess] = result_tuple[3]
+        number_reduced_parameters += result_tuple[4]
+        number_fixed_parameters += result_tuple[5]
+
+    del result, result_tuple
+    N_stack = pd.DataFrame(
+        N_stack_np,
+        index=pd.MultiIndex.from_tuples(index_est, names=MULTIINDEX_LEVELS),
+        columns=pd.MultiIndex.from_tuples(index_est, names=MULTIINDEX_LEVELS),
+    )
+    b_stack = pd.Series(
+        b_stack_np, index=pd.MultiIndex.from_tuples(index_est, names=MULTIINDEX_LEVELS)
+    )
 
     return (
-        N_red,
-        b_red,
-        lTPl_red,
+        N_stack,
+        b_stack,
+        lTPl_stack,
         GLOB_sessions,
         number_estimated_parameters,
         number_reduced_parameters,
@@ -887,16 +896,15 @@ def _reduction_per_session(
     N: pd.DataFrame,
     b: pd.DataFrame,
     sess_dict: Session,
-    index_est: list,
-    index_red: list,
-    index_fix: list,
+    index_est: pd.MultiIndex,
+    index_red: pd.MultiIndex,
+    index_fix: pd.MultiIndex,
     flag_BWS: int,
     out_path: str,
     current_number_of_session: int,
     max_number_of_sessions: int,
-) -> tuple[pd.DataFrame, pd.Series, float, Session, int, int]:
+) -> tuple[np.array, np.array, float, Session, int, int]:
     """Reduce NEQ per single session"""
-
     # print progress
     milestones = max_number_of_sessions * np.arange(0, 1.05, 0.05)
     milestones = list(milestones.astype(int))
@@ -906,21 +914,15 @@ def _reduction_per_session(
         )
 
     # splitting matrices for reduction
-    N_filter_est_0 = N.filter(index_est, axis=0)
-    N11 = N_filter_est_0.filter(index_est, axis=1)
-    N11.index, N11.columns = N11.index.set_names(
-        MULTIINDEX_LEVELS
-    ), N11.columns.set_names(MULTIINDEX_LEVELS)
-    N22 = N.filter(index_red, axis=0).filter(index_red, axis=1)
-    N22.index, N22.columns = N22.index.set_names(
-        MULTIINDEX_LEVELS
-    ), N22.columns.set_names(MULTIINDEX_LEVELS)
-    b1 = b.filter(index_est, axis=0)
-    b1.index = b1.index.set_names(MULTIINDEX_LEVELS)
+    index_est_in_N = N.index.intersection(index_est)
+    index_red_in_N = N.index.intersection(index_red)
+    N_filter_est_0 = N.loc[index_est_in_N]
+    N11 = N_filter_est_0.loc[:, index_est_in_N]
+    N22 = N.loc[index_red_in_N, index_red_in_N]
+    b1 = b.loc[index_est_in_N]
     number_reduced_parameters = len(N22)
     number_fixed_parameters = sum((1 for ind in index_fix if ind in b.index))
 
-    bws_sol = []
     # reduction
     if N22.empty:  # no parameters are reduced
         N_red = N11
@@ -928,24 +930,22 @@ def _reduction_per_session(
         lTPl_red = sess_dict.lTPl
     else:
         ## check condition number of N22
-        if np.linalg.cond(N22) > 1e16:  # threshold [Angermann et al. (2004)]
-            LOG.warning(
-                WARNING_COLOR[0]
-                + "Warning: N22 of session "
-                + sess
-                + " is close to singular or badly scaled!"
-                + WARNING_COLOR[1]
-            )
+        check_cond = 0  # performance of np.linalg.cond() is bad
+        if check_cond:
+            if np.linalg.cond(N22) > 1e16:  # threshold [Angermann et al. (2004)]
+                LOG.warning(
+                    WARNING_COLOR[0]
+                    + "Warning: N22 of session "
+                    + sess
+                    + " is close to singular or badly scaled!"
+                    + WARNING_COLOR[1]
+                )
 
         b2 = b.filter(index_red, axis=0)
-        b2.index = b2.index.set_names(MULTIINDEX_LEVELS)
 
         ## reduce N11
         invN22 = pd.DataFrame(np.linalg.inv(N22.values), N22.columns, N22.index)
-        N12 = N_filter_est_0.filter(index_red, axis=1)
-        N12.index, N12.columns = N12.index.set_names(
-            MULTIINDEX_LEVELS
-        ), N12.columns.set_names(MULTIINDEX_LEVELS)
+        N12 = N_filter_est_0.loc[:, index_red_in_N]
         N21 = N12.transpose()
         N_red = N11.subtract(N12.dot(invN22).dot(N21))
         b_red = b1.subtract(N12.dot(invN22).dot(b2))
@@ -962,7 +962,7 @@ def _reduction_per_session(
             with open(OUT_PATH / out_path / "BWS_DATA" / pickle_name, "wb") as new_file:
                 pickle.dump(bws_sol, new_file)
             del bws_sol
-        del sess_dict.x0
+        del sess_dict.x0, N11, b1, N22, invN22, N12, N21, b2, b, N
 
     return (
         N_red,

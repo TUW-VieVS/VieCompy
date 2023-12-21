@@ -715,7 +715,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                         session_mjd,
                     ]
             del i, GLOB_sessions[sess].stations, sess, code, sta, refepoch
-        del stations_sess1_names
+        del stations_sess1_names, stations_sess1, stations_sess1_cdps
 
         # check list of stations (reduced, ties, ...)
         ## reduced stations
@@ -781,14 +781,101 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
         )
 
         if len(check4sta) != 0:
-            LOG.error(
-                ERROR_COLOR[0]
+            LOG.warning(
+                WARNING_COLOR[0]
                 + "Additional breaks have been introduced for stations ("
                 + " ,".join(check4sta)
-                + ") which are defined to have constant velocity over certain epochs. How this should be handled has "
-                "not been implemented yet..." + ERROR_COLOR[1]
+                + ") which are defined to have constant velocity over certain epochs..."
+                + WARNING_COLOR[1]
             )
             exit()
+
+        error_log = {"epochs_dont_match": {}, "epochs_missing": {}}
+        remove_sta = []
+        for sta, epochs in GLOB_info_stations["velcons"].items():
+            ## check epochs listed in velcons file and breaks (since there could be a problem with additional breaks)
+            cdp = [k for k, v in GLOB_info_stations["codes"].items() if v == sta][0]
+            if epochs != []:
+                start_epochs_velcons = epochs[0]
+                start_epochs_gs = sorted(
+                    list(
+                        GLOB_sessions["all"]["a priori"]["x0"]
+                        .loc[
+                            (
+                                GLOB_sessions["all"]["a priori"][
+                                    "x0"
+                                ].index.get_level_values("Type")
+                                == "STAX"
+                            )
+                            & (
+                                GLOB_sessions["all"]["a priori"][
+                                    "x0"
+                                ].index.get_level_values("Code")
+                                == cdp
+                            )
+                        ]
+                        .index.get_level_values("Start_Epoch")
+                    )
+                )
+
+                ### check if maybe all epochs do not fit together
+                check_epochs = [t in start_epochs_velcons for t in start_epochs_gs]
+                if all(not t for t in check_epochs):  # no start epochs fit together
+                    error_log["epochs_dont_match"][cdp] = {
+                        "epochs_in_gs": ", ".join([str(t) for t in start_epochs_gs]),
+                        "epochs_in_velcons": ", ".join(
+                            [str(t) for t in start_epochs_velcons]
+                        ),
+                    }
+                    remove_sta.append(sta)
+
+                ### check if there have been intervals forgotten or maybe additional intervals are not considered
+                ### (check if there is a gap in start epochs of velcons file)
+                check_epochs_index = [
+                    index for index, value in enumerate(check_epochs) if value
+                ]
+                for i in range(len(check_epochs_index) - 1):
+                    if check_epochs_index[i] + 1 != check_epochs_index[i + 1]:
+                        error_log["epochs_missing"][cdp] = {
+                            "epochs_in_gs": ", ".join(
+                                [str(t) for t in start_epochs_gs]
+                            ),
+                            "epochs_in_velcons": ", ".join(
+                                [str(t) for t in start_epochs_velcons]
+                            ),
+                        }
+
+        for line in remove_sta:
+            del GLOB_info_stations["velcons"][line]
+
+        if len(error_log["epochs_dont_match"]) != 0:
+            LOG.error(
+                ERROR_COLOR[0]
+                + "A priori defined breaks and epochs in the velcons file"
+                " diverge from each other in the case of the following stations: "
+                + ERROR_COLOR[1]
+            )
+            LOG.error("%station, epochs in global solution, epochs in velcons file")
+            for k, v in error_log["epochs_dont_match"].items():
+                LOG.error(f" - {k}, [{v['epochs_in_gs']}], [{v['epochs_in_velcons']}]")
+            LOG.error(
+                ERROR_COLOR[0]
+                + "Estimation of constant velocities is deactivated for these stations ..."
+                + ERROR_COLOR[1]
+            )
+
+        if len(error_log["epochs_missing"]) != 0:
+            LOG.error(
+                ERROR_COLOR[0]
+                + "Some intervals in the case of the following stations are not considered in "
+                "the epochs given in the file of constant velocities!" + ERROR_COLOR[1]
+            )
+            LOG.error("station, epochs in global solution, epochs in velcons file")
+            for k, v in error_log["epochs_missing"].items():
+                LOG.error(f" - {k}, [{v['epochs_in_gs']}], [{v['epochs_in_velcons']}]")
+        if len(error_log["epochs_missing"]) != 0:
+            exit()
+        del error_log, remove_sta
 
         ### seasonal variations
         if "seasonal_variations" in GLOB_info_stations:

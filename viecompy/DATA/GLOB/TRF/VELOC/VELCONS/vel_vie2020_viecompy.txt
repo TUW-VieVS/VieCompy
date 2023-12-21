@@ -1,6 +1,6 @@
 % stations with breaks, where the estimated velocity should be constant for the given intervals 
-% start - end epoch is taken from a priori TRF
-%station Data_start1_ Data_end1___ Data_start2_ Data_end2___ ...
+% start epochs are taken from a priori TRF
+%station Data_start1_ Data_start2_ ...
 ZELENCHK
 MEDICINA 
 DSS65   
@@ -25,6 +25,6 @@ CHICHI10
 AIRA    
 YEBES40M
 URUMQI     
-MK-VLBA  06:312:64950 17:346:86038 19:077:61210 20:324:64745
+MK-VLBA  06:312:64950 19:077:61210
 OHIGGINS  
 SESHAN25

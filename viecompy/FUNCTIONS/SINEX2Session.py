@@ -785,18 +785,6 @@ def _generate_Session_parallel(
     station_codes,
     user_defined_discontinuities,
 ) -> tuple[list, dict, dict, float, float]:
-    for i, session in enumerate(list_of_sinex_files):
-        _generate_Session(
-            PARAMETERIZATION_MASTER,
-            SNX_all[i],
-            session,
-            maxRMS,
-            station_codes,
-            user_defined_discontinuities,
-            i + 1,
-            len(list_of_sinex_files),
-        )
-
     with concurrent.futures.ProcessPoolExecutor() as executor:
         result = executor.map(
             _generate_Session,

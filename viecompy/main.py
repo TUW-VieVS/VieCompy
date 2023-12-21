@@ -20,6 +20,7 @@ import time
 import warnings
 import sys
 import pandas as pd
+import cProfile
 
 warnings.simplefilter(action="ignore", category=FutureWarning)
 logging.getLogger("matplotlib").setLevel(logging.WARNING)
@@ -59,14 +60,6 @@ OUT_PATH = pathlib.Path("viecompy/DATA/OUT")
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
-
-
-def _print_block(text, block_line):
-    len_text = len(text)
-    len_block = len(block_line)
-    spaces = max(0, (len_block - len_text) // 2) - 1
-    line = "|" + " " * spaces + text + " " * spaces + "|"
-    return line
 
 
 def main(arguments, sys_VieCompy):
@@ -109,7 +102,6 @@ def main(arguments, sys_VieCompy):
         remove_dir = [
             "global_parameterization.toml",
             "session_parameterization.toml",
-            "bws_data.pickle",
             "remove_sessions.txt",
         ]
         _ = [
@@ -413,7 +405,7 @@ def main(arguments, sys_VieCompy):
         glob_b,
         start_time_reduce_and_stackNEQ,
         GLOB_solution["estimate"]["parameter"],
-        (GLOB_solution)["fix"]["parameter"],
+        GLOB_solution["fix"]["parameter"],
     )
 
     ######################################## check for velocity ties ##################################################
@@ -434,6 +426,7 @@ def main(arguments, sys_VieCompy):
         (
             GLOB_solution["constraints"]["velocity"]["B"],
             GLOB_solution["constraints"]["velocity"]["total_number_of_constraints"],
+            GLOB_solution["constraints"]["velocity"]["velcons"],
         ) = applyCONS.generate_matrix_for_velocity_constraints(
             GLOB_solution["N"],
             GLOB_solution["constraints"]["velocity"]["velcons"],
@@ -634,7 +627,7 @@ def main(arguments, sys_VieCompy):
     LOG.info(block_line)
 
     ######################################### generate output #########################################################
-    LOG.info("A ... Print estimates of global/backward solution")
+    LOG.info("A ... Print estimates of global solution")
     # write estimates and standard deviations of global parameters to file
     write.writeGLOBAL(
         GLOB_solution["dx"],
@@ -652,6 +645,7 @@ def main(arguments, sys_VieCompy):
 
     # write estimates and standard deviations of reduced parameters to file
     if ParamGS["est_bws"] == 1:
+        LOG.info("B ... Print estimates of backward solution")
         list_of_reduced_parameter = list(
             set([(t[0], t[1]) for t in GLOB_solution["reduce"]["parameter"]])
         )
@@ -684,7 +678,7 @@ def main(arguments, sys_VieCompy):
 
     # print catalog
     if ParamGS["out_catalog"]:
-        LOG.info("B ... Print catalogs")
+        LOG.info("C ... Print catalogs")
         if ParamGS["STAXYZ"]:
             write.writeCatalog(
                 "TRF",
@@ -700,6 +694,14 @@ def main(arguments, sys_VieCompy):
         f"--- The processing took %s seconds! ---" % (time.time() - start_time_main)
     )
     del start_time_main
+
+
+def _print_block(text, block_line):
+    len_text = len(text)
+    len_block = len(block_line)
+    spaces = max(0, (len_block - len_text) // 2) - 1
+    line = "|" + " " * spaces + text + " " * spaces + "|"
+    return line
 
 
 def file_path(path):

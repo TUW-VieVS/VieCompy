@@ -8,10 +8,10 @@ import logging
 import traceback
 import pathlib
 import pickle
+import os
 
 from .adaptNEQ import _change_index_in_multiindex
 from .SINEX2Session import Session
-from .adaptNEQ import BACKWARD
 
 LOG = logging.getLogger(__name__)
 
@@ -290,15 +290,14 @@ def _backward_solution_per_session(
     pickle_name = sess + ".pickle"
     with open(OUT_PATH / out_path / "BWS_DATA" / pickle_name, "rb") as file:
         bws_sol = pickle.load(file)
+    os.remove(OUT_PATH / out_path / "BWS_DATA" / pickle_name)
 
     invN22, N12, b2, x0 = (bws_sol.invN22, bws_sol.N12, bws_sol.b2, bws_sol.x0)
     # filter global solution
     index_reduced = N12.columns
     index_estimated = N12.index
-    dx_global_filtered = dx_global.filter(index_estimated)
-    Q_global_filtered = Q_global.filter(index_estimated, axis=0).filter(
-        index_estimated, axis=1
-    )
+    dx_global_filtered = dx_global.loc[index_estimated]
+    Q_global_filtered = Q_global.loc[index_estimated, index_estimated]
 
     # session-wise reduced estimates
     minuend = invN22.dot(b2)
@@ -307,18 +306,18 @@ def _backward_solution_per_session(
     dx = minuend.subtract(subtrahend)
 
     # total values (x0 + dx)
-    x0_sess = x0.filter(index_reduced)
-    x0_global = x0_global.filter(index_reduced)
+    index_red_in_x0 = x0.index.intersection(index_reduced)
+    x0_sess = x0.loc[index_red_in_x0]
+    index_red_in_x0_global = x0_global.index.intersection(index_reduced)
+    x0_global = x0_global.loc[index_red_in_x0_global]
     x0 = pd.concat([x0_sess, x0_global])
-    x = x0.add(dx).sort_index(level=["Code", "Type"]).filter(index_reduced)
-    # sess_dict.BWS.add_Results(dx.sort_index(), x.sort_index())
+    x = x0.add(dx).sort_index(level=["Code", "Type"])
     sess_dict.BWS = {}  # can be deleted
     sess_dict.BWS["dx"] = dx.sort_index()
     sess_dict.BWS["x"] = x.sort_index()
 
     # cofactor-matrix Q
     Q22 = invN22.add(invN22.dot(N21).dot(Q_global_filtered).dot(N12).dot(invN22))
-    # sess_dict.BWS.add_CofactorMatrix(Q22.sort_index())
     sess_dict.BWS["Q22"] = Q22.sort_index()
     return sess_dict
 

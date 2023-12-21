@@ -2,6 +2,8 @@ import numpy as np
 import datetime
 import logging
 from . import transform
+import concurrent
+import itertools
 
 LOG = logging.getLogger(__name__)
 
@@ -89,7 +91,9 @@ def writeGLOBAL(
             file.write("+TRF/PARAMETERIZATION\n")
             _writeGLOBAL_TRFPARAM(
                 info_constraints,
-                ParamGS["cons_datum_TRF_covar"],
+                ParamGS["cons_datum_TRF_covar"]
+                if info_constraints["datum"]["method"] != "Helmert Rendering"
+                else None,
                 ParamGS["cons_datum_method"],
                 GLOB_info["stations"]["datum"],
                 GLOB_info["stations"]["reduced"],
@@ -536,11 +540,9 @@ def _writeGLOBAL_CRFPARAM(
         if "NNR" in info_constraints["datum"]["CRF"]["apply_conditions"]:
             datum_definition_fulfillment = _format_list_of_values(
                 "datum definition fulfillment (NNR): ",
-                list(
-                    info_constraints["datum"]["fulfillment_of_constraints"][
-                        "CRF_NNR"
-                    ].values
-                ),
+                info_constraints["datum"]["fulfillment_of_constraints"][
+                    "CRF_NNR"
+                ].to_list(),
             )
 
         list_of_datum_sources = _format_list("datum sources", sorted(datum_sources))
@@ -621,100 +623,129 @@ def writeBACKWARD(
         #####
         list_of_reduced_parameter_types = set([t[0] for t in list_of_reduced_parameter])
 
-        writeBACKWARD_type = {
-            "TRF": 1
-            if "STAX" in list_of_reduced_parameter_types
-            else 0,  # station coordinates
-            "CRF": 1
-            if "RS_RA" in list_of_reduced_parameter_types
-            else 0,  # source coordinates
-            "EOP": 1 if (set(EOP) & list_of_reduced_parameter_types) else 0,  # EOPs
-            "TRO": 1 if (set(TRO) & list_of_reduced_parameter_types) else 0,
-        }  # troposphere
+        backward_type = ["TRF", "CRF", "EOP", "TGETOT", "TGNTOT", "TROTOT"]
+        backward_type_print = [0] * len(backward_type)
+        if "STAX" in list_of_reduced_parameter_types:
+            backward_type_print[0] = 1
+        if "RS_RA" in list_of_reduced_parameter_types:
+            backward_type_print[1] = 1
+        if set(EOP) & list_of_reduced_parameter_types:
+            backward_type_print[2] = 1
+        if "TGETOT" in list_of_reduced_parameter_types:
+            backward_type_print[3] = 1
+        if "TGNTOT" in list_of_reduced_parameter_types:
+            backward_type_print[4] = 1
+        if "TROTOT" in list_of_reduced_parameter_types:
+            backward_type_print[5] = 1
 
-        for bws_output in writeBACKWARD_type:
-            out_name = "bws_" + bws_output + "_estimates.txt"
-            out_path = out_folder / out_name
-            if writeBACKWARD_type[bws_output]:
-                # create file
-                with open(out_path, "w") as file:
-                    # 0: Headline
-                    block_separator = "* ----------------------------------------------------------------------------------------------------------------------------------------------\n"
-                    file.write(block_separator)
-                    file.write(
-                        "* RESULTS OF BACKWARD SOLUTION (generated "
-                        + str(datetime.datetime.now())
-                        + ")\n"
-                    )
-                    file.write(block_separator)
+        add_args = [None] * len(backward_type)
+        add_args[0] = [glob_x0, glob_mx0]
 
-                    # TRF/COORDINATES
-                    if bws_output == "TRF":
-                        file.write("+TRF/COORDINATES\n")
-                        file.write(
-                            "* station\t\t   x [m]\t\t   y [m]\t\t   z [m]\t mx [cm]\t my [cm]\t mz [cm]\t\tepoch  session epoch session\t\t  x0 [m]\t\t  y0 [m]\t\t  z0 [m]\t mx0 [cm]\t my0 [cm]\t mz0 [cm]\n"
-                        )
-                        _writeBACKWARD_TRF(
-                            list_of_reduced_parameter,
-                            list_of_sessions_sorted,
-                            GLOB_sessions,
-                            glob_x0,
-                            glob_mx0,
-                            file,
-                        )
-                        file.write("-TRF/COORDINATES\n")
-                        file.write(block_separator)
+        with concurrent.futures.ProcessPoolExecutor() as executor:
+            executor.map(
+                _writeBACKWARD_,
+                backward_type,
+                backward_type_print,
+                itertools.repeat(out_folder),
+                itertools.repeat(list_of_reduced_parameter),
+                itertools.repeat(list_of_reduced_parameter_types),
+                itertools.repeat(list_of_sessions_sorted),
+                itertools.repeat(GLOB_sessions),
+                add_args,
+            )
 
-                    # EOP/CORRECTIONS
-                    if bws_output == "EOP":
-                        file.write("+EOP/CORRECTIONS\n")
-                        file.write(
-                            "* parameter dx [mas/ms] mx [mas/ms]\t\tepoch\t session\n"
-                        )
-                        _writeBACKWARD_EOP(
-                            list_of_reduced_parameter_types,
-                            list_of_sessions_sorted,
-                            GLOB_sessions,
-                            file,
-                        )
-                        file.write("-EOP/CORRECTIONS\n")
-                        file.write(block_separator)
-
-                    # CRF/COORDINATES
-                    if bws_output == "CRF":
-                        file.write("+CRF/COORDINATES\n")
-                        file.writelines(
-                            [
-                                "* station\t Ra\t\t\t\t\t De\t\t\t\t\t mRa\t mDe\t\tepoch  session epoch session\t Ra0\t\t\t\t De0\t\t\t\t mRa0\t mDe0\n",
-                                '* \t\t\t h\t m\t\ts\t\t °\t \'\t\t"\t\t s\t\t "\t\t\t\t\t\t\t\t\t\t\t h\t m\t\ts\t\t °\t \'\t\t"\t\t s\t\t "\n',
-                            ]
-                        )
-                        _writeBACKWARD_CRF(
-                            list_of_reduced_parameter,
-                            list_of_sessions_sorted,
-                            GLOB_sessions,
-                            file,
-                        )
-                        file.write("-CRF/COORDINATES\n")
-                        file.write(block_separator)
-
-                    # TRO/CORRECTIONS
-                    if bws_output == "TRO":
-                        file.write("+TRO/CORRECTIONS\n")
-                        file.write(
-                            "* parameter\tstation\t\t   dx [cm]\t   mx [cm]\t\tepoch\t session\n"
-                        )
-                        _writeBACKWARD_TRO(
-                            list_of_reduced_parameter_types,
-                            list_of_sessions_sorted,
-                            GLOB_sessions,
-                            file,
-                        )
-                        file.write("-TRO/CORRECTIONS\n")
-                        file.write(block_separator)
     except:
         LOG.error(ERROR_COLOR[0] + "writeBACKWARD: an error occurred!" + ERROR_COLOR[1])
         exit()
+
+
+def _writeBACKWARD_(
+    param,
+    flag,
+    out_folder,
+    list_of_reduced_parameter,
+    list_of_reduced_parameter_types,
+    list_of_sessions_sorted,
+    GLOB_sessions,
+    glob_x0_mx0,  # TRF
+):
+    out_name = "bws_" + param + "_estimates.txt"
+    out_path = out_folder / out_name
+    if flag:
+        # create file
+        with open(out_path, "w") as file:
+            # 0: Headline
+            block_separator = "* ----------------------------------------------------------------------------------------------------------------------------------------------\n"
+            file.write(block_separator)
+            file.write(
+                "* RESULTS OF BACKWARD SOLUTION (generated "
+                + str(datetime.datetime.now())
+                + ")\n"
+            )
+            file.write(block_separator)
+
+            # TRF/COORDINATES
+            if param == "TRF":
+                file.write("+TRF/COORDINATES\n")
+                file.write(
+                    "* station\t\t   x [m]\t\t   y [m]\t\t   z [m]\t mx [cm]\t my [cm]\t mz [cm]\t\tepoch  session epoch session\t\t  x0 [m]\t\t  y0 [m]\t\t  z0 [m]\t mx0 [cm]\t my0 [cm]\t mz0 [cm]\n"
+                )
+                _writeBACKWARD_TRF(
+                    list_of_reduced_parameter,
+                    list_of_sessions_sorted,
+                    GLOB_sessions,
+                    glob_x0_mx0[0],
+                    glob_x0_mx0[1],
+                    file,
+                )
+                file.write("-TRF/COORDINATES\n")
+                file.write(block_separator)
+
+            # EOP/CORRECTIONS
+            if param == "EOP":
+                file.write("+EOP/CORRECTIONS\n")
+                file.write("* parameter dx [mas/ms] mx [mas/ms]\t\tepoch\t session\n")
+                _writeBACKWARD_EOP(
+                    list_of_reduced_parameter_types,
+                    list_of_sessions_sorted,
+                    GLOB_sessions,
+                    file,
+                )
+                file.write("-EOP/CORRECTIONS\n")
+                file.write(block_separator)
+
+            # CRF/COORDINATES
+            if param == "CRF":
+                file.write("+CRF/COORDINATES\n")
+                file.writelines(
+                    [
+                        "* station\t Ra\t\t\t\t\t De\t\t\t\t\t mRa\t mDe\t\tepoch  session epoch session\t Ra0\t\t\t\t De0\t\t\t\t mRa0\t mDe0\n",
+                        '* \t\t\t h\t m\t\ts\t\t °\t \'\t\t"\t\t s\t\t "\t\t\t\t\t\t\t\t\t\t\t h\t m\t\ts\t\t °\t \'\t\t"\t\t s\t\t "\n',
+                    ]
+                )
+                _writeBACKWARD_CRF(
+                    list_of_reduced_parameter,
+                    list_of_sessions_sorted,
+                    GLOB_sessions,
+                    file,
+                )
+                file.write("-CRF/COORDINATES\n")
+                file.write(block_separator)
+
+            # TRO/CORRECTIONS
+            if param in ["TROTOT", "TGETOT", "TGNTOT"]:
+                file.write("+" + param + "/CORRECTIONS\n")
+                file.write(
+                    "* parameter\tstation\t\t   dx [cm]\t   mx [cm]\t\tepoch\t session\n"
+                )
+                _writeBACKWARD_TRO(
+                    param,
+                    list_of_sessions_sorted,
+                    GLOB_sessions,
+                    file,
+                )
+                file.write("-" + param + "/CORRECTIONS\n")
+                file.write(block_separator)
 
 
 def _writeBACKWARD_TRF(
@@ -997,13 +1028,11 @@ def _writeBACKWARD_EOP(
                     continue
 
 
-def _writeBACKWARD_TRO(
-    list_of_reduced_parameter_types, list_of_sessions_sorted, GLOB_sessions, file
-):
+def _writeBACKWARD_TRO(param, list_of_sessions_sorted, GLOB_sessions, file):
     """This function is used to write tropospheric estimate sof backward solution to file.
 
-    :param list_of_reduced_parameter_types: reduced parameter types
-    :type list_of_reduced_parameter_types: set
+    :param param: reduced parameter type
+    :type param: str
     :param list_of_sessions_sorted: sorted sessions
     :type list_of_sessions_sorted: list
     :param GLOB_sessions: objects of class Session
@@ -1015,44 +1044,41 @@ def _writeBACKWARD_TRO(
     Generated by: Lisa Kern, 10-2023
     Updates:
     """
-    check4TRO = list(set(TRO) & list_of_reduced_parameter_types)
-    check4TRO.sort()
-    for red_tro in check4TRO:
-        for sess in list_of_sessions_sorted:
-            dx = GLOB_sessions[sess].BWS["dx"]
-            # std = GLOB_sessions[sess].BWS["std"]
+    for sess in list_of_sessions_sorted:
+        dx = GLOB_sessions[sess].BWS["dx"]
+        # std = GLOB_sessions[sess].BWS["std"]
 
-            find_red_tro = set([t[0] for t in dx.index])
-            if red_tro in find_red_tro:
-                for sta in dx.loc[red_tro].keys():
-                    cdp = sta[0]
-                    for epoch in dx.loc[red_tro, cdp].keys():
-                        ref_epoch, start_epoch, end_epoch = (
-                            epoch[0],
-                            epoch[1],
-                            epoch[2],
-                        )
-                        line = _format_BACKWARD(
-                            "TRO",
-                            [
-                                red_tro,
-                                GLOB_sessions["all"]["stations"][cdp]["name"],
-                                dx.loc[
-                                    red_tro,
-                                    cdp,
-                                    ref_epoch,
-                                    start_epoch,
-                                    end_epoch,
-                                ]
-                                * 100,  # m -> cm
-                                0,
+        find_red_tro = set([t[0] for t in dx.index])
+        if param in find_red_tro:
+            for sta in dx.loc[param].keys():
+                cdp = sta[0]
+                for epoch in dx.loc[param, cdp].keys():
+                    ref_epoch, start_epoch, end_epoch = (
+                        epoch[0],
+                        epoch[1],
+                        epoch[2],
+                    )
+                    line = _format_BACKWARD(
+                        "TRO",
+                        [
+                            param,
+                            GLOB_sessions["all"]["stations"][cdp]["name"],
+                            dx.loc[
+                                param,
+                                cdp,
                                 ref_epoch,
-                                sess,
-                            ],
-                        )
-                        file.write(line)
-                else:
-                    continue
+                                start_epoch,
+                                end_epoch,
+                            ]
+                            * 100,  # m -> cm
+                            0,
+                            ref_epoch,
+                            sess,
+                        ],
+                    )
+                    file.write(line)
+            else:
+                continue
 
 
 def writeCatalog(case, GLOB_info, DX, MX, object_dict, x0, out_folder):
@@ -1354,9 +1380,7 @@ def _format_list(in_type, in_list) -> list:
             if i == 0:
                 formatting_list.append(" " + in_type + ":\n\t\t" + "\t\t".join(item))
             else:
-                formatting_list.append(
-                    "                            \t\t" + "\t\t".join(item)
-                )
+                formatting_list.append("\t\t" + "\t\t".join(item))
         formatting_list = "\n".join(formatting_list)
         formatting_list = formatting_list + "\n"
     else:

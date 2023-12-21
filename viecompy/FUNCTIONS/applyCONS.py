@@ -92,7 +92,7 @@ def generate_matrix_for_velocity_constraints(
     velcons_to_be_considered: dict,
     velties_to_be_considered: list,
     cdp2name: dict,
-) -> tuple[pd.DataFrame, int]:
+) -> tuple[pd.DataFrame, int, dict]:
     """This function is used to generate the constraint matrix for velocity ties (constant velocity over certain
     intervals of station, velocity ties between stations).
 
@@ -199,6 +199,7 @@ def generate_matrix_for_velocity_constraints(
 
         # check for velocity ties between epochs of one station
         ## fill B_vtie
+        remove_sta = []
         for velcons in velcons_to_be_considered:
             cdp = [key for key, value in cdp2name.items() if value == velcons][0]
             ### search for epochs of station in NEQ
@@ -209,6 +210,7 @@ def generate_matrix_for_velocity_constraints(
             )
             list_of_epochs_involved = velcons_to_be_considered[velcons]
             if len(cdp_epochs_in_N) == 1:
+                remove_sta.append(velcons)
                 continue
             if (
                 len(list_of_epochs_involved) > 1
@@ -308,7 +310,10 @@ def generate_matrix_for_velocity_constraints(
         else:
             B_vtie = None
 
-        return B_vtie, num_cons
+        for line in remove_sta:
+            del velcons_to_be_considered[line]
+
+        return B_vtie, num_cons, velcons_to_be_considered
     except:
         LOG.error(
             ERROR_COLOR[0]
