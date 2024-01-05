@@ -1139,7 +1139,7 @@ def _apply_datum_using_constraints_and_covariances(
 
 def applySOFT(
     glob_N, glob_b, ParamGS
-) -> tuple[dict[str, pd.DataFrame], dict[str, pd.DataFrame], dict, int]:
+) -> tuple[dict[str, pd.DataFrame], dict[str, pd.DataFrame], dict, dict]:
     """This function is used to apply relative and absolute constraints.
 
     :param glob_N: normal equation matrices per session
@@ -1210,7 +1210,10 @@ def applySOFT(
     result = list(result)
     glob_Nc = {sess: result_tuple[0] for sess, result_tuple in zip(glob_N, result)}
     glob_bc = {sess: result_tuple[1] for sess, result_tuple in zip(glob_N, result)}
-    num_cons_soft = np.sum((result_tuple[2] for result_tuple in result))
+    # num_cons_soft = np.sum((result_tuple[2] for result_tuple in result))
+    num_cons_soft = {
+        sess: result_tuple[2] for sess, result_tuple in zip(glob_N, result)
+    }
 
     return glob_Nc, glob_bc, applied_cons, num_cons_soft
 

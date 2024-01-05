@@ -1347,14 +1347,13 @@ def _add_additional_breaks(epochs_estimates, epochs_estimates_add) -> dict:
             else:  # if station not in a priori TRF - add to dictionary as first solution
                 epochs_estimates.update({cdp: epochs_estimates_add[cdp]})
 
+        return epochs_estimates
     except Exception:
         LOG.error(
             ERROR_COLOR[0]
             + "_add_additional_breaks: an error occurred!"
             + ERROR_COLOR[1]
         )
-
-    return epochs_estimates
 
 
 def _extract_TRF_epochs_estimates(case, data) -> dict:

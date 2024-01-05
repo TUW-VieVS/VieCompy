@@ -18,9 +18,9 @@
 *CODE PT SOLN T Data_start__ Data_end____ _______________COMMENTS______________
  7243  A    1 R 05:000:00000 08:144:00000 Karin LeBail (MATERA repair - case 2)     
  7243  A    2 R 08:144:00000 09:120:00000 Karin LeBail (MATERA azimuth rail wheel replacement - case 2) 
- 7243  A    3 R 09:120:00000 99:999:99999 Karin LeBail (MATERA azimuth rail wheel replacement - case 2) 
- 7224  A    1 R 10:333:00000 99:999:99999 Karin LeBail (WETTZELL repair - case 2)
- 7213  A    1 R 18:031:00000 99:999:99999 Karin LeBail (ONSALA60 replacement - case 2)
+ 7243  A    3 R 09:120:00000 00:000:00000 Karin LeBail (MATERA azimuth rail wheel replacement - case 2) 
+ 7224  A    1 R 10:333:00000 00:000:00000 Karin LeBail (WETTZELL repair - case 2)
+ 7213  A    1 R 18:031:00000 00:000:00000 Karin LeBail (ONSALA60 replacement - case 2)
 -DISCONTINUITY/EPOCHS                                                         
 *
 * -----------------------------------------------------------------------------

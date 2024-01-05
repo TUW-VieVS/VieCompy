@@ -348,7 +348,7 @@ def solveCOVAR(
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
     :param num_cons_soft: number of applied parameter conditions per session
-    :type num_cons_soft: list of integer
+    :type num_cons_soft: dict
     :param num_cons_vel: number of applied velocity constrains
     :type num_cons_vel: integer
     :param num_cons_datum: number of applied datum conditions
@@ -374,7 +374,7 @@ def solveCOVAR(
             0,
             # num_unk_glob + num_red_param + num_fix_param,
             num_unk_glob + num_red_param,
-            num_cons_soft + num_cons_datum + num_cons_vel,
+            sum(num_cons_soft.values()) + num_cons_datum + num_cons_vel,
         )
 
         iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())

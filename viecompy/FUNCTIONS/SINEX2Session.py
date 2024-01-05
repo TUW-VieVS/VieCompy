@@ -336,8 +336,12 @@ def SINEX2Session(
                 else read.readSNX_parallel(PathGS["in"], list_of_sinex_files)
             )
             LOG.info(
-                f"Reading %s SINEX files took %s seconds! ---"
-                % (str(len(list_of_sinex_files)), time.time() - start_time)
+                f"--- Reading %s SINEX files took %s seconds (%s s per session)! ---"
+                % (
+                    str(len(list_of_sinex_files)),
+                    time.time() - start_time,
+                    (time.time() - start_time) / len(list_of_sinex_files),
+                )
             )
 
             ## perform a priori transformation
@@ -356,7 +360,7 @@ def SINEX2Session(
         del SNX_MASTER
 
         # generate Session objects
-
+        start_time = time.time()
         (
             sess_removed,
             sess_midnight,
@@ -370,6 +374,14 @@ def SINEX2Session(
             ParamGS["maxRMS"],
             GLOB_info["stations"]["codes"],
             GLOB_info["stations"]["user_defined_discontinuities"],
+        )
+        LOG.info(
+            f"--- Processing %s SINEX files took %s seconds (%s s per session)! ---"
+            % (
+                str(len(list_of_sinex_files)),
+                time.time() - start_time,
+                (time.time() - start_time) / len(list_of_sinex_files),
+            )
         )
 
         GLOB_sessions["apriori_reference_frames"] = {

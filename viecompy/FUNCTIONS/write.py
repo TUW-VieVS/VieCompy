@@ -236,7 +236,7 @@ def _writeGLOBAL_GS(
     )
     maxRMS = _format_value("maximal RMS", maxRMS)
     removed_sessions = _format_list(
-        "sessions removed from global adjustment due to high RMS",
+        "sessions removed from global adjustment (due to high RMS, singularity, ...)",
         list_of_removed_sessions,
     )
     variance = _format_value(
@@ -1677,9 +1677,9 @@ def _format_catalog(in_type, columns) -> str:
             round(columns[4], 4),
             round(columns[5], 4),
             round(columns[6], 4),
-            round(columns[7], 4),
-            round(columns[8], 4),
-            round(columns[9], 4),
+            round(columns[13], 4),
+            round(columns[14], 4),
+            round(columns[15], 4),
             str(int(round(columns[10], 0))),
             str(int(round(columns[11], 0))),
             str(int(round(columns[12], 0))),

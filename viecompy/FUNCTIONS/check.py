@@ -794,7 +794,11 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
         remove_sta = []
         for sta, epochs in GLOB_info_stations["velcons"].items():
             ## check epochs listed in velcons file and breaks (since there could be a problem with additional breaks)
-            cdp = [k for k, v in GLOB_info_stations["codes"].items() if v == sta][0]
+            cdp = [
+                k
+                for k, v in GLOB_info_stations["codes"].items()
+                if v == sta or sta in v
+            ][0]
             if epochs != []:
                 start_epochs_velcons = epochs[0]
                 start_epochs_gs = sorted(
