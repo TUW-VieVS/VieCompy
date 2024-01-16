@@ -19,6 +19,7 @@ import pickle
 import time
 import warnings
 import sys
+import shutil
 import pandas as pd
 
 warnings.simplefilter(action="ignore", category=FutureWarning)
@@ -117,13 +118,20 @@ def main(arguments, sys_VieCompy):
     LOG.debug(
         f"Parameters and Paths used in the global solution are saved in global_parameterization.toml!"
     )
-    if ParamGS["est_bws"]:
-        os.makedirs(OUT_PATH / PathGS["out"] / "BWS_DATA", exist_ok=True)
 
-    ## create output folder for backward solution of session-wise reduced parameters
-    if ParamGS["est_bws"] == 1:
+    path_2_red = OUT_PATH / PathGS["out"] / "RED_GLOB_DATA"
+    if path_2_red.exists():
+        shutil.rmtree(path_2_red)
+    os.makedirs(path_2_red)
+
+    if ParamGS["est_bws"]:
+        path_2_bws = OUT_PATH / PathGS["out"] / "RED_BWS_DATA"
+        if path_2_bws.exists():
+            shutil.rmtree(path_2_bws)
+        os.makedirs(path_2_bws)
         LOG.debug(f"Results of backward solution will be saved!")
-    del out_file_params
+        del path_2_bws
+    del file, path_2_red, out_file_params
     ############################################# read input files ####################################################
     LOG.info("B ... Reading input files")
     ## get information on stations and sources of global solution
@@ -274,9 +282,6 @@ def main(arguments, sys_VieCompy):
     for sess in list(GLOB_sessions["all"]["sessions"].keys()):
         glob_N[sess] = GLOB_sessions[sess].N
         glob_b[sess] = GLOB_sessions[sess].b
-        GLOB_sessions[sess].info.number_of_prev_estimated_parameters = len(
-            GLOB_sessions[sess].N
-        )  # can be deleted!!
         del GLOB_sessions[sess].N, GLOB_sessions[sess].b
 
     GLOB_solution["x0"], GLOB_solution["mx0"] = adaptNEQ.adapt_x0(
@@ -384,8 +389,8 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["estimate"]["total_number_of_parameters"],
         GLOB_solution["reduce"]["total_number_of_parameters"],
         GLOB_solution["fix"]["total_number_of_parameters"],
-        GLOB_sessions["removed"],
-    ) = adaptNEQ.reduce_and_stackNEQ_parallel(
+        GLOB_sessions["removed"]["singularityN22"],
+    ) = adaptNEQ.reduce_stackNEQ(
         glob_N,
         glob_b,
         GLOB_sessions,
@@ -414,7 +419,7 @@ def main(arguments, sys_VieCompy):
         for key, value in GLOB_solution["constraints"]["soft"][
             "total_number_of_constraints"
         ].items()
-        if key not in GLOB_sessions["removed"]
+        if key not in GLOB_sessions["removed"]["singularityN22"]
     }
 
     del (
@@ -592,6 +597,11 @@ def main(arguments, sys_VieCompy):
         start_time = time.time()
         GLOB_sessions = solve.solveBWS_parallel(
             GLOB_sessions,
+            [
+                t
+                for t in GLOB_solution["reduce"]["parameter"]
+                if t[0] in ["STAX", "STAY", "STAZ"]
+            ],
             GLOB_solution["dx"],
             GLOB_solution["Q"],
             GLOB_solution["x0"],
@@ -693,6 +703,9 @@ def main(arguments, sys_VieCompy):
                 GLOB_solution["x"],
                 GLOB_solution["standard_deviation"],
                 GLOB_sessions["all"]["stations"],
+                GLOB_sessions["all"]["BWS_STA_mean"]
+                if "BWS_STA_mean" in GLOB_sessions["all"]
+                else [],
                 GLOB_solution["x0"],
                 OUT_PATH / PathGS["out"],
             )

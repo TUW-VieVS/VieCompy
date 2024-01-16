@@ -38,7 +38,7 @@ def check_input_parameterization(ParamGS) -> dict:
 
     flag2status = {0: "fixed", 1: "estimated", 2: "reduced"}
 
-    # check if station coordinates are estimated
+    # check if station coordinates are fixed
     if ParamGS["STAXYZ"] == 0:
         LOG.warning(
             WARNING_COLOR[0] + "Station coordinates are fixed!" + WARNING_COLOR[1]
@@ -89,6 +89,50 @@ def check_input_parameterization(ParamGS) -> dict:
             )
             exit()
         ParamGS["VELXYZ_refepoch"] = transform.year2mjd(ParamGS["VELXYZ_refepoch"])
+
+    # check criteria for global station coordinates/velocity estimation
+    if ParamGS["STAXYZ"] == 1:
+        if ParamGS["STAXYZ_est_criteria"] == 1:
+            ParamGS["STAXYZ_est_criteria"] = [
+                15,
+                5,
+            ]  # number of participating sessions, observation period in years
+            LOG.info(
+                f"Criteria for global determination of station coordinates/velocities are set to"
+                f"a minimum of %s sessions and %s years (default values)!"
+                % (
+                    str(int(ParamGS["STAXYZ_est_criteria"][0])),
+                    str(ParamGS["STAXYZ_est_criteria"][1]),
+                )
+            )
+        elif ParamGS["STAXYZ_est_criteria"] == 0 or ParamGS["STAXYZ_est_criteria"] == [
+            0,
+            0,
+        ]:
+            ParamGS["STAXYZ_est_criteria"] = [0, 0]
+            LOG.warning(
+                WARNING_COLOR[0]
+                + f"Criteria for global estimation of station coordinates/velocities are "
+                f"deactivated!" + WARNING_COLOR[1]
+            )
+        elif isinstance(ParamGS["STAXYZ_est_criteria"], list):
+            if len(ParamGS["STAXYZ_est_criteria"]) != 2:
+                LOG.error(
+                    ERROR_COLOR[0]
+                    + "Parameter for the criteria for global estimation of station coordinates"
+                    "/velocities is not in the right format!" + ERROR_COLOR[1]
+                )
+            else:
+                LOG.warning(
+                    WARNING_COLOR[0]
+                    + f"Criteria for global estimation of station coordinates/velocities are set to "
+                    f"a minimum of %s sessions and %s years (custom values)!"
+                    % (
+                        str(int(ParamGS["STAXYZ_est_criteria"][0])),
+                        str(ParamGS["STAXYZ_est_criteria"][1]),
+                    )
+                    + WARNING_COLOR[1]
+                )
 
     # check if station coordinates are fixed AND seasonal variations are estimated (otherwise variations are fixed)
     if ParamGS["AR"] == 2 or ParamGS["AE"] == 2 or ParamGS["AN"] == 2:
@@ -205,6 +249,15 @@ def check_input_parameterization(ParamGS) -> dict:
                     + ERROR_COLOR[1]
                 )
                 exit()
+
+    if ParamGS["STAXYZ"] and ParamGS["out_catalog"]:
+        if ParamGS["est_bws"] == 0:
+            LOG.error(
+                ERROR_COLOR[0]
+                + "The estimation of the backward solution is deactivated. If you want to "
+                "create a new TRF, you may need to activate the backward solution "
+                "in order to obtain a complete catalog!" + ERROR_COLOR[1]
+            )
 
     return ParamGS
 
@@ -355,208 +408,6 @@ def get_pickle_content(list_of_sessions_in_pickle, list_of_sessions_in_folder) -
         return []
 
 
-def check_a_priori_parameterization(
-    index_est, glob_x0, glob_N, glob_b, glob_lTPl, glob_sessionInfo
-):
-    """???"""
-
-    # flag parameters of which a priori values need to be adapted - if necessary
-    glob_parameter = {t[0] for t in index_est}
-    est_EOP = {}
-    est_EOP["UT"] = 1 if "UT" in glob_parameter else 0
-    est_EOP["XPO"] = 1 if "XPO" in glob_parameter else 0
-    est_EOP["YPO"] = 1 if "YPO" in glob_parameter else 0
-    est_EOP["NUT_X"] = 1 if "NUT_X" in glob_parameter else 0
-    est_EOP["NUT_Y"] = 1 if "NUT_Y" in glob_parameter else 0
-    est_STA = 1 if "STAX" in glob_parameter else 0
-    est_RS = 1 if "RS_RA" in glob_parameter else 0
-
-    # define default a priori system (parameterization and values/ models)
-    default_aprParameterization = {}
-    default_aprParameterization["EOP"] = "piece-wise linear offsets"
-    default_aprParameterization["ATM"] = "piece-wise linear function"
-    default_aprParameterization["CLK"] = "piece-wise linear offsets"  # usually reduced
-
-    default_aprModels = {}
-    default_aprModels["EOP"] = "finals_all_IAU2000.txt"
-    default_aprModels["EOP_interpolation"] = "linear"
-    default_aprModels["NutationModel"] = "IAU_2006/2000A"
-    default_aprModels["OceanTides"] = [
-        "IERS_Desai_Sibois.dat",
-        "libration in polar motion",
-        "libration in UT1",
-    ]
-    default_aprModels["SolidEarthTides"] = "IERS2010"
-    default_aprModels["TidalOceanLoading"] = "TPXO72"
-    default_aprModels["TidalAtmosphereLoading"] = "vienna"
-    default_aprModels["NonTidalAtmosphereLoading"] = "APL_VIENNA"
-    default_aprModels["PoleTide"] = ["linear", "IERS2003"]
-    default_aprModels["HydrologyLoading"] = "none"
-    default_aprModels["TRF"] = "itrf2014"
-    default_aprModels["CRF"] = "icrf3sx"
-    default_aprModels["AprHydroTropoGrad"] = "dao"
-    default_aprModels["AprWetTropoGrad"] = "no"
-    default_aprModels["HMF"] = "vmf3"
-    default_aprModels["WMF"] = "vmf1"
-
-    glob_x0_adaptedAPR, glob_N_adaptedAPR, glob_b_adaptedAPR, glob_lTPl_adaptedAPR = (
-        {},
-        {},
-        {},
-        {},
-    )
-
-    # try:
-    for sess in glob_sessionInfo:
-        sessionInfo = glob_sessionInfo[sess]
-        x0, b, N, lTPl = glob_x0[sess], glob_b[sess], glob_N[sess], glob_lTPl[sess]
-
-        ###################################### check apriori parameterization ######################################### - TODO
-        ## EOP
-        ## ATM
-        if (
-            sessionInfo["apriori_parameterization"]["ATM_parameterization"]
-            != default_aprParameterization["ATM"]
-        ):
-            LOG.info(
-                "Adjusting parameterization of atmospheric parameters of session "
-                + sess
-                + " !"
-            )
-            exit()
-
-        ########################################### check a priori values ############################################# - TODO
-        # generate empty x0 dataframe, which will be filled with values of desired a priori system for transformation
-        x0_ = copy.deepcopy(x0)
-        x0_.loc[:, :] = 0
-        C = pd.DataFrame(np.eye(len(x0)), index=x0.index, columns=x0.index)
-
-        # check used a priori models
-        for aprModel in default_aprModels:
-            if (
-                sessionInfo["apriori_parameterization"][aprModel]
-                == default_aprModels[aprModel]
-            ):
-                continue
-            else:
-                if aprModel == "EOP" and set(est_EOP.values()) != {0}:
-                    LOG.info("Adjusting a priori EOP values of session " + sess + "!")
-                    # x0_ = adaptEOP(x0, default_aprModels["EOP"], x0_)
-                elif aprModel == "TRF" and est_STA:
-                    LOG.info("Adjusting a priori TRF of session " + sess + "!")  # TODO
-                    LOG.error("Not implemented yet!")
-                    exit()
-                    # x0_ = adaptTRF(x0, default_aprModels['TRF'], x0_)
-                elif aprModel == "CRF" and est_RS:
-                    LOG.info("Adjusting a priori CRF of session " + sess + "!")  # TODO
-                    LOG.error("Not implemented yet!")
-                    exit()
-                    # x0_ = adaptCRF(x0, default_aprModels['CRF'], x0_)
-                else:
-                    LOG.error(
-                        ERROR_COLOR[0]
-                        + "The used a priori model for "
-                        + aprModel
-                        + " differs from the desired a priori system!"
-                        + ERROR_COLOR[1]
-                    )
-                    exit()
-
-        # a priori transformation (p1 = C * p2 + c)
-        mask_not_adapted = x0_ != 0  # mask a priori values which need to be adapted
-        not_adapted_x0 = x0[
-            ~mask_not_adapted
-        ]  # extract values from x0 which are not adapted
-        if len(not_adapted_x0) != len(x0):
-            adapted_x0_ = pd.concat(
-                [x0_[mask_not_adapted], not_adapted_x0], axis=0
-            )  # combine new a priori values and not adapted a prioris for subtraction
-            c = adapted_x0_.subtract(x0)  # calculate difference
-
-            # align c, C and N
-            df1, df2 = c.al
-
-            Ct = C.transpose()
-            # glob_b_adaptedAPR[sess] = Ct.dot(b.subtract(N.dot(c)))
-            glob_x0_adaptedAPR[sess] = adapted_x0_
-            del adapted_x0_, c, Ct
-
-        del x0_, C
-
-    # TODO: here - refep of x0 and N different
-
-    return (
-        glob_x0_adaptedAPR,
-        glob_N_adaptedAPR,
-        glob_b_adaptedAPR,
-        glob_lTPl_adaptedAPR,
-    )
-
-    # except Exception:
-    #    LOG.error((ERROR_COLOR[0] + 'adaptAPR.py: an error occurred!' + ERROR_COLOR[1])
-    #    print(traceback.format_exc())
-    #    exit()
-
-
-def _adapt_EOP(x0_used, x0_eop_wanted_file, x0_wanted):
-    """This function is used to extract the EOP values of the desired a priori system.
-    Input: - x0_used ... a priori values of current session
-           - x0_eop_wanted_file ... file name of desired a priori EOP system
-           - x0_wanted ... dataframe of a priori values from desired a priori system
-    Output: - x0_wanted ... updated dataframe of a priori values from desired a priori system
-    External calls:
-    Generated by: Lisa Kern, 11-2022
-    Updates:"""
-
-    # extract parameter epochs
-    xpo = x0_used.xs(("XPO", "0000", slice(None)), drop_level=0)
-    xpo_ep = [t[2] for t in xpo.index]
-    ypo = x0_used.xs(("YPO", "0000", slice(None)), drop_level=0)
-    ypo_ep = [t[2] for t in ypo.index]
-    ut = x0_used.xs(("UT", "0000", slice(None)), drop_level=0)
-    ut_ep = [t[2] for t in ut.index]
-    nut_x = x0_used.xs(("NUT_X", "0000", slice(None)), drop_level=0)
-    nut_x_ep = [t[2] for t in nut_x.index]
-    nut_y = x0_used.xs(("NUT_Y", "0000", slice(None)), drop_level=0)
-    nut_y_ep = [t[2] for t in nut_y.index]
-
-    ## check if reference epochs do not differ
-    if (
-        not list(xpo_ep)
-        == list(ypo_ep)
-        == list(ut_ep)
-        == list(nut_x_ep)
-        == list(nut_y_ep)
-    ):
-        LOG.error(
-            ERROR_COLOR[0]
-            + "Error: Reference epochs of a priori values of EOPs are not consistent!"
-            + ERROR_COLOR[1]
-        )
-        exit()
-
-    # get a priori values of desired/ default system
-    path = os.path.join("DATA/GLOB/ERP", x0_eop_wanted_file)
-    file = open(path, "r")
-    data = file.readlines()
-    file.close()
-
-    ## extract lines of reference epochs (adjust units if necessary)
-    count_mjd = 0
-    for idx, line in enumerate(data):
-        mjd = float(line[7:15])
-        if mjd in list(xpo_ep):
-            count_mjd = count_mjd + 1
-            x0_wanted.loc[("XPO", "0000", mjd)] = float(line[19:27]) * 1000  # as to mas
-            x0_wanted.loc[("YPO", "0000", mjd)] = float(line[38:46]) * 1000
-            x0_wanted.loc[("UT", "0000", mjd)] = float(line[59:68]) * 1000  # s to ms
-            x0_wanted.loc[("NUT_X", "0000", mjd)] = float(line[100:106])  # mas
-            x0_wanted.loc[("NUT_Y", "0000", mjd)] = float(line[119:125])
-            if count_mjd == len(xpo_ep):
-                break
-    return x0_wanted
-
-
 def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
     """This function makes a list with all stations participating in the selected sessions and checks their activity
     within the individual sessions. Furthermore, it is checked if there are stations in the global adjustment for which
@@ -582,8 +433,8 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
 
         # first session
         stations_sess1_names, stations_sess1_cdps = [], []
-        GLOB_info_stations["all"] = dict()
-        GLOB_info_stations["observation_interval"] = dict()
+        GLOB_info_stations["all"] = {}
+        GLOB_info_stations["observation_interval"] = {}
         for cdp in stations_sess1:
             name = stations_sess1[cdp].name
             refepoch = stations_sess1[cdp].epochs_RF[0]
@@ -717,19 +568,29 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
             del i, GLOB_sessions[sess].stations, sess, code, sta, refepoch
         del stations_sess1_names, stations_sess1, stations_sess1_cdps
 
+        # get station participation (number of participating sessions)
+        GLOB_info_stations["session_participation"] = dict(
+            zip(
+                stations_in_global_adjustment,
+                np.sum(GLOB_info_stations["activity"], axis=1),
+            )
+        )
+
         # check list of stations (reduced, ties, ...)
         ## reduced stations
         check4sta = list(
-            set(GLOB_info_stations["reduced"]) & set(stations_in_global_adjustment)
+            set(GLOB_info_stations["reduced"]["a priori"])
+            & set(stations_in_global_adjustment)
         )
         if len(check4sta) > 0:
             for line in check4sta:
                 stations_in_global_adjustment.remove(line)
-        GLOB_info_stations["reduced"] = check4sta
+        GLOB_info_stations["reduced"]["a priori"] = check4sta
 
         ## datum stations
         checkreddat = list(
-            set(GLOB_info_stations["reduced"]) & set(GLOB_info_stations["datum"])
+            set(GLOB_info_stations["reduced"]["a priori"])
+            & set(GLOB_info_stations["datum"])
         )
         if len(checkreddat) != 0:
             LOG.warning(
@@ -1085,6 +946,7 @@ def check_NEQ(GLOB_sessions, ParamGS):
                     "reduce_stations",
                     "reduce_sources",
                     "fix_sources",
+                    "STAXYZ_est_criteria",
                     "VELXYZ_refepoch",
                     "add_breaks",
                     "consider_velcons",
@@ -1169,7 +1031,39 @@ def check_parameterization_of_global_solution(
     nest["STA"], nred["STA"], nfix["STA"] = 0, 0, 0
     nest["STA_VEL"], nred["STA_VEL"], nfix["STA_VEL"] = 0, 0, 0
 
+    threshold_num_sess = ParamGS["STAXYZ_est_criteria"][0]
+    threshold_obs_period = ParamGS["STAXYZ_est_criteria"][1]  # years
+    add_reduce = []
     for sta in GLOB_info["stations"]["all"]:
+        #### criteria for global estimation of station coordinates/ velocities
+        num_sess = GLOB_info["stations"]["session_participation"][
+            sta
+        ]  # number of sessions
+        obs_period = (
+            GLOB_info["stations"]["observation_interval"][sta][1]
+            - GLOB_info["stations"]["observation_interval"][sta][0]
+        )
+        obs_period = obs_period / 365  # observation period in years
+        flag_velties = [
+            t for t in GLOB_info["stations"]["velties"] if sta in t
+        ]  # get velties for station
+        #### check if station is co-located to older station potentially fulfilling criteria for global estimation
+        flag_older_colocated = False
+        if len(flag_velties) > 0 and sta != flag_velties[0]:
+            flag_older_colocated = (
+                GLOB_info["stations"]["session_participation"][flag_velties[0][0]]
+                >= threshold_num_sess
+                and (
+                    GLOB_info["stations"]["observation_interval"][flag_velties[0][0]][1]
+                    - GLOB_info["stations"]["observation_interval"][flag_velties[0][0]][
+                        0
+                    ]
+                )
+                / 365
+                >= threshold_obs_period
+            )
+
+        #### form indices
         for ref_ep in GLOB_info["stations"]["all"][sta]:
             for ep in GLOB_info["stations"]["all"][sta][ref_ep]:
                 cdp = name2cdp[sta]
@@ -1181,29 +1075,57 @@ def check_parameterization_of_global_solution(
                     ("VELY", cdp, ref_ep, ep[0], ep[1]),
                     ("VELZ", cdp, ref_ep, ep[0], ep[1]),
                 ]
-                #### all stations are fixed
+                ################################################################################ all stations are fixed
                 if ParamGS["STAXYZ"] == 0:
                     nfix["STA"] = nfix["STA"] + 3
                     nfix["STA_VEL"] = nfix["STA_VEL"] + 3
                     index_fix = [*index_fix, *new_index]
-                #### stations are estimated - check if some are reduced/fixed
+                ################################################################################ stations are estimated
+                #### check if some are reduced/fixed
                 elif ParamGS["STAXYZ"] == 1:
                     ##### station is estimated (= not reduced or fixed)
                     if (
-                        sta not in GLOB_info["stations"]["reduced"]
+                        sta not in GLOB_info["stations"]["reduced"]["a priori"]
                         and sta not in GLOB_info["stations"]["fixed"]
                     ):
-                        if new_index[0] not in index_est:
-                            nest["STA"] = nest["STA"] + 3
-                            index_est = [*index_est, *new_index[0:3]]
-                            if ParamGS["VELXYZ"] == 1:
-                                nest["STA_VEL"] = nest["STA_VEL"] + 3
-                                index_est = [*index_est, *new_index[3:]]
-                            elif ParamGS["VELXYZ"] == 0:
+                        ###### check if station fulfills criteria for global estimation (station participated in
+                        ###### a minimum of 15 sessions over a timeframe of 5 years - DEFAULT)
+                        if (
+                            num_sess >= threshold_num_sess
+                            and obs_period >= threshold_obs_period
+                        ):
+                            if new_index[0] not in index_est:
+                                nest["STA"] = nest["STA"] + 3
+                                index_est = [*index_est, *new_index[0:3]]
+                                if ParamGS["VELXYZ"] == 1:
+                                    nest["STA_VEL"] = nest["STA_VEL"] + 3
+                                    index_est = [*index_est, *new_index[3:]]
+                                elif ParamGS["VELXYZ"] == 0:
+                                    index_fix = [*index_fix, *new_index[3:]]
+                        else:
+                            if (
+                                flag_older_colocated
+                            ):  # station is co-located to older station fulfilling criteria -> estimate
+                                if new_index[0] not in index_est:
+                                    nest["STA"] = nest["STA"] + 3
+                                    index_est = [*index_est, *new_index[0:3]]
+                                    if ParamGS["VELXYZ"] == 1:
+                                        nest["STA_VEL"] = nest["STA_VEL"] + 3
+                                        index_est = [*index_est, *new_index[3:]]
+                                    elif ParamGS["VELXYZ"] == 0:
+                                        index_fix = [*index_fix, *new_index[3:]]
+                            if (
+                                new_index[0] not in index_red
+                            ):  # station is reduced and velocities are fixed!
+                                nred["STA"] = nred["STA"] + 3
+                                index_red = [*index_red, *new_index[0:3]]
+                                nfix["STA_VEL"] = nfix["STA_VEL"] + 3
                                 index_fix = [*index_fix, *new_index[3:]]
+                                add_reduce.append(sta)
 
-                    ##### station is reduced (= velocity is fixed to a priori value)
-                    elif sta in GLOB_info["stations"]["reduced"]:
+                    ################################################################################ station is reduced
+                    #### velocity is fixed to a priori value
+                    elif sta in GLOB_info["stations"]["reduced"]["a priori"]:
                         if new_index[0] not in index_red:
                             nred["STA"] = nred["STA"] + 3
                             index_red = [*index_red, *new_index[0:3]]
@@ -1218,83 +1140,96 @@ def check_parameterization_of_global_solution(
                             index_fix = [*index_fix, *new_index]
                 del new_index
 
+    if ParamGS["STAXYZ"] and len(index_est) == 0:
+        LOG.warning(
+            WARNING_COLOR[0]
+            + f"No station coordinates are globally estimated as the criteria ("
+            f"minimum number of %s sessions and observation period of %s years) have not been met!"
+            % (
+                str(int(ParamGS["STAXYZ_est_criteria"][0])),
+                str(ParamGS["STAXYZ_est_criteria"][1]),
+            )
+            + WARNING_COLOR[1]
+        )
+
+    add_reduce = list(set(add_reduce))
+    flag_datum_reduced = list(set(GLOB_info["stations"]["datum"]) & set(add_reduce))
+    if len(flag_datum_reduced) != 0:
+        LOG.error(
+            ERROR_COLOR[0]
+            + f"The following datum stations are not fulfilling the criteria for global estimation of station "
+            f"coordinates/velocities (minimum number of {int(threshold_num_sess)} sessions and observation period of "
+            f"{threshold_obs_period} years): {', '.join(flag_datum_reduced)}"
+            + ERROR_COLOR[1]
+        )
+        exit()
+    all_reduced_stations = GLOB_info["stations"]["reduced"]["a priori"] + add_reduce
+    GLOB_info["stations"]["reduced"]["criteriaNotFulfilled"] = add_reduce
+
     ### seasonal variations of station positions
     nest["AR"], nest["AE"], nest["AN"] = 0, 0, 0
     nfix["AR"], nfix["AE"], nfix["AN"] = 0, 0, 0
     if ParamGS["AR"] or ParamGS["AE"] or ParamGS["AN"]:
-        for sta in GLOB_info["stations"]["all"]:
-            cdp = name2cdp[sta]
-            ref_ep = list(GLOB_info["stations"]["all"][sta].keys())[0]
-            for ep in GLOB_info["stations"]["all"][sta][ref_ep]:
-                if ParamGS["AR"] == 1:  # amplitudes (semi-annual, annual)
-                    if (
-                        sta in GLOB_info["stations"]["seasonal_variations"]["stations"]
-                        and sta not in GLOB_info["stations"]["reduced"]
-                        and sta not in GLOB_info["stations"]["fixed"]
-                    ):  # and sta not reduced or fixed
-                        nest["AR"] = nest["AR"] + 4
-                        index_est = [
-                            *index_est,
-                            ("ARCsa", cdp, ref_ep, ep[0], ep[1]),
-                            ("ARSsa", cdp, ref_ep, ep[0], ep[1]),
-                            ("ARCa", cdp, ref_ep, ep[0], ep[1]),
-                            ("ARSa", cdp, ref_ep, ep[0], ep[1]),
-                        ]
-                    else:
-                        nfix["AR"] = nfix["AR"] + 4
-                        index_fix = [
-                            *index_fix,
-                            ("ARCsa", cdp, ref_ep, ep[0], ep[1]),
-                            ("ARSsa", cdp, ref_ep, ep[0], ep[1]),
-                            ("ARCa", cdp, ref_ep, ep[0], ep[1]),
-                            ("ARSa", cdp, ref_ep, ep[0], ep[1]),
-                        ]
-                if ParamGS["AE"] == 1:
-                    if (
-                        sta in GLOB_info["stations"]["seasonal_variations"]["stations"]
-                        and sta not in GLOB_info["stations"]["reduced"]
-                        and sta not in GLOB_info["stations"]["fixed"]
-                    ):  # and sta not reduced or fixed
-                        nest["AE"] = nest["AE"] + 4
-                        index_est = [
-                            *index_est,
-                            ("AECsa", cdp, ref_ep, ep[0], ep[1]),
-                            ("AESsa", cdp, ref_ep, ep[0], ep[1]),
-                            ("AECa", cdp, ref_ep, ep[0], ep[1]),
-                            ("AESa", cdp, ref_ep, ep[0], ep[1]),
-                        ]
-                    else:
-                        nfix["AE"] = nfix["AE"] + 4
-                        index_fix = [
-                            *index_fix,
-                            ("AECsa", cdp, ref_ep, ep[0], ep[1]),
-                            ("AESsa", cdp, ref_ep, ep[0], ep[1]),
-                            ("AECa", cdp, ref_ep, ep[0], ep[1]),
-                            ("AESa", cdp, ref_ep, ep[0], ep[1]),
-                        ]
-                if ParamGS["AN"] == 1:
-                    if (
-                        sta in GLOB_info["stations"]["seasonal_variations"]["stations"]
-                        and sta not in GLOB_info["stations"]["reduced"]
-                        and sta not in GLOB_info["stations"]["fixed"]
-                    ):  # and sta not reduced or fixed
-                        nest["AN"] = nest["AN"] + 4
-                        index_est = [
-                            *index_est,
-                            ("ANCsa", cdp, ref_ep, ep[0], ep[1]),
-                            ("ANSsa", cdp, ref_ep, ep[0], ep[1]),
-                            ("ANCa", cdp, ref_ep, ep[0], ep[1]),
-                            ("ANSa", cdp, ref_ep, ep[0], ep[1]),
-                        ]
-                    else:
-                        nfix["AN"] = nfix["AN"] + 4
-                        index_fix = [
-                            *index_fix,
-                            ("ANCsa", cdp, ref_ep, ep[0], ep[1]),
-                            ("ANSsa", cdp, ref_ep, ep[0], ep[1]),
-                            ("ANCa", cdp, ref_ep, ep[0], ep[1]),
-                            ("ANSa", cdp, ref_ep, ep[0], ep[1]),
-                        ]
+        for sta_epoch in [
+            t for t in index_est if t[0] == "STAX"
+        ]:  # estimated stations -> estimate amplitudes
+            if ParamGS["AR"] == 1:  # amplitudes (semi-annual, annual)
+                nest["AR"] = nest["AR"] + 4
+                index_est = [
+                    *index_est,
+                    ("ARCsa", *sta_epoch[1:]),
+                    ("ARSsa", *sta_epoch[1:]),
+                    ("ARCa", *sta_epoch[1:]),
+                    ("ARSa", *sta_epoch[1:]),
+                ]
+            if ParamGS["AE"] == 1:
+                nest["AE"] = nest["AE"] + 4
+                index_est = [
+                    *index_est,
+                    ("AECsa", *sta_epoch[1:]),
+                    ("AESsa", *sta_epoch[1:]),
+                    ("AECa", *sta_epoch[1:]),
+                    ("AESa", *sta_epoch[1:]),
+                ]
+            if ParamGS["AN"] == 1:
+                nest["AN"] = nest["AN"] + 4
+                index_est = [
+                    *index_est,
+                    ("ANCsa", *sta_epoch[1:]),
+                    ("ANSsa", *sta_epoch[1:]),
+                    ("ANCa", *sta_epoch[1:]),
+                    ("ANSa", *sta_epoch[1:]),
+                ]
+        for sta_epoch in [t for t in index_red if t[0] == "STAX"] + [
+            t for t in index_fix if t[0] == "STAX"
+        ]:  # reduced/fixed stations
+            if ParamGS["AR"] == 1:  # amplitudes (semi-annual, annual)
+                nfix["AR"] = nfix["AR"] + 4
+                index_fix = [
+                    *index_fix,
+                    ("ARCsa", *sta_epoch[1:]),
+                    ("ARSsa", *sta_epoch[1:]),
+                    ("ARCa", *sta_epoch[1:]),
+                    ("ARSa", *sta_epoch[1:]),
+                ]
+            if ParamGS["AE"] == 1:
+                nfix["AE"] = nfix["AE"] + 4
+                index_fix = [
+                    *index_fix,
+                    ("AECsa", *sta_epoch[1:]),
+                    ("AESsa", *sta_epoch[1:]),
+                    ("AECa", *sta_epoch[1:]),
+                    ("AESa", *sta_epoch[1:]),
+                ]
+            if ParamGS["AN"] == 1:
+                nfix["AN"] = nfix["AN"] + 4
+                index_fix = [
+                    *index_fix,
+                    ("ANCsa", *sta_epoch[1:]),
+                    ("ANSsa", *sta_epoch[1:]),
+                    ("ANCa", *sta_epoch[1:]),
+                    ("ANSa", *sta_epoch[1:]),
+                ]
 
     nest["seasA"] = nest["AR"] + nest["AE"] + nest["AN"]
     nfix["seasA"] = nfix["AR"] + nfix["AE"] + nfix["AN"]
@@ -1475,8 +1410,8 @@ def check_parameterization_of_global_solution(
             LOG.info(
                 f"The following stations are used in the NNT/NNR adjustment: {', '.join(t)}"
             )
-        if len(GLOB_info["stations"]["reduced"]) > 0:
-            t = [sta for sta in GLOB_info["stations"]["reduced"]]
+        if len(all_reduced_stations) > 0:
+            t = [sta for sta in all_reduced_stations]
             LOG.info(f"The following stations are session-wise reduced: {', '.join(t)}")
         if len(GLOB_info["stations"]["fixed"]) > 0:
             t = [sta for sta in GLOB_info["stations"]["fixed"]]
@@ -1624,7 +1559,7 @@ def check_fulfillment_of_datum_constraints(
     datum_cond_fulfillment = {}
     # TRF
     if apply_datum_cond["TRF"] != "":
-        STAX = list(set([t for t in dx_global.index if t[0] == "STAX"]))
+        STAX = list(set([t for t in ref_TRF_CRF["TRF"].index if t[0] == "STAX"]))
 
         ## check NNT condition fulfillment
         if "NNT" in apply_datum_cond["TRF"]:
@@ -1651,18 +1586,22 @@ def check_fulfillment_of_datum_constraints(
         if "NNR" in apply_datum_cond["TRF"]:
             TRF_NNR = np.zeros(3)
             for idx, stax in enumerate(STAX):
-                TRF_NNR = TRF_NNR + np.cross(
-                    [
-                        ref_TRF_CRF["TRF"][stax],
-                        ref_TRF_CRF["TRF"]["STAY", stax[1], stax[2], stax[3], stax[4]],
-                        ref_TRF_CRF["TRF"]["STAZ", stax[1], stax[2], stax[3], stax[4]],
-                    ],
-                    [
-                        dx_global[stax],
-                        dx_global["STAY", stax[1], stax[2], stax[3], stax[4]],
-                        dx_global["STAZ", stax[1], stax[2], stax[3], stax[4]],
-                    ],
-                )
+                x0 = [
+                    ref_TRF_CRF["TRF"][stax],
+                    ref_TRF_CRF["TRF"]["STAY", stax[1], stax[2], stax[3], stax[4]],
+                    ref_TRF_CRF["TRF"]["STAZ", stax[1], stax[2], stax[3], stax[4]],
+                ]
+                dx = [
+                    dx_global[stax],
+                    dx_global["STAY", stax[1], stax[2], stax[3], stax[4]],
+                    dx_global["STAZ", stax[1], stax[2], stax[3], stax[4]],
+                ]
+                ### normalizing vectors (quasi equivalent to scaling of x0_norm) - to ensure more numerical stability
+                ### of cross product
+                x0_norm = x0 / np.linalg.norm(x0)
+                dx_norm = dx / np.linalg.norm(dx)
+                cp_norm = np.cross(x0_norm, dx_norm)
+                TRF_NNR = TRF_NNR + cp_norm
 
             datum_cond_fulfillment["TRF_NNR"] = pd.Series(
                 [TRF_NNR[0], TRF_NNR[1], TRF_NNR[2]],

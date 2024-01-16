@@ -9,6 +9,7 @@ import traceback
 import pathlib
 import pickle
 import os
+import shutil
 
 from .adaptNEQ import _change_index_in_multiindex
 from .SINEX2Session import Session
@@ -213,12 +214,16 @@ def _estimate_total_values(
         exit()
 
 
-def solveBWS_parallel(GLOB_sessions, dx_global, Q_global, x0_global, PathGS) -> dict:
+def solveBWS_parallel(
+    GLOB_sessions, list_red_STA, dx_global, Q_global, x0_global, PathGS
+) -> dict:
     """This function is used to calculate the estimates of the session-wise reduced parameters and the cofactor matrix
     per session.
 
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
+    :param list_red_STA: list of reduced stations
+    :type list_red_STA: list
     :param dx_global: estimates of global parameters
     :type dx_global: MultiIndex DataFrame
     :param Q_global: cofactor matrix
@@ -267,10 +272,24 @@ def solveBWS_parallel(GLOB_sessions, dx_global, Q_global, x0_global, PathGS) -> 
                 itertools.repeat(Q_global),
                 itertools.repeat(x0_global),
                 itertools.repeat(PathGS["out"]),
+                list(range(1, len(iter_sessions) + 1)),
+                itertools.repeat(len(iter_sessions) + 1),
             )
         result = list(result)
-        for sess, result_dict in zip(iter_sessions, result):
-            GLOB_sessions[sess] = result_dict
+        for sess, result_tuple in zip(iter_sessions, result):
+            GLOB_sessions[sess] = result_tuple[0]
+
+            ## calculate mean value of reduced station coordinates
+            if len(result_tuple[1]) != 0:
+                if "BWS_STA_mean" in locals():
+                    BWS_STA_mean = pd.concat([BWS_STA_mean, result_tuple[1]])
+                else:
+                    BWS_STA_mean = result_tuple[1]
+        GLOB_sessions["all"]["BWS_STA_mean"] = BWS_STA_mean.groupby(
+            level=[0, 1, 2, 3, 4]
+        ).mean()
+        if len(result_tuple[1]) != 0:
+            shutil.rmtree(os.path.join(OUT_PATH, PathGS["out"], "RED_BWS_DATA"))
         return GLOB_sessions
     except Exception:
         LOG.error(ERROR_COLOR[0] + "solveBWS: an error occurred!" + ERROR_COLOR[1])
@@ -285,12 +304,21 @@ def _backward_solution_per_session(
     Q_global: pd.DataFrame,
     x0_global: pd.Series,
     out_path: str,
-) -> Session:
+    current_number_of_session: int,
+    max_number_of_sessions: int,
+) -> tuple[Session, pd.DataFrame]:
     """Calculate backward solution per session"""
+    # print progress
+    milestones = max_number_of_sessions * np.arange(0, 1.1, 0.1)
+    milestones = list(milestones.astype(int))
+    if current_number_of_session in milestones:
+        LOG.info(
+            f" {milestones.index(current_number_of_session) * 10} % of backward solutions performed ..."
+        )
+
     pickle_name = sess + ".pickle"
-    with open(OUT_PATH / out_path / "BWS_DATA" / pickle_name, "rb") as file:
+    with open(OUT_PATH / out_path / "RED_BWS_DATA" / pickle_name, "rb") as file:
         bws_sol = pickle.load(file)
-    os.remove(OUT_PATH / out_path / "BWS_DATA" / pickle_name)
 
     invN22, N12, b2, x0 = (bws_sol.invN22, bws_sol.N12, bws_sol.b2, bws_sol.x0)
     # filter global solution
@@ -312,14 +340,18 @@ def _backward_solution_per_session(
     x0_global = x0_global.loc[index_red_in_x0_global]
     x0 = pd.concat([x0_sess, x0_global])
     x = x0.add(dx).sort_index(level=["Code", "Type"])
-    sess_dict.BWS = {}  # can be deleted
+    if "STAX" in x.index:
+        x_STA = x.loc[x.index.get_level_values("Type").isin(["STAX", "STAY", "STAZ"])]
+    else:
+        x_STA = pd.DataFrame()
+
     sess_dict.BWS["dx"] = dx.sort_index()
     sess_dict.BWS["x"] = x.sort_index()
 
     # cofactor-matrix Q
     Q22 = invN22.add(invN22.dot(N21).dot(Q_global_filtered).dot(N12).dot(invN22))
     sess_dict.BWS["Q22"] = Q22.sort_index()
-    return sess_dict
+    return sess_dict, x_STA
 
 
 def solveCOVAR(

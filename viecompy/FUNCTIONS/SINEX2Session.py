@@ -303,11 +303,10 @@ def SINEX2Session(
                     ),
                 ]
             )
-            GLOB_sessions[
-                "removed"
-            ] = (
-                []
-            )  # list of sessions that are removed from global adjustment due to high RMS
+            GLOB_sessions["removed"] = {
+                "RMS": [],
+                "singularityN22": [],
+            }  # list of sessions that are removed from global adjustment due to high RMS/singularity
         else:
             GLOB_sessions["all"]["files"].update(list_of_sinex_files)
 
@@ -394,7 +393,7 @@ def SINEX2Session(
                 "reference_epoch": globalCRF_reference_epoch,
             },
         }
-        GLOB_sessions["removed"].extend(sess_removed)
+        GLOB_sessions["removed"]["RMS"].extend(sess_removed)
         GLOB_sessions["all"]["sessions"].update(sess_midnight)
         GLOB_sessions.update(sess_dict)
         del sess_removed, sess_midnight, sess_dict
@@ -425,13 +424,13 @@ def SINEX2Session(
             del GLOB_sessions[sess].x0_glob, GLOB_sessions[sess].mx0_glob
 
         # print skipped/ removed sessions due to high RMS
-        if len(GLOB_sessions["removed"]) != 0:
+        if len(GLOB_sessions["removed"]["RMS"]) != 0:
             LOG.warning(
                 WARNING_COLOR[0]
                 + "\nThe following sessions are removed from the global solution due to a high RMS:"
                 + WARNING_COLOR[1]
             )
-            for item in GLOB_sessions["removed"]:
+            for item in GLOB_sessions["removed"]["RMS"]:
                 LOG.warning(" - " + item)
         LOG.info("Finished processing SINEX files!")
 

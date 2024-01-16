@@ -44,9 +44,16 @@ def gui_to_parameters(self) -> dict:
         "checkbox_lineedits"
     ]:
         if eval(f"self.{checkbox_field}").isChecked():
-            val = float(eval(f"self.{lineedit_field}").text())
+            if isinstance(lineedit_field, list):
+                val = []
+                for lef in lineedit_field:
+                    val.append(float(eval(f"self.{lef}").text()))
+            else:
+                val = float(eval(f"self.{lineedit_field}").text())
         elif param_name == "maxRMS":
             val = 9e99
+        elif param_name == "STAXYZ_est_criteria":
+            val = [0, 0]
         params[param_name] = val
     for param_name, dropdown_field, lineedit_field in GUI_TO_PARAMS[
         "dropdown_lineedits"

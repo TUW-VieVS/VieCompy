@@ -157,7 +157,7 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
 
                 fig.text(
                     text=station_dict["name"],
-                    x=lon + 10,
+                    x=lon + 10 + (7 / 90 * abs(lat)),
                     y=lat,
                     font="3p",
                 )

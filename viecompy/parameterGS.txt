@@ -40,6 +40,7 @@ cons_datum_TRF_scaling_rotation = "RE_const"  # ["RE_const", "RE_calc", "None"]
 cons_datum_CRF_scaling_rotation = "None"
 ####################################################### others ########################################################
 maxRMS = 9e99
+STAXYZ_est_criteria = [15, 5]  # default criteria [15, 5] for global estimation of station coordinates or enter others
 VELXYZ_refepoch = 2015
 add_breaks = 0
 consider_velcons = 0

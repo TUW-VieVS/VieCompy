@@ -274,14 +274,16 @@ def read_input_files(ParamGS, PathGS) -> dict:
             GLOB_info["stations"]["datum"],
             GLOB_info["stations"]["reduced"],
             GLOB_info["stations"]["fixed"],
-        ) = ([], [], [])
+        ) = ([], {"a priori": [], "criteriaNotFulfilled": []}, [])
         if ParamGS["STAXYZ"] == 1:
             # path to file with station names for NNT/NNR condition
             GLOB_info["stations"]["datum"] = _read_files(PathGS["sta_datum"])
 
             # session-wise reduced stations
             if ParamGS["reduce_stations"]:
-                GLOB_info["stations"]["reduced"] = _read_files(PathGS["sta_reduced"])
+                GLOB_info["stations"]["reduced"]["a priori"] = _read_files(
+                    PathGS["sta_reduced"]
+                )
 
             # fixed stations
             # GLOB_info["stations"]["fixed"] = _read_files(PathGS["sta_fixed"])

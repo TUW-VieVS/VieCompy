@@ -117,9 +117,8 @@ def generate_matrix_for_velocity_constraints(
         vel_types = ["VELX", "VELY", "VELZ"]
         N_vel = N_free.loc[
             N_free.index.get_level_values("Type").isin(vel_types),
-            N_free.index.get_level_values("Type").isin(vel_types),
+            N_free.columns.get_level_values("Type").isin(vel_types),
         ]
-        # B_vtie = np.zeros((1, len(N_vel)))
         B_vtie = pd.DataFrame([], columns=N_vel.columns)
         new_index, i = [], 0
 
@@ -501,6 +500,14 @@ def generate_matrix_for_datum_constraints(
                         ],
                         "TRF",
                     )
+            else:
+                ref_coord["TRF"] = ref_coord["TRF"].drop(line)
+                ref_coord["TRF"] = ref_coord["TRF"].drop(
+                    _change_index_in_multiindex(line, "Type", "STAY")
+                )
+                ref_coord["TRF"] = ref_coord["TRF"].drop(
+                    _change_index_in_multiindex(line, "Type", "STAZ")
+                )
             del code, line, refep, sta
         ### drop columns
         B_TRF = _drop_columns_in_constraint_matrix_4_DATUM(
@@ -576,6 +583,11 @@ def generate_matrix_for_datum_constraints(
                             ],
                             "CRF",
                         )
+                else:
+                    ref_coord["CRF"] = ref_coord["CRF"].drop(line)
+                    ref_coord["CRF"] = ref_coord["CRF"].drop(
+                        _change_index_in_multiindex(line, "Type", "RS_DE")
+                    )
                 del line, code, refep
             ### drop columns
             B_CRF = _drop_columns_in_constraint_matrix_4_DATUM(

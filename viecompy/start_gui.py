@@ -40,7 +40,6 @@ SETTINGS_TO_CALL_GET = {
 
 def run_main_script(parameter_file: str, paths_file: str):
     """Call the main argparse script (from gui)."""
-    # todo: Use dicts directly instead of files (dicts are available in gui and loading file requires extra time)
     parser = main.get_parser()
     args = parser.parse_args(
         [
@@ -89,6 +88,11 @@ if __name__ == "__main__":
                     self.tab_param_general.additional.path_STAVAR,
                     self.tab_param_general.additional.cb_estimate_STAVEL,
                     self.tab_param_general.additional.le_estimate_STAVEL,
+                    self.tab_param_general.additional.cb_criteria_for_global_est,
+                    self.tab_param_general.additional.label_num_sess,
+                    self.tab_param_general.additional.le_num_sess,
+                    self.tab_param_general.additional.label_obs_period,
+                    self.tab_param_general.additional.le_obs_period,
                 )
             )
             self.tab_param_general.additional.cb_estimate_AR.setEnabled(False)
@@ -255,7 +259,7 @@ if __name__ == "__main__":
             LOGGER.info(f"Checks finished: {len(errors)} errors")
             if errors:
                 for ind, e in enumerate(errors):
-                    LOGGER.error(f"{ind+1}: {e}")
+                    LOGGER.error(f"{ind + 1}: {e}")
                 LOGGER.info("Returning from run since errors found")
                 return
 

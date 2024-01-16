@@ -11,6 +11,7 @@ GUI_DEFAULTS = {
         "self.tab_general.others.cb_catalog": True,
         "self.tab_general.others.cb_plot": False,
         # Parameterization/General
+        "self.tab_param_general.additional.cb_criteria_for_global_est": True,
         "self.tab_param_general.additional.cb_estimate_STAVAR": False,
         "self.tab_param_general.additional.cb_estimate_AR": False,
         "self.tab_param_general.additional.cb_estimate_AE": False,
@@ -59,6 +60,8 @@ GUI_DEFAULTS = {
         "self.tab_general.input.path_out": "",
         "self.tab_general.others.max_variance": "",
         # Parameterization/General
+        "self.tab_param_general.additional.le_num_sess": "15",
+        "self.tab_param_general.additional.le_obs_period": "5",
         "self.tab_param_general.additional.path_STAVAR.edit": "viecompy/DATA/GLOB/TRF/STSEASON/",
         "self.tab_param_general.additional.le_estimate_STAVEL": "",
         "self.tab_param_general.soft.trop.le_rel": "1.5",
@@ -295,6 +298,14 @@ GUI_TO_PARAMS = {
             "VELXYZ_refepoch",
             "tab_param_general.additional.cb_estimate_STAVEL",
             "tab_param_general.additional.le_estimate_STAVEL",
+        ),
+        (
+            "STAXYZ_est_criteria",
+            "tab_param_general.additional.cb_criteria_for_global_est",
+            [
+                "tab_param_general.additional.le_num_sess",
+                "tab_param_general.additional.le_obs_period",
+            ],
         ),
     ),
     "dropdown_lineedits": (
