@@ -145,10 +145,10 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
                 ell = xyz2ell([x, y, z])
                 lat, lon = float(np.degrees(ell[0])), float(np.degrees(ell[1]))
 
-                if station_dict["name"] in datum:
+                if any(t in station_dict["name"] for t in datum):
                     lon_datum.append(lon)
                     lat_datum.append(lat)
-                elif station_dict["name"] in reduced:
+                elif any(t in station_dict["name"] for t in reduced):
                     lon_reduced.append(lon)
                     lat_reduced.append(lat)
                 else:
@@ -156,7 +156,9 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
                     lat_remaining.append(lat)
 
                 fig.text(
-                    text=station_dict["name"],
+                    text=station_dict["name"][0]
+                    if isinstance(station_dict["name"], list)
+                    else station_dict["name"],
                     x=lon + 10 + (7 / 90 * abs(lat)),
                     y=lat,
                     font="3p",

@@ -726,6 +726,28 @@ def _collect_global_information(case, session_dict, global_dict) -> dict:
                         }
                     )
             else:
+                if identifier1 in [
+                    "7203",
+                    "7214",
+                    "7547",
+                ]:  # stations with one CDP but more than one name
+                    if isinstance(global_dict[identifier2]["name"], list):
+                        if (
+                            session_dict[identifier1].name
+                            not in global_dict[identifier2]["name"]
+                        ):
+                            global_dict[identifier2]["name"].append(
+                                session_dict[identifier1].name
+                            )
+                    else:
+                        if (
+                            session_dict[identifier1].name
+                            != global_dict[identifier2]["name"]
+                        ):
+                            global_dict[identifier2]["name"] = [
+                                global_dict[identifier2]["name"],
+                                session_dict[identifier1].name,
+                            ]
                 if not all(
                     session_dict[identifier1].x0_RF.isin(
                         global_dict[identifier2]["x0_RF"]

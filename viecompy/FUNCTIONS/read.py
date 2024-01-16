@@ -209,13 +209,14 @@ def read_input_files(ParamGS, PathGS) -> dict:
             del file
             for line in data:
                 if not line.startswith("*"):
-                    cdp, name, desc = (
+                    ivs_code, cdp, name, desc = (
+                        line[1:3],
                         line[23:27],
                         line[4:12].replace(" ", ""),
                         line[28:].replace("\n", ""),
                     )
                     if name == "--------":
-                        name = "X{:7s}".format(desc.replace(" ", "")[0:7])
+                        name = ivs_code
                     if not cdp.startswith("--"):
                         if cdp in GLOB_info["stations"]["codes"]:
                             GLOB_info["stations"]["codes"][cdp].append([name, desc])
@@ -227,7 +228,7 @@ def read_input_files(ParamGS, PathGS) -> dict:
                                 ]
                             ]  # dictionary with CDP as key and station name and description as value
                     else:
-                        sta_wo_cdp.append([name, desc])
+                        sta_wo_cdp.append([ivs_code, name, desc])
         else:
             LOG.error(
                 ERROR_COLOR[0]
@@ -237,18 +238,11 @@ def read_input_files(ParamGS, PathGS) -> dict:
             exit()
         del cdp, name
 
-        ## for stations with no CDP - define one
-        for i, line in enumerate(sta_wo_cdp):
-            new_cdp = "X{:03d}".format(i + 1)
-            if new_cdp in GLOB_info["stations"]["codes"]:
-                LOG.error(
-                    ERROR_COLOR[0]
-                    + "Manually defined CDP already exists!"
-                    + ERROR_COLOR[1]
-                )
-                exit()
-            else:
-                GLOB_info["stations"]["codes"][new_cdp] = [line]
+        ## for stations with no CDP
+        no_cdp = {}
+        for line in sta_wo_cdp:
+            no_cdp[line[0]] = [line[1], line[2]]
+        GLOB_info["stations"]["codes"]["----"] = no_cdp
 
         # additional position discontinuities/ breaks
         GLOB_info["stations"]["user_defined_discontinuities"] = dict()
