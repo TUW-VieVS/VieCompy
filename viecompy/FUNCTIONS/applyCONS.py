@@ -346,12 +346,11 @@ def _set_velocity_constraint(
 def generate_matrix_for_datum_constraints(
     cdp2name: dict,
     datum_TRF: list,
-    GLOB_STA: dict,
     method_scaling_TRF: list,
     datum_CRF: list,
-    GLOB_SOU: dict,
     method_scaling_CRF: str,
     N_free: pd.DataFrame,
+    x0: pd.Series,
     apply_datum_cond: dict,
 ) -> tuple[pd.DataFrame, dict, int]:
     """This function is used to form the constraint matrix for the application of the no-net-translation (NNT),
@@ -362,18 +361,16 @@ def generate_matrix_for_datum_constraints(
     :type cdp2name: dictionary
     :param datum_TRF: datum stations
     :type datum_TRF: list
-    :param GLOB_STA: objects of class Station
-    :type GLOB_STA: dictionary of objects
     :param method_scaling_TRF: scaling method [{"sqrtN" OR "None"} AND {"RE_const" OR "RE_calc" OR "None"}]
     :type method_scaling_TRF: list of strs
     :param datum_CRF: datum sources
     :type datum_CRF: list
-    :param GLOB_SOU: objects of class Source
-    :type GLOB_SOU: dictionary of objects
     :param method_scaling_CRF: scaling method
     :type method_scaling_CRF: DataFrame
     :param N_free: stacked normal equation matrix (no datum applied = free)
     :type N_free: DataFrame
+    :param x0: a priori vector
+    :type x0: pandas Series
     :param apply_datum_cond: conditions to be applied (TRF and CRF)
     :type apply_datum_cond: dictionary
 
@@ -421,13 +418,9 @@ def generate_matrix_for_datum_constraints(
                         _change_index_in_multiindex(line, "Type", "STAZ")
                     ],
                 ) = (
-                    GLOB_STA[code]["x0_RF"].loc[line],
-                    GLOB_STA[code]["x0_RF"].loc[
-                        _change_index_in_multiindex(line, "Type", "STAY")
-                    ],
-                    GLOB_STA[code]["x0_RF"].loc[
-                        _change_index_in_multiindex(line, "Type", "STAZ")
-                    ],
+                    x0.loc[line],
+                    x0.loc[_change_index_in_multiindex(line, "Type", "STAY")],
+                    x0.loc[_change_index_in_multiindex(line, "Type", "STAZ")],
                 )
                 if not est_VX:
                     #### fill condition matrix
@@ -437,13 +430,9 @@ def generate_matrix_for_datum_constraints(
                         B_TRF.loc[_change_index_in_multiindex(line, "Type", "STAZ")],
                     ) = _fill_constraint_matrix_4_DATUM(
                         [
-                            GLOB_STA[code]["x0_RF"].loc[line],
-                            GLOB_STA[code]["x0_RF"].loc[
-                                _change_index_in_multiindex(line, "Type", "STAY")
-                            ],
-                            GLOB_STA[code]["x0_RF"].loc[
-                                _change_index_in_multiindex(line, "Type", "STAZ")
-                            ],
+                            x0.loc[line],
+                            x0.loc[_change_index_in_multiindex(line, "Type", "STAY")],
+                            x0.loc[_change_index_in_multiindex(line, "Type", "STAZ")],
                         ],
                         "TRF",
                     )
@@ -461,15 +450,9 @@ def generate_matrix_for_datum_constraints(
                             _change_index_in_multiindex(line, "Type", "VELZ")
                         ],
                     ) = (
-                        GLOB_STA[code]["x0_RF"].loc[
-                            _change_index_in_multiindex(line, "Type", "VELX")
-                        ],
-                        GLOB_STA[code]["x0_RF"].loc[
-                            _change_index_in_multiindex(line, "Type", "VELY")
-                        ],
-                        GLOB_STA[code]["x0_RF"].loc[
-                            _change_index_in_multiindex(line, "Type", "VELZ")
-                        ],
+                        x0.loc[_change_index_in_multiindex(line, "Type", "VELX")],
+                        x0.loc[_change_index_in_multiindex(line, "Type", "VELY")],
+                        x0.loc[_change_index_in_multiindex(line, "Type", "VELZ")],
                     )
                     #### fill condition matrix
                     (
@@ -481,22 +464,12 @@ def generate_matrix_for_datum_constraints(
                         B_TRF.loc[_change_index_in_multiindex(line, "Type", "VELZ")],
                     ) = _fill_constraint_matrix_4_DATUM(
                         [
-                            GLOB_STA[code]["x0_RF"].loc[line],
-                            GLOB_STA[code]["x0_RF"].loc[
-                                _change_index_in_multiindex(line, "Type", "STAY")
-                            ],
-                            GLOB_STA[code]["x0_RF"].loc[
-                                _change_index_in_multiindex(line, "Type", "STAZ")
-                            ],
-                            GLOB_STA[code]["x0_RF"].loc[
-                                _change_index_in_multiindex(line, "Type", "VELX")
-                            ],
-                            GLOB_STA[code]["x0_RF"].loc[
-                                _change_index_in_multiindex(line, "Type", "VELY")
-                            ],
-                            GLOB_STA[code]["x0_RF"].loc[
-                                _change_index_in_multiindex(line, "Type", "VELZ")
-                            ],
+                            x0.loc[line],
+                            x0.loc[_change_index_in_multiindex(line, "Type", "STAY")],
+                            x0.loc[_change_index_in_multiindex(line, "Type", "STAZ")],
+                            x0.loc[_change_index_in_multiindex(line, "Type", "VELX")],
+                            x0.loc[_change_index_in_multiindex(line, "Type", "VELY")],
+                            x0.loc[_change_index_in_multiindex(line, "Type", "VELZ")],
                         ],
                         "TRF",
                     )
@@ -537,10 +510,8 @@ def generate_matrix_for_datum_constraints(
                             _change_index_in_multiindex(line, "Type", "RS_DE")
                         ],
                     ) = (
-                        GLOB_SOU[code]["x0_RF"].loc[line],
-                        GLOB_SOU[code]["x0_RF"].loc[
-                            _change_index_in_multiindex(line, "Type", "RS_DE")
-                        ],
+                        x0.loc[line],
+                        x0.loc[_change_index_in_multiindex(line, "Type", "RS_DE")],
                     )
 
                     if not est_VRA:
@@ -552,8 +523,8 @@ def generate_matrix_for_datum_constraints(
                             ],
                         ) = _fill_constraint_matrix_4_DATUM(
                             [
-                                GLOB_SOU[code]["x0_RF"].loc[line],
-                                GLOB_SOU[code]["x0_RF"].loc[
+                                x0.loc[line],
+                                x0.loc[
                                     _change_index_in_multiindex(line, "Type", "RS_DE")
                                 ],
                             ],
@@ -574,8 +545,8 @@ def generate_matrix_for_datum_constraints(
                             ],
                         ) = _fill_constraint_matrix_4_DATUM(
                             [
-                                GLOB_SOU[code].x0_RF.loc[line],
-                                GLOB_SOU[code].x0_RF.loc[
+                                x0.loc[line],
+                                x0.loc[
                                     _change_index_in_multiindex(line, "Type", "RS_DE")
                                 ],
                                 0,
@@ -1197,17 +1168,17 @@ def applySOFT(
                 applied_cons[param] = {}
             if rel_constraint_of_cur_param:
                 constr: str = rel_constraint_of_cur_param[0]
-                LOG.info(
-                    f" - applying rel. constraint on {param}: {constr} = {ParamGS[constr]}"
-                )
                 unit = rel_constraint_of_cur_param[0].split("_")[-1]
+                LOG.info(
+                    f" - applying rel. constraint on {param}: {ParamGS[constr]} {unit}"
+                )
                 applied_cons[param]["rel"] = f"{ParamGS[constr]} {unit}"
             if abs_constraint_of_cur_param:
                 constr: str = abs_constraint_of_cur_param[0]
-                LOG.info(
-                    f" - applying abs. constraint on {param}: {constr} = {ParamGS[constr]}"
-                )
                 unit = constr.split("_")[-1]
+                LOG.info(
+                    f" - applying abs. constraint on {param}: {ParamGS[constr]} {unit}"
+                )
                 applied_cons[param]["abs"] = f"{ParamGS[constr]} {unit}"
 
         break  # we only want first

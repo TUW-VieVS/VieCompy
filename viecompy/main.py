@@ -103,6 +103,7 @@ def main(arguments, sys_VieCompy):
             "global_parameterization.toml",
             "session_parameterization.toml",
             "remove_sessions.txt",
+            "error.txt",
         ]
         _ = [
             os.remove(OUT_PATH / PathGS["out"] / rd)
@@ -178,6 +179,7 @@ def main(arguments, sys_VieCompy):
                 ## save updated pickle
                 with open(pickle_file, "wb") as new_file:
                     pickle.dump(GLOB_sessions, new_file)
+        del sessions_missing_in_pickle
     else:
         ## generate GLOB_sessions
         GLOB_sessions = SINEX2Session.SINEX2Session(
@@ -203,12 +205,12 @@ def main(arguments, sys_VieCompy):
     # plotting station + source activity and station network
     if ParamGS["out_plot"]:
         LOG.info(
-            "\nPlotting source and station activity and network of global solution ..."
+            "Plotting source and station activity and network of global solution ..."
         )
         plot.plot_activity(
             "CRF",
             GLOB_info["sources"]["activity"],
-            list(GLOB_sessions["all"]["sessions"].keys()),
+            list(GLOB_sessions["all"]["sessions"].values()),
             GLOB_info["sources"]["all"],
             GLOB_info["sources"]["datum"],
             GLOB_info["sources"]["reduced"],
@@ -219,7 +221,7 @@ def main(arguments, sys_VieCompy):
         plot.plot_activity(
             "TRF",
             GLOB_info["stations"]["activity"],
-            list(GLOB_sessions["all"]["sessions"].keys()),
+            list(GLOB_sessions["all"]["sessions"].values()),
             list(GLOB_info["stations"]["all"].keys()),
             GLOB_info["stations"]["datum"],
             GLOB_info["stations"]["reduced"],
@@ -230,6 +232,7 @@ def main(arguments, sys_VieCompy):
         plot.plot_network(
             "CRF",
             GLOB_sessions,
+            GLOB_sessions["all"]["a priori"]["x0"],
             GLOB_info["sources"]["datum"],
             GLOB_info["sources"]["reduced"],
             os.path.join(OUT_PATH, PathGS["out"]),
@@ -238,8 +241,10 @@ def main(arguments, sys_VieCompy):
         plot.plot_network(
             "TRF",
             GLOB_sessions,
+            GLOB_sessions["all"]["a priori"]["x0"],
             GLOB_info["stations"]["datum"],
-            GLOB_info["stations"]["reduced"],
+            GLOB_info["stations"]["reduced"]["a priori"]
+            + GLOB_info["stations"]["reduced"]["criteriaNotFulfilled"],
             os.path.join(OUT_PATH, PathGS["out"]),
             "station_network.pdf",
         )
@@ -259,8 +264,12 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["reduce"]["parameter"],
         GLOB_solution["fix"]["parameter"],
     ) = check.check_parameterization_of_global_solution(
-        ParamGS, GLOB_info, GLOB_sessions["all"]["parameters"]
+        ParamGS,
+        os.path.join(OUT_PATH, PathGS["out"]),
+        GLOB_info,
+        GLOB_sessions["all"]["parameters"],
     )
+    del GLOB_sessions["all"]["parameters"]
 
     ###################################################################################################################
     #                                       3. PREPARING GLOBAL NEQ                                                   #
@@ -412,6 +421,13 @@ def main(arguments, sys_VieCompy):
     LOG.info(
         f"The size of stacked N is approximately {sys.getsizeof(GLOB_solution['N']) / 1000000} megabytes with {len(GLOB_solution['N'])} columns and rows."
     )
+    del (
+        glob_N,
+        glob_b,
+        start_time,
+        GLOB_solution["estimate"]["parameter"],
+        GLOB_solution["fix"]["parameter"],
+    )
 
     ### check if sessions are removed and remove corresponding number of soft constraints
     GLOB_solution["constraints"]["soft"]["total_number_of_constraints"] = {
@@ -421,14 +437,6 @@ def main(arguments, sys_VieCompy):
         ].items()
         if key not in GLOB_sessions["removed"]["singularityN22"]
     }
-
-    del (
-        glob_N,
-        glob_b,
-        start_time,
-        GLOB_solution["estimate"]["parameter"],
-        GLOB_solution["fix"]["parameter"],
-    )
 
     ######################################## check for velocity ties ##################################################
     LOG.info("E ... Check for velocity ties")
@@ -503,15 +511,14 @@ def main(arguments, sys_VieCompy):
         ) = applyCONS.generate_matrix_for_datum_constraints(
             GLOB_info["stations"]["codes"],
             GLOB_info["stations"]["datum"],
-            GLOB_sessions["all"]["stations"],
             [
                 GLOB_solution["constraints"]["datum"]["TRF"]["scaling_translation"],
                 GLOB_solution["constraints"]["datum"]["TRF"]["scaling_rotation"],
             ],
             GLOB_info["sources"]["datum"],
-            GLOB_sessions["all"]["sources"],
             GLOB_solution["constraints"]["datum"]["CRF"]["scaling_rotation"],
             GLOB_solution["N"],
+            GLOB_solution["x0"],
             apply_datum_cond,
         )
 
@@ -528,7 +535,10 @@ def main(arguments, sys_VieCompy):
                 axis=1,
             )
             GLOB_solution["B"] = GLOB_solution["B"].fillna(0)
-            del GLOB_solution["constraints"]["velocity"]["B"]
+            del (
+                GLOB_solution["constraints"]["datum"]["B"],
+                GLOB_solution["constraints"]["velocity"]["B"],
+            )
         else:
             GLOB_solution["B"] = GLOB_solution["constraints"]["datum"]["B"]
             del GLOB_solution["constraints"]["datum"]["B"]
@@ -646,7 +656,7 @@ def main(arguments, sys_VieCompy):
         f"--- The estimation of covariance information took %s seconds! ---"
         % (time.time() - start_time)
     )
-    del GLOB_solution["b"], start_time
+    del GLOB_solution["b"], GLOB_solution["Q"], start_time
 
     #################################### derive additional parameter and variances ####################################
     if ParamGS["AR"] or ParamGS["AE"] or ParamGS["AN"]:
@@ -679,8 +689,6 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["constraints"],
         GLOB_solution["variance_factor_a_posteriori"],
         GLOB_info,
-        GLOB_sessions["all"]["stations"],
-        GLOB_sessions["all"]["sources"],
         ParamGS,
         GLOB_sessions["all"]["sessions"],
         GLOB_sessions["removed"],

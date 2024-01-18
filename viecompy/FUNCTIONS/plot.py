@@ -1,11 +1,11 @@
 import os
 import logging
 import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
 import numpy as np
-import pandas as pd
-import seaborn as sns
 
 from .transform import xyz2ell
+from .transform import mjd2datetime
 
 LOG = logging.getLogger(__name__)
 
@@ -17,7 +17,7 @@ WARNING_COLOR = ["\33[93m", "\33[0m"]
 def plot_activity(
     TRForCRF,
     activity_mask,
-    list_of_sessions,
+    list_of_dates,
     list_of_names,
     datum,
     reduced,
@@ -31,8 +31,8 @@ def plot_activity(
     :type TRForCRF: str
     :param activity_mask: mask for activity of stations/ sources in sessions
     :type activity_mask: boolean mask (0 = not participating in session, 1 = participating)
-    :param list_of_sessions: session names
-    :type list_of_sessions: list of strs
+    :param list_of_dates: session dates
+    :type list_of_dates: list
     :param list_of_names: station/ source names of all sessions combined
     :type list_of_names: list of strs
     :param datum: datum stations/sources
@@ -52,36 +52,37 @@ def plot_activity(
     """
 
     try:
-        num_sess = len(list_of_sessions)
+        # sort dates
+        sorted_indices = np.argsort(list_of_dates)
+        list_of_dates = sorted(list_of_dates)
+        activity_mask = activity_mask[:, sorted_indices]
+
+        num_dates = len(list_of_dates)
         num = len(list_of_names)
         fig, ax = plt.subplots()
+        list_of_dates = [mjd2datetime(d) for d in list_of_dates]
 
-        for i_s, s in enumerate(list_of_sessions):
-            activity = activity_mask[:, i_s]
+        for i, d in enumerate(list_of_dates):
+            activity = activity_mask[:, i]
             active_index = np.where(activity == 1)
             active_index = list(active_index[0])
 
-            inactive_index = np.where(activity == 0)
-            inactive_index = list(inactive_index[0])
-
             ax.scatter(
+                [d] * len(active_index),
                 active_index,
-                [i_s] * len(active_index),
                 s=5,
                 c="black",
                 marker="o",
                 zorder=1,
             )
 
-        plt.yticks(list(range(0, num_sess, 1)), list_of_sessions, fontsize=5)
-        plt.ylim([-1, num_sess])
-        plt.xticks(
-            list(range(0, num, 1)),
-            list_of_names,
-            rotation=90,
-            fontsize=7,
-        )
-        plt.xlim([-1, num])
+        ax.set_yticks(list(range(0, num, 1)))
+        ax.set_yticklabels(list_of_names)
+        plt.yticks(fontsize=7)
+        plt.ylim([-1, num])
+
+        ax.xaxis.set_major_locator(mdates.YearLocator())
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
 
         # check whether sources or stations
         if TRForCRF == "TRF":
@@ -89,23 +90,30 @@ def plot_activity(
         else:
             plt.title("Global solution - source activity")
         ax.set_axisbelow(True)
-        plt.grid(zorder=2)
         plt.subplots_adjust(bottom=0.15, top=0.95, right=0.95, left=0.13)
         fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
-        plt.close()
 
+    except PermissionError as e:
+        LOG.error(
+            ERROR_COLOR[0]
+            + "plot_activity: Source/ station activity plot is open. Close it before restarting "
+            "the process!" + ERROR_COLOR[1]
+        )
+        exit()
     except Exception:
         LOG.error(ERROR_COLOR[0] + "plot_activity: an error occurred!" + ERROR_COLOR[1])
         exit()
 
 
-def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename):
+def plot_network(TRForCRF, GLOB_sessions, x0, datum, reduced, out_path, out_filename):
     """This function plots the network of the antennas in the global solution.
 
     :param TRForCRF: indicates if TRF or CRF
     :type TRForCRF: str
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
+    :param x0: a priori vector
+    :type x0: pandas Series
     :param datum: datum stations
     :type datum: list of strs
     :param reduced: reduced stations
@@ -136,19 +144,31 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
             lon_datum, lat_datum = [], []
             lon_reduced, lat_reduced = [], []
             lon_remaining, lat_remaining = [], []
-            for cdp in list(GLOB_sessions["all"]["stations"].keys()):
-                station_dict = GLOB_sessions["all"]["stations"][cdp]
-                x = station_dict["x0_RF"].loc["STAX"].values[0]
-                y = station_dict["x0_RF"].loc["STAY"].values[0]
-                z = station_dict["x0_RF"].loc["STAZ"].values[0]
+
+            object_list = list(
+                set(
+                    [
+                        t[1]
+                        for t in x0.index[x0.index.get_level_values("Type") == "STAX"]
+                    ]
+                )
+            )
+            for cdp in object_list:
+                x = x0.loc[("STAX", cdp)].values[0]
+                y = x0.loc[("STAY", cdp)].values[0]
+                z = x0.loc[("STAZ", cdp)].values[0]
 
                 ell = xyz2ell([x, y, z])
                 lat, lon = float(np.degrees(ell[0])), float(np.degrees(ell[1]))
 
-                if any(t in station_dict["name"] for t in datum):
+                if any(
+                    t in GLOB_sessions["all"]["stations"][cdp]["name"] for t in datum
+                ):
                     lon_datum.append(lon)
                     lat_datum.append(lat)
-                elif any(t in station_dict["name"] for t in reduced):
+                elif any(
+                    t in GLOB_sessions["all"]["stations"][cdp]["name"] for t in reduced
+                ):
                     lon_reduced.append(lon)
                     lat_reduced.append(lat)
                 else:
@@ -156,32 +176,14 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
                     lat_remaining.append(lat)
 
                 fig.text(
-                    text=station_dict["name"][0]
-                    if isinstance(station_dict["name"], list)
-                    else station_dict["name"],
+                    text=GLOB_sessions["all"]["stations"][cdp]["name"][0]
+                    if isinstance(GLOB_sessions["all"]["stations"][cdp]["name"], list)
+                    else GLOB_sessions["all"]["stations"][cdp]["name"],
                     x=lon + 10 + (7 / 90 * abs(lat)),
                     y=lat,
                     font="3p",
                 )
-
-            if len(lon_datum) != 0:
-                fig.plot(
-                    x=lon_datum,
-                    y=lat_datum,
-                    style="c0.1c",
-                    fill="orange",
-                    pen="orange",
-                    label="datum station",
-                )
-            if len(lon_reduced) != 0:
-                fig.plot(
-                    x=lon_reduced,
-                    y=lat_reduced,
-                    style="c0.1c",
-                    fill="black",
-                    pen="black",
-                    label="session-wise reduced station",
-                )
+            labels, colors = [], []
             if len(lon_remaining) != 0:
                 fig.plot(
                     x=lon_remaining,
@@ -190,8 +192,45 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
                     fill="blue",
                     pen="blue",
                 )
+            if len(lon_reduced) != 0:
+                fig.plot(
+                    x=lon_reduced,
+                    y=lat_reduced,
+                    style="c0.1c",
+                    fill="black",
+                    pen="black",
+                )
+                labels.append("session-wise reduced stations")
+                colors.append("black")
+            if len(lon_datum) != 0:
+                fig.plot(
+                    x=lon_datum,
+                    y=lat_datum,
+                    style="c0.1c",
+                    fill="orange",
+                    pen="orange",
+                )
+                labels.append("datum stations")
+                colors.append("orange")
 
-            fig.legend()
+            # export a separate legend figure (since fig.legend() is computationally expensive ...)
+            if len(labels) != 0:
+                fig_tmp = plt.figure()
+                fig_legend = plt.figure(figsize=(3, 1.25))
+                ax = fig_tmp.add_subplot(111)
+                if len(labels) == 1:
+                    d = ax.scatter(range(2), range(2), c=colors)
+                    fig_legend.legend([d], labels, loc="center")
+                elif len(labels) == 2:
+                    d1, d2 = ax.scatter(range(2), range(2), c=colors[0]), ax.scatter(
+                        range(2), range(2), c=colors[1]
+                    )
+                    fig_legend.legend([d1, d2], labels, loc="center")
+                plt.savefig(
+                    os.path.join(
+                        os.path.realpath(out_path), "station_network_legend.pdf"
+                    )
+                )
 
         else:
             region = [-180, 180, -90, 90]
@@ -205,22 +244,31 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
             ra_datum, de_datum = [], []
             ra_reduced, de_reduced = [], []
             ra_remaining, de_remaining = [], []
-            for sou in list(GLOB_sessions["all"]["sources"].keys()):
-                source_dict = GLOB_sessions["all"]["sources"][sou]
-                ra = np.rad2deg(source_dict["x0_RF"].loc["RS_RA"].values[0])
-                de = np.rad2deg(source_dict["x0_RF"].loc["RS_DE"].values[0])
+
+            object_list = list(
+                set(
+                    [
+                        t[1]
+                        for t in x0.index[x0.index.get_level_values("Type") == "RS_RA"]
+                    ]
+                )
+            )
+            for sou in object_list:
+                ra = np.rad2deg(x0.loc[("RS_RA", sou)].values[0])
+                de = np.rad2deg(x0.loc[("RS_DE", sou)].values[0])
                 ra = ra - 360 if ra > 180 else ra
 
-                if source_dict["name"] in datum:
+                if GLOB_sessions["all"]["sources"][sou]["name"] in datum:
                     ra_datum.append(ra)
                     de_datum.append(de)
-                elif source_dict["name"] in reduced:
+                elif GLOB_sessions["all"]["sources"][sou]["name"] in reduced:
                     ra_reduced.append(ra)
                     de_reduced.append(de)
                 else:
                     ra_remaining.append(ra)
                     de_remaining.append(de)
 
+            labels, colors = [], []
             if len(ra_remaining) != 0:
                 fig.plot(
                     x=ra_remaining,
@@ -236,8 +284,9 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
                     style="c0.1c",
                     fill="black",
                     pen="black",
-                    label="session-wise reduced sources",
                 )
+                labels.append("session-wise reduced sources")
+                colors.append("black")
             if len(ra_datum) != 0:
                 fig.plot(
                     x=ra_datum,
@@ -245,9 +294,28 @@ def plot_network(TRForCRF, GLOB_sessions, datum, reduced, out_path, out_filename
                     style="c0.1c",
                     fill="orange",
                     pen="orange",
-                    label="datum sources",
                 )
-            fig.legend()
+                labels.append("defining sources")
+                colors.append("orange")
+
+            # export a separate legend figure (since fig.legend() is computationally expensive ...)
+            if len(labels) != 0:
+                fig_tmp = plt.figure()
+                fig_legend = plt.figure(figsize=(3, 1.25))
+                ax = fig_tmp.add_subplot(111)
+                if len(labels) == 1:
+                    d = ax.scatter(range(2), range(2), c=colors)
+                    fig_legend.legend([d], labels, loc="center")
+                elif len(labels) == 2:
+                    d1, d2 = ax.scatter(range(2), range(2), c=colors[0]), ax.scatter(
+                        range(2), range(2), c=colors[1]
+                    )
+                    fig_legend.legend([d1, d2], labels, loc="center")
+                plt.savefig(
+                    os.path.join(
+                        os.path.realpath(out_path), "source_network_legend.pdf"
+                    )
+                )
         fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
 
     except Exception:

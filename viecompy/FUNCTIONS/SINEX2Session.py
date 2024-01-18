@@ -421,7 +421,11 @@ def SINEX2Session(
                 [GLOB_sessions[sess].x0_glob, GLOB_sessions[sess].mx0_glob],
                 GLOB_sessions["all"]["a priori"],
             )
-            del GLOB_sessions[sess].x0_glob, GLOB_sessions[sess].mx0_glob
+            del (
+                GLOB_sessions[sess].parameters,
+                GLOB_sessions[sess].x0_glob,
+                GLOB_sessions[sess].mx0_glob,
+            )
 
         # print skipped/ removed sessions due to high RMS
         if len(GLOB_sessions["removed"]["RMS"]) != 0:
@@ -466,6 +470,7 @@ def _get_station_information(
     list_of_firstObsMJD = []
     list_of_lastObsMJD = []
     new_SNX_sites_dict = copy.deepcopy(SNX_sites_dict)
+    find_cdp = 0
     for idx_sta, cdp in enumerate(SNX_sites_dict):
         # get station name
         if cdp in dict_CDP2name:
@@ -487,6 +492,15 @@ def _get_station_information(
                             new_SNX_sites_dict[k] = new_SNX_sites_dict.pop(cdp)
                             cdp = k
                             break
+        if find_cdp == 0:  # no CDP found
+            LOG.error(
+                ERROR_COLOR[0]
+                + "There is a problem with CDP - station name! (CDP"
+                + cdp
+                + ")"
+                + ERROR_COLOR[1]
+            )
+            exit()
         if len(find_cdp) == 1:
             list_of_names.append(find_cdp[0][0])  # list with station names of session
         else:
@@ -682,9 +696,9 @@ def _collect_global_information(case, session_dict, global_dict) -> dict:
     :param case: station/source/parameter dictionary ("STA", "SOU", "PAR")
     :type case: str
     :param session_dict: dictionary with session-wise information
-    :type session_dict: dict / list
+    :type session_dict: dict
     :param global_dict: dictionary with global information
-    :type global_dict: dictionary / list
+    :type global_dict: dict
 
     :return: dictionary with global information
     :rtype: dictionary
@@ -705,8 +719,6 @@ def _collect_global_information(case, session_dict, global_dict) -> dict:
                 global_dict[identifier2] = {
                     "name": session_dict[identifier1].name,
                     "reference_frame": session_dict[identifier1].reference_frame,
-                    "x0_RF": session_dict[identifier1].x0_RF,
-                    "mx0_RF": session_dict[identifier1].mx0_RF,
                 }
                 if case == "STA":
                     global_dict[identifier2].update(
@@ -748,25 +760,6 @@ def _collect_global_information(case, session_dict, global_dict) -> dict:
                                 global_dict[identifier2]["name"],
                                 session_dict[identifier1].name,
                             ]
-                if not all(
-                    session_dict[identifier1].x0_RF.isin(
-                        global_dict[identifier2]["x0_RF"]
-                    )
-                ):
-                    global_dict[identifier2]["x0_RF"] = pd.concat(
-                        [
-                            global_dict[identifier2]["x0_RF"],
-                            session_dict[identifier1].x0_RF,
-                        ],
-                        axis=0,
-                    )
-                    global_dict[identifier2]["mx0_RF"] = pd.concat(
-                        [
-                            global_dict[identifier2]["mx0_RF"],
-                            session_dict[identifier1].mx0_RF,
-                        ],
-                        axis=0,
-                    )
 
     elif case == "PAR":
         for identifier in session_dict.keys():

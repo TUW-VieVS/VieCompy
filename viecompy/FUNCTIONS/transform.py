@@ -94,9 +94,20 @@ def mjd2datetime(mjd) -> datetime:
         else:
             year = D - 4715
 
-        return year, month, day
+        hour = (day - int(day)) * 24
+        minute = (hour - int(hour)) * 60
+        seconds = (minute - int(minute)) * 60
+        microsecond = (seconds - int(seconds)) * 1e6
+        return datetime.datetime(
+            year,
+            month,
+            int(day),
+            int(hour),
+            int(minute),
+            int(seconds),
+            round(microsecond),
+        )
 
-        return mjd
     except AttributeError:
         LOG.error(
             ERROR_COLOR[0]

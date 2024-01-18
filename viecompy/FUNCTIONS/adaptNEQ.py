@@ -12,7 +12,6 @@ import itertools
 import shutil
 import time
 import psutil
-import gc
 
 LOG = logging.getLogger(__name__)
 
@@ -317,7 +316,6 @@ def expandNEQ_motion(
             glob_N[sess],
             glob_b[sess],
             glob_x0_tilde,
-            GLOB_sessions["all"]["stations"],
             referenceEpoch,
             GLOB_sessions["all"]["sessions"][sess],
             flag_linear_motion,
@@ -335,7 +333,6 @@ def _motion_transformation_per_session(
     N,
     b,
     x0,
-    object_dict,
     t0_yr,
     ti_mjd,
     flag_linear_motion,
@@ -353,9 +350,7 @@ def _motion_transformation_per_session(
     :param b: right hand side vector
     :type b: pandas Series
     :param x0: a priori vector
-    :type x0: dictionary
-    :param object_dict: session information
-    :type object_dict: Session object
+    :type x0: pandas Series
     :param t0_yr: reference epoch for velocity estimation [in years]
     :type t0_yr: int/float
     :param ti_mjd: reference epoch of session (midnight of session) [in mjd]
@@ -406,7 +401,7 @@ def _motion_transformation_per_session(
             q0_linear,
             ut_index_linear,
         ) = _linear_motion_transformation_matrix_per_session(
-            TRForCRF, N, object_dict, t0_yr, ti_mjd
+            TRForCRF, N, x0, t0_yr, ti_mjd
         )
     ## harmonic motion
     if flag_harmonic_motion:
@@ -415,7 +410,7 @@ def _motion_transformation_per_session(
             q0_harmonic,
             ut_index_harmonic,
         ) = _harmonic_motion_transformation_matrix_per_session(
-            N, object_dict, t0_yr, ti_mjd, harmonic_variations
+            N, x0, t0_yr, ti_mjd, harmonic_variations
         )
 
     if flag_linear_motion == 0 and flag_harmonic_motion == 1:
@@ -453,7 +448,7 @@ def _motion_transformation_per_session(
 
 
 def _linear_motion_transformation_matrix_per_session(
-    TRForCRF, N, object_dict, t0_mjd, ti_mjd
+    TRForCRF, N, x0, t0_mjd, ti_mjd
 ) -> tuple[pd.DataFrame, pd.Series, list]:
     """Create transformation matrix for the expansion of NEQ by linear motion for single session.
 
@@ -461,8 +456,8 @@ def _linear_motion_transformation_matrix_per_session(
     :type TRForCRF: str
     :param N: normal equation matrix
     :type N: Dataframe
-    :param object_dict: session information
-    :type object_dict: Session object
+    :param x0: session information
+    :type x0: Session object
     :param t0_mjd: reference epoch for velocity estimation [in mjd]
     :type t0_mjd: int/float
     :param ti_mjd: reference epoch of session (midnight of session) [in mjd]
@@ -513,14 +508,13 @@ def _linear_motion_transformation_matrix_per_session(
             ]
 
             # get a priori information (station or source object)
-            station_object = object_dict[line[1]]
             Si = _transformation_matrix_linear_motion(dt)
 
             ## generate new indices, collect q0
             for i, ai in enumerate(add_index):
                 u_index_full = _change_index_in_multiindex(line, "Type", add_index[i])
                 if TRForCRF == "TRF":
-                    q0.loc[tmp_index + i] = station_object["x0_RF"].loc[u_index_full]
+                    q0.loc[tmp_index + i] = x0.loc[u_index_full]
 
                 q0_index.append(u_index_full)
             S.loc[Si_indices, tmp_index : tmp_index + len(add_index) - 1] = Si
@@ -537,14 +531,14 @@ def _linear_motion_transformation_matrix_per_session(
 
 
 def _harmonic_motion_transformation_matrix_per_session(
-    N, object_dict, t0_mjd, ti_mjd, harmonic_variations
+    N, x0, t0_mjd, ti_mjd, harmonic_variations
 ) -> tuple[pd.DataFrame, pd.Series, list]:
     """Create transformation matrix for the expansion of NEQ by linear-trigonometric motion for single session.
 
     :param N: normal equation matrix
     :type N: dictionary
-    :param object_dict: session information
-    :type object_dict: Session object
+    :param x0: a priori vector
+    :type x0: pandas Series
     :param t0_mjd: reference epoch for velocity estimation [in mjd]
     :type t0_mjd: int/float
     :param ti_mjd: reference epoch of session (midnight of session) [in mjd]
@@ -606,12 +600,12 @@ def _harmonic_motion_transformation_matrix_per_session(
                 _change_index_in_multiindex(line, "Type", search_index[2]),
             ]
 
-            # get a priori information (station or source object)
-            station_object = object_dict[line[1]]
-
             # get transformation matrix for cosine/ sine, annual/ semi-annual amplitudes
-            Si = transformation_matrix_harmonic_variation(
-                line, station_object["x0_RF"], [P_sa, P_a], dt
+            Si = _transformation_matrix_harmonic_variation(
+                line,
+                x0.loc[x0.index.get_level_values("Code") == line[1]],
+                [P_sa, P_a],
+                dt,
             )
 
             ## generate new indices, collect q0
@@ -647,7 +641,7 @@ def _transformation_matrix_linear_motion(dt):
     return Si
 
 
-def transformation_matrix_harmonic_variation(line, x0, P_sa_a, dt):
+def _transformation_matrix_harmonic_variation(line, x0, P_sa_a, dt):
     """This function generates the station-wise transformation matrix for the expansion of N by a linear motion and
     annual/semi-annual, cosine/sine amplitudes in REN system.
 
@@ -820,7 +814,6 @@ def reduce_stackNEQ(
         milestones = list(milestones.astype(int))
         if i in milestones:
             LOG.info(f" {milestones.index(i) * 5} % of NEQs stacked ...")
-            gc.collect()
             memory_info = psutil.virtual_memory()
             print(
                 f"Iteration {i + 1} - Memory Used: {memory_info.used / (1024 * 1024):.2f} MB | Memory Allocated: {memory_info.total / (1024 * 1024):.2f} MB"

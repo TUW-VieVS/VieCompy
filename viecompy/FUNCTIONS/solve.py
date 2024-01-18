@@ -276,20 +276,21 @@ def solveBWS_parallel(
                 itertools.repeat(len(iter_sessions) + 1),
             )
         result = list(result)
+        BWS_STA_mean = 0
         for sess, result_tuple in zip(iter_sessions, result):
             GLOB_sessions[sess] = result_tuple[0]
 
             ## calculate mean value of reduced station coordinates
             if len(result_tuple[1]) != 0:
-                if "BWS_STA_mean" in locals():
+                if not isinstance(BWS_STA_mean, int):
                     BWS_STA_mean = pd.concat([BWS_STA_mean, result_tuple[1]])
                 else:
                     BWS_STA_mean = result_tuple[1]
-        GLOB_sessions["all"]["BWS_STA_mean"] = BWS_STA_mean.groupby(
-            level=[0, 1, 2, 3, 4]
-        ).mean()
-        if len(result_tuple[1]) != 0:
-            shutil.rmtree(os.path.join(OUT_PATH, PathGS["out"], "RED_BWS_DATA"))
+        if not isinstance(BWS_STA_mean, int):
+            GLOB_sessions["all"]["BWS_STA_mean"] = BWS_STA_mean.groupby(
+                level=[0, 1, 2, 3, 4]
+            ).mean()
+        shutil.rmtree(os.path.join(OUT_PATH, PathGS["out"], "RED_BWS_DATA"))
         return GLOB_sessions
     except Exception:
         LOG.error(ERROR_COLOR[0] + "solveBWS: an error occurred!" + ERROR_COLOR[1])
