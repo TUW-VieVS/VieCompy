@@ -153,6 +153,7 @@ def plot_network(TRForCRF, GLOB_sessions, x0, datum, reduced, out_path, out_file
                     ]
                 )
             )
+            x0 = x0.sort_index()
             for cdp in object_list:
                 x = x0.loc[("STAX", cdp)].values[0]
                 y = x0.loc[("STAY", cdp)].values[0]
@@ -161,14 +162,10 @@ def plot_network(TRForCRF, GLOB_sessions, x0, datum, reduced, out_path, out_file
                 ell = xyz2ell([x, y, z])
                 lat, lon = float(np.degrees(ell[0])), float(np.degrees(ell[1]))
 
-                if any(
-                    t in GLOB_sessions["all"]["stations"][cdp]["name"] for t in datum
-                ):
+                if GLOB_sessions["all"]["stations"][cdp]["name"] in datum:
                     lon_datum.append(lon)
                     lat_datum.append(lat)
-                elif any(
-                    t in GLOB_sessions["all"]["stations"][cdp]["name"] for t in reduced
-                ):
+                elif GLOB_sessions["all"]["stations"][cdp]["name"] in reduced:
                     lon_reduced.append(lon)
                     lat_reduced.append(lat)
                 else:
@@ -253,6 +250,7 @@ def plot_network(TRForCRF, GLOB_sessions, x0, datum, reduced, out_path, out_file
                     ]
                 )
             )
+            x0 = x0.sort_index()
             for sou in object_list:
                 ra = np.rad2deg(x0.loc[("RS_RA", sou)].values[0])
                 de = np.rad2deg(x0.loc[("RS_DE", sou)].values[0])

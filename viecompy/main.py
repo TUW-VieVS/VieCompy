@@ -189,7 +189,7 @@ def main(arguments, sys_VieCompy):
         ## save pickle
         with open(pickle_file, "wb") as file:
             pickle.dump(GLOB_sessions, file)
-    del pickle_file, file, list_of_sessions_in_folder
+    del pickle_file, list_of_sessions_in_folder
     ######################################### checking stations and sources ###########################################
     LOG.info("B ... Checking stations and sources")
     ## Sources: get source participation in global adjustment
@@ -296,7 +296,7 @@ def main(arguments, sys_VieCompy):
     GLOB_solution["x0"], GLOB_solution["mx0"] = adaptNEQ.adapt_x0(
         GLOB_sessions["all"]["a priori"],
         GLOB_solution["estimate"]["parameter"],
-        GLOB_info["stations"]["codes"],
+        GLOB_info["stations"]["cdp"],
         [
             GLOB_info["stations"]["velcons"] if ParamGS["consider_velcons"] else [],
             GLOB_info["stations"]["velties"] if ParamGS["consider_velties"] else [],
@@ -461,7 +461,7 @@ def main(arguments, sys_VieCompy):
             GLOB_solution["N"],
             GLOB_solution["constraints"]["velocity"]["velcons"],
             GLOB_solution["constraints"]["velocity"]["velties"],
-            GLOB_info["stations"]["codes"],
+            GLOB_info["stations"]["cdp"],
         )
     else:
         LOG.debug("... no velocity ties are considered ... continuing process")
@@ -509,7 +509,7 @@ def main(arguments, sys_VieCompy):
             GLOB_solution["reference_coordinates"],
             GLOB_solution["constraints"]["datum"]["total_number_of_constraints"],
         ) = applyCONS.generate_matrix_for_datum_constraints(
-            GLOB_info["stations"]["codes"],
+            GLOB_info["stations"]["cdp"],
             GLOB_info["stations"]["datum"],
             [
                 GLOB_solution["constraints"]["datum"]["TRF"]["scaling_translation"],
@@ -522,33 +522,12 @@ def main(arguments, sys_VieCompy):
             apply_datum_cond,
         )
 
-        ## combine datum matrix and matrix with velocity constraints
-        if (
-            "velocity" in GLOB_solution["constraints"]
-            and GLOB_solution["constraints"]["velocity"]["B"] is not None
-        ):
-            GLOB_solution["B"] = pd.concat(
-                [
-                    GLOB_solution["constraints"]["datum"]["B"],
-                    GLOB_solution["constraints"]["velocity"]["B"],
-                ],
-                axis=1,
-            )
-            GLOB_solution["B"] = GLOB_solution["B"].fillna(0)
-            del (
-                GLOB_solution["constraints"]["datum"]["B"],
-                GLOB_solution["constraints"]["velocity"]["B"],
-            )
-        else:
-            GLOB_solution["B"] = GLOB_solution["constraints"]["datum"]["B"]
-            del GLOB_solution["constraints"]["datum"]["B"]
-
         ## apply datum conditions (and velocity constraints)
         (
             GLOB_solution["N"],
             GLOB_solution["b"],
         ) = applyCONS.applyDATUM(
-            GLOB_solution["B"],
+            GLOB_solution["constraints"]["datum"]["B"],
             [
                 GLOB_solution["constraints"]["datum"]["TRF"]["scaling_translation"],
                 GLOB_solution["constraints"]["datum"]["TRF"]["scaling_rotation"],
@@ -562,7 +541,21 @@ def main(arguments, sys_VieCompy):
                 "selected_covariance4datum_constraints"
             ],
         )
-        del GLOB_solution["B"]
+        del GLOB_solution["constraints"]["datum"]["B"]
+        ## apply velocity constraints (ties/constant velocity)
+        if (
+            "velocity" in GLOB_solution["constraints"]
+            and GLOB_solution["constraints"]["velocity"]["B"] is not None
+        ):
+            (
+                GLOB_solution["N"],
+                GLOB_solution["b"],
+            ) = applyCONS.applyVELCONS(
+                GLOB_solution["constraints"]["velocity"]["B"],
+                GLOB_solution["N"],
+                GLOB_solution["b"],
+            )
+            del GLOB_solution["constraints"]["velocity"]["B"]
 
     ###################################################################################################################
     #                                             4. GLOBAL SOLUTION                                                  #
@@ -590,7 +583,7 @@ def main(arguments, sys_VieCompy):
     )
     del GLOB_solution["N"], start_time
 
-    # check NNT/ NNR condition - TODO
+    # check NNT/ NNR condition
     if ParamGS["STAXYZ"] == 1 or ParamGS["SOURADE"] == 1:
         GLOB_solution["constraints"]["datum"][
             "fulfillment_of_constraints"

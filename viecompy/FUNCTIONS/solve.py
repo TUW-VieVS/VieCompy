@@ -263,12 +263,14 @@ def solveBWS_parallel(
         iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
 
         ## session-wise determination of reduced parameters
-        with concurrent.futures.ThreadPoolExecutor() as executor:
+        with concurrent.futures.ProcessPoolExecutor() as executor:
             result = executor.map(
                 _backward_solution_per_session,
                 [x for x in iter_sessions],
                 [GLOB_sessions[x] for x in iter_sessions],
-                itertools.repeat(dx_global),
+                itertools.repeat(
+                    dx_global
+                ),  # TODO: maybe save these and reload every process?
                 itertools.repeat(Q_global),
                 itertools.repeat(x0_global),
                 itertools.repeat(PathGS["out"]),
@@ -441,7 +443,7 @@ def solveCOVAR(
         std_global = _extract_standard_deviation(C_global)
 
         # calculate covariance matrix / standard deviation of session-wise parameters
-        if hasattr(GLOB_sessions[sess].BWS, "Q"):
+        if hasattr(GLOB_sessions[sess].BWS, "Q22"):
             if 1:
                 LOG.error(ERROR_COLOR[0] + "CHECK COVAR 4 BWS!" + ERROR_COLOR[1])
             else:

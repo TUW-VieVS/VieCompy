@@ -371,7 +371,7 @@ def SINEX2Session(
             SNX_all,
             list_of_sinex_files,
             ParamGS["maxRMS"],
-            GLOB_info["stations"]["codes"],
+            GLOB_info["stations"]["cdp"],
             GLOB_info["stations"]["user_defined_discontinuities"],
         )
         LOG.info(

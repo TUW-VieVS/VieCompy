@@ -208,7 +208,7 @@ def generate_matrix_for_velocity_constraints(
                 ].columns
             )
             list_of_epochs_involved = velcons_to_be_considered[velcons]
-            if len(cdp_epochs_in_N) == 1:
+            if len(cdp_epochs_in_N) <= 1:
                 remove_sta.append(velcons)
                 continue
             if (
@@ -370,7 +370,7 @@ def generate_matrix_for_datum_constraints(
     :param N_free: stacked normal equation matrix (no datum applied = free)
     :type N_free: DataFrame
     :param x0: a priori vector
-    :type x0: pandas Series
+    :type x0: Series
     :param apply_datum_cond: conditions to be applied (TRF and CRF)
     :type apply_datum_cond: dictionary
 
@@ -701,20 +701,44 @@ def applyDATUM(
                 )
             LOG.info(f" - method for scaling constraint matrix: " + method_scaling_CRF)
 
-        ## Helmert rendering using conditions with infinite weight (expand N matrix by rows and columns of B)
         if len(B.columns) == 0:
             N_datum, b_datum = N_free, b_free
         else:
+            ## check frame stability (datum sensitivity in the solution, presence of perturbation (error) in selection
+            ## of minimum constraints) [Kotsakis 2012]
+            stability_matrix = np.linalg.inv(B.transpose().dot(B))
+
+            ### if stability matrix ~ diagonal matrix with low magnitudes + low trace
+            ### (uniform stability and zero aliasing on parameter under a potential error)
+            trace_stability_matrix = np.trace(stability_matrix)
+            off_diag_magnitudes_stability_matrix = round(
+                np.sum(np.tril(stability_matrix)), 12
+            )
+
+            if (
+                trace_stability_matrix > 2
+                or off_diag_magnitudes_stability_matrix > 2
+                or off_diag_magnitudes_stability_matrix
+                != round(np.sum(np.triu(stability_matrix)), 12)
+            ):
+                LOG.warning(
+                    WARNING_COLOR[0]
+                    + "Attention! The frame stability seems to be not optimal. Consider "
+                    "changing/improving the datum definition..." + WARNING_COLOR[1]
+                )
+
+            ## Apply datum
+            ### Helmert rendering using conditions with infinite weight (expand N matrix by rows and columns of B)
             if method_datum == "Helmert Rendering":
                 N_datum, b_datum = _apply_datum_using_conditions(N_free, b_free, B)
 
-            ## NNT/NNR using constraints with covariances (form Moore-Penrose Pseudo inverse and perform matrix addition)
+            ### NNT/NNR using constraints with covariances (form Moore-Penrose Pseudo inverse and perform matrix addition)
             elif method_datum == "Constraints with Covariances (H)":
                 N_datum, b_datum = _apply_datum_using_constraints_and_covariances(
                     N_free, b_free, B, covar_datum, "H"
                 )
 
-            ## form BTPB and perform matrix addition (see Angermann et al. 2004)
+            ### form BTPB and perform matrix addition (see Angermann et al. 2004)
             elif method_datum == "Constraints with Covariances (B)":
                 N_datum, b_datum = _apply_datum_using_constraints_and_covariances(
                     N_free, b_free, B, covar_datum, "B"
@@ -1097,12 +1121,12 @@ def _apply_datum_using_constraints_and_covariances(
     weight_datum = 1 / (pow(covar_datum / 1000, 2))  # w = 1/(sigma^2)
     LOG.info(f"Selected covariances for datum conditions: " + str(covar_datum) + " mm")
 
-    # weight matrix
-    P = np.eye(len(B.columns)) * weight_datum
-    P = P.astype("float64")
-    P = pd.DataFrame(P, B.columns, B.columns)
-
     if case == "H":
+        # weight matrix referring to the equations of the transformation model
+        P = np.eye(len(B.columns)) * weight_datum
+        P = P.astype("float64")
+        P = pd.DataFrame(P, B.columns, B.columns)
+
         H = np.linalg.inv(B.transpose().dot(B)).dot(
             B.transpose()
         )  # B is left invertible
@@ -1111,13 +1135,56 @@ def _apply_datum_using_constraints_and_covariances(
         N_datum = N_free.add(HTPH)
 
     elif case == "B":
-        BTPB = B.dot(P).dot(B.transpose())
-        N_datum = N_free.add(BTPB)
+        # weight matrix referring to the datum stations
+        P = np.eye(len(B.columns)) * weight_datum
+        P = P.astype("float64")
+        P = pd.DataFrame(P, B.columns, B.columns)
+
+        BPBT = B.dot(P).dot(B.transpose())
+        # BTPB = B.transpose().dot(P).dot(B)
+        N_datum = N_free.add(BPBT)
+
     else:
         raise RuntimeError
 
     b_datum = b_free
     return N_datum, b_datum
+
+
+def applyVELCONS(
+    B: pd.DataFrame, N: pd.DataFrame, b: pd.Series
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """This function extends the NEQ by optional velocity constraints (ties/constant velocity).
+
+    :param B: matrix with velocity ties/ constant velocity constraints
+    :type B: pandas Dataframe
+    :param N: normal matrix with datum applied
+    :type N: pandas Dataframe
+    :param b: right hand side vector with datum applied
+    :type b: pandas Series
+
+    :return: extended normal matrix and right hand side vector
+    :rtype: pandas Dataframe and Series
+
+    External calls:
+    Generated by: Lisa Kern, 10-2023
+    Updates:
+    """
+    null = pd.DataFrame(
+        np.zeros([len(B.columns), len(B.columns)]),
+        index=B.columns,
+        columns=B.columns,
+    )
+    N_extended = pd.concat(
+        [
+            pd.concat([N, B], axis=1),
+            pd.concat([B.transpose(), null], axis=1),
+        ],
+        axis=0,
+    )
+    N_extended = N_extended.fillna(0)
+    b_extended = pd.concat([b, null[null.index[0]]])
+    return N_extended, b_extended
 
 
 def applySOFT(

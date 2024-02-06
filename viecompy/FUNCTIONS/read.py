@@ -200,8 +200,11 @@ def read_input_files(ParamGS, PathGS) -> dict:
         GLOB_info["stations"], GLOB_info["sources"] = dict(), dict()
 
         ########################################### STATION INFORMATION ###############################################
-        # CDP of stations ('ns-codes.txt')
-        GLOB_info["stations"]["codes"] = dict()
+        # CDP and DOMES of stations ('ns-codes.txt')
+        GLOB_info["stations"]["cdp"] = dict()
+        GLOB_info["stations"]["domes"] = dict()
+        GLOB_info["stations"]["colocated_stations"] = dict()
+
         sta_wo_cdp = []
         if os.path.exists(PathGS["ns_codes"]):  # check if file exists
             with open(PathGS["ns_codes"], "r") as file:
@@ -209,19 +212,20 @@ def read_input_files(ParamGS, PathGS) -> dict:
             del file
             for line in data:
                 if not line.startswith("*"):
-                    ivs_code, cdp, name, desc = (
+                    ivs_code, name, domes, cdp, desc = (
                         line[1:3],
-                        line[23:27],
                         line[4:12].replace(" ", ""),
+                        line[13:22],
+                        line[23:27],
                         line[28:].replace("\n", ""),
                     )
                     if name == "--------":
                         name = ivs_code
                     if not cdp.startswith("--"):
-                        if cdp in GLOB_info["stations"]["codes"]:
-                            GLOB_info["stations"]["codes"][cdp].append([name, desc])
+                        if cdp in GLOB_info["stations"]["cdp"]:
+                            GLOB_info["stations"]["cdp"][cdp].append([name, desc])
                         else:
-                            GLOB_info["stations"]["codes"][cdp] = [
+                            GLOB_info["stations"]["cdp"][cdp] = [
                                 [
                                     name,
                                     desc,
@@ -229,6 +233,8 @@ def read_input_files(ParamGS, PathGS) -> dict:
                             ]  # dictionary with CDP as key and station name and description as value
                     else:
                         sta_wo_cdp.append([ivs_code, name, desc])
+                    if not domes.startswith("--"):
+                        GLOB_info["stations"]["domes"][domes] = name
         else:
             LOG.error(
                 ERROR_COLOR[0]
@@ -236,13 +242,28 @@ def read_input_files(ParamGS, PathGS) -> dict:
                 + ERROR_COLOR[1]
             )
             exit()
-        del cdp, name
+        del cdp, domes, desc, name
 
         ## for stations with no CDP
         no_cdp = {}
         for line in sta_wo_cdp:
             no_cdp[line[0]] = [line[1], line[2]]
-        GLOB_info["stations"]["codes"]["----"] = no_cdp
+        GLOB_info["stations"]["cdp"]["----"] = no_cdp
+
+        # identify colocated stations
+        for domes in GLOB_info["stations"]["domes"]:
+            site_id = domes[0:5]
+            name = GLOB_info["stations"]["domes"][domes]
+            if site_id not in GLOB_info["stations"]["colocated_stations"]:
+                GLOB_info["stations"]["colocated_stations"][site_id] = [name]
+            else:
+                GLOB_info["stations"]["colocated_stations"][site_id].append(name)
+
+        GLOB_info["stations"]["colocated_stations"] = {
+            key: value
+            for key, value in GLOB_info["stations"]["colocated_stations"].items()
+            if len(value) > 1
+        }
 
         # additional position discontinuities/ breaks
         GLOB_info["stations"]["user_defined_discontinuities"] = dict()

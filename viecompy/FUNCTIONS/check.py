@@ -482,7 +482,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
             GLOB_info_stations["activity"] = np.ones(
                 [len(GLOB_sessions[iter_sessions[0]].stations), 1]
             )
-        GLOB_info_stations["codes"] = dict(
+        GLOB_info_stations["cdp"] = dict(
             zip(stations_sess1_cdps, stations_sess1_names)
         )  # generate conversion dict
 
@@ -497,18 +497,18 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                 startepoch = GLOB_sessions[sess].stations[code].epochs_RF[1]
                 if sta in GLOB_info_stations["all"]:
                     if (
-                        isinstance(GLOB_info_stations["codes"][code], str)
-                        and GLOB_info_stations["codes"][code] != sta
+                        isinstance(GLOB_info_stations["cdp"][code], str)
+                        and GLOB_info_stations["cdp"][code] != sta
                     ):
-                        GLOB_info_stations["codes"][code] = [
-                            GLOB_info_stations["codes"][code],
+                        GLOB_info_stations["cdp"][code] = [
+                            GLOB_info_stations["cdp"][code],
                             sta,
                         ]
                     elif (
-                        isinstance(GLOB_info_stations["codes"][code], list)
-                        and sta not in GLOB_info_stations["codes"][code]
+                        isinstance(GLOB_info_stations["cdp"][code], list)
+                        and sta not in GLOB_info_stations["cdp"][code]
                     ):
-                        GLOB_info_stations["codes"][code].extend(sta)
+                        GLOB_info_stations["cdp"][code].extend(sta)
 
                     GLOB_info_stations["activity"][
                         stations_in_global_adjustment.index(sta)
@@ -558,7 +558,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                             GLOB_sessions[sess].stations[code].epochs_RF[2],
                         ]
                     )  # add reference epoch
-                    GLOB_info_stations["codes"][code] = sta
+                    GLOB_info_stations["cdp"][code] = sta
                     if len(stations_in_global_adjustment) >= len(
                         GLOB_info_stations["activity"]
                     ):
@@ -618,6 +618,24 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
         )
         GLOB_info_stations["fixed"] = check4sta
 
+        ## colocated stations
+        colocated_stations = copy.deepcopy(GLOB_info_stations["colocated_stations"])
+        for site_id, sta_entry in colocated_stations.items():
+            mask = []
+            for sta in sta_entry:
+                if sta in stations_in_global_adjustment:
+                    mask.append(True)
+                else:
+                    mask.append(False)
+            filtered_sta_entry = [
+                element for element, mask_value in zip(sta_entry, mask) if mask_value
+            ]
+            if len(filtered_sta_entry) <= 1:
+                del GLOB_info_stations["colocated_stations"][site_id]
+            else:
+                GLOB_info_stations["colocated_stations"][site_id] = filtered_sta_entry
+            del sta_entry
+
         ## velocity ties
         velties_stations = copy.deepcopy(GLOB_info_stations["velties"])
         for sta_entry in velties_stations:
@@ -645,7 +663,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
         ### check additional breaks and constant velocity
         stations_with_constant_velocity = list(GLOB_info_stations["velcons"].keys())
         stations_with_additional_breaks = [
-            GLOB_info_stations["codes"][t]
+            GLOB_info_stations["cdp"][t]
             for t in GLOB_info_stations["user_defined_discontinuities"].keys()
         ]
         check4sta = list(
@@ -667,9 +685,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
         for sta, epochs in GLOB_info_stations["velcons"].items():
             ## check epochs listed in velcons file and breaks (since there could be a problem with additional breaks)
             cdp = [
-                k
-                for k, v in GLOB_info_stations["codes"].items()
-                if v == sta or sta in v
+                k for k, v in GLOB_info_stations["cdp"].items() if v == sta or sta in v
             ][0]
             if epochs != []:
                 start_epochs_velcons = epochs[0]
@@ -1031,7 +1047,7 @@ def check_parameterization_of_global_solution(
         [],
     )  # indices of all estimated/ reduced/ fixed parameters
     name2cdp = {}
-    for k, v in GLOB_info["stations"]["codes"].items():
+    for k, v in GLOB_info["stations"]["cdp"].items():
         if isinstance(v, str):
             name2cdp[v] = k
         else:
@@ -1057,25 +1073,35 @@ def check_parameterization_of_global_solution(
             - GLOB_info["stations"]["observation_interval"][sta][0]
         )
         obs_period = obs_period / 365  # observation period in years
-        flag_velties = [
-            t for t in GLOB_info["stations"]["velties"] if sta in t
-        ]  # get velties for station
+        flag_colocated = [
+            v
+            for k, v in GLOB_info["stations"]["colocated_stations"].items()
+            if sta in v
+        ]  # get colocated stations for station
+        flag_colocated = copy.deepcopy(flag_colocated)
 
         #### check if station is co-located to older station potentially fulfilling criteria for global estimation
         flag_older_colocated = False
-        if len(flag_velties) > 0 and sta != flag_velties[0]:
-            flag_older_colocated = (
-                GLOB_info["stations"]["session_participation"][flag_velties[0][0]]
-                >= threshold_num_sess
-                and (
-                    GLOB_info["stations"]["observation_interval"][flag_velties[0][0]][1]
-                    - GLOB_info["stations"]["observation_interval"][flag_velties[0][0]][
-                        0
-                    ]
+        if len(flag_colocated) > 0:
+            flag_colocated = flag_colocated[0]
+            flag_colocated.remove(sta)
+            for colocated_station in flag_colocated:
+                flag_older_colocated = (
+                    GLOB_info["stations"]["session_participation"][colocated_station]
+                    >= threshold_num_sess
+                    and (
+                        GLOB_info["stations"]["observation_interval"][
+                            colocated_station
+                        ][1]
+                        - GLOB_info["stations"]["observation_interval"][
+                            colocated_station
+                        ][0]
+                    )
+                    / 365
+                    >= threshold_obs_period
                 )
-                / 365
-                >= threshold_obs_period
-            )
+                if flag_older_colocated:
+                    break
 
         #### form indices
         for ref_ep in GLOB_info["stations"]["all"][sta]:
@@ -1121,6 +1147,41 @@ def check_parameterization_of_global_solution(
                                 flag_older_colocated
                             ):  # station is co-located to older station fulfilling criteria -> estimate
                                 if new_index[0] not in index_est:
+                                    # check if veltie exists, else add it
+                                    flag_veltie = [
+                                        t
+                                        for t in GLOB_info["stations"]["velties"]
+                                        if sta in t
+                                    ]
+                                    flag_veltie = flag_veltie[0]
+                                    if colocated_station not in flag_veltie:
+                                        flag_veltie.append(colocated_station)
+                                        GLOB_info["stations"]["velties"][
+                                            GLOB_info["stations"]["velties"].index(
+                                                flag_veltie
+                                            )
+                                        ] = flag_veltie
+                                        LOG.warning(
+                                            WARNING_COLOR[0]
+                                            + "Another velocity tie has been found (co-located "
+                                            "station) between "
+                                            + sta
+                                            + " and "
+                                            + colocated_station
+                                            + "!"
+                                        )
+                                        user_input = input(
+                                            WARNING_COLOR[0]
+                                            + "Enter 'yes' if you want to add this tie, else the "
+                                            "process stops: " + WARNING_COLOR[1]
+                                        )
+                                        if user_input.lower() == "yes":
+                                            LOG.warning(
+                                                WARNING_COLOR[0]
+                                                + "Velocity tie has been added ..."
+                                                + WARNING_COLOR[1]
+                                            )
+
                                     nest["STA"] = nest["STA"] + 3
                                     index_est = [*index_est, *new_index[0:3]]
                                     if ParamGS["VELXYZ"] == 1:
@@ -1128,6 +1189,7 @@ def check_parameterization_of_global_solution(
                                         index_est = [*index_est, *new_index[3:]]
                                     elif ParamGS["VELXYZ"] == 0:
                                         index_fix = [*index_fix, *new_index[3:]]
+
                             else:  # -> reduced
                                 if (
                                     new_index[0] not in index_red
@@ -1170,14 +1232,33 @@ def check_parameterization_of_global_solution(
     add_reduce = list(set(add_reduce))
     flag_datum_reduced = list(set(GLOB_info["stations"]["datum"]) & set(add_reduce))
     if len(flag_datum_reduced) != 0:
-        LOG.error(
-            ERROR_COLOR[0]
+        LOG.warning(
+            WARNING_COLOR[0]
             + f"The following datum stations are not fulfilling the criteria for global estimation of station "
-            f"coordinates/velocities (minimum number of {int(threshold_num_sess)} sessions and observation period of "
+            f"coordinates/velocities \n(minimum number of {int(threshold_num_sess)} sessions and observation period of "
             f"{threshold_obs_period} years): {', '.join(flag_datum_reduced)}"
-            + ERROR_COLOR[1]
+            + WARNING_COLOR[1]
         )
-        exit()
+        user_input = input(
+            WARNING_COLOR[0]
+            + "Enter 'yes' if you want to continue anyways, else the process stops: "
+            + WARNING_COLOR[1]
+        )
+        if user_input.lower() == "yes":
+            LOG.warning(
+                WARNING_COLOR[0]
+                + "Stations are not removed from global estimation ..."
+                + WARNING_COLOR[1]
+            )
+            # re-add indices from reduction to estimation
+            for sta in flag_datum_reduced:
+                cdp = name2cdp[sta]
+                get_indices = [t for t in index_red if t[1] == cdp]
+                index_est.extend(get_indices)
+                index_red = [t for t in index_red if t not in get_indices]
+                add_reduce = [t for t in add_reduce if t not in flag_datum_reduced]
+        else:
+            exit()
     all_reduced_stations = GLOB_info["stations"]["reduced"]["a priori"] + add_reduce
     GLOB_info["stations"]["reduced"]["criteriaNotFulfilled"] = add_reduce
 
