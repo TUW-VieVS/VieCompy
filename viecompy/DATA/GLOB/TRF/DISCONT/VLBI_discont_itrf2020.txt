@@ -1,0 +1,68 @@
+%=SNX 2.02 VIE 24:038:56064 xxx 22:305:00000 22:305:00000 x xxxxx x x
+* -----------------------------------------------------------------------------
++FILE/COMMENT
+ This file can be used to introduce additional breaks to the a priori TRF.
+ The supported input date formats are 'yy:doy:sssss' or MJD.
+ If more breaks at one station need to be considered, accordingly change the
+ SOLN. In the DISCONTINUITY/ESTIMATES block, a priori coordinates for the
+ different SOLN can be defined - if they are known. If no a priori estimates
+ are provided, the coordinates and velocities are set to 0 (at reference epoch
+ 2015.0).
+
+ Lines indicated with '*' in DISCONTINUITY/EPOCHS are not considered.
+-FILE/COMMENT
+*
+* -----------------------------------------------------------------------------
+*
++DISCONTINUITY/EPOCHS
+*CODE PT SOLN T Data_start__ Data_end____ _______________COMMENTS______________
+ 1515  A    1 R 00:000:00000 89:208:53505 VLBI_discont_itrf2020 (11-2022)
+ 1515  A    2 R 89:208:53505 99:236:57347 VLBI_discont_itrf2020 (11-2022)
+ 1565  A    1 R 00:000:00000 96:341:79733 VLBI_discont_itrf2020 (11-2022)
+ 7348  A    1 R 00:000:00000 11:033:62939 VLBI_discont_itrf2020 (11-2022)
+ 7347  A    1 R 00:000:00000 10:350:64748 VLBI_discont_itrf2020 (11-2022)
+ 7203  A    1 R 00:000:00000 95:341:72214 VLBI_discont_itrf2020 (11-2022)
+ 7241  A    1 R 00:000:00000 89:132:60085 VLBI_discont_itrf2020 (11-2022)
+ 7214  A    1 R 00:000:00000 90:325:63943 VLBI_discont_itrf2020 (11-2022)
+ 7225  A    1 R 00:000:00000 02:304:63303 VLBI_discont_itrf2020 (11-2022)
+ 7108  A    1 R 00:000:00000 02:219:61281 VLBI_discont_itrf2020 (11-2022)
+ 7334  A    1 R 00:000:00000 01:161:00000 VLBI_discont_itrf2020 (11-2022)
+ 1857  A    1 R 00:000:00000 08:093:62723 VLBI_discont_itrf2020 (11-2022)
+ 1857  A    2 R 08:093:62723 10:349:62886 VLBI_discont_itrf2020 (11-2022)
+ 7327  A    1 R 00:000:00000 01:161:00000 VLBI_discont_itrf2020 (11-2022)
+ 7617  A    1 R 00:000:00000 06:193:62958 VLBI_discont_itrf2020 (11-2022)
+ 7617  A    2 R 06:193:62958 17:347:00000 VLBI_discont_itrf2020 (11-2022)
+ 7324  A    1 R 00:000:00000 02:148:18349 VLBI_discont_itrf2020 (11-2022)
+ 7222  A    1 R 00:000:00000 92:176:56394 VLBI_discont_itrf2020 (11-2022)
+ 7252  A    1 R 00:000:00000 89:044:57162 VLBI_discont_itrf2020 (11-2022)
+ 7234  A    1 R 00:000:00000 97:240:29004 VLBI_discont_itrf2020 (11-2022)
+ 7234  A    2 R 97:240:29004 01:187:50939 VLBI_discont_itrf2020 (11-2022)
+ 7346  A    1 R 00:000:00000 03:254:07142 VLBI_discont_itrf2020 (11-2022)
+ 7346  A    2 R 03:254:07142 06:314:06151 VLBI_discont_itrf2020 (11-2022)
+ 7346  A    3 R 06:314:06151 10:350:64748 VLBI_discont_itrf2020 (11-2022)
+ 7227  A    1 R 00:000:00000 04:342:60776 VLBI_discont_itrf2020 (11-2022)
+ 7227  A    2 R 04:342:60776 11:053:61099 VLBI_discont_itrf2020 (11-2022)
+ 7281  A    1 R 00:000:00000 87:234:57515 VLBI_discont_itrf2020 (11-2022)
+ 7640  A    1 R 00:000:00000 10:057:65956 VLBI_discont_itrf2020 (11-2022)
+ 7640  A    2 R 10:057:65956 11:042:66234 VLBI_discont_itrf2020 (11-2022)
+ 7345  A    1 R 00:000:00000 04:244:60980 VLBI_discont_itrf2020 (11-2022)
+ 7345  A    2 R 04:244:60980 05:292:62887 VLBI_discont_itrf2020 (11-2022)
+ 7345  A    3 R 05:292:62887 08:109:06964 VLBI_discont_itrf2020 (11-2022)
+ 7345  A    4 R 08:109:06964 11:067:60992 VLBI_discont_itrf2020 (11-2022)
+ 7349  A    1 R 00:000:00000 10:074:17687 VLBI_discont_itrf2020 (11-2022)
+ 7246  A    1 R 00:000:00000 08:171:02739 VLBI_discont_itrf2020 (11-2022)
+ 7330  A    1 R 00:000:00000 14:051:00000 VLBI_discont_itrf2020 (11-2022)
+ 7362  A    1 R 00:000:00000 11:033:62939 VLBI_discont_itrf2020 (11-2022)
+ 7365  A    1 R 00:000:00000 11:033:62730 VLBI_discont_itrf2020 (11-2022)
+ 7284  A    1 R 00:000:00000 86:233:56480 VLBI_discont_itrf2020 (11-2022)
+ 7277  A    1 R 00:000:00000 87:227:57303 VLBI_discont_itrf2020 (11-2022)
+ 7386  A    1 R 00:000:00000 11:287:66564 VLBI_discont_itrf2020 (11-2022)
+ 7381  A    1 R 00:000:00000 07:124:66538 VLBI_discont_itrf2020 (11-2022)
+-DISCONTINUITY/EPOCHS
+*
+* -----------------------------------------------------------------------------
+*
++DISCONTINUITY/ESTIMATES
+*TYPE__ CODE PT SOLN _REF_EPOCH__ UNIT __VALUE______________ _STD_DEV___
+-DISCONTINUITY/ESTIMATES
+%ENDSNX

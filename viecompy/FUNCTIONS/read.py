@@ -10,6 +10,7 @@ import pathlib
 import numpy as np
 import pandas as pd
 import traceback
+import copy
 
 from . import transform
 
@@ -465,7 +466,8 @@ def _read_discont_file(filepath) -> dict:
         )
 
         # extract additional antenna breaks
-        additional_epochs_estimates = {}
+        additional_intervals_apriori = {}
+        add_breaks_wo_apriori_values, add_breaks_w_apriori_values = [], []
         for line in block_epochs:
             if line.startswith("*"):  # ignore comments
                 continue
@@ -483,15 +485,7 @@ def _read_discont_file(filepath) -> dict:
                     ref_epoch = 57023.0
                     sol_cdp_estimates_uncertainties = [0] * 6
                     sol_cdp_estimates = [0] * 6
-                    LOG.warning(
-                        WARNING_COLOR[0]
-                        + "No a priori coordinates for additional break in station coordinates of station "
-                        + cdp
-                        + " for SOLN "
-                        + soln
-                        + " are provided in corresponding input file. A priori values are set to zero and "
-                        "reference epoch is set to 2015.0!" + WARNING_COLOR[1]
-                    )
+                    add_breaks_wo_apriori_values.append(cdp)
                 else:
                     if re.match(r"[0-9]{2}:[0-9]{3}:[0-9]{5}", sol_cdp_estimates[0][4]):
                         ref_epoch = transform.yydoysssss2mjd(sol_cdp_estimates[0][4])
@@ -510,6 +504,7 @@ def _read_discont_file(filepath) -> dict:
                             + "_read_discont_file: an error occurred!"
                             + ERROR_COLOR[1]
                         )
+                    add_breaks_w_apriori_values.append(cdp)
 
                 # check start and end epoch (placeholder "00:000:00000" is replaced with 0 or 99999)
                 if re.match(r"[0-9]{2}:[0-9]{3}:[0-9]{5}", start_end[0]):
@@ -530,17 +525,17 @@ def _read_discont_file(filepath) -> dict:
                     start_end[1] = float(start_end[1])
 
                 # check if soln already exists
-                if cdp in additional_epochs_estimates:
-                    if soln in additional_epochs_estimates[cdp]:
+                if cdp in additional_intervals_apriori:
+                    if soln in additional_intervals_apriori[cdp]:
                         LOG.error(
                             ERROR_COLOR[0]
-                            + "The same solution number is used twice for station "
+                            + "Within the given discontinuity file the same solution number is used twice for station "
                             + cdp
                             + "! Please adjust solution numbers or uncomment line if break should not be used!"
                             + ERROR_COLOR[1]
                         )
                         exit()
-                    additional_epochs_estimates[cdp].update(
+                    additional_intervals_apriori[cdp].update(
                         {
                             soln: {
                                 "epoch": start_end,
@@ -551,7 +546,7 @@ def _read_discont_file(filepath) -> dict:
                         }
                     )
                 else:
-                    additional_epochs_estimates[cdp] = {
+                    additional_intervals_apriori[cdp] = {
                         soln: {
                             "epoch": start_end,
                             "ref_epoch": ref_epoch,
@@ -560,7 +555,25 @@ def _read_discont_file(filepath) -> dict:
                         }
                     }
 
-        return additional_epochs_estimates
+        if len(add_breaks_wo_apriori_values) != 0:
+            add_breaks_wo_apriori_values = list(set(add_breaks_wo_apriori_values))
+            LOG.warning(
+                WARNING_COLOR[0]
+                + "No a priori coordinates for additional breaks in station coordinates are provided in "
+                "corresponding input file. A priori values are set to\nzero and reference epoch is set to 2015.0"
+                " for the following stations: "
+                + ", ".join(add_breaks_wo_apriori_values)
+                + WARNING_COLOR[1]
+            )
+        if len(add_breaks_w_apriori_values) != 0:
+            add_breaks_w_apriori_values = list(set(add_breaks_w_apriori_values))
+            LOG.warning(
+                WARNING_COLOR[0]
+                + "A priori coordinates for additional breaks in station coordinates are provided in "
+                "corresponding input file and are used in the \ncombination process for the following "
+                "stations: " + ", ".join(add_breaks_w_apriori_values) + WARNING_COLOR[1]
+            )
+        return additional_intervals_apriori
 
     except FileNotFoundError:
         LOG.error(
@@ -648,15 +661,15 @@ def read_a_priori_TRF(
             )
 
             ### extract epochs and estimates
-            epochs_estimates_in_trf = _extract_TRF_epochs_estimates(
+            intervals_apriori_in_trf = _extract_TRF_intervals_apriori(
                 case, [block_epochs, block_estimate]
             )
             del block_epochs, block_estimate
 
             ### add additional breaks
             if len(additional_breaks) != 0:
-                epochs_estimates_in_trf = _add_additional_breaks(
-                    epochs_estimates_in_trf, additional_breaks
+                intervals_apriori_in_trf = _add_additional_breaks(
+                    intervals_apriori_in_trf, additional_breaks
                 )
             del additional_breaks
 
@@ -664,7 +677,7 @@ def read_a_priori_TRF(
             for i_sta, cdp in enumerate(STA_CDP):
                 station = STA_names[i_sta]
                 current_mjd = STA_firstObsMJD[i_sta]
-                selected_soln = _find_epoch(cdp, current_mjd, epochs_estimates_in_trf)
+                selected_soln = _find_epoch(cdp, current_mjd, intervals_apriori_in_trf)
                 if not selected_soln:
                     missing_stations.update({station: [cdp, current_mjd]})
                     continue
@@ -700,7 +713,7 @@ def read_a_priori_TRF(
                     data_vievsTrf = file.readlines()[1:]  # skip header line
 
                 ### extract epochs and estimates
-                epochs_estimates_in_trf = _extract_TRF_epochs_estimates(
+                intervals_apriori_in_trf = _extract_TRF_intervals_apriori(
                     "VieVS_format", data_vievsTrf
                 )
 
@@ -709,7 +722,7 @@ def read_a_priori_TRF(
                     cdp = missing_stations[station][0]
                     current_mjd = missing_stations[station][1]
                     selected_soln = _find_epoch(
-                        station, current_mjd, epochs_estimates_in_trf
+                        station, current_mjd, intervals_apriori_in_trf
                     )
                     found_station = 1
                     if not selected_soln:
@@ -745,14 +758,14 @@ def read_a_priori_TRF(
             data = data[1:]  # skip header line
 
             ### extract epochs and estimates
-            epochs_estimates_in_trf = _extract_TRF_epochs_estimates(case, data)
+            intervals_apriori_in_trf = _extract_TRF_intervals_apriori(case, data)
 
             ### find right epoch
             for i_sta, station in enumerate(STA_names):
                 cdp = STA_CDP[i_sta]
                 current_mjd = STA_firstObsMJD[i_sta]
                 selected_soln = _find_epoch(
-                    station, current_mjd, epochs_estimates_in_trf
+                    station, current_mjd, intervals_apriori_in_trf
                 )
                 found_station = 1
                 if "selected_soln" not in locals():
@@ -1258,13 +1271,13 @@ def read_a_priori_CRF(
         exit()
 
 
-def _add_additional_breaks(epochs_estimates, epochs_estimates_add) -> dict:
+def _add_additional_breaks(intervals_apriori, intervals_add) -> dict:
     """This function extracts adds additional (user-defined) breaks to existing collection of breaks from a priori TRF.
 
-    :param epochs_estimates: epochs, estimates, uncertainties per solution id
-    :type epochs_estimates: dictionary
-    :param epochs_estimates_add: additional epochs
-    :type epochs_estimates_add: dictionary
+    :param intervals_apriori: epochs, estimates, uncertainties per solution id
+    :type intervals_apriori: dictionary
+    :param intervals_add: additional epochs
+    :type intervals_add: dictionary
 
     :return: dictionary with epochs, estimates, uncertainties per solution id
     :rtype: dictionary
@@ -1274,97 +1287,78 @@ def _add_additional_breaks(epochs_estimates, epochs_estimates_add) -> dict:
     Updates:
     """
     try:
-        for cdp in epochs_estimates_add:
-            cdp_epochs_estimates_add = [
-                epochs_estimates_add[cdp][t] for t in epochs_estimates_add[cdp]
-            ]
+        for cdp in intervals_add:
+            cdp_intervals_add = [intervals_add[cdp][t] for t in intervals_add[cdp]]
             # add epochs
-            if cdp in epochs_estimates:
-                cdp_epochs_estimates = [
-                    epochs_estimates[cdp][t] for t in epochs_estimates[cdp]
+            if cdp in intervals_apriori:
+                cdp_intervals_apriori = [
+                    intervals_apriori[cdp][t] for t in intervals_apriori[cdp]
                 ]
 
+                num_intervals_apriori = len(cdp_intervals_apriori)
+                num_intervals_add = len(cdp_intervals_add)
+
                 ## add new breaks
-                cdp_epochs_estimates.extend(cdp_epochs_estimates_add)
+                cdp_intervals_all = cdp_intervals_apriori + cdp_intervals_add
 
                 # reorder epochs
-                cdp_epochs_estimates = sorted(
-                    cdp_epochs_estimates, key=lambda x: x["epoch"]
-                )
-                soln = [str(i) for i in range(1, len(cdp_epochs_estimates) + 1)]
-                cdp_epochs_estimates = dict(zip(soln, cdp_epochs_estimates))
+                cdp_intervals_all = sorted(cdp_intervals_all, key=lambda x: x["epoch"])
+                soln = [str(i) for i in range(1, len(cdp_intervals_all) + 1)]
+                cdp_intervals_all = dict(zip(soln, cdp_intervals_all))
 
-                # check relation between epochs
-                for soln in cdp_epochs_estimates:
-                    if soln == "1":
+                first_soln = soln[0]
+                # check epochs
+                for curr_soln in cdp_intervals_all:
+                    if curr_soln == first_soln:
                         continue
-                    prev_soln = str(int(soln) - 1)
-                    prev_start_epoch, prev_end_epoch = (
-                        cdp_epochs_estimates[prev_soln]["epoch"][0],
-                        cdp_epochs_estimates[prev_soln]["epoch"][1],
-                    )
-                    curr_start_epoch, curr_end_epoch = (
-                        cdp_epochs_estimates[soln]["epoch"][0],
-                        cdp_epochs_estimates[soln]["epoch"][1],
+                    ## get start and end epoch of intervals
+                    curr_sol_start, curr_sol_end = (
+                        cdp_intervals_all[curr_soln]["epoch"][0],
+                        cdp_intervals_all[curr_soln]["epoch"][1],
                     )
 
-                    # check overlapping of epochs
-                    if (
-                        curr_end_epoch < prev_end_epoch
-                    ):  # if end epoch i < end epoch i-1 -> extend current interval
-                        cdp_epochs_estimates[soln]["epoch"][1] = cdp_epochs_estimates[
+                    prev_soln = str(int(curr_soln) - 1)
+                    prev_sol_start, prev_sol_end = (
+                        cdp_intervals_all[prev_soln]["epoch"][0],
+                        cdp_intervals_all[prev_soln]["epoch"][1],
+                    )
+
+                    # check for overlapping (additional breaks have more weight!)
+                    if curr_sol_end < prev_sol_end:  # if end epoch i < end epoch i-1
+                        cdp_intervals_all[curr_soln]["epoch"][1] = cdp_intervals_all[
                             prev_soln
-                        ]["epoch"][1]
-                    if (
-                        curr_start_epoch < prev_end_epoch
-                    ):  # if start epoch i < end epoch i-1 -> shorten previous interval
-                        cdp_epochs_estimates[prev_soln]["epoch"][
+                        ]["epoch"][
                             1
-                        ] = cdp_epochs_estimates[soln]["epoch"][0]
+                        ]  # extend current interval
+                        cdp_intervals_all[prev_soln]["epoch"][1] = cdp_intervals_all[
+                            curr_soln
+                        ]["epoch"][
+                            0
+                        ]  # shorten previous interval
+                    elif (
+                        curr_sol_start < prev_sol_end
+                    ):  # if start epoch i < end epoch i-1
+                        cdp_intervals_all[curr_soln]["epoch"][0] = cdp_intervals_all[
+                            prev_soln
+                        ]["epoch"][
+                            1
+                        ]  # shorten current interval
+                    elif (
+                        curr_sol_end != prev_sol_start
+                    ):  # if end epoch i < start epoch i-1
+                        cdp_intervals_all[prev_soln]["epoch"][1] = cdp_intervals_all[
+                            curr_soln
+                        ]["epoch"][
+                            0
+                        ]  # extend previous interval
 
-                    ## define a priori values of additional interval
-                    dt_yr = (
-                        cdp_epochs_estimates[soln]["epoch"][0]
-                        - cdp_epochs_estimates[prev_soln]["epoch"][0]
-                    ) / 365.25
-                    prev_sol_apriori_coord = np.array(
-                        cdp_epochs_estimates[prev_soln]["estimates"][0:3]
-                    )
-                    prev_sol_apriori_vel = np.array(
-                        cdp_epochs_estimates[prev_soln]["estimates"][3:]
-                    )
-                    prev_sol_apriori_coord_unc = np.array(
-                        cdp_epochs_estimates[prev_soln]["uncertainties"][0:3]
-                    )
-                    prev_sol_apriori_vel_unc = np.array(
-                        cdp_epochs_estimates[prev_soln]["uncertainties"][3:]
-                    )
-                    sol_delta_coord = prev_sol_apriori_vel * dt_yr
-
-                    # x2 = x1 + dt*v1
-                    cdp_epochs_estimates[soln]["estimates"][0:3] = list(
-                        prev_sol_apriori_coord + sol_delta_coord
-                    )
-                    # v2 = v1
-                    cdp_epochs_estimates[soln]["estimates"][3:] = cdp_epochs_estimates[
-                        prev_soln
-                    ]["estimates"][3:]
-                    # mx2 = sqrt(mx1^2 + dt^2 * mv1^2)
-                    cdp_epochs_estimates[soln]["uncertainties"][3:] = list(
-                        np.sqrt(
-                            pow(prev_sol_apriori_coord_unc, 2)
-                            + pow(dt_yr, 2) * pow(prev_sol_apriori_vel_unc, 2)
-                        )
-                    )
-                    # mv2 = mv1
-                    cdp_epochs_estimates[soln]["uncertainties"][
-                        3:
-                    ] = cdp_epochs_estimates[prev_soln]["uncertainties"][3:]
-                epochs_estimates[cdp] = cdp_epochs_estimates
+                # check a priori values
+                cdp_intervals_all = _interpolate_apriori_values(cdp_intervals_all)
+                intervals_apriori[cdp] = cdp_intervals_all
             else:  # if station not in a priori TRF - add to dictionary as first solution
-                epochs_estimates.update({cdp: epochs_estimates_add[cdp]})
+                intervals_apriori.update({cdp: intervals_add[cdp]})
 
-        return epochs_estimates
+        return intervals_apriori
     except Exception:
         LOG.error(
             ERROR_COLOR[0]
@@ -1373,7 +1367,246 @@ def _add_additional_breaks(epochs_estimates, epochs_estimates_add) -> dict:
         )
 
 
-def _extract_TRF_epochs_estimates(case, data) -> dict:
+def _interpolate_apriori_values(cdp_intervals_all):
+    VLBI_start = transform.yydoysssss2mjd("80:001:00000")
+
+    # adjust mean epoch for additional breaks
+    for curr_soln in cdp_intervals_all:
+        if sum(np.array(cdp_intervals_all[curr_soln]["estimates"])) == 0:
+            if cdp_intervals_all[curr_soln]["epoch"][0] == 0:
+                cdp_intervals_all[curr_soln]["mean_epoch"] = (
+                    VLBI_start
+                    + (cdp_intervals_all[curr_soln]["epoch"][1] - VLBI_start) / 2
+                )
+            else:
+                cdp_intervals_all[curr_soln]["mean_epoch"] = (
+                    cdp_intervals_all[curr_soln]["epoch"][0]
+                    + (
+                        cdp_intervals_all[curr_soln]["epoch"][1]
+                        - cdp_intervals_all[curr_soln]["epoch"][0]
+                    )
+                    / 2
+                )
+
+    intervals_apriori = [
+        t
+        for t in cdp_intervals_all
+        if sum(np.array(cdp_intervals_all[t]["estimates"])) != 0
+    ]
+    num_intervals_apriori = len(intervals_apriori)
+    num_intervals_add = len(cdp_intervals_all) - num_intervals_apriori
+
+    if num_intervals_apriori == 1 and num_intervals_add > 2:
+        sol_apr = cdp_intervals_all[intervals_apriori[0]]
+        sol_apr_x = np.array(sol_apr["estimates"][0:3])
+        sol_apr_v = np.array(sol_apr["estimates"][3:])
+        sol_apr_mx = np.array(sol_apr["uncertainties"][0:3])
+        sol_apr_mv = np.array(sol_apr["uncertainties"][3:])
+        sol_mean = sol_apr["mean_epoch"]
+
+        for curr_soln in cdp_intervals_all:
+            if curr_soln == intervals_apriori[0]:
+                continue
+            else:
+                curr_sol_mean = cdp_intervals_all[curr_soln]["mean_epoch"]
+                (
+                    cdp_intervals_all[curr_soln]["estimates"][0:3],
+                    cdp_intervals_all[curr_soln]["estimates"][3:],
+                    cdp_intervals_all[curr_soln]["uncertainties"][0:3],
+                    cdp_intervals_all[curr_soln]["uncertainties"][3:],
+                ) = _interpolate(
+                    sol_mean,
+                    curr_sol_mean,
+                    sol_apr_x,
+                    sol_apr_v,
+                    sol_apr_mx,
+                    sol_apr_mv,
+                )
+    else:
+        for curr_soln in cdp_intervals_all:
+            if (
+                sum(np.array(cdp_intervals_all[curr_soln]["estimates"])) == 0
+            ):  # interval has been added - no values
+                # current values
+                curr_sol_mean = cdp_intervals_all[curr_soln]["mean_epoch"]
+
+                prev_soln = str(int(curr_soln) - 1)
+                next_soln = str(int(curr_soln) + 1)
+
+                prev_sol_exists = prev_soln in cdp_intervals_all
+                next_sol_exists = next_soln in cdp_intervals_all
+
+                prev_sol_values = (
+                    sum(np.array(cdp_intervals_all[prev_soln]["estimates"])) != 0
+                    if prev_sol_exists
+                    else False
+                )
+                next_sol_values = (
+                    sum(np.array(cdp_intervals_all[next_soln]["estimates"])) != 0
+                    if next_sol_exists
+                    else False
+                )
+
+                # case 1: interpolate between values of previous and next
+                if (
+                    prev_sol_exists
+                    and prev_sol_values
+                    and next_sol_exists
+                    and next_sol_values
+                ):
+                    # previous values
+                    prev_sol_apr_x = np.array(
+                        cdp_intervals_all[prev_soln]["estimates"][0:3]
+                    )
+                    prev_sol_apr_v = np.array(
+                        cdp_intervals_all[prev_soln]["estimates"][3:]
+                    )
+                    prev_sol_apr_mx = np.array(
+                        cdp_intervals_all[prev_soln]["uncertainties"][0:3]
+                    )
+                    prev_sol_apr_mv = np.array(
+                        cdp_intervals_all[prev_soln]["uncertainties"][3:]
+                    )
+                    prev_sol_mean = cdp_intervals_all[prev_soln]["mean_epoch"]
+
+                    # next values
+                    next_sol_apr_x = np.array(
+                        cdp_intervals_all[next_soln]["estimates"][0:3]
+                    )
+                    next_sol_apr_v = np.array(
+                        cdp_intervals_all[next_soln]["estimates"][3:]
+                    )
+                    next_sol_apr_mx = np.array(
+                        cdp_intervals_all[next_soln]["uncertainties"][0:3]
+                    )
+                    next_sol_apr_mv = np.array(
+                        cdp_intervals_all[next_soln]["uncertainties"][3:]
+                    )
+                    next_sol_mean = cdp_intervals_all[next_soln]["mean_epoch"]
+
+                    # weights for weighted mean
+                    timespan = next_sol_mean - prev_sol_mean
+                    prev_weight = (
+                        timespan - (curr_sol_mean - prev_sol_mean)
+                    ) / timespan
+                    next_weight = (
+                        timespan - (next_sol_mean - curr_sol_mean)
+                    ) / timespan
+
+                    prev_x, prev_v, prev_mx, prev_mv = _interpolate(
+                        prev_sol_mean,
+                        curr_sol_mean,
+                        prev_sol_apr_x,
+                        prev_sol_apr_v,
+                        prev_sol_apr_mx,
+                        prev_sol_apr_mv,
+                    )
+                    next_x, next_v, next_mx, next_mv = _interpolate(
+                        next_sol_mean,
+                        curr_sol_mean,
+                        next_sol_apr_x,
+                        next_sol_apr_v,
+                        next_sol_apr_mx,
+                        next_sol_apr_mv,
+                    )
+
+                    cdp_intervals_all[curr_soln]["estimates"][0:3] = (
+                        np.array(prev_x) * prev_weight + np.array(next_x) * next_weight
+                    )
+                    cdp_intervals_all[curr_soln]["estimates"][3:] = (
+                        np.array(prev_v) * prev_weight + np.array(next_v) * next_weight
+                    )
+                    cdp_intervals_all[curr_soln]["uncertainties"][0:3] = (
+                        np.array(prev_mx) * prev_weight
+                        + np.array(next_mx) * next_weight
+                    )
+                    cdp_intervals_all[curr_soln]["uncertainties"][3:] = (
+                        np.array(prev_mv) * prev_weight
+                        + np.array(next_mv) * next_weight
+                    )
+
+                elif (
+                    prev_sol_exists and prev_sol_values
+                ):  # case 2a: extrapolate to current from previous
+                    # previous values
+                    prev_sol_apr_x = np.array(
+                        cdp_intervals_all[prev_soln]["estimates"][0:3]
+                    )
+                    prev_sol_apr_v = np.array(
+                        cdp_intervals_all[prev_soln]["estimates"][3:]
+                    )
+                    prev_sol_apr_mx = np.array(
+                        cdp_intervals_all[prev_soln]["uncertainties"][0:3]
+                    )
+                    prev_sol_apr_mv = np.array(
+                        cdp_intervals_all[prev_soln]["uncertainties"][3:]
+                    )
+                    prev_sol_mean = cdp_intervals_all[prev_soln]["mean_epoch"]
+
+                    (
+                        cdp_intervals_all[curr_soln]["estimates"][0:3],
+                        cdp_intervals_all[curr_soln]["estimates"][3:],
+                        cdp_intervals_all[curr_soln]["uncertainties"][0:3],
+                        cdp_intervals_all[curr_soln]["uncertainties"][3:],
+                    ) = _interpolate(
+                        prev_sol_mean,
+                        curr_sol_mean,
+                        prev_sol_apr_x,
+                        prev_sol_apr_v,
+                        prev_sol_apr_mx,
+                        prev_sol_apr_mv,
+                    )
+
+                elif (
+                    next_sol_exists and next_sol_values
+                ):  # case 2b: extrapolate to current from next
+                    # next values
+                    next_sol_apr_x = np.array(
+                        cdp_intervals_all[next_soln]["estimates"][0:3]
+                    )
+                    next_sol_apr_v = np.array(
+                        cdp_intervals_all[next_soln]["estimates"][3:]
+                    )
+                    next_sol_apr_mx = np.array(
+                        cdp_intervals_all[next_soln]["uncertainties"][0:3]
+                    )
+                    next_sol_apr_mv = np.array(
+                        cdp_intervals_all[next_soln]["uncertainties"][3:]
+                    )
+                    next_sol_mean = cdp_intervals_all[next_soln]["mean_epoch"]
+
+                    (
+                        cdp_intervals_all[curr_soln]["estimates"][0:3],
+                        cdp_intervals_all[curr_soln]["estimates"][3:],
+                        cdp_intervals_all[curr_soln]["uncertainties"][0:3],
+                        cdp_intervals_all[curr_soln]["uncertainties"][3:],
+                    ) = _interpolate(
+                        next_sol_mean,
+                        curr_sol_mean,
+                        next_sol_apr_x,
+                        next_sol_apr_v,
+                        next_sol_apr_mx,
+                        next_sol_apr_mv,
+                    )
+                else:
+                    LOG.error(
+                        "Intervals previous and after current interval also no not have a priori values. Process "
+                        "stops! ..."
+                    )
+                    exit()
+    return cdp_intervals_all
+
+
+def _interpolate(epoch1, epoch2, x, v, mx, mv):
+    t = (epoch2 - epoch1) / 365.25
+    x_int = list(x + v * t)
+    v_int = v
+    mx_int = list(np.sqrt(pow(mx, 2) + pow(t, 2) * pow(mv, 2)))
+    mv_int = mv
+    return x_int, v_int, mx_int, mv_int
+
+
+def _extract_TRF_intervals_apriori(case, data) -> dict:
     """This function extracts all available epochs and corresponding estimates from a priori TRF.
 
     :param case: "SNX_format" or "VieVS_format"
@@ -1388,7 +1621,7 @@ def _extract_TRF_epochs_estimates(case, data) -> dict:
     Generated by: Lisa Kern, 10-2023
     Updates:
     """
-    epochs_estimates_in_trf = {}
+    intervals_apriori_in_trf = {}
     if case == "SNX_format":
         block_epochs, block_estimate = data[0], data[1]
         cdp_in_trf = list(
@@ -1396,7 +1629,7 @@ def _extract_TRF_epochs_estimates(case, data) -> dict:
         )  # CDPs in a priori TRF
 
         for cdp in cdp_in_trf:
-            epochs_estimates_in_trf[cdp] = {}
+            intervals_apriori_in_trf[cdp] = {}
             cdp_epochs = [t for t in block_epochs if t.split()[0] == cdp]
             cdp_estimates = [t for t in block_estimate if t.split()[2] == cdp]
 
@@ -1405,6 +1638,7 @@ def _extract_TRF_epochs_estimates(case, data) -> dict:
                     transform.yydoysssss2mjd(soln.split()[4]),
                     transform.yydoysssss2mjd(soln.split()[5]),
                 ]
+                mean_epoch = epoch[0] + (epoch[1] - epoch[0]) / 2
                 soln = soln.split()[2]
                 estimates = [t for t in cdp_estimates if t.split()[4] == soln]
                 ref_epoch = transform.yydoysssss2mjd(estimates[0].split()[5])
@@ -1413,8 +1647,9 @@ def _extract_TRF_epochs_estimates(case, data) -> dict:
                     estimates = [float(t.split()[8]) for t in estimates]
                 else:
                     raise RuntimeError
-                epochs_estimates_in_trf[cdp][soln] = {
+                intervals_apriori_in_trf[cdp][soln] = {
                     "epoch": epoch,
+                    "mean_epoch": mean_epoch,
                     "ref_epoch": ref_epoch,
                     "estimates": estimates,
                     "uncertainties": uncertainties,
@@ -1424,11 +1659,12 @@ def _extract_TRF_epochs_estimates(case, data) -> dict:
     elif case == "VieVS_format":
         names_in_trf = [t.split()[0] for t in data]
         for name in names_in_trf:
-            epochs_estimates_in_trf[name] = {}
-            cdp_epochs_estimates = [t for t in data if t.split()[0] == name]
+            intervals_apriori_in_trf[name] = {}
+            cdp_intervals_apriori = [t for t in data if t.split()[0] == name]
 
-            for i_soln, soln in enumerate(cdp_epochs_estimates):
+            for i_soln, soln in enumerate(cdp_intervals_apriori):
                 epoch = [float(soln.split()[8]), float(soln.split()[9])]
+                mean_epoch = epoch[0] + (epoch[1] - epoch[0]) / 2
                 ref_epoch = float(soln.split()[7])
                 estimates = [
                     float(soln.split()[1]),
@@ -1446,29 +1682,30 @@ def _extract_TRF_epochs_estimates(case, data) -> dict:
                     0,
                     0,
                 ]
-                epochs_estimates_in_trf[name][i_soln] = {
+                intervals_apriori_in_trf[name][i_soln] = {
                     "epoch": epoch,
+                    "mean_epoch": mean_epoch,
                     "ref_epoch": ref_epoch,
                     "estimates": estimates,
                     "uncertainties": uncertainties,
                 }
                 del soln, epoch, ref_epoch, estimates, uncertainties
-            del cdp_epochs_estimates
+            del cdp_intervals_apriori
 
     else:
         LOG.error(
             ERROR_COLOR[0]
-            + "_extract_TRF_epochs_estimates: given format "
+            + "_extract_TRF_intervals_apriori: given format "
             + case
             + " not implemented yet!"
             + ERROR_COLOR[1]
         )
         exit()
 
-    return epochs_estimates_in_trf
+    return intervals_apriori_in_trf
 
 
-def _find_epoch(current_cdp, current_mjd, epochs_estimates_in_trf):
+def _find_epoch(current_cdp, current_mjd, intervals_apriori_in_trf):
     """This function extracts the right epoch from the a priori TRF dictionary. Replaces start and end epoch if
     "necessary". If only one epoch available - set to [0, 99999]. Set start/end epoch of first/last epoch to 0/99999.
 
@@ -1476,10 +1713,10 @@ def _find_epoch(current_cdp, current_mjd, epochs_estimates_in_trf):
     :type current_cdp: str
     :param current_mjd: MJD of current session
     :type current_mjd: float
-    :param epochs_estimates_in_trf: dictionary with epochs, estimates, uncertainties per solution id
-    :type epochs_estimates_in_trf: dictionary
+    :param intervals_apriori_in_trf: dictionary with epochs, estimates, uncertainties per solution id
+    :type intervals_apriori_in_trf: dictionary
 
-    :return: dictionary of selected solution id (if epochs_estimates_in_trf is empty, new entry with zeros is generated)
+    :return: dictionary of selected solution id (if intervals_apriori_in_trf is empty, new entry with zeros is generated)
     :rtype: dictionary
 
     External calls:
@@ -1487,21 +1724,21 @@ def _find_epoch(current_cdp, current_mjd, epochs_estimates_in_trf):
     Updates:
     """
     ### check which epochs are needed
-    if epochs_estimates_in_trf:
-        if current_cdp in epochs_estimates_in_trf:  # station is in file
-            cdp_epochs_estimates_in_trf = epochs_estimates_in_trf[current_cdp]
+    if intervals_apriori_in_trf:
+        if current_cdp in intervals_apriori_in_trf:  # station is in file
+            cdp_intervals_apriori_in_trf = intervals_apriori_in_trf[current_cdp]
             if (
-                len(cdp_epochs_estimates_in_trf) == 1
+                len(cdp_intervals_apriori_in_trf) == 1
             ):  # if there is only one epoch -> set start and end epoch to 0, 99999
-                selected_soln = cdp_epochs_estimates_in_trf[
-                    list(cdp_epochs_estimates_in_trf.keys())[0]
+                selected_soln = cdp_intervals_apriori_in_trf[
+                    list(cdp_intervals_apriori_in_trf.keys())[0]
                 ]
                 selected_soln["epoch"] = [0.0, 99999.0]
 
             else:  # search for right epoch
-                available_soln = np.array(list(cdp_epochs_estimates_in_trf.keys()))
-                for i_sol, sol in enumerate(cdp_epochs_estimates_in_trf):
-                    current_soln = cdp_epochs_estimates_in_trf[sol]
+                available_soln = np.array(list(cdp_intervals_apriori_in_trf.keys()))
+                for i_sol, sol in enumerate(cdp_intervals_apriori_in_trf):
+                    current_soln = cdp_intervals_apriori_in_trf[sol]
                     start_epoch = current_soln["epoch"][0]
                     end_epoch = current_soln["epoch"][1]
 
@@ -1509,7 +1746,7 @@ def _find_epoch(current_cdp, current_mjd, epochs_estimates_in_trf):
                     if i_sol == len(available_soln) - 1:
                         next_start_epoch = 99999.0
                     else:
-                        next_soln = cdp_epochs_estimates_in_trf[
+                        next_soln = cdp_intervals_apriori_in_trf[
                             str(available_soln[i_sol + 1])
                         ]
                         next_start_epoch = next_soln["epoch"][0]
@@ -1517,7 +1754,7 @@ def _find_epoch(current_cdp, current_mjd, epochs_estimates_in_trf):
 
                     ## if first epoch - set start to 0
                     if next_start_epoch >= current_mjd and sol == min(available_soln):
-                        selected_soln = cdp_epochs_estimates_in_trf[sol]
+                        selected_soln = cdp_intervals_apriori_in_trf[sol]
                         selected_soln["epoch"][0] = 0.0
                         selected_soln["epoch"][
                             1
@@ -1525,14 +1762,14 @@ def _find_epoch(current_cdp, current_mjd, epochs_estimates_in_trf):
                         break
                     ## if last epoch - set end to 99999
                     elif start_epoch <= current_mjd and sol == max(available_soln):
-                        selected_soln = cdp_epochs_estimates_in_trf[sol]
+                        selected_soln = cdp_intervals_apriori_in_trf[sol]
                         selected_soln["epoch"][1] = 99999.0
                         break
                     # else use epochs from file
                     elif (start_epoch <= current_mjd) and (
                         current_mjd < next_start_epoch
                     ):
-                        selected_soln = cdp_epochs_estimates_in_trf[sol]
+                        selected_soln = cdp_intervals_apriori_in_trf[sol]
                         selected_soln["epoch"][
                             1
                         ] = next_start_epoch  # extend interval to start of next

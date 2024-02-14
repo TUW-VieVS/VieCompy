@@ -186,9 +186,9 @@ def main(arguments, sys_VieCompy):
             [], list_of_sessions_in_folder, ParamGS, PathGS, GLOB_info
         )
 
-        ## save pickle
-        with open(pickle_file, "wb") as file:
-            pickle.dump(GLOB_sessions, file)
+        ## save pickle (settings "maxRMS", "add_breaks" + "sta_discont" are need to stay consistent between processes)
+        # with open(pickle_file, "wb") as file:
+        #     pickle.dump(GLOB_sessions, file)
     del pickle_file, list_of_sessions_in_folder
     ######################################### checking stations and sources ###########################################
     LOG.info("B ... Checking stations and sources")

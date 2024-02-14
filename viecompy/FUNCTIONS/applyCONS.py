@@ -1121,12 +1121,12 @@ def _apply_datum_using_constraints_and_covariances(
     weight_datum = 1 / (pow(covar_datum / 1000, 2))  # w = 1/(sigma^2)
     LOG.info(f"Selected covariances for datum conditions: " + str(covar_datum) + " mm")
 
-    if case == "H":
-        # weight matrix referring to the equations of the transformation model
-        P = np.eye(len(B.columns)) * weight_datum
-        P = P.astype("float64")
-        P = pd.DataFrame(P, B.columns, B.columns)
+    # weight matrix
+    P = np.eye(len(B.columns)) * weight_datum
+    P = P.astype("float64")
+    P = pd.DataFrame(P, B.columns, B.columns)
 
+    if case == "H":
         H = np.linalg.inv(B.transpose().dot(B)).dot(
             B.transpose()
         )  # B is left invertible
@@ -1135,13 +1135,7 @@ def _apply_datum_using_constraints_and_covariances(
         N_datum = N_free.add(HTPH)
 
     elif case == "B":
-        # weight matrix referring to the datum stations
-        P = np.eye(len(B.columns)) * weight_datum
-        P = P.astype("float64")
-        P = pd.DataFrame(P, B.columns, B.columns)
-
         BPBT = B.dot(P).dot(B.transpose())
-        # BTPB = B.transpose().dot(P).dot(B)
         N_datum = N_free.add(BPBT)
 
     else:

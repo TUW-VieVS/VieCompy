@@ -1,0 +1,41 @@
+%=SNX 2.02 VIE 24:038:56064 xxx 22:305:00000 22:305:00000 x xxxxx x x
+* -----------------------------------------------------------------------------
++FILE/COMMENT
+ This file can be used to introduce additional breaks to the a priori TRF.
+ The supported input date formats are 'yy:doy:sssss' or MJD.
+ If more breaks at one station need to be considered, accordingly change the
+ SOLN. In the DISCONTINUITY/ESTIMATES block, a priori coordinates for the
+ different SOLN can be defined - if they are known. If no a priori estimates
+ are provided, the coordinates and velocities are set to 0 (at reference epoch
+ 2015.0).
+
+ Lines indicated with '*' in DISCONTINUITY/EPOCHS are not considered.
+-FILE/COMMENT
+*
+* -----------------------------------------------------------------------------
+*
++DISCONTINUITY/EPOCHS
+*CODE PT SOLN T Data_start__ Data_end____ _______________COMMENTS______________
+ 7108  A    1 R 00:000:00000 02:219:61281 VLBI_discont_itrf2020 (11-2022) 02:219:62672 in ITRF2020
+ 7334  A    1 R 00:000:00000 01:161:00000 VLBI_discont_itrf2020 (11-2022) 01:161:02860 in ITRF2020
+ 7327  A    1 R 00:000:00000 01:161:00000 VLBI_discont_itrf2020 (11-2022) 01:161:02860 in ITRF2020
+ 7617  A    1 R 00:000:00000 06:193:62958 VLBI_discont_itrf2020 (11-2022) 06:257:64762 in ITRF2020
+ 7617  A    2 R 06:193:62958 17:347:00000 VLBI_discont_itrf2020 (11-2022) 06:312:64950 17:346:86038 in ITRF2020
+ 7222  A    1 R 00:000:00000 92:176:56394 VLBI_discont_itrf2020 (11-2022) 92:176:57826 in ITRF2020
+ 7234  A    1 R 00:000:00000 97:240:29004 VLBI_discont_itrf2020 (11-2022) 97:240:29205 in ITRF2020
+ 7640  A    1 R 00:000:00000 10:057:65956 VLBI_discont_itrf2020 (11-2022) 10:057:66546 in ITRF2020
+ 7640  A    2 R 10:057:65956 11:042:66234 VLBI_discont_itrf2020 (11-2022) 11:042:66445 in ITRF2020
+ 7345  A    1 R 05:292:62887 08:109:06964 VLBI_discont_itrf2020 (11-2022) 08:109:06983 in ITRF2020
+ 7345  A    2 R 08:109:06964 11:067:60992 VLBI_discont_itrf2020 (11-2022) 11:067:61058 in ITRF2020
+ 7246  A    1 R 00:000:00000 08:171:02739 VLBI_discont_itrf2020 (11-2022) not in ITRF2020 - not in vie2020
+ 7330  A    1 R 00:000:00000 14:051:00000 VLBI_discont_itrf2020 (11-2022) 14:050:62987 in ITRF2020
+ 7365  A    1 R 00:000:00000 11:033:62730 VLBI_discont_itrf2020 (11-2022) 11:033:62939 in ITRF2020 - not in vie2020
+ 7284  A    1 R 00:000:00000 86:233:56480 VLBI_discont_itrf2020 (11-2022) not in ITRF2020 - not in vie2020
+-DISCONTINUITY/EPOCHS
+*
+* -----------------------------------------------------------------------------
+*
++DISCONTINUITY/ESTIMATES
+*TYPE__ CODE PT SOLN _REF_EPOCH__ UNIT __VALUE______________ _STD_DEV___
+-DISCONTINUITY/ESTIMATES
+%ENDSNX

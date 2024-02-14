@@ -2,8 +2,6 @@ import numpy as np
 import datetime
 import logging
 from . import transform
-import concurrent
-import itertools
 import time
 
 LOG = logging.getLogger(__name__)
@@ -1168,8 +1166,8 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, BWS_DX, x0, out_folder):
                                     MX.loc["STAY", code, re, se, ee],
                                     MX.loc["STAZ", code, re, se, ee],
                                     [],
-                                    se,
-                                    ee,
+                                    transform.mjd2yydoyssssss(se),
+                                    transform.mjd2yydoyssssss(ee),
                                     DX.loc["VELX", code, re, se, ee],
                                     DX.loc["VELY", code, re, se, ee],
                                     DX.loc["VELZ", code, re, se, ee],
@@ -1220,9 +1218,9 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, BWS_DX, x0, out_folder):
                                     MX.loc["STAX", code, re, se, ee],
                                     MX.loc["STAY", code, re, se, ee],
                                     MX.loc["STAZ", code, re, se, ee],
-                                    re,
-                                    se,
-                                    ee,
+                                    transform.mjd2yydoyssssss(re),
+                                    transform.mjd2yydoyssssss(se),
+                                    transform.mjd2yydoyssssss(ee),
                                     x0.loc["VELX", code, re, se, ee],
                                     x0.loc["VELY", code, re, se, ee],
                                     x0.loc["VELZ", code, re, se, ee],
@@ -1623,9 +1621,9 @@ def _format_catalog(in_type, columns) -> str:
                 round(columns[7], 4),
                 round(columns[8], 4),
                 round(columns[9], 4),
-                str(round(columns[10], 4)),
-                str(round(columns[11], 4)),
-                str(round(columns[12], 4)),
+                columns[10],
+                columns[11],
+                columns[12],
             )
         else:
             line_x = format4TRF_x_velest.format(
@@ -1639,8 +1637,8 @@ def _format_catalog(in_type, columns) -> str:
                 round(columns[7], 4),
                 round(columns[8], 4),
                 round(columns[9], 4),
-                str(round(columns[11], 4)),
-                str(round(columns[12], 4)),
+                columns[11],
+                columns[12],
             )
         line_v = format4TRF_v.format(
             round(columns[13], 4),

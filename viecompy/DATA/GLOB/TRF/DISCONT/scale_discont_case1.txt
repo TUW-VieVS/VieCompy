@@ -16,10 +16,11 @@
 *
 +DISCONTINUITY/EPOCHS                                                         
 *CODE PT SOLN T Data_start__ Data_end____ _______________COMMENTS______________
- 7331  A    1 R 98:047:00000 00:340:00000 Karin LeBail (NYALES20 - case 1)
- 7331  A    2 R 00:340:00000 04:186:00000 Karin LeBail (NYALES20 - case 1)
- 7331  A    3 R 04:186:00000 16:233:00000 Karin LeBail (NYALES20 - case 1)
- 7331  A    4 R 16:233:00000 00:000:00000 Karin LeBail (NYALES20 - case 1)
+ 7331  A    1 R 00:000:00000 98:047:00000 Karine LeBail (NYALES20 - case 1)
+ 7331  A    2 R 98:047:00000 00:340:00000 Karine LeBail (NYALES20 - case 1)
+ 7331  A    3 R 00:340:00000 04:186:00000 Karine LeBail (NYALES20 - case 1)
+ 7331  A    4 R 04:186:00000 16:233:00000 Karine LeBail (NYALES20 - case 1)
+ 7331  A    5 R 16:233:00000 00:000:00000 Karine LeBail (NYALES20 - case 1)
 -DISCONTINUITY/EPOCHS                                                         
 *
 * -----------------------------------------------------------------------------
