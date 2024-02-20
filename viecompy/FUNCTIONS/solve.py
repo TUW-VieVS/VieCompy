@@ -268,9 +268,7 @@ def solveBWS_parallel(
                 _backward_solution_per_session,
                 [x for x in iter_sessions],
                 [GLOB_sessions[x] for x in iter_sessions],
-                itertools.repeat(
-                    dx_global
-                ),  # TODO: maybe save these and reload every process?
+                itertools.repeat(dx_global),
                 itertools.repeat(Q_global),
                 itertools.repeat(x0_global),
                 itertools.repeat(PathGS["out"]),

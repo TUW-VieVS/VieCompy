@@ -105,18 +105,17 @@ def mjd2datetime(mjd) -> datetime:
             int(hour),
             int(minute),
             int(seconds),
-            round(microsecond),
+            round(microsecond) if round(microsecond) < 999999 else 999999,
         )
-
     except AttributeError:
         LOG.error(
             ERROR_COLOR[0]
-            + "datetime2mjd: requires datetime object as input!"
+            + "mjd2datetime: requires float value as input!"
             + ERROR_COLOR[1]
         )
         exit()
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "datetime2mjd: an error occurred!" + ERROR_COLOR[1])
+        LOG.error(ERROR_COLOR[0] + "mjd2datetime: an error occurred!" + ERROR_COLOR[1])
         exit()
 
 
@@ -410,10 +409,10 @@ def datetime2yydoysssss(dt) -> str:
     """
 
     try:
-        if dt == datetime.datetime(2132, 8, 31, 0, 0) or dt == datetime.datetime(
-            1858, 11, 17, 0, 0
-        ):
-            yydoysssss = "00:000:00000"
+        if dt == datetime.datetime(2132, 8, 31, 0, 0):
+            return "99:999:99999"
+        elif dt == datetime.datetime(1858, 11, 17, 0, 0):
+            return "00:000:00000"
         else:
             y = dt.strftime("%y")
             doy = dt.strftime("%j")

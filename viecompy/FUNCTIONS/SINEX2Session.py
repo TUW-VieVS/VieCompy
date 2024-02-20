@@ -889,7 +889,6 @@ def _generate_Session(
 
     try:
         current_sess_name = current_snx.split("_")[0]
-        # print(current_sess_name)
 
         # print progress
         milestones = max_number_of_sessions * np.arange(0, 1.1, 0.1)

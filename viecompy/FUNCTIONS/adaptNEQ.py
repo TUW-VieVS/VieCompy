@@ -765,6 +765,11 @@ def reduce_stackNEQ(
     singularN22 = []
     start_time = time.time()
     # session-wise reduction of N, b and lTPl
+    reduce_formal_error = {
+        "STA_reduce_formal_error": ParamGS["STA_reduce_formal_error"],
+        "SOU_reduce_formal_error": ParamGS["SOU_reduce_formal_error"],
+    }
+
     with concurrent.futures.ProcessPoolExecutor() as executor:
         result = executor.map(
             _reduction_per_session,
@@ -775,6 +780,7 @@ def reduce_stackNEQ(
             itertools.repeat(index_est_mi),
             itertools.repeat(index_red_mi),
             itertools.repeat(index_fix_mi),
+            itertools.repeat(reduce_formal_error),
             itertools.repeat(ParamGS["est_bws"]),
             itertools.repeat(PathGS["out"]),
             list(range(1, len(iter_sessions) + 1)),
@@ -819,11 +825,6 @@ def reduce_stackNEQ(
                 f"Iteration {i + 1} - Memory Used: {memory_info.used / (1024 * 1024):.2f} MB | Memory Allocated: {memory_info.total / (1024 * 1024):.2f} MB"
             )
         Nb_red = pd.read_pickle(Nb)
-        # method 1
-        # N_stack = N_stack.add(Nb_red["N"], fill_value=0)
-        # b_stack = b_stack.add(Nb_red["b"], fill_value=0)
-
-        # method 2
         N_aligned = Nb_red["N"].reindex(
             index=N_stack.index, columns=N_stack.columns, fill_value=0
         )
@@ -862,6 +863,7 @@ def _reduction_per_session(
     index_est: pd.MultiIndex,
     index_red: pd.MultiIndex,
     index_fix: pd.MultiIndex,
+    red_formal_errors: dict,
     flag_BWS: int,
     out_path: str,
     current_number_of_session: int,
@@ -873,7 +875,7 @@ def _reduction_per_session(
     milestones = list(milestones.astype(int))
     if current_number_of_session in milestones:
         LOG.info(
-            f" {milestones.index(current_number_of_session)*10} % of NEQs reduced ..."
+            f" {milestones.index(current_number_of_session) * 10} % of NEQs reduced ..."
         )
 
     # splitting matrices for reduction
@@ -884,9 +886,11 @@ def _reduction_per_session(
     N22 = N.loc[index_red_in_N, index_red_in_N]
     b1 = b.loc[index_est_in_N]
     b2 = b.loc[index_red_in_N]
+
     number_reduced_parameters = len(N22)
     number_fixed_parameters = sum((1 for ind in index_fix if ind in b.index))
     Nb_red = {}
+
     # reduction
     if len(N22) == 0:  # no parameters are reduced
         Nb_red["N"] = N11
@@ -904,6 +908,46 @@ def _reduction_per_session(
                     + " is close to singular or badly scaled!"
                     + WARNING_COLOR[1]
                 )
+
+        ## constrain reduced stations/ sources in N22
+        if (
+            red_formal_errors["STA_reduce_formal_error"] != 0
+            or red_formal_errors["SOU_reduce_formal_error"] != 0
+        ):
+            from .applyCONS import constraint_matrix_4_reduced_STASOU
+        if red_formal_errors["STA_reduce_formal_error"] != 0:
+            HTPH, h, flag_red = constraint_matrix_4_reduced_STASOU(
+                "TRF", N22, red_formal_errors["STA_reduce_formal_error"]
+            )
+
+            if HTPH is not None:
+                if current_number_of_session == 1:
+                    LOG.warning(
+                        WARNING_COLOR[0]
+                        + "Reduced stations are constrained with a formal error of "
+                        + str(red_formal_errors["STA_reduce_formal_error"])
+                        + " cm!"
+                        + WARNING_COLOR[1]
+                    )
+                N22.loc[flag_red, flag_red] = N22.loc[flag_red, flag_red].add(HTPH)
+                b2.loc[flag_red] = b2.loc[flag_red].add(h)
+
+        if red_formal_errors["SOU_reduce_formal_error"] != 0:
+            HTPH, h, flag_red = constraint_matrix_4_reduced_STASOU(
+                "CRF", N22, red_formal_errors["SOU_reduce_formal_error"]
+            )
+
+            if HTPH is not None:
+                if current_number_of_session == 1:
+                    LOG.info(
+                        WARNING_COLOR[0]
+                        + "Reduced sources are constrained with a formal error of "
+                        + str(red_formal_errors["STA_reduce_formal_error"])
+                        + " mas!"
+                        + WARNING_COLOR[1]
+                    )
+                N22.loc[flag_red, flag_red] = N22.loc[flag_red, flag_red].add(HTPH)
+                b2.loc[flag_red] = b2.loc[flag_red].add(h)
 
         ## reduce N11
         try:  # check for singularity of N22 (session is removed)

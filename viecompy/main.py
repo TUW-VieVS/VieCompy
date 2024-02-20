@@ -186,7 +186,7 @@ def main(arguments, sys_VieCompy):
             [], list_of_sessions_in_folder, ParamGS, PathGS, GLOB_info
         )
 
-        ## save pickle (settings "maxRMS", "add_breaks" + "sta_discont" are need to stay consistent between processes)
+        ## save pickle (settings "maxRMS", "STA_add_breaks" + "STA_additional_breaks" are need to stay consistent between processes)
         # with open(pickle_file, "wb") as file:
         #     pickle.dump(GLOB_sessions, file)
     del pickle_file, list_of_sessions_in_folder
@@ -298,8 +298,10 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["estimate"]["parameter"],
         GLOB_info["stations"]["cdp"],
         [
-            GLOB_info["stations"]["velcons"] if ParamGS["consider_velcons"] else [],
-            GLOB_info["stations"]["velties"] if ParamGS["consider_velties"] else [],
+            GLOB_info["stations"]["velcons"]
+            if ParamGS["STA_consider_constant_vel"]
+            else [],
+            GLOB_info["stations"]["velties"] if ParamGS["STA_consider_velties"] else [],
         ],
     )
     del sess, GLOB_sessions["all"]["a priori"]
@@ -308,7 +310,7 @@ def main(arguments, sys_VieCompy):
     ## if velocities are estimated, the selected reference epoch for velocity determination is chosen
     ## else the individual reference epochs of the a priori values is used
     if ParamGS["VELXYZ"]:
-        GLOB_solution["TRF_reference_epoch"] = ParamGS["VELXYZ_refepoch"]
+        GLOB_solution["TRF_reference_epoch"] = ParamGS["STA_velocity_refepoch"]
         LOG.info(
             " ... Station velocities are estimated: the reference epoch of the global solution is "
             + str(GLOB_solution["TRF_reference_epoch"])
@@ -336,7 +338,7 @@ def main(arguments, sys_VieCompy):
                 glob_b,
                 GLOB_solution["x0"],
                 GLOB_sessions,
-                ParamGS["VELXYZ_refepoch"],
+                ParamGS["STA_velocity_refepoch"],
                 est_linear_TRF_motion,
                 est_harmonic_TRF_motion,
                 GLOB_info["stations"]["seasonal_variations"]
@@ -441,15 +443,17 @@ def main(arguments, sys_VieCompy):
     ######################################## check for velocity ties ##################################################
     LOG.info("E ... Check for velocity ties")
     if ParamGS["VELXYZ"] and (
-        ParamGS["consider_velcons"] or ParamGS["consider_velties"]
+        ParamGS["STA_consider_constant_vel"] or ParamGS["STA_consider_velties"]
     ):
         # update dict
         GLOB_solution["constraints"]["velocity"] = {}
         GLOB_solution["constraints"]["velocity"]["velcons"] = (
-            GLOB_info["stations"]["velcons"] if ParamGS["consider_velcons"] else []
+            GLOB_info["stations"]["velcons"]
+            if ParamGS["STA_consider_constant_vel"]
+            else []
         )
         GLOB_solution["constraints"]["velocity"]["velties"] = (
-            GLOB_info["stations"]["velties"] if ParamGS["consider_velties"] else []
+            GLOB_info["stations"]["velties"] if ParamGS["STA_consider_velties"] else []
         )
 
         # form constraint matrix
@@ -486,7 +490,9 @@ def main(arguments, sys_VieCompy):
                 "scaling_rotation": ParamGS["cons_datum_TRF_scaling_rotation"],
                 "apply_conditions": apply_datum_cond["TRF"],
                 "estimate_velocities": 1 if ParamGS["VELXYZ"] == 1 else 0,
-                "selected_covariance4datum_constraints": ParamGS["cons_datum_TRF_covar"]
+                "selected_covariance4datum_constraints": ParamGS[
+                    "cons_datum_TRF_formal_error"
+                ]
                 if ParamGS["cons_datum_method"]
                 in [
                     "Constraints with Covariances (H)",
@@ -746,6 +752,7 @@ def main(arguments, sys_VieCompy):
             GLOB_sessions,
             GLOB_solution["x0"],
             GLOB_solution["mx0"],
+            GLOB_info,
             list_of_reduced_parameter,
             OUT_PATH / PathGS["out"],
         )

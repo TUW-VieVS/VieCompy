@@ -69,8 +69,8 @@ def check_input_parameterization(ParamGS) -> dict:
     # check reference epoch for station velocity estimation
     if ParamGS["VELXYZ"] == 1:
         if not (
-            isinstance(ParamGS["VELXYZ_refepoch"], float)
-            or isinstance(ParamGS["VELXYZ_refepoch"], int)
+            isinstance(ParamGS["STA_velocity_refepoch"], float)
+            or isinstance(ParamGS["STA_velocity_refepoch"], int)
         ):
             LOG.error(
                 ERROR_COLOR[0]
@@ -79,8 +79,8 @@ def check_input_parameterization(ParamGS) -> dict:
             )
             exit()
         if (
-            1975 > ParamGS["VELXYZ_refepoch"]
-            or ParamGS["VELXYZ_refepoch"] > datetime.datetime.now().year + 1
+            1975 > ParamGS["STA_velocity_refepoch"]
+            or ParamGS["STA_velocity_refepoch"] > datetime.datetime.now().year + 1
         ):
             LOG.error(
                 ERROR_COLOR[0]
@@ -88,15 +88,19 @@ def check_input_parameterization(ParamGS) -> dict:
                 + ERROR_COLOR[1]
             )
             exit()
-        ParamGS["VELXYZ_refepoch"] = transform.year2mjd(ParamGS["VELXYZ_refepoch"])
+        ParamGS["STA_velocity_refepoch"] = transform.year2mjd(
+            ParamGS["STA_velocity_refepoch"]
+        )
 
     # check criteria for global station coordinates/velocity estimation
     if ParamGS["STAXYZ"] == 1:
-        if ParamGS["STAXYZ_est_criteria"] == 1 or ParamGS["STAXYZ_est_criteria"] == [
+        if ParamGS["STA_criteria_global_est"] == 1 or ParamGS[
+            "STA_criteria_global_est"
+        ] == [
             15,
             5,
         ]:
-            ParamGS["STAXYZ_est_criteria"] = [
+            ParamGS["STA_criteria_global_est"] = [
                 15,
                 5,
             ]  # number of participating sessions, observation period in years
@@ -104,22 +108,24 @@ def check_input_parameterization(ParamGS) -> dict:
                 f"Criteria for global determination of station coordinates/velocities are set to "
                 f"a minimum of %s sessions and %s years (default values)!"
                 % (
-                    str(int(ParamGS["STAXYZ_est_criteria"][0])),
-                    str(ParamGS["STAXYZ_est_criteria"][1]),
+                    str(int(ParamGS["STA_criteria_global_est"][0])),
+                    str(ParamGS["STA_criteria_global_est"][1]),
                 )
             )
-        elif ParamGS["STAXYZ_est_criteria"] == 0 or ParamGS["STAXYZ_est_criteria"] == [
+        elif ParamGS["STA_criteria_global_est"] == 0 or ParamGS[
+            "STA_criteria_global_est"
+        ] == [
             0,
             0,
         ]:
-            ParamGS["STAXYZ_est_criteria"] = [0, 0]
+            ParamGS["STA_criteria_global_est"] = [0, 0]
             LOG.warning(
                 WARNING_COLOR[0]
                 + f"Criteria for global estimation of station coordinates/velocities are "
                 f"deactivated!" + WARNING_COLOR[1]
             )
-        elif isinstance(ParamGS["STAXYZ_est_criteria"], list):
-            if len(ParamGS["STAXYZ_est_criteria"]) != 2:
+        elif isinstance(ParamGS["STA_criteria_global_est"], list):
+            if len(ParamGS["STA_criteria_global_est"]) != 2:
                 LOG.error(
                     ERROR_COLOR[0]
                     + "Parameter for the criteria for global estimation of station coordinates"
@@ -131,11 +137,28 @@ def check_input_parameterization(ParamGS) -> dict:
                     + f"Criteria for global estimation of station coordinates/velocities are set to "
                     f"a minimum of %s sessions and %s years (custom values)!"
                     % (
-                        str(int(ParamGS["STAXYZ_est_criteria"][0])),
-                        str(ParamGS["STAXYZ_est_criteria"][1]),
+                        str(int(ParamGS["STA_criteria_global_est"][0])),
+                        str(ParamGS["STA_criteria_global_est"][1]),
                     )
                     + WARNING_COLOR[1]
                 )
+
+    # check formal error for reduced stations
+    if ParamGS["STA_reduce"]:
+        if ParamGS["STA_reduce_formal_error"] == 0:
+            LOG.warning(
+                WARNING_COLOR[0]
+                + "Reduced stations are not constrained!"
+                + WARNING_COLOR[1]
+            )
+        else:
+            LOG.warning(
+                WARNING_COLOR[0]
+                + f"Reduced stations are constrained with a formal error of "
+                f"{str(ParamGS['STA_reduce_formal_error'])}cm!" + WARNING_COLOR[1]
+            )
+    else:
+        ParamGS["STA_reduce_formal_error"] = 0
 
     # check if station coordinates are fixed AND seasonal variations are estimated (otherwise variations are fixed)
     if ParamGS["AR"] == 2 or ParamGS["AE"] == 2 or ParamGS["AN"] == 2:
@@ -190,6 +213,23 @@ def check_input_parameterization(ParamGS) -> dict:
             "will be fixed!" + WARNING_COLOR[1]
         )
 
+    # check formal error for reduced sources
+    if ParamGS["SOU_reduce"]:
+        if ParamGS["SOU_reduce_formal_error"] == 0:
+            LOG.warning(
+                WARNING_COLOR[0]
+                + "Reduced sources are not constrained!"
+                + WARNING_COLOR[1]
+            )
+        else:
+            LOG.warning(
+                WARNING_COLOR[0]
+                + f"Reduced sources are constrained with a formal error of "
+                f"{str(ParamGS['SOU_reduce_formal_error'])}mas!" + WARNING_COLOR[1]
+            )
+    else:
+        ParamGS["SOU_reduce_formal_error"] = 0
+
     # check if "EOP" is defined, if yes apply value to all EOPs
     if "EOP" in ParamGS:
         ParamGS["XPO"] = ParamGS["EOP"]
@@ -236,7 +276,7 @@ def check_input_parameterization(ParamGS) -> dict:
     # check if formal error for datum constraints is selected
     if selected_method != "Helmert Rendering":
         try:
-            val = ParamGS["cons_datum_TRF_covar"]
+            val = ParamGS["cons_datum_TRF_formal_error"]
         except:
             LOG.error(
                 ERROR_COLOR[0]
@@ -259,7 +299,7 @@ def check_input_parameterization(ParamGS) -> dict:
                 ERROR_COLOR[0]
                 + "The estimation of the backward solution is deactivated. If you want to "
                 "create a new TRF, you may need to activate the backward solution "
-                "in order to obtain a complete catalog!" + ERROR_COLOR[1]
+                "in \norder to obtain a complete catalog!" + ERROR_COLOR[1]
             )
 
     return ParamGS
@@ -442,6 +482,9 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
         iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
         stations_sess1 = GLOB_sessions[iter_sessions[0]].stations
 
+        # get station participation (number of participating sessions)
+        GLOB_info_stations["session_participation"] = {}
+
         # first session
         stations_sess1_names, stations_sess1_cdps = [], []
         GLOB_info_stations["all"] = {}
@@ -458,6 +501,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                     stations_sess1[cdp].epochs_RF[2],
                 ]
             )
+            GLOB_info_stations["session_participation"][name] = [1]
             GLOB_info_stations["observation_interval"][name] = [
                 GLOB_sessions["all"]["sessions"][iter_sessions[0]],
                 GLOB_sessions["all"]["sessions"][iter_sessions[0]],
@@ -495,6 +539,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                 sta = GLOB_sessions[sess].stations[code].name
                 refepoch = GLOB_sessions[sess].stations[code].epochs_RF[0]
                 startepoch = GLOB_sessions[sess].stations[code].epochs_RF[1]
+                endepoch = GLOB_sessions[sess].stations[code].epochs_RF[2]
                 if sta in GLOB_info_stations["all"]:
                     if (
                         isinstance(GLOB_info_stations["cdp"][code], str)
@@ -521,20 +566,36 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                         )  # dictionary per station and reference epoch
                         GLOB_info_stations["all"][sta][refepoch].append(
                             [
-                                GLOB_sessions[sess].stations[code].epochs_RF[1],
-                                GLOB_sessions[sess].stations[code].epochs_RF[2],
+                                startepoch,
+                                endepoch,
                             ]
                         )
+                        LOG.error(
+                            ERROR_COLOR[0]
+                            + "Station "
+                            + sta
+                            + " has two different reference epochs!"
+                            + ERROR_COLOR[1]
+                        )
+                        exit()
                     else:
                         if startepoch not in [
                             t[0] for t in GLOB_info_stations["all"][sta][refepoch]
                         ]:
                             GLOB_info_stations["all"][sta][refepoch].append(
                                 [
-                                    GLOB_sessions[sess].stations[code].epochs_RF[1],
-                                    GLOB_sessions[sess].stations[code].epochs_RF[2],
+                                    startepoch,
+                                    endepoch,
                                 ]
                             )  # add reference epoch
+                            GLOB_info_stations["session_participation"][sta].append(1)
+                        else:
+                            find_interval = GLOB_info_stations["all"][sta][
+                                refepoch
+                            ].index([startepoch, endepoch])
+                            GLOB_info_stations["session_participation"][sta][
+                                find_interval
+                            ] += 1
                     GLOB_info_stations["observation_interval"][sta][0] = (
                         session_mjd
                         if session_mjd
@@ -554,10 +615,11 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                     GLOB_info_stations["all"][sta] = {refepoch: []}
                     GLOB_info_stations["all"][sta][refepoch].append(
                         [
-                            GLOB_sessions[sess].stations[code].epochs_RF[1],
-                            GLOB_sessions[sess].stations[code].epochs_RF[2],
+                            startepoch,
+                            endepoch,
                         ]
-                    )  # add reference epoch
+                    )
+                    GLOB_info_stations["session_participation"][sta] = [1]
                     GLOB_info_stations["cdp"][code] = sta
                     if len(stations_in_global_adjustment) >= len(
                         GLOB_info_stations["activity"]
@@ -578,14 +640,6 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
                     ]
             del i, GLOB_sessions[sess].stations, sess, code, sta, refepoch
         del stations_sess1_names, stations_sess1, stations_sess1_cdps
-
-        # get station participation (number of participating sessions)
-        GLOB_info_stations["session_participation"] = dict(
-            zip(
-                stations_in_global_adjustment,
-                np.sum(GLOB_info_stations["activity"], axis=1),
-            )
-        )
 
         # check list of stations (reduced, ties, ...)
         ## reduced stations
@@ -800,8 +854,12 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> dict:
         iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
         sources_sess1 = GLOB_sessions[iter_sessions[0]].sources
 
+        # get source participation (number of participating sessions)
+        GLOB_info_sources["session_participation"] = {}
+
         # first session
         GLOB_info_sources["all"] = dict()
+        GLOB_info_sources["observation_interval"] = {}
         for t in sources_sess1:
             name = sources_sess1[t].name
             refepoch = sources_sess1[t].epochs_RF[3]
@@ -812,7 +870,11 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> dict:
                     sources_sess1[t].epochs_RF[2],
                 ]
             )
-
+            GLOB_info_sources["session_participation"][name] = [1]
+            GLOB_info_sources["observation_interval"][name] = [
+                GLOB_sessions["all"]["sessions"][iter_sessions[0]],
+                GLOB_sessions["all"]["sessions"][iter_sessions[0]],
+            ]
         if len(iter_sessions) > 1:
             GLOB_info_sources["activity"] = np.concatenate(
                 (
@@ -832,6 +894,7 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> dict:
             )
 
         for i, sess in enumerate(iter_sessions):
+            session_mjd = GLOB_sessions["all"]["sessions"][sess]
             if i == 0:  # skip first iteration
                 del GLOB_sessions[sess].sources
                 continue
@@ -839,6 +902,7 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> dict:
                 sou = GLOB_sessions[sess].sources[code].name
                 refepoch = GLOB_sessions[sess].sources[code].epochs_RF[3]
                 startepoch = GLOB_sessions[sess].sources[code].epochs_RF[1]
+                endepoch = GLOB_sessions[sess].sources[code].epochs_RF[2]
                 if sou in GLOB_info_sources["all"]:
                     GLOB_info_sources["activity"][
                         list(GLOB_info_sources["all"].keys()).index(sou)
@@ -849,30 +913,61 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> dict:
                         )  # dictionary per source and reference epoch
                         GLOB_info_sources["all"][sou][refepoch].append(
                             [
-                                GLOB_sessions[sess].sources[code].epochs_RF[1],
-                                GLOB_sessions[sess].sources[code].epochs_RF[2],
+                                startepoch,
+                                endepoch,
                             ]
                         )
+                        LOG.error(
+                            ERROR_COLOR[0]
+                            + "Source "
+                            + sou
+                            + " has two different reference epochs!"
+                            + ERROR_COLOR[1]
+                        )
+                        exit()
                     else:
                         if startepoch not in [
                             t[0] for t in GLOB_info_sources["all"][sou][refepoch]
                         ]:
                             GLOB_info_sources["all"][sou][refepoch].append(
                                 [
-                                    GLOB_sessions[sess].sources[code].epochs_RF[1],
-                                    GLOB_sessions[sess].sources[code].epochs_RF[2],
+                                    startepoch,
+                                    endepoch,
                                 ]
                             )  # add reference epoch
+                            GLOB_info_sources["session_participation"][sou].append(1)
+                        else:
+                            find_interval = GLOB_info_sources["all"][sou][
+                                refepoch
+                            ].index([startepoch, endepoch])
+                            GLOB_info_sources["session_participation"][sou][
+                                find_interval
+                            ] += 1
+                    GLOB_info_sources["observation_interval"][sou][0] = (
+                        session_mjd
+                        if session_mjd
+                        < GLOB_info_sources["observation_interval"][sou][0]
+                        else GLOB_info_sources["observation_interval"][sou][0]
+                    )
+                    GLOB_info_sources["observation_interval"][sou][1] = (
+                        session_mjd
+                        if (
+                            session_mjd
+                            > GLOB_info_sources["observation_interval"][sou][1]
+                        )
+                        else GLOB_info_sources["observation_interval"][sou][1]
+                    )
                 else:
                     GLOB_info_sources["all"].update(
                         {sou: {refepoch: []}}
                     )  # dictionary per source and reference epoch
                     GLOB_info_sources["all"][sou][refepoch].append(
                         [
-                            GLOB_sessions[sess].sources[code].epochs_RF[1],
-                            GLOB_sessions[sess].sources[code].epochs_RF[2],
+                            startepoch,
+                            endepoch,
                         ]
                     )
+                    GLOB_info_sources["session_participation"][sou] = [1]
                     if len(GLOB_info_sources["all"]) > len(sources_sess1):
                         new_sou = np.zeros(len(iter_sessions))
                         new_sou[i] = 1
@@ -882,6 +977,10 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> dict:
                         del new_sou
                     else:
                         GLOB_info_sources["activity"][j][i] = 1
+                    GLOB_info_sources["observation_interval"][sou] = [
+                        session_mjd,
+                        session_mjd,
+                    ]
                 del j, code, sou
             del i, GLOB_sessions[sess].sources, sess
         del sources_sess1
@@ -954,17 +1053,11 @@ def check_NEQ(GLOB_sessions, ParamGS):
             if not x.startswith(
                 (
                     "cons_",
-                    "est_",
+                    "STA_",
+                    "SOU_",
                     "maxRMS",
+                    "est_",
                     "out_",
-                    "reduce_stations",
-                    "reduce_sources",
-                    "fix_sources",
-                    "STAXYZ_est_criteria",
-                    "VELXYZ_refepoch",
-                    "add_breaks",
-                    "consider_velcons",
-                    "consider_velties",
                 )
             )
         ]
@@ -1047,14 +1140,14 @@ def check_parameterization_of_global_solution(
     nest["STA"], nred["STA"], nfix["STA"] = 0, 0, 0
     nest["STA_VEL"], nred["STA_VEL"], nfix["STA_VEL"] = 0, 0, 0
 
-    threshold_num_sess = ParamGS["STAXYZ_est_criteria"][0]
-    threshold_obs_period = ParamGS["STAXYZ_est_criteria"][1]  # years
+    threshold_num_sess = ParamGS["STA_criteria_global_est"][0]
+    threshold_obs_period = ParamGS["STA_criteria_global_est"][1]  # years
     add_reduce = []
     for sta in GLOB_info["stations"]["all"]:
         #### criteria for global estimation of station coordinates/ velocities
-        num_sess = GLOB_info["stations"]["session_participation"][
-            sta
-        ]  # number of sessions
+        num_sess = sum(
+            GLOB_info["stations"]["session_participation"][sta]
+        )  # number of sessions
         obs_period = (
             GLOB_info["stations"]["observation_interval"][sta][1]
             - GLOB_info["stations"]["observation_interval"][sta][0]
@@ -1068,7 +1161,7 @@ def check_parameterization_of_global_solution(
         flag_older_colocated = False
         if len(flag_velties) > 0 and sta != flag_velties[0]:
             flag_older_colocated = (
-                GLOB_info["stations"]["session_participation"][flag_velties[0][0]]
+                sum(GLOB_info["stations"]["session_participation"][flag_velties[0][0]])
                 >= threshold_num_sess
                 and (
                     GLOB_info["stations"]["observation_interval"][flag_velties[0][0]][1]
@@ -1164,8 +1257,8 @@ def check_parameterization_of_global_solution(
             + f"No station coordinates are globally estimated as the criteria ("
             f"minimum number of %s sessions and observation period of %s years) have not been met!"
             % (
-                str(int(ParamGS["STAXYZ_est_criteria"][0])),
-                str(ParamGS["STAXYZ_est_criteria"][1]),
+                str(int(ParamGS["STA_criteria_global_est"][0])),
+                str(ParamGS["STA_criteria_global_est"][1]),
             )
             + WARNING_COLOR[1]
         )

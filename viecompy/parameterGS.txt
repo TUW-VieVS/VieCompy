@@ -32,26 +32,28 @@ cons_datum_TRF_NNT = 1
 cons_datum_TRF_NNR = 1
 cons_datum_TRF_NNS = 0
 cons_datum_CRF_NNR = 1
-cons_datum_CRF_dz = 0
+cons_datum_CRF_dz = 1
 cons_datum_method = "Helmert Rendering"       # ["Helmert Rendering", "Constraints with Covariances (H)", "Constraints with Covariances (B)"]
-cons_datum_TRF_covar = 1                      # [mm] only used when selecting "Constraints with Covariances (H)" or "Constraints with Covariances (B)"
+cons_datum_TRF_formal_error = 1               # [mm] only used when selecting "Constraints with Covariances (H)" or "Constraints with Covariances (B)"
 cons_datum_TRF_scaling_translation = "None"   # ["None", "sqrtN"]
 cons_datum_TRF_scaling_rotation = "RE_const"  # ["RE_const", "RE_calc", "None"]
 cons_datum_CRF_scaling_rotation = "None"
-####################################################### others ########################################################
+############################################# station / source estimation #############################################
+STA_criteria_global_est = [0, 0]  # criteria for global estimation of station coordinates (default [15, 5])
+STA_velocity_refepoch = 2015
+STA_add_breaks = 0
+STA_consider_constant_vel = 0
+STA_consider_velties = 0
+STA_reduce = 1
+STA_reduce_formal_error = 2       # [cm]
+SOU_fix = 0
+SOU_reduce = 0
+SOU_reduce_formal_error = 2       # [mas]
+################################################# solution / output ###################################################
 maxRMS = 9e99
-STAXYZ_est_criteria = [15, 5]  # default criteria [15, 5] for global estimation of station coordinates or enter others
-VELXYZ_refepoch = 2015
-add_breaks = 0
-consider_velcons = 1
-consider_velties = 1
-reduce_stations = 1
-reduce_sources = 0
-fix_sources = 0
-############################################# backward solution / output ##############################################
 est_bws = 1
 out_bws_trf = 1
-out_bws_eop = 1
+out_bws_eop = 0
 out_bws_tropo = 0
 out_catalog = 1
 out_plot = 0

@@ -117,7 +117,7 @@ if __name__ == "__main__":
                     self.tab_general.others.cb_catalog,
                     self.tab_param_datum.trf.label_path_datum_stations,
                     self.tab_param_datum.trf.path_datum_stations,
-                    self.tab_param_datum.trf.cb_reduce_stations,
+                    self.tab_param_datum.trf.cb_STA_reduce,
                     self.tab_param_datum.trf.cb_additional_breaks,
                     self.tab_param_datum.trf.cb_constant_velocity,
                     self.tab_param_datum.trf.cb_velocity_ties,
@@ -136,9 +136,9 @@ if __name__ == "__main__":
                     self.tab_general.others.cb_catalog,
                     self.tab_param_datum.crf.label_path_datum_sources,
                     self.tab_param_datum.crf.path_datum_sources,
-                    self.tab_param_datum.crf.cb_reduce_sources,
+                    self.tab_param_datum.crf.cb_SOU_reduce,
                     self.tab_param_datum.crf.path_reduced_sources,
-                    self.tab_param_datum.crf.cb_fix_sources,
+                    self.tab_param_datum.crf.cb_SOU_fix,
                     self.tab_param_datum.crf.path_fixed_sources,
                     self.tab_param_datum.constraints.cb_apply_CRF_NNR,
                     self.tab_param_datum.constraints.cb_apply_CRF_dz,
@@ -147,9 +147,9 @@ if __name__ == "__main__":
             )
             self.tab_param_datum.crf.label_path_datum_sources.setEnabled(False)
             self.tab_param_datum.crf.path_datum_sources.setEnabled(False)
-            self.tab_param_datum.crf.cb_reduce_sources.setEnabled(False)
+            self.tab_param_datum.crf.cb_SOU_reduce.setEnabled(False)
             self.tab_param_datum.crf.path_reduced_sources.setEnabled(False)
-            self.tab_param_datum.crf.cb_fix_sources.setEnabled(False)
+            self.tab_param_datum.crf.cb_SOU_fix.setEnabled(False)
             self.tab_param_datum.crf.path_fixed_sources.setEnabled(False)
             self.tab_param_datum.constraints.cb_apply_CRF_NNR.setEnabled(False)
             self.tab_param_datum.constraints.cb_apply_CRF_dz.setEnabled(False)

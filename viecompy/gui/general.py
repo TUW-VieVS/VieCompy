@@ -84,7 +84,7 @@ class Others(QGroupBox):
 
         # max a posteriori variance
         self.cb_max_variance = QCheckBox(
-            "Exclude sessions with high a posteriori variances (select maximum value)"
+            "Exclude sessions with high a posteriori variances (maximum RMS)"
         )
         self.cb_max_variance.toggled.connect(lambda: write_gui_settings())
         self.max_variance = QLineEdit()

@@ -84,10 +84,11 @@ def writeGLOBAL(
             file.write("+TRF/PARAMETERIZATION\n")
             _writeGLOBAL_TRFPARAM(
                 info_constraints,
-                ParamGS["cons_datum_TRF_covar"]
+                ParamGS["cons_datum_TRF_formal_error"]
                 if info_constraints["datum"]["method"] != "Helmert Rendering"
                 else None,
                 ParamGS["cons_datum_method"],
+                ParamGS["STA_reduce_formal_error"],
                 GLOB_info["stations"]["datum"],
                 GLOB_info["stations"]["reduced"],
                 GLOB_info["stations"]["fixed"],
@@ -102,10 +103,18 @@ def writeGLOBAL(
             file.write("+TRF/COORDINATES\n")
             if "STAX" in list_of_estimated_parameter:
                 file.write(
-                    "* station\t\t   dx [cm]\t\t   dy [cm]\t\t   dz [cm]\t\t   mx [cm]\t\t   my [cm]\t\t   mz [cm]\t   epoch\t   start\t   end\n"
+                    "* station\t\t   dx [cm]\t\t   dy [cm]\t\t   dz [cm]\t\t   mx [cm]\t\t   my [cm]\t\t   mz [cm]\t   epoch\t   start\t   end\t\t#sess\n"
                 )
 
-                _writeGLOBAL_TRF("STA", DX, MX, GLOB_info["stations"]["cdp"], file)
+                _writeGLOBAL_TRF(
+                    "STA",
+                    DX,
+                    MX,
+                    GLOB_info["stations"]["cdp"],
+                    GLOB_info["stations"]["all"],
+                    GLOB_info["stations"]["session_participation"],
+                    file,
+                )
             file.write("-TRF/COORDINATES\n")
             file.write(block_separator)
 
@@ -113,9 +122,17 @@ def writeGLOBAL(
             file.write("+TRF/VELOCITIES\n")
             if "VELX" in list_of_estimated_parameter:
                 file.write(
-                    "* station\t\t  vx [cm/y]\t\t  vy [cm/y]\t\t  vz [cm/y]\t\t  mvx [cm/y]\t  mvy [cm/y]\t  mvz [cm/y]\tepoch\t   start\t   end\n"
+                    "* station\t\t  vx [cm/y]\t\t  vy [cm/y]\t\t  vz [cm/y]\t\t  mvx [cm/y]\t  mvy [cm/y]\t  mvz [cm/y]\tepoch\t   start\t   end\t\t#sess\n"
                 )
-                _writeGLOBAL_TRF("VEL", DX, MX, GLOB_info["stations"]["cdp"], file)
+                _writeGLOBAL_TRF(
+                    "VEL",
+                    DX,
+                    MX,
+                    GLOB_info["stations"]["cdp"],
+                    GLOB_info["stations"]["all"],
+                    GLOB_info["stations"]["session_participation"],
+                    file,
+                )
             file.write("-TRF/VELOCITIES\n")
             file.write(block_separator)
 
@@ -179,6 +196,7 @@ def writeGLOBAL(
             file.write("+CRF/PARAMETERIZATION\n")
             _writeGLOBAL_CRFPARAM(
                 info_constraints,
+                ParamGS["SOU_reduce_formal_error"],
                 GLOB_info["sources"]["datum"],
                 GLOB_info["sources"]["reduced"],
                 GLOB_info["sources"]["fixed"],
@@ -191,9 +209,16 @@ def writeGLOBAL(
             file.write("+CRF/COORDINATES\n")
             if "RS_RA" in list_of_estimated_parameter:
                 file.write(
-                    "* source\t\t   dra [ms]\t\t   dde [mas]\t   mra [ms]\t\t   mde [mas]\tepoch\t   start\t   end\n"
+                    "* source\t\t   dra [ms]\t\t   dde [mas]\t   mra [ms]\t\t   mde [mas]\tepoch\t   start\t   end\t\t#sess\n"
                 )
-                _writeGLOBAL_CRF("SOU", DX, MX, file)
+                _writeGLOBAL_CRF(
+                    "SOU",
+                    DX,
+                    MX,
+                    GLOB_info["sources"]["all"],
+                    GLOB_info["sources"]["session_participation"],
+                    file,
+                )
             file.write("-CRF/COORDINATES\n")
             file.write(block_separator)
 
@@ -201,9 +226,16 @@ def writeGLOBAL(
             file.write("+CRF/VELOCITIES\n")
             if "RS_VRA" in list_of_estimated_parameter:
                 file.write(
-                    "* source\tvra [ms/y]\t\tvde [mas/y]\t\tmvra [ms/y]\t\tmvde [mas/y]\t\tepoch\t\tstart\t\tend\n"
+                    "* source\tvra [ms/y]\t\tvde [mas/y]\t\tmvra [ms/y]\t\tmvde [mas/y]\t\tepoch\t\tstart\t\tend\t\t#sess\n"
                 )
-                _writeGLOBAL_CRF("VEL", DX, MX, file)
+                _writeGLOBAL_CRF(
+                    "VEL",
+                    DX,
+                    MX,
+                    GLOB_info["sources"]["all"],
+                    GLOB_info["sources"]["session_participation"],
+                    file,
+                )
             file.write("-CRF/VELOCITIES\n")
             file.write(block_separator)
 
@@ -248,8 +280,9 @@ def _writeGLOBAL_GS(
 
 def _writeGLOBAL_TRFPARAM(
     info_constraints,
-    cons_datum_TRF_covar,
+    cons_datum_TRF_formal_error,
     cons_datum_method,
+    reduced_stations_formal_error,
     datum_stations,
     reduced_stations,
     fixed_stations,
@@ -269,7 +302,7 @@ def _writeGLOBAL_TRFPARAM(
             + " ("
             + info_constraints["datum"]["method"]
             + ", variance = "
-            + str(cons_datum_TRF_covar)
+            + str(cons_datum_TRF_formal_error)
             + " mm)",
         )
     elif cons_datum_method == "Helmert Rendering":
@@ -313,6 +346,16 @@ def _writeGLOBAL_TRFPARAM(
         "reduced stations (a priori defined by user [1], due to not fulfilling criteria for global estimation [2])",
         reduced_stations,
     )
+
+    reduced_stations_formal_error = (
+        str(reduced_stations_formal_error) + "cm"
+        if reduced_stations_formal_error != 0
+        else "/"
+    )
+    formal_error_reduce = _format_value(
+        "formal error applied on reduced stations", reduced_stations_formal_error
+    )
+
     list_of_fixed_stations = _format_list("fixed stations", sorted(fixed_stations))
     list_of_velconst_stations = _format_list(
         "stations with constant velocity",
@@ -333,6 +376,7 @@ def _writeGLOBAL_TRFPARAM(
             else "",
             list_of_datum_stations,
             list_of_reduced_stations,
+            formal_error_reduce,
             list_of_fixed_stations,
             list_of_velconst_stations,
             list_of_velties_stations,
@@ -340,7 +384,9 @@ def _writeGLOBAL_TRFPARAM(
     )
 
 
-def _writeGLOBAL_TRF(STAorVEL, DX, MX, station_codes, file):
+def _writeGLOBAL_TRF(
+    STAorVEL, DX, MX, station_codes, station_intervals, station_participation, file
+):
     if STAorVEL == "STA":
         indices = ["STAX", "STAY", "STAZ"]
     elif STAorVEL == "VEL":
@@ -351,9 +397,13 @@ def _writeGLOBAL_TRF(STAorVEL, DX, MX, station_codes, file):
     )
 
     for sta in stations_sorted:
+        intervals = station_intervals[sta]
+        participation = station_participation[sta]
         cdp = list(station_codes.keys())[list(station_codes.values()).index(sta)]
         for epoch in DX.loc[indices[0], cdp].keys():
             ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
+            p = participation[intervals[ref_epoch].index([start_epoch, end_epoch])]
+
             line = _format_GLOBAL(
                 "TRF",
                 [
@@ -367,6 +417,7 @@ def _writeGLOBAL_TRF(STAorVEL, DX, MX, station_codes, file):
                     ref_epoch,
                     start_epoch,
                     end_epoch,
+                    p,
                 ],
             )
             file.write(line)
@@ -524,7 +575,12 @@ def _writeGLOBAL_EOP(DX, check4EOP, file):
 
 
 def _writeGLOBAL_CRFPARAM(
-    info_constraints, datum_sources, reduced_sources, fixed_sources, file
+    info_constraints,
+    reduced_sources_formal_error,
+    datum_sources,
+    reduced_sources,
+    fixed_sources,
+    file,
 ):
     if info_constraints["datum"]["CRF"]["apply_conditions"]:
         datum_definition = _format_value(
@@ -547,6 +603,16 @@ def _writeGLOBAL_CRFPARAM(
         list_of_reduced_sources = _format_list(
             "reduced sources", sorted(reduced_sources)
         )
+
+        reduced_sources_formal_error = (
+            str(reduced_sources_formal_error) + "mas"
+            if reduced_sources_formal_error != 0
+            else "/"
+        )
+        formal_error_reduce = _format_value(
+            "formal error applied on reduced sources", reduced_sources_formal_error
+        )
+
         list_of_fixed_sources = _format_list("fixed sources", sorted(fixed_sources))
         file.writelines(
             [
@@ -556,21 +622,27 @@ def _writeGLOBAL_CRFPARAM(
                 else "",
                 list_of_datum_sources,
                 list_of_reduced_sources,
+                formal_error_reduce,
                 list_of_fixed_sources,
             ]
         )
 
 
-def _writeGLOBAL_CRF(SOUorVEL, DX, MX, file):
+def _writeGLOBAL_CRF(SOUorVEL, DX, MX, source_intervals, source_participation, file):
     if SOUorVEL == "SOU":
         indices = ["RS_RA", "RS_DE"]
     elif SOUorVEL == "VEL":
         indices = ["RS_VRA", "RS_VDE"]
 
-    sort_sou = sorted([t[0] for t in DX.loc[indices[0]].index])
-    for sou in sort_sou:
+    sources_sorted = sorted([t[0] for t in DX.loc[indices[0]].index])
+
+    for sou in sources_sorted:
+        intervals = source_intervals[sou]
+        participation = source_participation[sou]
         for epoch in DX.loc[indices[0], sou].keys():
             ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
+            p = participation[intervals[ref_epoch].index([start_epoch, end_epoch])]
+
             line = _format_GLOBAL(
                 "CRF",
                 [
@@ -582,6 +654,7 @@ def _writeGLOBAL_CRF(SOUorVEL, DX, MX, file):
                     ref_epoch,
                     start_epoch,
                     end_epoch,
+                    p,
                 ],
             )
             file.write(line)
@@ -591,6 +664,7 @@ def writeBACKWARD(
     GLOB_sessions,
     glob_x0,
     glob_mx0,
+    GLOB_info,
     list_of_reduced_parameter,
     out_folder,
 ):
@@ -602,6 +676,8 @@ def writeBACKWARD(
     :type glob_x0: pandas Series
     :param glob_mx0: uncertainties of a priori values
     :type glob_mx0: pandas Series
+    :param GLOB_info: information on global solution regarding stations and sources
+    :type GLOB_info: dictionary
     :param list_of_reduced_parameter: list of reduced parameters [type, code]
     :type list_of_reduced_parameter: list of tuples
     :param out_folder: full path of output file
@@ -651,6 +727,7 @@ def writeBACKWARD(
                             list_of_reduced_parameter,
                             list_of_sessions_sorted,
                             GLOB_sessions,
+                            GLOB_info["stations"]["cdp"],
                             glob_x0,
                             glob_mx0,
                             file,
@@ -721,6 +798,7 @@ def _writeBACKWARD_TRF(
     list_of_reduced_parameter,
     list_of_sessions_sorted,
     GLOB_sessions,
+    station_codes,
     glob_x0,
     glob_mx0,
     file,
@@ -747,15 +825,19 @@ def _writeBACKWARD_TRF(
     list_of_reduced_STA = set(
         [t[1] for t in list_of_reduced_parameter if t[0] == "STAX"]
     )
+    stations_sorted = sorted(set([station_codes[t] for t in list_of_reduced_STA]))
 
-    for cdp_red_sta in list_of_reduced_STA:
+    for red_sta in stations_sorted:
         for sess in list_of_sessions_sorted:
             sess_x = GLOB_sessions[sess].BWS["x"]
             # std = GLOB_sessions[sess].BWS["std"]
+            cdp = list(station_codes.keys())[
+                list(station_codes.values()).index(red_sta)
+            ]
 
             find_red_sta = set([t[1] for t in sess_x.index])
-            if cdp_red_sta in find_red_sta:
-                for epoch in sess_x.loc["STAX", cdp_red_sta].keys():
+            if cdp in find_red_sta:
+                for epoch in sess_x.loc["STAX", cdp].keys():
                     ref_epoch, start_epoch, end_epoch = (
                         epoch[0],
                         epoch[1],
@@ -764,24 +846,24 @@ def _writeBACKWARD_TRF(
                     line = _format_BACKWARD(
                         "TRF",
                         [
-                            GLOB_sessions["all"]["stations"][cdp_red_sta]["name"],
+                            red_sta,
                             sess_x.loc[
                                 "STAX",
-                                cdp_red_sta,
+                                cdp,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             sess_x.loc[
                                 "STAY",
-                                cdp_red_sta,
+                                cdp,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             sess_x.loc[
                                 "STAZ",
-                                cdp_red_sta,
+                                cdp,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
@@ -794,42 +876,42 @@ def _writeBACKWARD_TRF(
                             sess,
                             glob_x0.loc[
                                 "STAX",
-                                cdp_red_sta,
+                                cdp,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             glob_x0.loc[
                                 "STAY",
-                                cdp_red_sta,
+                                cdp,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             glob_x0.loc[
                                 "STAZ",
-                                cdp_red_sta,
+                                cdp,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             glob_mx0.loc[
                                 "STAX",
-                                cdp_red_sta,
+                                cdp,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             glob_mx0.loc[
                                 "STAY",
-                                cdp_red_sta,
+                                cdp,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             glob_mx0.loc[
                                 "STAZ",
-                                cdp_red_sta,
+                                cdp,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
@@ -1416,8 +1498,8 @@ def _format_GLOBAL(in_type, columns) -> str:
     Updates:
     """
 
-    format4TRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>10.3f}\t{:>10.3f}\t{:>10.3f}\n"
-    format4CRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>10.3f}\t{:>10.3f}\t{:>10.3f}\n"
+    format4TRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>10.3f}\t{:>10.3f}\t{:>10.3f}\t{:>5.0f}\n"
+    format4CRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>10.3f}\t{:>10.3f}\t{:>10.3f}\t{:>5.0f}\n"
     format4EOP = " {:8s}\t{:>+10.4f}\t{:>+10.4f}\t{:>10.3f}\n"
     format4Amplitudes = "\t\t{:>8.4f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+5.1f}\t{:>+5.1f}\t{:>+5.1f}\t{:>+5.1f}\t{:>+5.1f}\t{:>+5.1f}\n"
 
@@ -1433,6 +1515,7 @@ def _format_GLOBAL(in_type, columns) -> str:
             columns[7],
             columns[8],
             columns[9],
+            columns[10],
         )
 
     elif in_type == "CRF":
@@ -1445,6 +1528,7 @@ def _format_GLOBAL(in_type, columns) -> str:
             columns[5],
             columns[6],
             columns[7],
+            columns[8],
         )
     elif in_type == "EOP":
         line = format4EOP.format(

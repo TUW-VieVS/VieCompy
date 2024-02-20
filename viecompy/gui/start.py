@@ -97,7 +97,9 @@ class Info(QGroupBox):
         linktemplate = "<a href={0}>{1}</a>"
         label4 = HyperLinkLabel(self)
         label4.setText(
-            linktemplate.format("https://Google.com", "Reference")
+            linktemplate.format(
+                "http://hdl.handle.net/20.500.12708/191094", "Reference"
+            )
             + "\t"
             + linktemplate.format("https://Google.com", "Gitlab")
         )

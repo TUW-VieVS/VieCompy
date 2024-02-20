@@ -409,19 +409,46 @@ class Trf(QGroupBox):
         self.path_datum_stations = FileSelect(write_gui_settings)
 
         # reduced stations
-        self.cb_reduce_stations = QCheckBox("Session-wise reduce stations")
-        self.cb_reduce_stations.toggled.connect(lambda: write_gui_settings())
+        self.cb_STA_reduce = QCheckBox("Session-wise reduce stations")
+        self.cb_STA_reduce.toggled.connect(lambda: write_gui_settings())
 
         self.path_reduced_stations = FileSelect(write_gui_settings)
-        self.cb_reduce_stations.stateChanged.connect(
+
+        self.cb_STA_reduce.stateChanged.connect(
             lambda: disable_on_button_checked(
-                self.cb_reduce_stations.isChecked(),
+                self.cb_STA_reduce.isChecked(),
                 self.path_reduced_stations.edit,
                 self.path_reduced_stations.load,
             )
         )
         self.path_reduced_stations.edit.setEnabled(False)
         self.path_reduced_stations.load.setEnabled(False)
+
+        # formal error for reduced stations
+        self.cb_STA_reduce_formal_error = QCheckBox("Apply formal error [cm]")
+        self.cb_STA_reduce_formal_error.toggled.connect(lambda: write_gui_settings())
+        self.le_STA_reduce_formal_error = QLineEdit()
+        self.le_STA_reduce_formal_error.textChanged.connect(
+            lambda: write_gui_settings()
+        )
+
+        self.cb_STA_reduce_formal_error.setEnabled(False)
+        self.le_STA_reduce_formal_error.setEnabled(False)
+
+        self.cb_STA_reduce.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_STA_reduce.isChecked(),
+                self.cb_STA_reduce_formal_error,
+                self.le_STA_reduce_formal_error,
+            )
+        )
+
+        self.cb_STA_reduce_formal_error.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_STA_reduce_formal_error.isChecked(),
+                self.le_STA_reduce_formal_error,
+            )
+        )
 
         # add additional breaks
         self.cb_additional_breaks = QCheckBox(
@@ -474,7 +501,7 @@ class Trf(QGroupBox):
 
         add_connect_radiobutton(
             write_gui_settings,
-            self.cb_reduce_stations,
+            self.cb_STA_reduce,
             self.cb_additional_breaks,
             self.cb_velocity_ties,
             self.cb_constant_velocity,
@@ -484,20 +511,27 @@ class Trf(QGroupBox):
         # layout
         grid_layout = QGridLayout()
 
-        grid_layout.addWidget(self.label_path_datum_stations, 0, 0)
-        grid_layout.addWidget(self.path_datum_stations, 0, 1)
+        grid_layout.addWidget(self.label_path_datum_stations, 0, 0, 1, 2)
+        grid_layout.addWidget(self.path_datum_stations, 0, 2)
 
-        grid_layout.addWidget(self.cb_reduce_stations, 1, 0)
-        grid_layout.addWidget(self.path_reduced_stations, 1, 1)
+        grid_layout.addWidget(self.cb_STA_reduce, 1, 0, 1, 2)
+        grid_layout.addWidget(self.path_reduced_stations, 1, 2)
 
-        grid_layout.addWidget(self.cb_additional_breaks, 2, 0)
-        grid_layout.addWidget(self.path_additional_breaks, 2, 1)
+        grid_layout.addWidget(self.cb_STA_reduce_formal_error, 2, 0)
+        grid_layout.addWidget(self.le_STA_reduce_formal_error, 2, 1)
 
-        grid_layout.addWidget(self.cb_velocity_ties, 3, 0)
-        grid_layout.addWidget(self.path_velocity_ties, 3, 1)
+        grid_layout.addWidget(self.cb_additional_breaks, 3, 0, 1, 2)
+        grid_layout.addWidget(self.path_additional_breaks, 3, 2)
 
-        grid_layout.addWidget(self.cb_constant_velocity, 4, 0)
-        grid_layout.addWidget(self.path_constant_velocity, 4, 1)
+        grid_layout.addWidget(self.cb_velocity_ties, 4, 0, 1, 2)
+        grid_layout.addWidget(self.path_velocity_ties, 4, 2)
+
+        grid_layout.addWidget(self.cb_constant_velocity, 5, 0, 1, 2)
+        grid_layout.addWidget(self.path_constant_velocity, 5, 2)
+
+        grid_layout.setColumnStretch(0, 1)
+        grid_layout.setColumnStretch(1, 0.5)
+        grid_layout.setColumnStretch(2, 3)
 
         self.setLayout(grid_layout)
 
@@ -506,7 +540,7 @@ class Trf(QGroupBox):
         if self.path_datum_stations.isEnabled():
             if not os.path.isfile(self.path_datum_stations.edit.text()):
                 errors.append("File with datum stations does not exist")
-        if self.cb_reduce_stations.isChecked():
+        if self.cb_STA_reduce.isChecked():
             if not os.path.isfile(self.path_reduced_stations.edit.text()):
                 errors.append("File with reduced stations does not exist")
         return errors
@@ -521,12 +555,12 @@ class Crf(QGroupBox):
         self.path_datum_sources = FileSelect(write_gui_settings)
 
         # reduced sources
-        self.cb_reduce_sources = QCheckBox("Session-wise reduce sources")
-        self.cb_reduce_sources.toggled.connect(lambda: write_gui_settings())
+        self.cb_SOU_reduce = QCheckBox("Session-wise reduce sources")
+        self.cb_SOU_reduce.toggled.connect(lambda: write_gui_settings())
         self.path_reduced_sources = FileSelect(write_gui_settings)
-        self.cb_reduce_sources.stateChanged.connect(
+        self.cb_SOU_reduce.stateChanged.connect(
             lambda: disable_on_button_checked(
-                self.cb_reduce_sources.isChecked(),
+                self.cb_SOU_reduce.isChecked(),
                 self.path_reduced_sources.edit,
                 self.path_reduced_sources.load,
             )
@@ -534,14 +568,39 @@ class Crf(QGroupBox):
         self.path_reduced_sources.edit.setEnabled(False)
         self.path_reduced_sources.load.setEnabled(False)
 
+        # formal error for reduced sources
+        self.cb_SOU_reduce_formal_error = QCheckBox("Apply formal error [mas]")
+        self.cb_SOU_reduce_formal_error.toggled.connect(lambda: write_gui_settings())
+        self.le_SOU_reduce_formal_error = QLineEdit()
+        self.le_SOU_reduce_formal_error.textChanged.connect(
+            lambda: write_gui_settings()
+        )
+
+        self.cb_SOU_reduce.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_SOU_reduce.isChecked(),
+                self.cb_SOU_reduce_formal_error,
+                self.le_SOU_reduce_formal_error,
+            )
+        )
+
+        self.cb_SOU_reduce_formal_error.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_SOU_reduce_formal_error.isChecked(),
+                self.le_SOU_reduce_formal_error,
+            )
+        )
+        self.cb_SOU_reduce_formal_error.setEnabled(False)
+        self.le_SOU_reduce_formal_error.setEnabled(False)
+
         # fixed sources
-        self.cb_fix_sources = QCheckBox("Fix sources")
-        self.cb_fix_sources.toggled.connect(lambda: write_gui_settings())
+        self.cb_SOU_fix = QCheckBox("Fix sources")
+        self.cb_SOU_fix.toggled.connect(lambda: write_gui_settings())
 
         self.path_fixed_sources = FileSelect(write_gui_settings)
-        self.cb_fix_sources.stateChanged.connect(
+        self.cb_SOU_fix.stateChanged.connect(
             lambda: disable_on_button_checked(
-                self.cb_fix_sources.isChecked(),
+                self.cb_SOU_fix.isChecked(),
                 self.path_fixed_sources.edit,
                 self.path_fixed_sources.load,
             )
@@ -551,22 +610,29 @@ class Crf(QGroupBox):
 
         add_connect_radiobutton(
             write_gui_settings,
-            self.cb_reduce_sources,
-            self.cb_fix_sources,
+            self.cb_SOU_reduce,
+            self.cb_SOU_fix,
         )
 
         # add widgets
         # layout
         grid_layout = QGridLayout()
 
-        grid_layout.addWidget(self.label_path_datum_sources, 0, 0)
-        grid_layout.addWidget(self.path_datum_sources, 0, 1)
+        grid_layout.addWidget(self.label_path_datum_sources, 0, 0, 1, 2)
+        grid_layout.addWidget(self.path_datum_sources, 0, 2)
 
-        grid_layout.addWidget(self.cb_reduce_sources, 1, 0)
-        grid_layout.addWidget(self.path_reduced_sources, 1, 1)
+        grid_layout.addWidget(self.cb_SOU_reduce, 1, 0, 1, 2)
+        grid_layout.addWidget(self.path_reduced_sources, 1, 2)
 
-        grid_layout.addWidget(self.cb_fix_sources, 2, 0)
-        grid_layout.addWidget(self.path_fixed_sources, 2, 1)
+        grid_layout.addWidget(self.cb_SOU_reduce_formal_error, 2, 0)
+        grid_layout.addWidget(self.le_SOU_reduce_formal_error, 2, 1)
+
+        grid_layout.addWidget(self.cb_SOU_fix, 3, 0, 1, 2)
+        grid_layout.addWidget(self.path_fixed_sources, 3, 2)
+
+        grid_layout.setColumnStretch(0, 1)
+        grid_layout.setColumnStretch(1, 0.5)
+        grid_layout.setColumnStretch(2, 3)
 
         self.setLayout(grid_layout)
 
@@ -575,7 +641,7 @@ class Crf(QGroupBox):
         if self.path_datum_sources.isEnabled():
             if not os.path.isfile(self.path_datum_sources.edit.text()):
                 errors.append("File with datum sources does not exist")
-        if self.cb_reduce_sources.isChecked():
+        if self.cb_SOU_reduce.isChecked():
             if not os.path.isfile(self.path_reduced_sources.edit.text()):
                 errors.append("File with reduced sources does not exist")
         return errors
