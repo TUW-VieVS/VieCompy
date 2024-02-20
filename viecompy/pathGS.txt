@@ -2,19 +2,12 @@
 #                                   Parameterization for Global Solution                                              #
 #######################################################################################################################
 ########################################## mandatory input files ######################################################
-in = "C:/Users/Lkern/PycharmProjects/VieCompy/viecompy/DATA/SNX/REFSOL"
-out = "test_py"
-# in="viecompy/DATA/SNX/GENESIS/GENESIS_S_1yr"
-# out="GENESIS/GENESIS_S_1yr"
-# in="C:/Users/Lkern/Documents/Data4VieCompy/SNX/vgosdb_vie2020_01_05"
-# out="vgosdb_vie2020_01_05_discontitrf2020_19022024_consREDSTA_new_new"
-# in="C:/Users/Lkern/Documents/Data4VieCompy/SNX/vie2020_woOUT"
-# out="EGU/v3_EGU_woOUT/vie2020_estTRFVEL_redSTAEOP_fixCRF_15_5_case0_tightERP1micromas_woaddbreaks"
+in="H:/VieVS/VLBI/DATA/SNX/CONT17XB_BDCOfromOPT"
+out="CONT17XB_REFSOL_xxxxxxxx"
 STA_ns_codes="viecompy/DATA/GLOB/TRF/ns-codes.txt"
 ########################################## additional input files #####################################################
 STA_datum="viecompy/DATA/GLOB/TRF/DATUM/TRF_datum_vie2020.txt"
-# STA_reduce="viecompy/DATA/GLOB/TRF/REDUCE/vgosdb_vie2020_01_05.txt"
-STA_reduce="C:/Users/Lkern/PycharmProjects/VieCompy/viecompy/DATA/GLOB/TRF/REDUCE/REFSOL_reduced.txt"
+STA_reduce="viecompy/DATA/GLOB/TRF/REDUCE/list_poorstations_vie2020.txt"
 STA_fix="viecompy/DATA/GLOB/TRF/FIXED/test_fix.txt"
 STA_additional_breaks="viecompy/DATA/GLOB/TRF/DISCONT/VLBI_discont_itrf2020_viecompy.txt"
 STA_constant_vel="viecompy/DATA/GLOB/TRF/VELOC/VELCONS/vel_vie2020_viecompy.txt"
