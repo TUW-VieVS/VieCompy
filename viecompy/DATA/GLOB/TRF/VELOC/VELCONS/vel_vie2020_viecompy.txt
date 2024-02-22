@@ -1,6 +1,7 @@
-% stations with breaks, where the estimated velocity should be constant for the given intervals 
-% start epochs are taken from a priori TRF
-%station Data_start1_ Data_start2_ ...
+% stations with breaks, where the estimated velocity should be constant for the given period
+% all intervals falling within the given period are tied together 
+% (different intervals with different start and end epochs can be inserted)
+%station Data_start1_ Data_end1___ ...
 ZELENCHK
 MEDICINA 
 DSS65   
@@ -17,7 +18,7 @@ FORTORDS
 NRAO85_3
 GGAO7108
 PIETOWN 
-TSUKUB32
+TSUKUB32 00:000:00000 05:292:62887
 KASHIM11
 KASHIM34
 VERAMZSW
@@ -25,6 +26,6 @@ CHICHI10
 AIRA    
 YEBES40M
 URUMQI     
-MK-VLBA  06:312:64950 19:077:61210
+MK-VLBA  06:312:64950 20:324:64745
 OHIGGINS  
 SESHAN25

@@ -122,47 +122,33 @@ def adapt_x0(x0, estimate_indices, cdp2name, vties):
         cdp = [
             key for key, value in cdp2name.items() if value == vtie or vtie in value
         ][0]
-        selected_start_epochs_of_constant_velocities = constant_velocities[vtie]
+        periods_of_constant_velocities = constant_velocities[vtie]
 
-        # get master velocity (first available epoch) and replace with velocities from other epochs
         master_x0 = x0[x0.index.get_level_values("Code") == cdp]
-        master_x0_start_epochs = set(master_x0.index.get_level_values("Start_Epoch"))
-        master_x0_start_epochs = sorted(list(master_x0_start_epochs))
 
-        # check which epochs should have constant velocity
-        if selected_start_epochs_of_constant_velocities != []:
-            selected_start_epochs = selected_start_epochs_of_constant_velocities[0]
-            start_epochs = list(
-                set(master_x0_start_epochs).intersection(set(selected_start_epochs))
-            )
-            start_epochs = sorted(list(start_epochs))
-        else:
-            start_epochs = master_x0_start_epochs
-
-        if len(start_epochs) > 1:
-            for i_interval, interval in enumerate(start_epochs):
+        for (
+            period_of_constant_velocities
+        ) in (
+            periods_of_constant_velocities
+        ):  # there could be more than one period of intervals of constant velocities
+            for i_interval, interval in enumerate(period_of_constant_velocities):
                 if i_interval == 0:
-                    master_x0_start_epoch = master_x0[
-                        master_x0.index.get_level_values("Start_Epoch") == interval
+                    # get master velocity (first available interval) ...
+                    master_x0_first_interval = master_x0[
+                        master_x0.index.get_level_values("Start_Epoch") == interval[0]
                     ]
-                    master_x0_velocity = master_x0_start_epoch[
-                        master_x0_start_epoch.index.get_level_values("Type").isin(
-                            ["VELX", "VELY", "VELZ"]
-                        )
-                    ]
-                    del master_x0_start_epoch
-                else:
+                else:  # ... and replace with velocities from other epochs
                     x0.loc[
-                        ("VELX", cdp, slice(None), interval)
-                    ] = master_x0_velocity.loc["VELX"].values
+                        ("VELX", cdp, slice(None), interval[0])
+                    ] = master_x0_first_interval.loc["VELX"].values
                     x0.loc[
-                        ("VELY", cdp, slice(None), interval)
-                    ] = master_x0_velocity.loc["VELY"].values
+                        ("VELY", cdp, slice(None), interval[0])
+                    ] = master_x0_first_interval.loc["VELY"].values
                     x0.loc[
-                        ("VELZ", cdp, slice(None), interval)
-                    ] = master_x0_velocity.loc["VELZ"].values
-                del i_interval, interval
-        del vtie, cdp, master_x0, master_x0_start_epochs
+                        ("VELZ", cdp, slice(None), interval[0])
+                    ] = master_x0_first_interval.loc["VELZ"].values
+
+        del vtie, cdp, master_x0
 
     ### velocity ties
     velocity_ties = vties[1]

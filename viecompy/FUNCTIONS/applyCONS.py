@@ -922,7 +922,7 @@ def generate_matrix_for_velocity_constraints(
 
     :param N_free: stacked normal equation matrix (no datum applied = free)
     :type N_free: DataFrame
-    :param velcons_to_be_considered: dict of stations and epochs where estimated velocity should be constant
+    :param velcons_to_be_considered: dict of stations and intervals where estimated velocity should be constant
     :type velcons_to_be_considered: dict
     :param velties_to_be_considered: list of stations with equal velocities
     :type velties_to_be_considered: list
@@ -958,8 +958,8 @@ def generate_matrix_for_velocity_constraints(
             )
 
             for cdp_combination in combinations_cdp_list:
-                ### search for epochs of station in NEQ
-                cdp1_epochs_in_N = list(
+                ### search for intervals of stations in NEQ
+                cdp1_intervals_in_N = list(
                     B_vtie.loc[
                         :,
                         (
@@ -969,7 +969,7 @@ def generate_matrix_for_velocity_constraints(
                         ),
                     ].columns
                 )
-                cdp2_epochs_in_N = list(
+                cdp2_intervals_in_N = list(
                     B_vtie.loc[
                         :,
                         (
@@ -980,11 +980,11 @@ def generate_matrix_for_velocity_constraints(
                     ].columns
                 )
                 ### generate all possible combinations
-                combinations_epochs_list = list(
-                    itertools.product(cdp1_epochs_in_N, cdp2_epochs_in_N)
+                combinations_intervals_list = list(
+                    itertools.product(cdp1_intervals_in_N, cdp2_intervals_in_N)
                 )
 
-                for combination in combinations_epochs_list:
+                for combination in combinations_intervals_list:
                     start_epoch1, end_epoch1 = combination[0][3], combination[0][4]
                     start_epoch2, end_epoch2 = combination[1][3], combination[1][4]
 
@@ -1022,77 +1022,46 @@ def generate_matrix_for_velocity_constraints(
 
         # check for velocity ties between epochs of one station
         ## fill B_vtie
-        remove_sta = []
         for velcons in velcons_to_be_considered:
             cdp = [key for key, value in cdp2name.items() if value == velcons][0]
-            ### search for epochs of station in NEQ
-            cdp_epochs_in_N = list(
-                B_vtie.loc[
-                    :, ("VELX", B_vtie.columns.get_level_values("Code") == cdp)
-                ].columns
-            )
-            list_of_epochs_involved = velcons_to_be_considered[velcons]
-            if len(cdp_epochs_in_N) <= 1:
-                remove_sta.append(velcons)
-                continue
-            if (
-                len(list_of_epochs_involved) > 1
-            ):  # constant velocity for certain intervals
-                ### generate all possible combinations
-                combinations_epochs_list = list(
-                    itertools.combinations(list_of_epochs_involved, 2)
+
+            for period in velcons_to_be_considered[velcons]:
+                ### generate all possible combinations of intervals within period
+                combinations_intervals = list(itertools.combinations(period, 2))
+                intervals_in_GS = list(
+                    B_vtie.loc[
+                        :, ("VELX", B_vtie.columns.get_level_values("Code") == cdp)
+                    ].columns
                 )
-                selected_epoch = []
-                for combination in combinations_epochs_list:
+
+                for combination in combinations_intervals:
                     start_epoch1, end_epoch1 = combination[0][0], combination[0][1]
                     start_epoch2, end_epoch2 = combination[1][0], combination[1][1]
 
-                    ### check if intervals are in NEQ
-                    for cdp_epoch in cdp_epochs_in_N:
-                        if start_epoch1 == cdp_epoch[3] or end_epoch1 == cdp_epoch[4]:
-                            selected_epoch.append(cdp_epoch[1:])
-                        elif start_epoch2 == cdp_epoch[3] or end_epoch2 == cdp_epoch[4]:
-                            selected_epoch.append(cdp_epoch[1:])
+                    ### check if in NEQ
+                    flag_interval1 = [
+                        i
+                        for i, t in enumerate(intervals_in_GS)
+                        if t[3] == start_epoch1 and t[4] == end_epoch1
+                    ]
+                    flag_interval2 = [
+                        i
+                        for i, t in enumerate(intervals_in_GS)
+                        if t[3] == start_epoch2 and t[4] == end_epoch2
+                    ]
 
-                    if len(selected_epoch) == 2:  # if yes add to B_vtie
-                        new_index.extend(
-                            [
-                                (
-                                    "VCON_X",
-                                    cdp,
-                                    0.0,
-                                    str(start_epoch1) + "-" + str(start_epoch2),
-                                    str(end_epoch1) + "-" + str(end_epoch2),
-                                ),
-                                (
-                                    "VCON_Y",
-                                    cdp,
-                                    0.0,
-                                    str(start_epoch1) + "-" + str(start_epoch2),
-                                    str(end_epoch1) + "-" + str(end_epoch2),
-                                ),
-                                (
-                                    "VCON_Z",
-                                    cdp,
-                                    0.0,
-                                    str(start_epoch1) + "-" + str(start_epoch2),
-                                    str(end_epoch1) + "-" + str(end_epoch2),
-                                ),
-                            ]
+                    if flag_interval1 == [] or flag_interval2 == []:
+                        LOG.error(
+                            ERROR_COLOR[0]
+                            + "generate_matrix_for_velocity_constraints.py: intervals of constant"
+                            " velocities were not found in NEQ!" + ERROR_COLOR[1]
                         )
-                        B_vtie = _set_velocity_constraint(
-                            B_vtie, i, selected_epoch[0], selected_epoch[1]
-                        )
-                        i = i + 3
+                        exit()
 
-            else:  # constant velocity for all intervals
-                ### generate all possible combinations
-                combinations_epochs_list = list(
-                    itertools.combinations(cdp_epochs_in_N, 2)
-                )
-                for combination in combinations_epochs_list:
-                    start_epoch1, end_epoch1 = combination[0][3], combination[0][4]
-                    start_epoch2, end_epoch2 = combination[1][3], combination[1][4]
+                    index1 = intervals_in_GS[flag_interval1[0]][1:]
+                    index2 = intervals_in_GS[flag_interval2[0]][1:]
+
+                    ### add to B_vtie
                     new_index.extend(
                         [
                             (
@@ -1118,9 +1087,7 @@ def generate_matrix_for_velocity_constraints(
                             ),
                         ]
                     )
-                    B_vtie = _set_velocity_constraint(
-                        B_vtie, i, combination[0][1:], combination[1][1:]
-                    )
+                    B_vtie = _set_velocity_constraint(B_vtie, i, index1, index2)
                     i = i + 3
 
         num_cons = len(B_vtie.index)
@@ -1132,9 +1099,6 @@ def generate_matrix_for_velocity_constraints(
             B_vtie = B_vtie.transpose()
         else:
             B_vtie = None
-
-        for line in remove_sta:
-            del velcons_to_be_considered[line]
 
         return B_vtie, num_cons, velcons_to_be_considered
     except:

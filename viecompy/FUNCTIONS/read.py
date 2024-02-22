@@ -321,8 +321,12 @@ def read_input_files(ParamGS, PathGS) -> dict:
                             if not i % 2:
                                 epoch.append(
                                     [
-                                        transform.yydoysssss2mjd(line[i + 1]),
-                                        transform.yydoysssss2mjd(line[i + 2]),
+                                        transform.yydoysssss2mjd(line[i + 1])
+                                        if line[i + 1] != "00:000:00000"
+                                        else 0.0,
+                                        transform.yydoysssss2mjd(line[i + 2])
+                                        if line[i + 2] != "99:999:99999"
+                                        else 99999.0,
                                     ]
                                 )
                     else:

@@ -721,94 +721,67 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
             if k in GLOB_info_stations["cdp"]
         }
 
-        error_log = {"epochs_dont_match": {}, "epochs_missing": {}}
         remove_sta = []
-        for sta, epochs in GLOB_info_stations["velcons"].items():
-            ## check epochs listed in velcons file and breaks (since there could be a problem with additional breaks)
+        x0 = GLOB_sessions["all"]["a priori"]["x0"]
+        for sta, intervals in GLOB_info_stations["velcons"].items():
+            ## check intervals listed in velcons file and station breaks
             cdp = [
                 k for k, v in GLOB_info_stations["cdp"].items() if v == sta or sta in v
             ][0]
-            if epochs != []:
-                start_epochs_velcons = epochs[0]
-                start_epochs_gs = sorted(
-                    list(
-                        GLOB_sessions["all"]["a priori"]["x0"]
-                        .loc[
-                            (
-                                GLOB_sessions["all"]["a priori"][
-                                    "x0"
-                                ].index.get_level_values("Type")
-                                == "STAX"
-                            )
-                            & (
-                                GLOB_sessions["all"]["a priori"][
-                                    "x0"
-                                ].index.get_level_values("Code")
-                                == cdp
-                            )
-                        ]
-                        .index.get_level_values("Start_Epoch")
-                    )
+
+            start_epochs_gs = sorted(
+                list(
+                    GLOB_sessions["all"]["a priori"]["x0"]
+                    .loc[
+                        (x0.index.get_level_values("Type") == "STAX")
+                        & (x0.index.get_level_values("Code") == cdp)
+                    ]
+                    .index.get_level_values("Start_Epoch")
                 )
+            )
+            end_epochs_gs = sorted(
+                list(
+                    GLOB_sessions["all"]["a priori"]["x0"]
+                    .loc[
+                        (x0.index.get_level_values("Type") == "STAX")
+                        & (x0.index.get_level_values("Code") == cdp)
+                    ]
+                    .index.get_level_values("End_Epoch")
+                )
+            )
 
-                ### check if maybe all epochs do not fit together
-                check_epochs = [t in start_epochs_velcons for t in start_epochs_gs]
-                if all(not t for t in check_epochs):  # no start epochs fit together
-                    error_log["epochs_dont_match"][cdp] = {
-                        "epochs_in_gs": ", ".join([str(t) for t in start_epochs_gs]),
-                        "epochs_in_velcons": ", ".join(
-                            [str(t) for t in start_epochs_velcons]
-                        ),
-                    }
-                    remove_sta.append(sta)
-
-                ### check if there have been intervals forgotten or maybe additional intervals are not considered
-                ### (check if there is a gap in start epochs of velcons file)
-                check_epochs_index = [
-                    index for index, value in enumerate(check_epochs) if value
+            ## if no specific interval is given in velcons, only include intervals of station position when there is
+            ## more than 1 interval
+            if intervals == [] and len(start_epochs_gs) > 1:
+                GLOB_info_stations["velcons"][sta] = [
+                    [
+                        [start_epochs_gs[i], end_epochs_gs[i]]
+                        for i, t in enumerate(start_epochs_gs)
+                    ]
                 ]
-                for i in range(len(check_epochs_index) - 1):
-                    if check_epochs_index[i] + 1 != check_epochs_index[i + 1]:
-                        error_log["epochs_missing"][cdp] = {
-                            "epochs_in_gs": ", ".join(
-                                [str(t) for t in start_epochs_gs]
-                            ),
-                            "epochs_in_velcons": ", ".join(
-                                [str(t) for t in start_epochs_velcons]
-                            ),
-                        }
+            elif (
+                intervals != []
+            ):  # if an interval is given, check which station break intervals fit into defined velcons interval
+                for i, interval in enumerate(intervals):
+                    interval_gs_in_interval_velcons = [
+                        1
+                        if interval[0] <= t <= interval[1]
+                        and interval[0] <= end_epochs_gs[i] <= interval[1]
+                        else 0
+                        for i, t in enumerate(start_epochs_gs)
+                    ]
+                    GLOB_info_stations["velcons"][sta][i] = [
+                        [start_epochs_gs[i], end_epochs_gs[i]]
+                        for i, t in enumerate(interval_gs_in_interval_velcons)
+                        if t == 1
+                    ]
+                    if sum(interval_gs_in_interval_velcons) == 0:
+                        remove_sta.append(sta)
+            else:  # else remove station from list
+                remove_sta.append(sta)
 
         for line in remove_sta:
             del GLOB_info_stations["velcons"][line]
-
-        if len(error_log["epochs_dont_match"]) != 0:
-            LOG.error(
-                ERROR_COLOR[0]
-                + "A priori defined breaks and epochs in the velcons file"
-                " diverge from each other in the case of the following stations: "
-                + ERROR_COLOR[1]
-            )
-            LOG.error("%station, epochs in global solution, epochs in velcons file")
-            for k, v in error_log["epochs_dont_match"].items():
-                LOG.error(f" - {k}, [{v['epochs_in_gs']}], [{v['epochs_in_velcons']}]")
-            LOG.error(
-                ERROR_COLOR[0]
-                + "Estimation of constant velocities is deactivated for these stations ..."
-                + ERROR_COLOR[1]
-            )
-
-        if len(error_log["epochs_missing"]) != 0:
-            LOG.error(
-                ERROR_COLOR[0]
-                + "Some intervals in the case of the following stations are not considered in "
-                "the epochs given in the file of constant velocities!" + ERROR_COLOR[1]
-            )
-            LOG.error("station, epochs in global solution, epochs in velcons file")
-            for k, v in error_log["epochs_missing"].items():
-                LOG.error(f" - {k}, [{v['epochs_in_gs']}], [{v['epochs_in_velcons']}]")
-        if len(error_log["epochs_missing"]) != 0:
-            exit()
-        del error_log, remove_sta
 
         ### seasonal variations
         if "seasonal_variations" in GLOB_info_stations:
@@ -1137,8 +1110,6 @@ def check_parameterization_of_global_solution(
     ## Station
     ### coordinates and velocities
     LOG.info(" ... processing station parameter")
-    nest["STA"], nred["STA"], nfix["STA"] = 0, 0, 0
-    nest["STA_VEL"], nred["STA_VEL"], nfix["STA_VEL"] = 0, 0, 0
 
     threshold_num_sess = ParamGS["STA_criteria_global_est"][0]
     threshold_obs_period = ParamGS["STA_criteria_global_est"][1]  # years
@@ -1187,8 +1158,6 @@ def check_parameterization_of_global_solution(
                 ]
                 ################################################################################ all stations are fixed
                 if ParamGS["STAXYZ"] == 0:
-                    nfix["STA"] = nfix["STA"] + 3
-                    nfix["STA_VEL"] = nfix["STA_VEL"] + 3
                     index_fix = [*index_fix, *new_index]
                 ################################################################################ stations are estimated
                 #### check if some are reduced/fixed
@@ -1205,10 +1174,8 @@ def check_parameterization_of_global_solution(
                             and obs_period >= threshold_obs_period
                         ):
                             if new_index[0] not in index_est:
-                                nest["STA"] = nest["STA"] + 3
                                 index_est = [*index_est, *new_index[0:3]]
                                 if ParamGS["VELXYZ"] == 1:
-                                    nest["STA_VEL"] = nest["STA_VEL"] + 3
                                     index_est = [*index_est, *new_index[3:]]
                                 elif ParamGS["VELXYZ"] == 0:
                                     index_fix = [*index_fix, *new_index[3:]]
@@ -1217,10 +1184,8 @@ def check_parameterization_of_global_solution(
                                 flag_older_colocated
                             ):  # station is co-located to older station fulfilling criteria -> estimate
                                 if new_index[0] not in index_est:
-                                    nest["STA"] = nest["STA"] + 3
                                     index_est = [*index_est, *new_index[0:3]]
                                     if ParamGS["VELXYZ"] == 1:
-                                        nest["STA_VEL"] = nest["STA_VEL"] + 3
                                         index_est = [*index_est, *new_index[3:]]
                                     elif ParamGS["VELXYZ"] == 0:
                                         index_fix = [*index_fix, *new_index[3:]]
@@ -1228,9 +1193,7 @@ def check_parameterization_of_global_solution(
                                 if (
                                     new_index[0] not in index_red
                                 ):  # station is reduced and velocities are fixed!
-                                    nred["STA"] = nred["STA"] + 3
                                     index_red = [*index_red, *new_index[0:3]]
-                                    nfix["STA_VEL"] = nfix["STA_VEL"] + 3
                                     index_fix = [*index_fix, *new_index[3:]]
                                     add_reduce.append(sta)
 
@@ -1238,16 +1201,13 @@ def check_parameterization_of_global_solution(
                     #### velocity is fixed to a priori value
                     elif sta in GLOB_info["stations"]["reduced"]["a priori"]:
                         if new_index[0] not in index_red:
-                            nred["STA"] = nred["STA"] + 3
                             index_red = [*index_red, *new_index[0:3]]
                             if ParamGS["VELXYZ"] == 1:
-                                nfix["STA_VEL"] = nfix["STA_VEL"] + 3
                                 index_fix = [*index_fix, *new_index[3:]]
 
                     ##### station is fixed
                     elif sta in GLOB_info["stations"]["fixed"]:
                         if new_index[0] not in index_fix:
-                            nfix["STA"] = nfix["STA"] + 3
                             index_fix = [*index_fix, *new_index]
                 del new_index
 
@@ -1281,7 +1241,7 @@ def check_parameterization_of_global_solution(
         if user_input.lower() == "yes":
             LOG.warning(
                 WARNING_COLOR[0]
-                + "Stations are not removed from global estimation ..."
+                + "Datum stations are not removed from global estimation ..."
                 + WARNING_COLOR[1]
             )
             # re-add indices from reduction to estimation
@@ -1291,10 +1251,21 @@ def check_parameterization_of_global_solution(
                 index_est.extend(get_indices)
                 index_red = [t for t in index_red if t not in get_indices]
                 add_reduce = [t for t in add_reduce if t not in flag_datum_reduced]
+                if ParamGS["VELXYZ"] == 1:
+                    get_indices = [t for t in index_fix if t[1] == cdp]
+                    index_est.extend(get_indices)
+                    index_fix = [t for t in index_fix if t not in get_indices]
         else:
             exit()
     all_reduced_stations = GLOB_info["stations"]["reduced"]["a priori"] + add_reduce
     GLOB_info["stations"]["reduced"]["criteriaNotFulfilled"] = add_reduce
+
+    nest["STA"] = sum([1 for t in index_est if t[0] in ["STAX", "STAY", "STAZ"]])
+    nred["STA"] = sum([1 for t in index_red if t[0] in ["STAX", "STAY", "STAZ"]])
+    nfix["STA"] = sum([1 for t in index_fix if t[0] in ["STAX", "STAY", "STAZ"]])
+    nest["STA_VEL"] = sum([1 for t in index_est if t[0] in ["VELX", "VELY", "VELZ"]])
+    nred["STA_VEL"] = sum([1 for t in index_red if t[0] in ["VELX", "VELY", "VELZ"]])
+    nfix["STA_VEL"] = sum([1 for t in index_fix if t[0] in ["VELX", "VELY", "VELZ"]])
 
     ### seasonal variations of station positions
     nest["AR"], nest["AE"], nest["AN"] = 0, 0, 0
@@ -1490,13 +1461,51 @@ def check_parameterization_of_global_solution(
     nred["TGENTOT"] = sum(1 for item in index_red if item[0] in {"TGETOT", "TGNTOT"})
     nred["TROTOT"] = sum(1 for item in index_red if item[0] == "TROTOT")
 
+    # print summary to console
+    print_statistics(nest, nred, nfix)
+
+    if ParamGS["STAXYZ"] == 1:
+        if len(GLOB_info["stations"]["datum"]) > 0:
+            t = [sta for sta in GLOB_info["stations"]["datum"]]
+            LOG.info(
+                f"The following stations are used in the NNT/NNR adjustment: {', '.join(t)}"
+            )
+        if len(all_reduced_stations) > 0:
+            t = [sta for sta in all_reduced_stations]
+            LOG.info(f"The following stations are session-wise reduced: {', '.join(t)}")
+        if len(GLOB_info["stations"]["fixed"]) > 0:
+            t = [sta for sta in GLOB_info["stations"]["fixed"]]
+            LOG.info(f"The following stations are fixed: {', '.join(t)}")
+    return list(set(index_est)), list(set(index_red)), list(set(index_fix))
+
+
+def _collect_indices(type, code, mjd):
+    index_type_code = []
+    for ep in mjd:
+        index_type_code = [*index_type_code, (type, code, ep, None, None)]
+    return index_type_code
+
+
+def print_statistics(nest, nred, nfix):
+    """This function prints table with numbers of estimated, reduced and fixed parameters.
+
+    :param nest: estimated parameters
+    :type nest: dict
+    :param nred: reduced parameters
+    :type nred: dict
+    :param nfix: fixed parameters
+    :type nfix: dict
+
+    External calls:
+    Generated by: Lisa Kern, 02-2024
+    Updates:
+    """
     number_est = sum(nest.values())
     number_red = sum(nred.values())
     number_fix = sum(nfix.values())
     if number_est == 0:
         raise ValueError("No parameters are estimated! The program will stop! ...")
 
-    # print summary to console
     indices = [
         "Station coordinates",
         "Station velocities",
@@ -1571,27 +1580,6 @@ def check_parameterization_of_global_solution(
     print(
         "\t-------------------------------------------------------------------------------"
     )
-
-    if ParamGS["STAXYZ"] == 1:
-        if len(GLOB_info["stations"]["datum"]) > 0:
-            t = [sta for sta in GLOB_info["stations"]["datum"]]
-            LOG.info(
-                f"The following stations are used in the NNT/NNR adjustment: {', '.join(t)}"
-            )
-        if len(all_reduced_stations) > 0:
-            t = [sta for sta in all_reduced_stations]
-            LOG.info(f"The following stations are session-wise reduced: {', '.join(t)}")
-        if len(GLOB_info["stations"]["fixed"]) > 0:
-            t = [sta for sta in GLOB_info["stations"]["fixed"]]
-            LOG.info(f"The following stations are fixed: {', '.join(t)}")
-    return list(set(index_est)), list(set(index_red)), list(set(index_fix))
-
-
-def _collect_indices(type, code, mjd):
-    index_type_code = []
-    for ep in mjd:
-        index_type_code = [*index_type_code, (type, code, ep, None, None)]
-    return index_type_code
 
 
 def check_rank_defect(matrix):

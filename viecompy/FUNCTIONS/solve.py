@@ -350,7 +350,10 @@ def _backward_solution_per_session(
     sess_dict.BWS["x"] = x.sort_index()
 
     # cofactor-matrix Q
-    Q22 = invN22.add(invN22.dot(N21).dot(Q_global_filtered).dot(N12).dot(invN22))
+    if len(Q_global_filtered) == 0:  # N11 is empty
+        Q22 = invN22
+    else:
+        Q22 = invN22.add(invN22.dot(N21).dot(Q_global_filtered).dot(N12).dot(invN22))
     sess_dict.BWS["Q22"] = Q22.sort_index()
     return sess_dict, x_STA
 
