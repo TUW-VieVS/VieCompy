@@ -98,21 +98,22 @@ def main(arguments, sys_VieCompy):
     ParamGS = check.check_input_parameterization(ParamGS)
 
     ## save final parameterization of global solution
-    if os.path.exists(OUT_PATH / PathGS["out"]):
+    if os.path.exists(OUT_PATH / PathGS["path_out"]):
         remove_dir = [
             "global_parameterization.toml",
             "session_parameterization.toml",
             "remove_sessions.txt",
+            "lTPl_reduced.txt",
             "error.txt",
         ]
         _ = [
-            os.remove(OUT_PATH / PathGS["out"] / rd)
+            os.remove(OUT_PATH / PathGS["path_out"] / rd)
             for rd in remove_dir
-            if os.path.exists(OUT_PATH / PathGS["out"] / rd)
+            if os.path.exists(OUT_PATH / PathGS["path_out"] / rd)
         ]
         del remove_dir, _
-    os.makedirs(OUT_PATH / PathGS["out"], exist_ok=True)
-    out_file_params = OUT_PATH / PathGS["out"] / "global_parameterization.toml"
+    os.makedirs(OUT_PATH / PathGS["path_out"], exist_ok=True)
+    out_file_params = OUT_PATH / PathGS["path_out"] / "global_parameterization.toml"
     with open(out_file_params, "w") as file:
         toml.dump(ParamGS, file)
         toml.dump(PathGS, file)
@@ -120,13 +121,13 @@ def main(arguments, sys_VieCompy):
         f"Parameters and Paths used in the global solution are saved in global_parameterization.toml!"
     )
 
-    path_2_red = OUT_PATH / PathGS["out"] / "RED_GLOB_DATA"
+    path_2_red = OUT_PATH / PathGS["path_out"] / "RED_GLOB_DATA"
     if path_2_red.exists():
         shutil.rmtree(path_2_red)
     os.makedirs(path_2_red)
 
     if ParamGS["est_bws"]:
-        path_2_bws = OUT_PATH / PathGS["out"] / "RED_BWS_DATA"
+        path_2_bws = OUT_PATH / PathGS["path_out"] / "RED_BWS_DATA"
         if path_2_bws.exists():
             shutil.rmtree(path_2_bws)
         os.makedirs(path_2_bws)
@@ -154,41 +155,87 @@ def main(arguments, sys_VieCompy):
         "A ... Reading session-wise SINEX files and checking a priori parameterization"
     )
     # get and check input of input folder
-    list_of_sessions_in_folder = check.get_input_folder_content(PathGS["in"])
+    list_of_sessions_in_folder = check.get_input_folder_content(PathGS["path_in"])
 
-    # check if there is a pickle file within the folder and check its content
-    pickle_file = os.path.join(PathGS["in"], os.path.basename(PathGS["in"]) + ".pickle")
+    # check if there is a pickle file within the folder and check its parameterization and content
+    pickle_file_parameterization = os.path.join(
+        PathGS["path_in"], "pickle_parameterization.toml"
+    )
+    pickle_file = os.path.join(
+        PathGS["path_in"], os.path.basename(PathGS["path_in"]) + ".pickle"
+    )
 
     if os.path.exists(pickle_file):
-        with open(pickle_file, "rb") as file:
-            GLOB_sessions = pickle.load(file)
-            sessions_missing_in_pickle = check.get_pickle_content(
-                GLOB_sessions["all"]["files"], list_of_sessions_in_folder
-            )
-            if len(sessions_missing_in_pickle) != 0:
-                ## add sessions to existing GLOB_sessions
-                GLOB_sessions = SINEX2Session.SINEX2Session(
-                    GLOB_sessions,
-                    sessions_missing_in_pickle,
-                    ParamGS,
-                    PathGS,
-                    GLOB_info,
-                )
-                del sessions_missing_in_pickle
+        ## read parameterization file
+        with open(pickle_file_parameterization, "r") as file:
+            pickle_parameterization = toml.load(file)
+        check_pickle_param = (
+            pickle_parameterization["maxRMS"] == ParamGS["maxRMS"]
+            and pickle_parameterization["STA_additional_breaks"]
+            == ParamGS["STA_additional_breaks"]
+            and pickle_parameterization["path_STA_additional_breaks"]
+            == PathGS["path_STA_additional_breaks"]
+        )
 
-                ## save updated pickle
-                with open(pickle_file, "wb") as new_file:
-                    pickle.dump(GLOB_sessions, new_file)
-        del sessions_missing_in_pickle
+        if check_pickle_param:
+            ## read pickle
+            with open(pickle_file, "rb") as file:
+                GLOB_sessions = pickle.load(file)
+                sessions_missing_in_pickle = check.get_pickle_content(
+                    GLOB_sessions["all"]["files"], list_of_sessions_in_folder
+                )
+                if len(sessions_missing_in_pickle) != 0:
+                    LOG.warning(
+                        WARNING_COLOR[0]
+                        + "Not working since GLOB_sessions[sess].parameters, .x0 and .mx0 "
+                        "are deleted!" + WARNING_COLOR[1]
+                    )
+                    ## add sessions to existing GLOB_sessions
+                    GLOB_sessions = SINEX2Session.SINEX2Session(
+                        GLOB_sessions,
+                        sessions_missing_in_pickle,
+                        ParamGS,
+                        PathGS,
+                        GLOB_info,
+                    )
+                    del sessions_missing_in_pickle
+
+                    ## save updated pickle
+                    with open(pickle_file, "wb") as new_file:
+                        pickle.dump(GLOB_sessions, new_file)
+            del sessions_missing_in_pickle
+        else:
+            user_input = input(
+                ERROR_COLOR[0]
+                + "Parameterization of pickle file does not match the current one! Enter 'yes' if a "
+                "new pickle file should be created." + ERROR_COLOR[1]
+            )
+            if user_input.lower() == "yes":
+                os.remove(pickle_file)
+                os.remove(pickle_file_parameterization)
+                ## generate GLOB_sessions with new parameterization
+                GLOB_sessions = SINEX2Session.SINEX2Session(
+                    [], list_of_sessions_in_folder, ParamGS, PathGS, GLOB_info
+                )
+                ## save new pickle + parameterization
+                with open(pickle_file, "wb") as file:
+                    pickle.dump(GLOB_sessions, file)
+                with open(pickle_file_parameterization, "w") as file:
+                    toml.dump(ParamGS, file)
+                    toml.dump(PathGS, file)
+
     else:
         ## generate GLOB_sessions
         GLOB_sessions = SINEX2Session.SINEX2Session(
             [], list_of_sessions_in_folder, ParamGS, PathGS, GLOB_info
         )
 
-        ## save pickle (settings "maxRMS", "STA_add_breaks" + "STA_additional_breaks" are need to stay consistent between processes)
-        # with open(pickle_file, "wb") as file:
-        #     pickle.dump(GLOB_sessions, file)
+        ## save pickle + parameterization
+        with open(pickle_file, "wb") as file:
+            pickle.dump(GLOB_sessions, file)
+        with open(pickle_file_parameterization, "w") as file:
+            toml.dump(ParamGS, file)
+            toml.dump(PathGS, file)
     del pickle_file, list_of_sessions_in_folder
     ######################################### checking stations and sources ###########################################
     LOG.info("B ... Checking stations and sources")
@@ -215,7 +262,7 @@ def main(arguments, sys_VieCompy):
             GLOB_info["sources"]["datum"],
             GLOB_info["sources"]["reduced"],
             GLOB_info["sources"]["fixed"],
-            os.path.join(OUT_PATH, PathGS["out"]),
+            os.path.join(OUT_PATH, PathGS["path_out"]),
             "source_activity.pdf",
         )
         plot.plot_activity(
@@ -226,7 +273,7 @@ def main(arguments, sys_VieCompy):
             GLOB_info["stations"]["datum"],
             GLOB_info["stations"]["reduced"],
             [],
-            os.path.join(OUT_PATH, PathGS["out"]),
+            os.path.join(OUT_PATH, PathGS["path_out"]),
             "station_activity.pdf",
         )
         plot.plot_network(
@@ -235,7 +282,7 @@ def main(arguments, sys_VieCompy):
             GLOB_sessions["all"]["a priori"]["x0"],
             GLOB_info["sources"]["datum"],
             GLOB_info["sources"]["reduced"],
-            os.path.join(OUT_PATH, PathGS["out"]),
+            os.path.join(OUT_PATH, PathGS["path_out"]),
             "source_network.pdf",
         )
         plot.plot_network(
@@ -245,11 +292,11 @@ def main(arguments, sys_VieCompy):
             GLOB_info["stations"]["datum"],
             GLOB_info["stations"]["reduced"]["a priori"]
             + GLOB_info["stations"]["reduced"]["criteriaNotFulfilled"],
-            os.path.join(OUT_PATH, PathGS["out"]),
+            os.path.join(OUT_PATH, PathGS["path_out"]),
             "station_network.pdf",
         )
     if ParamGS["out_plot"]:
-        LOG.info("\nPlots are saved to DATA/OUT/" + PathGS["out"] + "!")
+        LOG.info("\nPlots are saved to DATA/OUT/" + PathGS["path_out"] + "!")
     del GLOB_info["sources"]["activity"], GLOB_info["stations"]["activity"]
 
     ########################################### analyse parameters ####################################################
@@ -263,9 +310,10 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["estimate"]["parameter"],
         GLOB_solution["reduce"]["parameter"],
         GLOB_solution["fix"]["parameter"],
+        GLOB_info,
     ) = check.check_parameterization_of_global_solution(
         ParamGS,
-        os.path.join(OUT_PATH, PathGS["out"]),
+        os.path.join(OUT_PATH, PathGS["path_out"]),
         GLOB_info,
         GLOB_sessions["all"]["parameters"],
     )
@@ -298,10 +346,8 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["estimate"]["parameter"],
         GLOB_info["stations"]["cdp"],
         [
-            GLOB_info["stations"]["velcons"]
-            if ParamGS["STA_consider_constant_vel"]
-            else [],
-            GLOB_info["stations"]["velties"] if ParamGS["STA_consider_velties"] else [],
+            GLOB_info["stations"]["velcons"] if ParamGS["STA_velcons"] else [],
+            GLOB_info["stations"]["velties"] if ParamGS["STA_velties"] else [],
         ],
     )
     del sess, GLOB_sessions["all"]["a priori"]
@@ -325,7 +371,7 @@ def main(arguments, sys_VieCompy):
     ################################### expansion of normal equation system ###########################################
     LOG.info("B ... Expansion of NEQs")
     est_linear_TRF_motion = ParamGS["VELXYZ"]
-    est_harmonic_TRF_motion = ParamGS["AR"] or ParamGS["AE"] or ParamGS["AN"]
+    est_harmonic_TRF_motion = ParamGS["STAAR"] or ParamGS["STAAE"] or ParamGS["STAAN"]
     est_linear_CRF_motion = ParamGS["VELRADE"]
 
     # station/ source velocities
@@ -442,30 +488,26 @@ def main(arguments, sys_VieCompy):
 
     ######################################## check for velocity ties ##################################################
     LOG.info("E ... Check for velocity ties")
-    if ParamGS["VELXYZ"] and (
-        ParamGS["STA_consider_constant_vel"] or ParamGS["STA_consider_velties"]
-    ):
+    if ParamGS["VELXYZ"] and (ParamGS["STA_velcons"] or ParamGS["STA_velties"]):
         # update dict
         GLOB_solution["constraints"]["velocity"] = {}
         GLOB_solution["constraints"]["velocity"]["velcons"] = (
-            GLOB_info["stations"]["velcons"]
-            if ParamGS["STA_consider_constant_vel"]
-            else []
+            GLOB_info["stations"]["velcons"] if ParamGS["STA_velcons"] else []
         )
         GLOB_solution["constraints"]["velocity"]["velties"] = (
-            GLOB_info["stations"]["velties"] if ParamGS["STA_consider_velties"] else []
+            GLOB_info["stations"]["velties"] if ParamGS["STA_velties"] else []
         )
 
         # form constraint matrix
         (
             GLOB_solution["constraints"]["velocity"]["B"],
             GLOB_solution["constraints"]["velocity"]["total_number_of_constraints"],
-            GLOB_solution["constraints"]["velocity"]["velcons"],
         ) = applyCONS.generate_matrix_for_velocity_constraints(
             GLOB_solution["N"],
             GLOB_solution["constraints"]["velocity"]["velcons"],
             GLOB_solution["constraints"]["velocity"]["velties"],
             GLOB_info["stations"]["cdp"],
+            GLOB_info["stations"]["observation_interval"],
         )
     else:
         LOG.debug("... no velocity ties are considered ... continuing process")
@@ -528,7 +570,7 @@ def main(arguments, sys_VieCompy):
             apply_datum_cond,
         )
 
-        ## apply datum conditions (and velocity constraints)
+        ## apply datum conditions
         (
             GLOB_solution["N"],
             GLOB_solution["b"],
@@ -643,6 +685,7 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["Q"],
         GLOB_solution["lTPl"],
         GLOB_sessions,
+        GLOB_solution["estimate"]["total_number_of_parameters"],
         GLOB_solution["constraints"]["soft"]["total_number_of_constraints"],
         GLOB_solution["constraints"]["velocity"]["total_number_of_constraints"]
         if "velocity" in GLOB_solution["constraints"]
@@ -658,7 +701,7 @@ def main(arguments, sys_VieCompy):
     del GLOB_solution["b"], GLOB_solution["Q"], start_time
 
     #################################### derive additional parameter and variances ####################################
-    if ParamGS["AR"] or ParamGS["AE"] or ParamGS["AN"]:
+    if ParamGS["STAAR"] or ParamGS["STAAE"] or ParamGS["STAAN"]:
         start_time = time.time()
         LOG.info("D ... Derivation of additional parameter and variances")
         GLOB_solution["dx"], GLOB_solution["standard_deviation"] = solve.solve4addParam(
@@ -691,7 +734,7 @@ def main(arguments, sys_VieCompy):
         ParamGS,
         GLOB_sessions["all"]["sessions"],
         GLOB_sessions["removed"],
-        OUT_PATH / PathGS["out"],
+        OUT_PATH / PathGS["path_out"],
     )
     LOG.info(
         f"--- The generation of output (global solution) took %s seconds! ---"
@@ -714,7 +757,7 @@ def main(arguments, sys_VieCompy):
                 if "BWS_STA_mean" in GLOB_sessions["all"]
                 else [],
                 GLOB_solution["x0"],
-                OUT_PATH / PathGS["out"],
+                OUT_PATH / PathGS["path_out"],
             )
         LOG.info(
             f"--- The generation of output (catalogs) took %s seconds! ---"
@@ -754,7 +797,7 @@ def main(arguments, sys_VieCompy):
             GLOB_solution["mx0"],
             GLOB_info,
             list_of_reduced_parameter,
-            OUT_PATH / PathGS["out"],
+            OUT_PATH / PathGS["path_out"],
         )
         LOG.info(
             f"--- The generation of output (backward solution) took %s seconds (%s s per session)! ---"
@@ -766,10 +809,10 @@ def main(arguments, sys_VieCompy):
         del start_time
 
     LOG.info(
-        f"---The processing of %s sessions with VieCompy took in total %s seconds (%s s per session)! ---"
+        f"---The processing of %s sessions with VieCompy took in total %s minutes (%s s per session)! ---"
         % (
             len(GLOB_sessions["all"]["sessions"]),
-            time.time() - start_time_main,
+            (time.time() - start_time_main) / 60,
             (time.time() - start_time_main) / len(GLOB_sessions["all"]["sessions"]),
         )
     )

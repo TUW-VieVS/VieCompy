@@ -1,5 +1,5 @@
 % stations with breaks, where the estimated velocity should be constant for the given period
-% all intervals falling within the given period are tied together 
+% intervals where the start epoch falls within the given period are tied together 
 % (different intervals with different start and end epochs can be inserted)
 %station Data_start1_ Data_end1___ ...
 ZELENCHK

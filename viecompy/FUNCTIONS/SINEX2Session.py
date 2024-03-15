@@ -85,8 +85,6 @@ class Station:
     :type name: str
     :param DOMES: DOMES code
     :type DOMES: str
-    :param aprioriXYZ: pandas series with coordinates and uncertainties
-    :type aprioriXYZ: pandas series
     :param ecc_type: eccentricity type ('XYZ' or 'UEN')
     :type ecc_type: str
     :param ecc_ux: eccentricity in Up or X
@@ -267,7 +265,7 @@ def SINEX2Session(
             LOG.error(
                 ERROR_COLOR[0]
                 + f"SINEX2Session: There are no files in the given "
-                + PathGS["in"]
+                + PathGS["path_in"]
                 + " directory!"
                 + ERROR_COLOR[1]
             )
@@ -314,8 +312,8 @@ def SINEX2Session(
         # and check a priori parameterization
         ## define and read MASTER session
         SNX_MASTER, PARAMETERIZATION_MASTER = read.readSNX(
-            PathGS["in"],
-            OUT_PATH + PathGS["out"],
+            PathGS["path_in"],
+            OUT_PATH + PathGS["path_out"],
             list(list_of_sinex_files.keys())[0],
             0,
             len(list_of_sinex_files),
@@ -326,13 +324,13 @@ def SINEX2Session(
             start_time = time.time()
             SNX_SLAVES = (
                 read.readSNX_parallel(
-                    PathGS["in"],
-                    OUT_PATH + PathGS["out"],
+                    PathGS["path_in"],
+                    OUT_PATH + PathGS["path_out"],
                     list(list_of_sinex_files.keys())[1:],
                     1,
                 )
                 if isinstance(list_of_sinex_files, dict)
-                else read.readSNX_parallel(PathGS["in"], list_of_sinex_files)
+                else read.readSNX_parallel(PathGS["path_in"], list_of_sinex_files)
             )
             LOG.info(
                 f"--- Reading %s SINEX files took %s seconds (%s s per session)! ---"
@@ -345,7 +343,7 @@ def SINEX2Session(
 
             ## perform a priori transformation
             if os.path.exists(
-                os.path.join(OUT_PATH + PathGS["out"], "remove_sessions.txt")
+                os.path.join(OUT_PATH + PathGS["path_out"], "remove_sessions.txt")
             ):
                 LOG.info("Perform a priori transformation ... not implemented yet")
             else:

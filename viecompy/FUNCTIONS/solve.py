@@ -271,7 +271,7 @@ def solveBWS_parallel(
                 itertools.repeat(dx_global),
                 itertools.repeat(Q_global),
                 itertools.repeat(x0_global),
-                itertools.repeat(PathGS["out"]),
+                itertools.repeat(PathGS["path_out"]),
                 list(range(1, len(iter_sessions) + 1)),
                 itertools.repeat(len(iter_sessions) + 1),
             )
@@ -290,7 +290,7 @@ def solveBWS_parallel(
             GLOB_sessions["all"]["BWS_STA_mean"] = BWS_STA_mean.groupby(
                 level=[0, 1, 2, 3, 4]
             ).mean()
-        shutil.rmtree(os.path.join(OUT_PATH, PathGS["out"], "RED_BWS_DATA"))
+        shutil.rmtree(os.path.join(OUT_PATH, PathGS["path_out"], "RED_BWS_DATA"))
         return GLOB_sessions
     except Exception:
         LOG.error(ERROR_COLOR[0] + "solveBWS: an error occurred!" + ERROR_COLOR[1])
@@ -364,6 +364,7 @@ def solveCOVAR(
     Q_global,
     lTPl_global,
     GLOB_sessions,
+    num_unk_glob,
     num_cons_soft,
     num_cons_vel,
     num_cons_datum,
@@ -383,6 +384,8 @@ def solveCOVAR(
     :type lTPl_global: float
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
+    :param num_unk_glob: number of unknowns
+    :type num_unk_glob: integer
     :param num_cons_soft: number of applied parameter conditions per session
     :type num_cons_soft: dict
     :param num_cons_vel: number of applied velocity constrains
@@ -405,10 +408,8 @@ def solveCOVAR(
         dxGbr = dx_global.transpose().dot(b_global)  # for lTPl calculation
 
         # get total number of observations, unknowns and constraints to calculate variance factor a posteriori
-        num_unk_glob = len(b_global)
         num_obs_all, num_unk_all, num_cons_all = (
             0,
-            # num_unk_glob + num_red_param + num_fix_param,
             num_unk_glob + num_red_param,
             sum(num_cons_soft.values()) + num_cons_datum + num_cons_vel,
         )
@@ -444,7 +445,7 @@ def solveCOVAR(
         std_global = _extract_standard_deviation(C_global)
 
         # calculate covariance matrix / standard deviation of session-wise parameters
-        if hasattr(GLOB_sessions[sess].BWS, "Q22"):
+        if hasattr(GLOB_sessions[iter_sessions[0]].BWS, "Q22"):
             if 1:
                 LOG.error(ERROR_COLOR[0] + "CHECK COVAR 4 BWS!" + ERROR_COLOR[1])
             else:

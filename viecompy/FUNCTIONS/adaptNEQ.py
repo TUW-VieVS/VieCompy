@@ -152,76 +152,18 @@ def adapt_x0(x0, estimate_indices, cdp2name, vties):
 
     ### velocity ties
     velocity_ties = vties[1]
-    for vtie in velocity_ties:
-        list_of_cdps_involved = [
-            [
-                key
-                for key, value in cdp2name.items()
-                if value == value_to_find or value_to_find in value
-            ][0]
-            for value_to_find in vtie
-        ]
+    for veltie in velocity_ties:
+        for vtie in veltie[1]:
+            ## first entry is "master station", second is "slave"
+            master_vtie = [(t, *vtie[0][1:]) for t in ["VELX", "VELY", "VELZ"]]
+            slave_vtie = [(t, *vtie[1][1:]) for t in ["VELX", "VELY", "VELZ"]]
 
-        # get master velocity (first station, first available epoch) and replace with other velocities + uncertainties
-        for i_cdp, cdp in enumerate(list_of_cdps_involved):
-            ## MASTER STATION
-            if i_cdp == 0:
-                master_x0 = x0[x0.index.get_level_values("Code") == cdp]
-                master_mx0 = mx0[mx0.index.get_level_values("Code") == cdp]
-                master_x0_start_epochs = set(
-                    master_x0.index.get_level_values("Start_Epoch")
-                )
-                master_x0_start_epochs = sorted(list(master_x0_start_epochs))
-                for i_start_epoch, start_epoch in enumerate(master_x0_start_epochs):
-                    ### MASTER EPOCH
-                    if i_start_epoch == 0:  # get values from first available epoch
-                        ## x0
-                        master_x0_velocity = master_x0[
-                            master_x0.index.get_level_values("Start_Epoch")
-                            == start_epoch
-                        ]
-                        master_x0_velocity = master_x0_velocity[
-                            master_x0_velocity.index.get_level_values("Type").isin(
-                                ["VELX", "VELY", "VELZ"]
-                            )
-                        ]
-                        ## mx0
-                        master_mx0_velocity = master_mx0[
-                            master_mx0.index.get_level_values("Start_Epoch")
-                            == start_epoch
-                        ]
-                        master_mx0_velocity = master_mx0_velocity[
-                            master_mx0_velocity.index.get_level_values("Type").isin(
-                                ["VELX", "VELY", "VELZ"]
-                            )
-                        ]
-                    else:  # replace with master values
-                        for p in ["VELX", "VELY", "VELZ"]:
-                            ## x0
-                            x0.loc[
-                                (p, cdp, slice(None), start_epoch)
-                            ] = master_x0_velocity.loc[p].values
-                            ## mx0
-                            mx0.loc[
-                                (p, cdp, slice(None), start_epoch)
-                            ] = master_mx0_velocity.loc[p].values
+            master_x0 = x0.loc[master_vtie]
+            master_mx0 = mx0.loc[master_vtie]
 
-            ## SLAVE STATIONS
-            else:
-                slave_x0 = x0[x0.index.get_level_values("Code") == cdp]
-                slave_x0_start_epochs = set(
-                    slave_x0.index.get_level_values("Start_Epoch")
-                )
-                for start_epoch in slave_x0_start_epochs:
-                    for p in ["VELX", "VELY", "VELZ"]:
-                        ## x0
-                        x0.loc[
-                            (p, cdp, slice(None), start_epoch)
-                        ] = master_x0_velocity.loc[p].values
-                        ## mx0
-                        mx0.loc[
-                            (p, cdp, slice(None), start_epoch)
-                        ] = master_mx0_velocity.loc[p].values
+            x0.loc[slave_vtie] = master_x0.values
+            mx0.loc[slave_vtie] = master_mx0.values
+
     return x0, mx0
 
 
@@ -768,7 +710,7 @@ def reduce_stackNEQ(
             itertools.repeat(index_fix_mi),
             itertools.repeat(reduce_formal_error),
             itertools.repeat(ParamGS["est_bws"]),
-            itertools.repeat(PathGS["out"]),
+            itertools.repeat(PathGS["path_out"]),
             list(range(1, len(iter_sessions) + 1)),
             itertools.repeat(len(iter_sessions) + 1),
         )
@@ -781,6 +723,12 @@ def reduce_stackNEQ(
         )
     )
     result = list(result)
+
+    ## save lTPl values
+    with open(OUT_PATH / PathGS["path_out"] / "lTPl_reduced.txt", "w") as new_file:
+        lTPl_red = [t[0] for t in result]
+        for i, lTPl in enumerate(lTPl_red):
+            new_file.write(iter_sessions[i] + "\t" + str(lTPl) + "\n")
 
     # Stacking
     ## stack lTPl, number of reduced and fixed parameters
@@ -798,14 +746,14 @@ def reduce_stackNEQ(
 
     ## stack NEQ
     red_data = glob.glob(
-        os.path.join(OUT_PATH, PathGS["out"], "RED_GLOB_DATA", "*.pickle")
+        os.path.join(OUT_PATH, PathGS["path_out"], "RED_GLOB_DATA", "*.pickle")
     )
     for i, Nb in enumerate(red_data):
         # print progress
-        milestones = len(red_data) * np.arange(0, 1.05, 0.05)
+        milestones = len(red_data) * np.arange(0, 1.1, 0.1)
         milestones = list(milestones.astype(int))
         if i in milestones:
-            LOG.info(f" {milestones.index(i) * 5} % of NEQs stacked ...")
+            LOG.info(f" {milestones.index(i) * 10} % of NEQs stacked ...")
             memory_info = psutil.virtual_memory()
             print(
                 f"Iteration {i + 1} - Memory Used: {memory_info.used / (1024 * 1024):.2f} MB | Memory Allocated: {memory_info.total / (1024 * 1024):.2f} MB"
@@ -827,7 +775,7 @@ def reduce_stackNEQ(
         )
     )
     del red_data
-    shutil.rmtree(os.path.join(OUT_PATH, PathGS["out"], "RED_GLOB_DATA"))
+    shutil.rmtree(os.path.join(OUT_PATH, PathGS["path_out"], "RED_GLOB_DATA"))
 
     return (
         N_stack,

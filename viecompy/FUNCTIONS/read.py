@@ -207,8 +207,8 @@ def read_input_files(ParamGS, PathGS) -> dict:
         GLOB_info["stations"]["colocated_stations"] = dict()
 
         sta_wo_cdp = []
-        if os.path.exists(PathGS["STA_ns_codes"]):  # check if file exists
-            with open(PathGS["STA_ns_codes"], "r") as file:
+        if os.path.exists(PathGS["path_STA_ns_codes"]):  # check if file exists
+            with open(PathGS["path_STA_ns_codes"], "r") as file:
                 data = file.readlines()
             del file
             for line in data:
@@ -268,18 +268,18 @@ def read_input_files(ParamGS, PathGS) -> dict:
 
         # additional position discontinuities/ breaks
         GLOB_info["stations"]["user_defined_discontinuities"] = dict()
-        if ParamGS["STA_add_breaks"]:
-            if os.path.exists(PathGS["STA_additional_breaks"]):
+        if ParamGS["STA_additional_breaks"]:
+            if os.path.exists(PathGS["path_STA_additional_breaks"]):
                 GLOB_info["stations"][
                     "user_defined_discontinuities"
-                ] = _read_discont_file(PathGS["STA_additional_breaks"])
+                ] = _read_discont_file(PathGS["path_STA_additional_breaks"])
             else:
                 LOG.error(
                     ERROR_COLOR[0]
                     + "read_input_files:: File "
-                    + PathGS["STA_additional_breaks"]
+                    + PathGS["path_STA_additional_breaks"]
                     + " could not be found in the "
-                    + os.path.basename(PathGS["STA_additional_breaks"])
+                    + os.path.basename(PathGS["path_STA_additional_breaks"])
                     + " directory!"
                     + ERROR_COLOR[1]
                 )
@@ -293,16 +293,16 @@ def read_input_files(ParamGS, PathGS) -> dict:
         ) = ([], {"a priori": [], "criteriaNotFulfilled": []}, [])
         if ParamGS["STAXYZ"] == 1:
             # path to file with station names for NNT/NNR condition
-            GLOB_info["stations"]["datum"] = _read_files(PathGS["STA_datum"])
+            GLOB_info["stations"]["datum"] = _read_files(PathGS["path_STA_datum"])
 
             # session-wise reduced stations
             if ParamGS["STA_reduce"]:
                 GLOB_info["stations"]["reduced"]["a priori"] = _read_files(
-                    PathGS["STA_reduce"]
+                    PathGS["path_STA_reduce"]
                 )
 
             # fixed stations
-            # GLOB_info["stations"]["fixed"] = _read_files(PathGS["STA_fix"])
+            # GLOB_info["stations"]["fixed"] = _read_files(PathGS["path_STA_fix"])
 
         # constant velocities and velocity ties
         GLOB_info["stations"]["velcons"], GLOB_info["stations"]["velties"] = (
@@ -311,8 +311,8 @@ def read_input_files(ParamGS, PathGS) -> dict:
         )  # dictionary with station names and intervals
         if ParamGS["VELXYZ"] == 1:  # if station velocities are estimated ...
             # ... check for which stations constant velocities should be estimated
-            if ParamGS["STA_consider_constant_vel"]:
-                stations_velcons = _read_files(PathGS["STA_constant_vel"])
+            if ParamGS["STA_velcons"]:
+                stations_velcons = _read_files(PathGS["path_STA_velcons"])
                 for line in stations_velcons:
                     if isinstance(line, list):
                         station = line[0]
@@ -335,11 +335,13 @@ def read_input_files(ParamGS, PathGS) -> dict:
                     GLOB_info["stations"]["velcons"][station] = epoch
 
             # ... check for which stations velocity ties exist (velocity should be equal)
-            if ParamGS["STA_consider_velties"]:
-                GLOB_info["stations"]["velties"] = _read_files(PathGS["STA_velties"])
+            if ParamGS["STA_velties"]:
+                GLOB_info["stations"]["velties"] = _read_files(
+                    PathGS["path_STA_velties"]
+                )
 
         # stations where seasonal harmonics of station positions need to be estimated
-        if ParamGS["AR"] == 1 or ParamGS["AE"] == 1 or ParamGS["AN"] == 1:
+        if ParamGS["STAAR"] == 1 or ParamGS["STAAE"] == 1 or ParamGS["STAAN"] == 1:
             ## seasonal variations in station position
             GLOB_info["stations"]["seasonal_variations"] = {
                 "frequency_cpsd": np.array([0.005461, 0.002730375267416]),
@@ -354,23 +356,23 @@ def read_input_files(ParamGS, PathGS) -> dict:
             )  # periods solar day
 
             GLOB_info["stations"]["seasonal_variations"]["stations"] = _read_files(
-                PathGS["STA_seasonal_var"]
+                PathGS["path_STA_seasvar"]
             )
 
         if ParamGS["SOURADE"] == 1:
             # path to file with source names for NNT/NNR condition
             GLOB_info["sources"]["datum"] = []
-            GLOB_info["sources"]["datum"] = _read_files(PathGS["SOU_datum"])
+            GLOB_info["sources"]["datum"] = _read_files(PathGS["path_SOU_datum"])
 
             # path to file with sources that will be fixed to apriori values
             GLOB_info["sources"]["fixed"] = []
             if ParamGS["SOU_fix"]:
-                GLOB_info["sources"]["fixed"] = _read_files(PathGS["SOU_fix"])
+                GLOB_info["sources"]["fixed"] = _read_files(PathGS["path_SOU_fix"])
 
             # path to file with sources that will be session-wise reduced
             GLOB_info["sources"]["reduced"] = []
             if ParamGS["SOU_reduce"]:
-                GLOB_info["sources"]["reduced"] = _read_files(PathGS["SOU_reduce"])
+                GLOB_info["sources"]["reduced"] = _read_files(PathGS["path_SOU_reduce"])
         else:
             (
                 GLOB_info["sources"]["datum"],
@@ -471,7 +473,10 @@ def _read_discont_file(filepath) -> dict:
 
         # extract additional antenna breaks
         additional_intervals_apriori = {}
-        STA_add_breaks_wo_apriori_values, STA_add_breaks_w_apriori_values = [], []
+        (
+            STA_additional_breaks_wo_apriori_values,
+            STA_additional_breaks_w_apriori_values,
+        ) = ([], [])
         for line in block_epochs:
             if line.startswith("*"):  # ignore comments
                 continue
@@ -489,7 +494,7 @@ def _read_discont_file(filepath) -> dict:
                     ref_epoch = 57023.0
                     sol_cdp_estimates_uncertainties = [0] * 6
                     sol_cdp_estimates = [0] * 6
-                    STA_add_breaks_wo_apriori_values.append(cdp)
+                    STA_additional_breaks_wo_apriori_values.append(cdp)
                 else:
                     if re.match(r"[0-9]{2}:[0-9]{3}:[0-9]{5}", sol_cdp_estimates[0][4]):
                         ref_epoch = transform.yydoysssss2mjd(sol_cdp_estimates[0][4])
@@ -508,7 +513,7 @@ def _read_discont_file(filepath) -> dict:
                             + "_read_discont_file: an error occurred!"
                             + ERROR_COLOR[1]
                         )
-                    STA_add_breaks_w_apriori_values.append(cdp)
+                    STA_additional_breaks_w_apriori_values.append(cdp)
 
                 # check start and end epoch (placeholder "00:000:00000" is replaced with 0 or 99999)
                 if re.match(r"[0-9]{2}:[0-9]{3}:[0-9]{5}", start_end[0]):
@@ -559,26 +564,28 @@ def _read_discont_file(filepath) -> dict:
                         }
                     }
 
-        if len(STA_add_breaks_wo_apriori_values) != 0:
-            STA_add_breaks_wo_apriori_values = list(
-                set(STA_add_breaks_wo_apriori_values)
+        if len(STA_additional_breaks_wo_apriori_values) != 0:
+            STA_additional_breaks_wo_apriori_values = list(
+                set(STA_additional_breaks_wo_apriori_values)
             )
             LOG.warning(
                 WARNING_COLOR[0]
                 + "No a priori coordinates for additional breaks in station coordinates are provided in "
                 "corresponding input file. A priori values are set to\nzero and reference epoch is set to 2015.0"
                 " for the following stations: "
-                + ", ".join(STA_add_breaks_wo_apriori_values)
+                + ", ".join(STA_additional_breaks_wo_apriori_values)
                 + WARNING_COLOR[1]
             )
-        if len(STA_add_breaks_w_apriori_values) != 0:
-            STA_add_breaks_w_apriori_values = list(set(STA_add_breaks_w_apriori_values))
+        if len(STA_additional_breaks_w_apriori_values) != 0:
+            STA_additional_breaks_w_apriori_values = list(
+                set(STA_additional_breaks_w_apriori_values)
+            )
             LOG.warning(
                 WARNING_COLOR[0]
                 + "A priori coordinates for additional breaks in station coordinates are provided in "
                 "corresponding input file and are used in the \ncombination process for the following "
                 "stations: "
-                + ", ".join(STA_add_breaks_w_apriori_values)
+                + ", ".join(STA_additional_breaks_w_apriori_values)
                 + WARNING_COLOR[1]
             )
         return additional_intervals_apriori
@@ -989,14 +996,14 @@ def read_a_priori_CRF(
                 del selected_soln
 
             if missing_sources:  # if there are missing sources, check vie2022b_sx
-                LOG.warning(
-                    WARNING_COLOR[0]
-                    + "No a priori coordinates ("
-                    + crf_file
-                    + ") found for the following sources (vie2022b_sx coordinates are used ...): "
-                    + ", ".join([t[0] for t in missing_sources])
-                    + WARNING_COLOR[1]
-                )
+                # LOG.warning(
+                #     WARNING_COLOR[0]
+                #     + "No a priori coordinates ("
+                #     + crf_file
+                #     + ") found for the following sources (checking vie2022b_sx.txt ...): "
+                #     + ", ".join([t[0] for t in missing_sources])
+                #     + WARNING_COLOR[1]
+                # )
 
                 # open file
                 path = os.path.join(CRF_PATH, "vie2022b_sx.txt")
@@ -1295,7 +1302,7 @@ def _add_additional_breaks(intervals_apriori, intervals_add) -> dict:
     Updates:
     """
     try:
-        VLBI_start = transform.yydoysssss2mjd("80:001:00000")
+        VLBI_start = transform.yydoysssss2mjd("80:000:00000")
         for cdp in intervals_add:
             cdp_intervals_add = [intervals_add[cdp][t] for t in intervals_add[cdp]]
             # add epochs
@@ -1596,14 +1603,29 @@ def _find_epoch(current_cdp, current_mjd, intervals_apriori_in_trf):
                 last_soln = max(available_soln)
                 for i_sol, sol in enumerate(cdp_intervals_apriori_in_trf):
                     current_soln = cdp_intervals_apriori_in_trf[sol]
+                    next_soln = (
+                        cdp_intervals_apriori_in_trf[
+                            list(cdp_intervals_apriori_in_trf.keys())[i_sol + 1]
+                        ]
+                        if sol != last_soln
+                        else current_soln
+                    )
+                    # select right interval
+                    ## adjust epochs of interval for last and first interval
                     if sol == first_soln:
                         current_soln["epoch"][0] = 0.0
                     if sol == last_soln:
-                        current_soln["epoch"][1] = 99999.0
+                        current_soln["epoch"][1] = (
+                            99999.0 if current_cdp != "7225" else 54100.0
+                        )  # GILCREEK stopped observing at 54100 MJD
 
-                    # select right interval
+                    ## adjust end of current interval if there is a gap to next interval
+                    if current_soln["epoch"][1] < next_soln["epoch"][0]:
+                        current_soln["epoch"][1] = next_soln["epoch"][0]
+
+                    ## check if current mjd within interval
                     if (current_soln["epoch"][0] <= current_mjd) and (
-                        current_mjd <= current_soln["epoch"][1]
+                        current_mjd < current_soln["epoch"][1]
                     ):
                         selected_soln = current_soln
                         break
@@ -1620,9 +1642,6 @@ def _find_epoch(current_cdp, current_mjd, intervals_apriori_in_trf):
             + ERROR_COLOR[1]
         )
         exit()
-
-    if current_cdp == "7225":  # GILCREEK stopped observing at 54100 MJD
-        selected_soln["epoch"][1] = 54100.0
     return selected_soln
 
 
@@ -2269,7 +2288,7 @@ def _get_NEM_from_SINEX(NEM, data) -> pd.DataFrame:
     for row in data:
         entry = row.split()
         r, c = int(entry[0]) - 1, int(entry[1]) - 1  # row and column
-        if r > len(NEM) - 1:  # ATTENTION!
+        if r > len(NEM) - 1:
             continue
         if len(entry) == 3:
             NEM[r, c] = float(entry[2])

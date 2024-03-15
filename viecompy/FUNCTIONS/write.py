@@ -3,6 +3,7 @@ import datetime
 import logging
 from . import transform
 import time
+import traceback
 
 LOG = logging.getLogger(__name__)
 
@@ -59,7 +60,7 @@ def writeGLOBAL(
         list_of_estimated_parameter = set([item[0] for item in DX.index])
         with open(out_path, "w") as file:
             # 0: Headline
-            block_separator = "* ----------------------------------------------------------------------------------------------------------------------------------------------\n"
+            block_separator = "* ---------------------------------------------------------------------------------------------------------------------------------------------------\n"
             file.write(block_separator)
             file.write(
                 "* RESULTS OF GLOBAL SOLUTION (generated "
@@ -140,14 +141,14 @@ def writeGLOBAL(
             file.write("+TRF/SEASONAL_VARIATION\n")
 
             check4amplitudes = {
-                "AR": "ARa" in list_of_estimated_parameter,
-                "AE": "AEa" in list_of_estimated_parameter,
-                "AN": "ANa" in list_of_estimated_parameter,
+                "STAAR": "ARa" in list_of_estimated_parameter,
+                "STAAE": "AEa" in list_of_estimated_parameter,
+                "STAAN": "ANa" in list_of_estimated_parameter,
             }
             indices_per_amplitude = {
-                "AR": [["ARsa", "phiRsa"], ["ARa", "phiRa"]],
-                "AE": [["AEsa", "phiEsa"], ["AEa", "phiEa"]],
-                "AN": [["ANsa", "phiNsa"], ["ANa", "phiNa"]],
+                "STAAR": [["ARsa", "phiRsa"], ["ARa", "phiRa"]],
+                "STAAE": [["AEsa", "phiEsa"], ["AEa", "phiEa"]],
+                "STAAN": [["ANsa", "phiNsa"], ["ANa", "phiNa"]],
             }
 
             if True in check4amplitudes.values():
@@ -341,10 +342,10 @@ def _writeGLOBAL_TRFPARAM(
     list_of_datum_stations = _format_list("datum stations", sorted(datum_stations))
     reduced_stations["a priori"] = sorted(reduced_stations["a priori"])
     reduced_stations["criteriaNotFulfilled"] = sorted(
-        reduced_stations["criteriaNotFulfilled"]
+        set([t[0] for t in reduced_stations["criteriaNotFulfilled"]])
     )
     list_of_reduced_stations = _format_list_2cases(
-        "reduced stations (a priori defined by user [1], due to not fulfilling criteria for global estimation [2])",
+        "reduced stations/intervals (a priori defined by user [1], due to not fulfilling criteria for global estimation [2])",
         reduced_stations,
         8,
     )
@@ -381,7 +382,7 @@ def _writeGLOBAL_TRFPARAM(
 
     list_of_velties_stations = _format_list(
         "stations with velocity ties",
-        sorted(velties_stations),
+        sorted([t[0] for t in velties_stations]),
     )
     file.writelines(
         [
@@ -478,7 +479,7 @@ def _writeGLOBAL_SEASA(
                 values_p = np.zeros(12)
                 for ampl in check4amplitudes.keys():
                     if check4amplitudes[ampl]:
-                        if ampl == "AR":
+                        if ampl == "STAAR":
                             values_p[0], values_p[6] = [
                                 DX.loc[
                                     t,
@@ -499,7 +500,7 @@ def _writeGLOBAL_SEASA(
                                 ]
                                 for t in indices_per_amplitude[ampl][period]
                             ]
-                        elif ampl == "AE":
+                        elif ampl == "STAAE":
                             values_p[1], values_p[7] = [
                                 DX.loc[
                                     t,
@@ -809,6 +810,7 @@ def writeBACKWARD(
                 )
     except:
         LOG.error(ERROR_COLOR[0] + "writeBACKWARD: an error occurred!" + ERROR_COLOR[1])
+        print(traceback.format_exc())
         exit()
 
 
@@ -853,7 +855,7 @@ def _writeBACKWARD_TRF(
                 list(station_codes.values()).index(red_sta)
             ]
 
-            find_red_sta = set([t[1] for t in sess_x.index])
+            find_red_sta = set([t[1] for t in sess_x.index if t[0] == "STAX"])
             if cdp in find_red_sta:
                 for epoch in sess_x.loc["STAX", cdp].keys():
                     ref_epoch, start_epoch, end_epoch = (
@@ -1191,20 +1193,28 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, BWS_DX, x0, out_folder):
 
         # sorted list of stations
         global_stations = list(
-            set([GLOB_info["stations"]["cdp"][t[0]] for t in DX.loc["STAX"].index])
+            set(
+                [
+                    (GLOB_info["stations"]["cdp"][t[0]], t[1], t[2], t[3])
+                    for t in DX.loc["STAX"].index
+                ]
+            )
         )
         if isinstance(BWS_DX, list):
-            stations_sorted = sorted(global_stations)
+            stations_sorted = sorted(global_stations, key=lambda x: x[0])
         else:
             reduced_stations = list(
                 set(
                     [
-                        GLOB_info["stations"]["cdp"][t[0]]
+                        (GLOB_info["stations"]["cdp"][t[0]], t[1], t[2], t[3])
                         for t in BWS_DX.loc["STAX"].index
                     ]
                 )
             )
-            stations_sorted = sorted(global_stations + reduced_stations)
+            stations_sorted = sorted(
+                global_stations + reduced_stations, key=lambda x: x[0]
+            )
+        stations_sorted = sorted(stations_sorted, key=lambda x: (x[0], x[2]))
 
         with open(out_path, "w") as file:
             # 0: Headline
@@ -1243,126 +1253,40 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, BWS_DX, x0, out_folder):
             )
             for sta in stations_sorted:
                 code = list(GLOB_info["stations"]["cdp"].keys())[
-                    list(GLOB_info["stations"]["cdp"].values()).index(sta)
+                    list(GLOB_info["stations"]["cdp"].values()).index(sta[0])
                 ]
-                flag_datum = int(sta in GLOB_info["stations"]["datum"])
+                flag_datum = int(sta[0] in GLOB_info["stations"]["datum"])
                 ## globally estimated coordinates
                 if sta in global_stations:
                     comment = "vienna global"
-                    for epoch in DX["STAX", code].index:
-                        re, se, ee = epoch[0], epoch[1], epoch[2]
-                        if est_velocity:
-                            line = _format_catalog(
-                                "TRF",
-                                [
-                                    object_dict[code]["DOMES"],
-                                    object_dict[code]["name"],
-                                    "VLBI",
-                                    code,
-                                    DX.loc["STAX", code, re, se, ee],
-                                    DX.loc["STAY", code, re, se, ee],
-                                    DX.loc["STAZ", code, re, se, ee],
-                                    MX.loc["STAX", code, re, se, ee],
-                                    MX.loc["STAY", code, re, se, ee],
-                                    MX.loc["STAZ", code, re, se, ee],
-                                    [],
-                                    transform.mjd2yydoyssssss(se),
-                                    transform.mjd2yydoyssssss(ee),
-                                    DX.loc["VELX", code, re, se, ee],
-                                    DX.loc["VELY", code, re, se, ee],
-                                    DX.loc["VELZ", code, re, se, ee],
-                                    MX.loc["VELX", code, re, se, ee],
-                                    MX.loc["VELY", code, re, se, ee],
-                                    MX.loc["VELZ", code, re, se, ee],
-                                    flag_datum,
-                                    comment,
-                                ],
-                            )
-                            line_vievs = _format_catalog(
-                                "TRF_vievs",
-                                [
-                                    object_dict[code]["DOMES"],
-                                    object_dict[code]["name"],
-                                    "VLBI",
-                                    code,
-                                    DX.loc["STAX", code, re, se, ee],
-                                    DX.loc["STAY", code, re, se, ee],
-                                    DX.loc["STAZ", code, re, se, ee],
-                                    MX.loc["STAX", code, re, se, ee],
-                                    MX.loc["STAY", code, re, se, ee],
-                                    MX.loc["STAZ", code, re, se, ee],
-                                    re,
-                                    se,
-                                    ee,
-                                    DX.loc["VELX", code, re, se, ee],
-                                    DX.loc["VELY", code, re, se, ee],
-                                    DX.loc["VELZ", code, re, se, ee],
-                                    MX.loc["VELX", code, re, se, ee],
-                                    MX.loc["VELY", code, re, se, ee],
-                                    MX.loc["VELZ", code, re, se, ee],
-                                    flag_datum,
-                                    comment,
-                                ],
-                            )
-                        else:
-                            line = _format_catalog(
-                                "TRF",
-                                [
-                                    object_dict[code]["DOMES"],
-                                    object_dict[code]["name"],
-                                    "VLBI",
-                                    code,
-                                    DX.loc["STAX", code, re, se, ee],
-                                    DX.loc["STAY", code, re, se, ee],
-                                    DX.loc["STAZ", code, re, se, ee],
-                                    MX.loc["STAX", code, re, se, ee],
-                                    MX.loc["STAY", code, re, se, ee],
-                                    MX.loc["STAZ", code, re, se, ee],
-                                    transform.mjd2yydoyssssss(re),
-                                    transform.mjd2yydoyssssss(se),
-                                    transform.mjd2yydoyssssss(ee),
-                                    x0.loc["VELX", code, re, se, ee],
-                                    x0.loc["VELY", code, re, se, ee],
-                                    x0.loc["VELZ", code, re, se, ee],
-                                    0,
-                                    0,
-                                    0,
-                                    flag_datum,
-                                    comment,
-                                ],
-                            )
-                            line_vievs = _format_catalog(
-                                "TRF_vievs",
-                                [
-                                    object_dict[code]["DOMES"],
-                                    object_dict[code]["name"],
-                                    "VLBI",
-                                    code,
-                                    DX.loc["STAX", code, re, se, ee],
-                                    DX.loc["STAY", code, re, se, ee],
-                                    DX.loc["STAZ", code, re, se, ee],
-                                    MX.loc["STAX", code, re, se, ee],
-                                    MX.loc["STAY", code, re, se, ee],
-                                    MX.loc["STAZ", code, re, se, ee],
-                                    re,
-                                    se,
-                                    ee,
-                                    x0.loc["VELX", code, re, se, ee],
-                                    x0.loc["VELY", code, re, se, ee],
-                                    x0.loc["VELZ", code, re, se, ee],
-                                    0,
-                                    0,
-                                    0,
-                                    flag_datum,
-                                    comment,
-                                ],
-                            )
-                        vievs_catalog.append(line_vievs)
-                        file.write(line)
-                elif sta in reduced_stations:  # relevant for vievs TRF catalog
-                    comment = "vienna reduced"
-                    for epoch in BWS_DX["STAX", code].index:
-                        re, se, ee = epoch[0], epoch[1], epoch[2]
+                    re, se, ee = sta[1], sta[2], sta[3]
+                    if est_velocity:
+                        line = _format_catalog(
+                            "TRF",
+                            [
+                                object_dict[code]["DOMES"],
+                                object_dict[code]["name"],
+                                "VLBI",
+                                code,
+                                DX.loc["STAX", code, re, se, ee],
+                                DX.loc["STAY", code, re, se, ee],
+                                DX.loc["STAZ", code, re, se, ee],
+                                MX.loc["STAX", code, re, se, ee],
+                                MX.loc["STAY", code, re, se, ee],
+                                MX.loc["STAZ", code, re, se, ee],
+                                [],
+                                transform.mjd2yydoyssssss(se),
+                                transform.mjd2yydoyssssss(ee),
+                                DX.loc["VELX", code, re, se, ee],
+                                DX.loc["VELY", code, re, se, ee],
+                                DX.loc["VELZ", code, re, se, ee],
+                                MX.loc["VELX", code, re, se, ee],
+                                MX.loc["VELY", code, re, se, ee],
+                                MX.loc["VELZ", code, re, se, ee],
+                                flag_datum,
+                                comment,
+                            ],
+                        )
                         line_vievs = _format_catalog(
                             "TRF_vievs",
                             [
@@ -1370,12 +1294,65 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, BWS_DX, x0, out_folder):
                                 object_dict[code]["name"],
                                 "VLBI",
                                 code,
-                                BWS_DX.loc["STAX", code, re, se, ee],
-                                BWS_DX.loc["STAY", code, re, se, ee],
-                                BWS_DX.loc["STAZ", code, re, se, ee],
+                                DX.loc["STAX", code, re, se, ee],
+                                DX.loc["STAY", code, re, se, ee],
+                                DX.loc["STAZ", code, re, se, ee],
+                                MX.loc["STAX", code, re, se, ee],
+                                MX.loc["STAY", code, re, se, ee],
+                                MX.loc["STAZ", code, re, se, ee],
+                                re,
+                                se,
+                                ee,
+                                DX.loc["VELX", code, re, se, ee],
+                                DX.loc["VELY", code, re, se, ee],
+                                DX.loc["VELZ", code, re, se, ee],
+                                MX.loc["VELX", code, re, se, ee],
+                                MX.loc["VELY", code, re, se, ee],
+                                MX.loc["VELZ", code, re, se, ee],
+                                flag_datum,
+                                comment,
+                            ],
+                        )
+                    else:
+                        line = _format_catalog(
+                            "TRF",
+                            [
+                                object_dict[code]["DOMES"],
+                                object_dict[code]["name"],
+                                "VLBI",
+                                code,
+                                DX.loc["STAX", code, re, se, ee],
+                                DX.loc["STAY", code, re, se, ee],
+                                DX.loc["STAZ", code, re, se, ee],
+                                MX.loc["STAX", code, re, se, ee],
+                                MX.loc["STAY", code, re, se, ee],
+                                MX.loc["STAZ", code, re, se, ee],
+                                transform.mjd2yydoyssssss(re),
+                                transform.mjd2yydoyssssss(se),
+                                transform.mjd2yydoyssssss(ee),
+                                x0.loc["VELX", code, re, se, ee],
+                                x0.loc["VELY", code, re, se, ee],
+                                x0.loc["VELZ", code, re, se, ee],
                                 0,
                                 0,
                                 0,
+                                flag_datum,
+                                comment,
+                            ],
+                        )
+                        line_vievs = _format_catalog(
+                            "TRF_vievs",
+                            [
+                                object_dict[code]["DOMES"],
+                                object_dict[code]["name"],
+                                "VLBI",
+                                code,
+                                DX.loc["STAX", code, re, se, ee],
+                                DX.loc["STAY", code, re, se, ee],
+                                DX.loc["STAZ", code, re, se, ee],
+                                MX.loc["STAX", code, re, se, ee],
+                                MX.loc["STAY", code, re, se, ee],
+                                MX.loc["STAZ", code, re, se, ee],
                                 re,
                                 se,
                                 ee,
@@ -1389,7 +1366,38 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, BWS_DX, x0, out_folder):
                                 comment,
                             ],
                         )
-                        vievs_catalog.append(line_vievs)
+                    vievs_catalog.append(line_vievs)
+                    file.write(line)
+                elif sta in reduced_stations:  # relevant for vievs TRF catalog
+                    re, se, ee = sta[1], sta[2], sta[3]
+                    comment = "vienna reduced"
+                    line_vievs = _format_catalog(
+                        "TRF_vievs",
+                        [
+                            object_dict[code]["DOMES"],
+                            object_dict[code]["name"],
+                            "VLBI",
+                            code,
+                            BWS_DX.loc["STAX", code, re, se, ee],
+                            BWS_DX.loc["STAY", code, re, se, ee],
+                            BWS_DX.loc["STAZ", code, re, se, ee],
+                            0,
+                            0,
+                            0,
+                            re,
+                            se,
+                            ee,
+                            x0.loc["VELX", code, re, se, ee],
+                            x0.loc["VELY", code, re, se, ee],
+                            x0.loc["VELZ", code, re, se, ee],
+                            0,
+                            0,
+                            0,
+                            flag_datum,
+                            comment,
+                        ],
+                    )
+                    vievs_catalog.append(line_vievs)
         # TRF catalog for VieVS
         with open(out_path_vievs, "w") as file_vievs:
             file_vievs.write(
@@ -1464,9 +1472,9 @@ def _format_list_2cases(in_type, in_dict, buffer) -> list:
         if len(in_dict[cases[1]]) != 0:
             for t in in_dict[cases[1]]:
                 formatting_list.append(
-                    "{:<{width}} - 1".format(t, width=buffer)
+                    "{:<{width}} - 2".format(t, width=buffer)
                     if buffer != None
-                    else "{:s} - 1".format(t, width=buffer)
+                    else "{:s} - 2".format(t, width=buffer)
                 )
         formatting_list = "\n\t\t".join(formatting_list)
         formatting_list = formatting_list + "\n"
