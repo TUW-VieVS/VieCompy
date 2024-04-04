@@ -277,7 +277,7 @@ def check_input_parameterization(ParamGS) -> dict:
     if selected_method != "Helmert Rendering":
         try:
             val = ParamGS["cons_datum_TRF_formal_error"]
-        except:
+        except Exception:
             LOG.error(
                 ERROR_COLOR[0]
                 + "Formal error for datum constraints is not selected!"
@@ -456,10 +456,10 @@ def get_pickle_content(list_of_sessions_in_pickle, list_of_sessions_in_folder) -
             + " ... .pickle file from input folder is used as input!"
             + WARNING_COLOR[1]
         )
-        return []
+        return {}
 
 
-def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
+def check_station_information(GLOB_sessions, GLOB_info_stations) -> tuple[dict, dict]:
     """This function makes a list with all stations participating in the selected sessions and checks their activity
     within the individual sessions. Furthermore, it is checked if there are stations in the global adjustment for which
     seasonal variations, ... need to be considered.
@@ -712,293 +712,18 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
 
         ## velocity ties
         x0 = GLOB_sessions["all"]["a priori"]["x0"]
+
         ### constant velocity
-        velcons_stations = copy.deepcopy(GLOB_info_stations["velcons"])
-        for sta_entry in velcons_stations:
-            if sta_entry not in stations_in_global_adjustment:
-                del GLOB_info_stations["velcons"][sta_entry]
-            del sta_entry
-        del velcons_stations
-
-        remove_velcons = []
-        for sta, intervals in GLOB_info_stations["velcons"].items():
-            ## check intervals listed in velcons file and station breaks
-            cdp = [
-                k for k, v in GLOB_info_stations["cdp"].items() if v == sta or sta in v
-            ][0]
-
-            start_epochs_gs = sorted(
-                list(
-                    x0.loc[
-                        (x0.index.get_level_values("Type") == "STAX")
-                        & (x0.index.get_level_values("Code") == cdp)
-                    ].index.get_level_values("Start_Epoch")
-                )
-            )
-            end_epochs_gs = sorted(
-                list(
-                    x0.loc[
-                        (x0.index.get_level_values("Type") == "STAX")
-                        & (x0.index.get_level_values("Code") == cdp)
-                    ].index.get_level_values("End_Epoch")
-                )
-            )
-
-            ## if no specific interval is given in velcons, only include intervals of station position when there is
-            ## more than 1 interval
-            if intervals == [] and len(start_epochs_gs) > 1:
-                GLOB_info_stations["velcons"][sta] = [
-                    [
-                        [start_epochs_gs[i], end_epochs_gs[i]]
-                        for i, t in enumerate(start_epochs_gs)
-                    ]
-                ]
-            elif (
-                intervals != []
-            ):  # if an interval is given, check which station break intervals fit into defined velcons interval
-                # (Attention: all start epochs of intervals fitting into velcons interval are considered! - necessary
-                # since end epochs of station intervals might have changed (extended))
-                for i, interval in enumerate(intervals):
-                    interval_gs_in_interval_velcons = [
-                        1 if interval[0] <= t <= interval[1]
-                        # and interval[0] <= end_epochs_gs[i] <= interval[1]
-                        else 0
-                        for i, t in enumerate(start_epochs_gs)
-                    ]
-                    GLOB_info_stations["velcons"][sta][i] = [
-                        [start_epochs_gs[i], end_epochs_gs[i]]
-                        for i, t in enumerate(interval_gs_in_interval_velcons)
-                        if t == 1
-                    ]
-                if all(not interval for interval in GLOB_info_stations["velcons"][sta]):
-                    remove_velcons.append(sta)
-                else:
-                    GLOB_info_stations["velcons"][sta] = [
-                        interval
-                        for interval in GLOB_info_stations["velcons"][sta]
-                        if interval
-                    ]
-
-            else:  # else remove station from list
-                remove_velcons.append(sta)
-
-        for line in remove_velcons:
-            del GLOB_info_stations["velcons"][line]
+        GLOB_info_stations["velcons"] = check_station_velocity_ties_between_intervals(
+            GLOB_info_stations, stations_in_global_adjustment, x0
+        )
 
         ### velocity ties between stations
-        velties_stations = copy.deepcopy(GLOB_info_stations["velties"])
-        GLOB_info_stations["velties"] = []
-        for sta_entry in velties_stations:
-            mask = []
-            for sta in sta_entry:
-                if sta in stations_in_global_adjustment:
-                    mask.append(True)
-                else:
-                    mask.append(False)
-            filtered_sta_entry = [
-                element for element, mask_value in zip(sta_entry, mask) if mask_value
-            ]
+        GLOB_info_stations["velties"] = check_station_velocity_ties_between_stations(
+            GLOB_info_stations, stations_in_global_adjustment, x0
+        )
 
-            if len(filtered_sta_entry) > 1:
-                cdps_involved = [
-                    [
-                        key
-                        for key, value in GLOB_info_stations["cdp"].items()
-                        if value == value_to_find
-                    ][0]
-                    for value_to_find in filtered_sta_entry
-                ]
-
-                cdps_obs_intervals = {
-                    k: v
-                    for k, v in GLOB_info_stations["observation_interval"].items()
-                    if k in filtered_sta_entry
-                }
-                cdps_obs_intervals = {
-                    cdps_involved[list(cdps_obs_intervals.keys()).index(k)]: v
-                    for k, v in cdps_obs_intervals.items()
-                }
-
-                cdp_combinations = list(
-                    itertools.product([cdps_involved[0]], cdps_involved[1:])
-                )
-                cdp1_intervals_in_N = list(
-                    x0.loc[
-                        (
-                            "VELX",
-                            x0.index.get_level_values("Code") == cdps_involved[0],
-                        ),
-                    ].index
-                )
-                cdp1_intervals_in_N = sorted(cdp1_intervals_in_N, key=lambda x: x[3])
-                for cdp_combination in cdp_combinations:
-                    ## search for intervals of second station in NEQ
-                    cdp2_intervals_in_N = list(
-                        x0.loc[
-                            (
-                                "VELX",
-                                x0.index.get_level_values("Code") == cdp_combination[1],
-                            ),
-                        ].index
-                    )
-                    cdp2_intervals_in_N = sorted(
-                        cdp2_intervals_in_N, key=lambda x: x[3]
-                    )
-
-                    ## check for velcons constraints and summarize intervals to one
-                    cdp1_intervals_in_N_velcons = copy.deepcopy(cdp1_intervals_in_N)
-                    cdp2_intervals_in_N_velcons = copy.deepcopy(cdp2_intervals_in_N)
-                    if (
-                        GLOB_info_stations["cdp"][cdp_combination[0]]
-                        in GLOB_info_stations["velcons"]
-                    ):
-                        cdp_velcons = GLOB_info_stations["velcons"][
-                            GLOB_info_stations["cdp"][cdp_combination[0]]
-                        ]
-                        for velcons in cdp_velcons:
-                            velcons_starts, velcons_ends = [t[0] for t in velcons], [
-                                t[1] for t in velcons
-                            ]
-                            velcons_index = cdp1_intervals_in_N[0][:3] + (
-                                velcons_starts[0],
-                                velcons_ends[-1],
-                            )
-
-                            cdp1_intervals_in_N_velcons = [
-                                t if t[3] not in velcons_starts else velcons_index
-                                for t in cdp1_intervals_in_N
-                            ]
-                            del (
-                                cdp_velcons,
-                                velcons,
-                                velcons_starts,
-                                velcons_ends,
-                                velcons_index,
-                            )
-                    if (
-                        GLOB_info_stations["cdp"][cdp_combination[1]]
-                        in GLOB_info_stations["velcons"]
-                    ):
-                        cdp_velcons = GLOB_info_stations["velcons"][
-                            GLOB_info_stations["cdp"][cdp_combination[1]]
-                        ]
-                        for velcons in cdp_velcons:
-                            velcons_starts, velcons_ends = [t[0] for t in velcons], [
-                                t[1] for t in velcons
-                            ]
-                            velcons_index = cdp2_intervals_in_N[0][:3] + (
-                                velcons_starts[0],
-                                velcons_ends[-1],
-                            )
-
-                            cdp2_intervals_in_N_velcons = [
-                                t if t[3] not in velcons_starts else velcons_index
-                                for t in cdp2_intervals_in_N
-                            ]
-                        del (
-                            cdp_velcons,
-                            velcons,
-                            velcons_starts,
-                            velcons_ends,
-                            velcons_index,
-                        )
-
-                    ## check veltie
-                    veltie_index_cdp1, veltie_index_cdp2 = [], []
-                    ### only one interval -> constrain those
-                    if (
-                        len(set(cdp1_intervals_in_N_velcons)) == 1
-                        or len(set(cdp2_intervals_in_N_velcons)) == 1
-                    ):
-                        if (
-                            len(set(cdp1_intervals_in_N_velcons)) == 1
-                            and len(set(cdp2_intervals_in_N_velcons)) == 1
-                        ):
-                            veltie_index_cdp1.append(cdp1_intervals_in_N[0])
-                            veltie_index_cdp2.append(cdp2_intervals_in_N[0])
-                        elif len(set(cdp1_intervals_in_N_velcons)) == 1:
-                            veltie_index_cdp1.extend(
-                                [cdp1_intervals_in_N[0]] * len(cdp2_intervals_in_N)
-                            )
-                            veltie_index_cdp2.extend(cdp2_intervals_in_N)
-                        elif len(set(cdp2_intervals_in_N_velcons)) == 1:
-                            veltie_index_cdp1.extend(cdp1_intervals_in_N)
-                            veltie_index_cdp2.extend(
-                                [cdp2_intervals_in_N[0]] * len(cdp1_intervals_in_N)
-                            )
-
-                    ### more intervals -> search for "most common" (most overlapping intervals)
-                    elif len(set(cdp1_intervals_in_N_velcons)) <= len(
-                        set(cdp2_intervals_in_N_velcons)
-                    ):
-                        for i, cdp1_int in enumerate(set(cdp1_intervals_in_N_velcons)):
-                            flag_cdp2_int_most_common = _find_most_common_interval(
-                                cdp1_int,
-                                cdp2_intervals_in_N_velcons,
-                                cdps_obs_intervals,
-                            )
-                            cdp2_int_most_common = cdp2_intervals_in_N[
-                                flag_cdp2_int_most_common
-                            ]
-                            if cdp2_int_most_common in veltie_index_cdp2:
-                                LOG.warning(
-                                    WARNING_COLOR[0]
-                                    + "The velocity ties between two stations ("
-                                    + cdp_combination[0]
-                                    + ", "
-                                    + cdp_combination[1]
-                                    + ") are interfering with"
-                                    " the intervals of one of "
-                                    "the stations!" + WARNING_COLOR[1]
-                                )
-                            veltie_index_cdp1.append(cdp1_intervals_in_N[i])
-                            veltie_index_cdp2.append(cdp2_int_most_common)
-                        del i, cdp1_int, cdp2_int_most_common
-                    elif len(set(cdp1_intervals_in_N_velcons)) > len(
-                        set(cdp2_intervals_in_N_velcons)
-                    ):
-                        for i, cdp2_int in enumerate(set(cdp2_intervals_in_N_velcons)):
-                            flag_cdp1_int_most_common = _find_most_common_interval(
-                                cdp2_int,
-                                cdp1_intervals_in_N_velcons,
-                                cdps_obs_intervals,
-                            )
-                            cdp1_int_most_common = cdp2_intervals_in_N[
-                                flag_cdp1_int_most_common
-                            ]
-                            if cdp1_int_most_common in veltie_index_cdp1:
-                                LOG.warning(
-                                    WARNING_COLOR[0]
-                                    + "The velocity ties between two stations ("
-                                    + cdp_combination[0]
-                                    + ", "
-                                    + cdp_combination[1]
-                                    + ") are interfering with"
-                                    " the intervals of one of "
-                                    "the stations!" + WARNING_COLOR[1]
-                                )
-                            veltie_index_cdp1.append(cdp1_int_most_common)
-                            veltie_index_cdp2.append(cdp2_intervals_in_N[i])
-                        del i, cdp2_int, cdp1_int_most_common
-
-                    else:
-                        LOG.error(
-                            ERROR_COLOR[0]
-                            + "Error occurred while applying velties!"
-                            + ERROR_COLOR[1]
-                        )
-                        exit()
-
-                list_of_indices = [
-                    (veltie_index_cdp1[i], veltie_index_cdp2[i])
-                    for i in range(len(veltie_index_cdp1))
-                ]
-                GLOB_info_stations["velties"].append(
-                    [filtered_sta_entry, list_of_indices]
-                )
-            del sta_entry
-        del velties_stations
-
+        ### user-defined station discontinuities
         GLOB_info_stations["user_defined_discontinuities"] = {
             k: v
             for k, v in GLOB_info_stations["user_defined_discontinuities"].items()
@@ -1027,7 +752,352 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> dict:
         exit()
 
 
-def check_source_information(GLOB_sessions, GLOB_info_sources) -> dict:
+def check_station_velocity_ties_between_intervals(
+    GLOB_info_stations, stations_in_global_adjustment, x0
+):
+    """This function checks the given velocity ties between intervals of one station and collects all information
+    necessary to apply them. It is checked if the station is indeed participating in the global adjustment, and which
+    intervals are affected.
+
+    :param GLOB_info_stations: information on global solution regarding stations
+    :type GLOB_info_stations: dictionary
+    :param stations_in_global_adjustment: stations in global adjustment
+    :type stations_in_global_adjustment: list
+    :param x0: a priori values
+    :type x0: pandas series
+
+    :return: updated information on global solution regarding station velocity ties between intervals of one station
+    :rtype: dictionary
+
+    External calls:
+    Generated by: Lisa Kern, 03-2024
+    Updates:
+    """
+
+    # check if station is in global adjustment
+    velcons_stations = copy.deepcopy(GLOB_info_stations["velcons"])
+    GLOB_info_stations["velcons"] = {}
+    for k, v in velcons_stations.items():
+        if k in stations_in_global_adjustment:
+            GLOB_info_stations["velcons"][k] = v
+        del k, v
+
+    velcons_stations = copy.deepcopy(GLOB_info_stations["velcons"])
+    GLOB_info_stations["velcons"] = {}
+
+    # get related intervals
+    for sta, intervals in velcons_stations.items():
+        ## check intervals listed in velcons file and station breaks
+        cdp = [k for k, v in GLOB_info_stations["cdp"].items() if v == sta or sta in v][
+            0
+        ]
+
+        start_epochs_gs = sorted(
+            list(
+                x0.loc[
+                    (x0.index.get_level_values("Type") == "STAX")
+                    & (x0.index.get_level_values("Code") == cdp)
+                ].index.get_level_values("Start_Epoch")
+            )
+        )
+        end_epochs_gs = sorted(
+            list(
+                x0.loc[
+                    (x0.index.get_level_values("Type") == "STAX")
+                    & (x0.index.get_level_values("Code") == cdp)
+                ].index.get_level_values("End_Epoch")
+            )
+        )
+
+        ## if no specific interval is given in velcons, only include intervals of station position when there is
+        ## more than 1 interval
+        if intervals == [] and len(start_epochs_gs) > 1:
+            add_intervals = [
+                [
+                    [start_epochs_gs[i], end_epochs_gs[i]]
+                    for i, t in enumerate(start_epochs_gs)
+                ]
+            ]
+            GLOB_info_stations["velcons"][sta] = add_intervals
+        elif (
+            intervals != []
+        ):  # if an interval is given, check which station break intervals fit into defined velcons interval
+            # (Attention: all start epochs of intervals fitting into velcons interval are considered! - necessary
+            # since end epochs of station intervals might have changed (extended))
+            for i, interval in enumerate(intervals):
+                interval_gs_in_interval_velcons = [
+                    1 if interval[0] <= t <= interval[1]
+                    # and interval[0] <= end_epochs_gs[i] <= interval[1]
+                    else 0
+                    for i, t in enumerate(start_epochs_gs)
+                ]
+
+                add_intervals = [
+                    [start_epochs_gs[i], end_epochs_gs[i]]
+                    for i, t in enumerate(interval_gs_in_interval_velcons)
+                    if t == 1
+                ]
+
+                if sum(interval_gs_in_interval_velcons) > 1:
+                    if sta not in GLOB_info_stations["velcons"]:
+                        GLOB_info_stations["velcons"][sta] = [add_intervals]
+                    else:
+                        GLOB_info_stations["velcons"][sta].append(add_intervals)
+
+    return GLOB_info_stations["velcons"]
+
+
+def check_station_velocity_ties_between_stations(
+    GLOB_info_stations, stations_in_global_adjustment, x0
+):
+    """This function checks the given velocity ties between different stations and collects all information necessary
+    to apply them. It is checked which stations are indeed participating in the global adjustment, if one of the
+    stations has already velocity constraints between the intervals introduced and how the velties between the
+    stations should be applied (which interval is constrained to which).
+
+    :param GLOB_info_stations: information on global solution regarding stations
+    :type GLOB_info_stations: dictionary
+    :param stations_in_global_adjustment: stations in global adjustment
+    :type stations_in_global_adjustment: list
+    :param x0: a priori values
+    :type x0: pandas series
+
+    :return: updated information on global solution regarding station velocity ties between stations
+    :rtype: dictionary
+
+    External calls:
+    Generated by: Lisa Kern, 03-2024
+    Updates:
+    """
+
+    # check if stations are in global adjustment and save related epochs
+    velties_stations = copy.deepcopy(GLOB_info_stations["velties"])
+    GLOB_info_stations["velties"] = []
+    for sta_entry in velties_stations:
+        mask = []
+        for sta in sta_entry:
+            if sta in stations_in_global_adjustment:
+                mask.append(True)
+            else:
+                mask.append(False)
+        ## extract stations which are in global adjustment
+        filtered_sta_entry = [
+            element for element, mask_value in zip(sta_entry, mask) if mask_value
+        ]
+
+        if len(filtered_sta_entry) > 1:  # if there is more than two -> check intervals
+            cdps_involved = [
+                [
+                    key
+                    for key, value in GLOB_info_stations["cdp"].items()
+                    if value == value_to_find
+                ][0]
+                for value_to_find in filtered_sta_entry
+            ]
+
+            cdps_obs_intervals = (
+                {  # get observation interval to find most common intervals
+                    k: v
+                    for k, v in GLOB_info_stations["observation_interval"].items()
+                    if k in filtered_sta_entry
+                }
+            )
+            cdps_obs_intervals = {
+                cdps_involved[list(cdps_obs_intervals.keys()).index(k)]: v
+                for k, v in cdps_obs_intervals.items()
+            }
+
+            ## form all CDP combinations with the first station (=old station)
+            cdp_combinations = list(
+                itertools.product([cdps_involved[0]], cdps_involved[1:])
+            )
+            cdp1_intervals_in_N = list(
+                x0.loc[
+                    (
+                        "VELX",
+                        x0.index.get_level_values("Code") == cdps_involved[0],
+                    ),
+                ].index
+            )
+            cdp1_intervals_in_N = sorted(cdp1_intervals_in_N, key=lambda x: x[3])
+            veltie_index_cdp1, veltie_index_cdp2 = [], []
+            for cdp_combination in cdp_combinations:
+                ## search for intervals of second station in NEQ
+                cdp2_intervals_in_N = list(
+                    x0.loc[
+                        (
+                            "VELX",
+                            x0.index.get_level_values("Code") == cdp_combination[1],
+                        ),
+                    ].index
+                )
+                cdp2_intervals_in_N = sorted(cdp2_intervals_in_N, key=lambda x: x[3])
+
+                ## check for velcons constraints and summarize intervals to one if necessary
+                cdp1_intervals_in_N_velcons = copy.deepcopy(cdp1_intervals_in_N)
+                cdp2_intervals_in_N_velcons = copy.deepcopy(cdp2_intervals_in_N)
+                if (
+                    GLOB_info_stations["cdp"][cdp_combination[0]]
+                    in GLOB_info_stations["velcons"]
+                ):
+                    cdp_velcons = GLOB_info_stations["velcons"][
+                        GLOB_info_stations["cdp"][cdp_combination[0]]
+                    ]
+                    for velcons in cdp_velcons:
+                        velcons_starts, velcons_ends = [t[0] for t in velcons], [
+                            t[1] for t in velcons
+                        ]
+                        velcons_index = cdp1_intervals_in_N[0][:3] + (
+                            velcons_starts[0],
+                            velcons_ends[0],
+                        )
+
+                        cdp1_intervals_in_N_velcons = [
+                            t if t[3] not in velcons_starts else velcons_index
+                            for t in cdp1_intervals_in_N
+                        ]
+                        del (
+                            cdp_velcons,
+                            velcons,
+                            velcons_starts,
+                            velcons_ends,
+                            velcons_index,
+                        )
+                if (
+                    GLOB_info_stations["cdp"][cdp_combination[1]]
+                    in GLOB_info_stations["velcons"]
+                ):
+                    cdp_velcons = GLOB_info_stations["velcons"][
+                        GLOB_info_stations["cdp"][cdp_combination[1]]
+                    ]
+                    for velcons in cdp_velcons:
+                        velcons_starts, velcons_ends = [t[0] for t in velcons], [
+                            t[1] for t in velcons
+                        ]
+                        velcons_index = cdp2_intervals_in_N[0][:3] + (
+                            velcons_starts[0],
+                            velcons_ends[0],
+                        )
+
+                        cdp2_intervals_in_N_velcons = [
+                            t if t[3] not in velcons_starts else velcons_index
+                            for t in cdp2_intervals_in_N
+                        ]
+                    del (
+                        cdp_velcons,
+                        velcons,
+                        velcons_starts,
+                        velcons_ends,
+                        velcons_index,
+                    )
+
+                ## check velocity tie (find right interval)
+                ### only one interval -> constrain those
+                if (
+                    len(set(cdp1_intervals_in_N_velcons)) == 1
+                    and len(set(cdp2_intervals_in_N_velcons)) == 1
+                ):
+                    veltie_index_cdp1.append(cdp1_intervals_in_N[0])
+                    veltie_index_cdp2.append(cdp2_intervals_in_N[0])
+
+                ### more intervals -> search for "most common" (most overlapping intervals)
+                elif len(set(cdp1_intervals_in_N_velcons)) <= len(
+                    set(cdp2_intervals_in_N_velcons)
+                ):
+                    if len(set(cdp1_intervals_in_N_velcons)) == 1 and [
+                        cdp1_intervals_in_N_velcons[0][3],
+                        cdp1_intervals_in_N_velcons[0][4],
+                    ] == [0.0, 99999.0]:
+                        for cdp2_int in set(cdp2_intervals_in_N_velcons):
+                            veltie_index_cdp1.append(cdp1_intervals_in_N[0])
+                            veltie_index_cdp2.append(cdp2_int)
+                        del cdp2_int
+                    else:
+                        for cdp1_int in set(cdp1_intervals_in_N_velcons):
+                            flag_cdp2_int_most_common = _find_most_common_interval(
+                                cdp1_int,
+                                cdp2_intervals_in_N_velcons,
+                                cdps_obs_intervals,
+                            )
+                            cdp2_int_most_common = cdp2_intervals_in_N[
+                                flag_cdp2_int_most_common
+                            ]
+                            if cdp2_int_most_common in veltie_index_cdp2:
+                                LOG.warning(
+                                    WARNING_COLOR[0]
+                                    + "The velocity ties between two stations ("
+                                    + cdp_combination[0]
+                                    + ", "
+                                    + cdp_combination[1]
+                                    + ") are interfering with"
+                                    " the intervals of one of "
+                                    "the stations!" + WARNING_COLOR[1]
+                                )
+                            veltie_index_cdp1.append(cdp1_int)
+                            veltie_index_cdp2.append(cdp2_int_most_common)
+                        del cdp1_int, cdp2_int_most_common
+                elif len(set(cdp1_intervals_in_N_velcons)) > len(
+                    set(cdp2_intervals_in_N_velcons)
+                ):
+                    if len(set(cdp2_intervals_in_N_velcons)) == 1 and [
+                        cdp2_intervals_in_N_velcons[0][3],
+                        cdp2_intervals_in_N_velcons[0][4],
+                    ] == [0.0, 99999.0]:
+                        for cdp1_int in set(cdp1_intervals_in_N_velcons):
+                            veltie_index_cdp1.append(cdp1_int)
+                            veltie_index_cdp2.append(cdp2_intervals_in_N[0])
+                        del cdp1_int
+                    else:
+                        for cdp2_int in set(cdp2_intervals_in_N_velcons):
+                            flag_cdp1_int_most_common = _find_most_common_interval(
+                                cdp2_int,
+                                cdp1_intervals_in_N_velcons,
+                                cdps_obs_intervals,
+                            )
+                            cdp1_int_most_common = cdp1_intervals_in_N[
+                                flag_cdp1_int_most_common
+                            ]
+                            if cdp1_int_most_common in veltie_index_cdp1:
+                                LOG.warning(
+                                    WARNING_COLOR[0]
+                                    + "The velocity ties between two stations ("
+                                    + cdp_combination[0]
+                                    + ", "
+                                    + cdp_combination[1]
+                                    + ") are interfering with"
+                                    " the intervals of one of "
+                                    "the stations!" + WARNING_COLOR[1]
+                                )
+                            veltie_index_cdp1.append(cdp1_int_most_common)
+                            veltie_index_cdp2.append(cdp2_int)
+                        del cdp2_int, cdp1_int_most_common
+                else:
+                    LOG.error(
+                        ERROR_COLOR[0]
+                        + "Error occurred while checking velocity ties!"
+                        + ERROR_COLOR[1]
+                    )
+                    exit()
+
+            list_of_indices = [
+                (veltie_index_cdp1[i], veltie_index_cdp2[i])
+                for i in range(len(veltie_index_cdp1))
+            ]
+            t = set([t[1][1] for t in list_of_indices])
+            t_sorted = [
+                GLOB_info_stations["cdp"][tt] for tt in cdps_involved if tt in t
+            ]
+            list_of_stations = [
+                GLOB_info_stations["cdp"][list_of_indices[0][0][1]],
+                *t_sorted,
+            ]
+
+            GLOB_info_stations["velties"].append([list_of_stations, list_of_indices])
+        del sta_entry
+    return GLOB_info_stations["velties"]
+
+
+def check_source_information(GLOB_sessions, GLOB_info_sources) -> tuple[dict, dict]:
     """This function makes a list with all sources participating in selected sessions and checks their activity
     within the individual sessions.
 
@@ -1359,6 +1429,7 @@ def check_parameterization_of_global_solution(
                     (
                         sta_sess_participation,
                         sta_obs_period,
+                        GLOB_info["stations"]["velties"],
                     ) = _consider_velties_in_fulfillment_of_criteria(
                         sta,
                         ref_ep,
@@ -1387,18 +1458,20 @@ def check_parameterization_of_global_solution(
                 sta not in GLOB_info["stations"]["reduced"]["a priori"]
                 and sta not in GLOB_info["stations"]["fixed"]
             ):
-                if any(check_num_sess) or any(check_obs_int):
-                    flag_int = check_num_sess and check_obs_int
-                    for i_flag, flag in enumerate(flag_int):
-                        if flag:
-                            LOG.warning(
-                                WARNING_COLOR[0]
-                                + f"Station {sta} has an interval {sta_ref_intervals[i_flag]} "
-                                "not fulfilling criteria for global estimation. At the "
-                                "moment, all \nintervals are globally estimated if at least "
-                                "one interval fulfills criteria. Consider "
-                                "introducing velocity constraints!" + WARNING_COLOR[1]
-                            )
+                if not (all(check_num_sess) or all(check_obs_int)):
+                    if any(check_num_sess) or any(check_obs_int):
+                        flag_int = check_num_sess and check_obs_int
+                        for i_flag, flag in enumerate(flag_int):
+                            if flag:
+                                LOG.warning(
+                                    WARNING_COLOR[0]
+                                    + f"Station {sta} has an interval {sta_ref_intervals[i_flag]} "
+                                    "not fulfilling criteria for global estimation. At the "
+                                    "moment, all \nintervals are globally estimated if at least "
+                                    "one interval fulfills criteria. Consider "
+                                    "introducing velocity constraints!"
+                                    + WARNING_COLOR[1]
+                                )
 
             ## if one of the intervals fulfills criteria -> all do
             flag_num_sess = [
@@ -1813,74 +1886,85 @@ def _consider_velties_in_fulfillment_of_criteria(
         t < threshold_obs_period for t in sta_obs_period
     ):
         # check if station is co-located to other/older station potentially fulfilling criteria for global estimation
-        if len(flag_velties) > 0 and sta != flag_velties[0]:
-            older_sta = flag_velties[0][0][0]
-            older_sta_ref_intervals = GLOB_info_stations["all"][older_sta][ref_ep]
-            older_sta_sess_participation = GLOB_info_stations["session_participation"][
-                older_sta
-            ]
-            older_sta_obs_interval = GLOB_info_stations["observation_interval"][
-                older_sta
-            ]
-            older_sta_obs_period = [(t[1] - t[0]) / 365 for t in older_sta_obs_interval]
-
-            if (
-                any(t >= threshold_num_sess for t in older_sta_sess_participation)
-                and any(t >= threshold_obs_period for t in older_sta_obs_period)
-                or len(older_sta_ref_intervals) == 1
-            ):
-                ## if all intervals fulfill criteria - consider values of first interval
-                sta_sess_participation = [
-                    sta_sess_participation[i] + older_sta_sess_participation[0]
-                    for i, t in enumerate(sta_sess_participation)
+        if len(flag_velties) > 0:
+            if sta != flag_velties[0][0][0]:
+                older_sta = flag_velties[0][0][0]
+                older_sta_ref_intervals = GLOB_info_stations["all"][older_sta][ref_ep]
+                older_sta_sess_participation = GLOB_info_stations[
+                    "session_participation"
+                ][older_sta]
+                older_sta_obs_interval = GLOB_info_stations["observation_interval"][
+                    older_sta
                 ]
-                sta_obs_period = [
-                    sta_obs_period[i] + older_sta_obs_period[0]
-                    for i, t in enumerate(sta_obs_period)
-                ]
-            else:
-                ## explicitly consider values from most common interval (which will be constrained)
-                sta_ref_intervals = [
-                    [t[0], t[1]] if t[0] != 0.0 else [sta_obs_interval[i][0], t[1]]
-                    for i, t in enumerate(sta_ref_intervals)
-                ]
-                older_sta_ref_intervals = [
-                    [t[0], t[1]]
-                    if t[0] != 0.0
-                    else [older_sta_obs_interval[i][0], t[1]]
-                    for i, t in enumerate(older_sta_ref_intervals)
+                older_sta_obs_period = [
+                    (t[1] - t[0]) / 365 for t in older_sta_obs_interval
                 ]
 
-                for i_interval, interval in enumerate(sta_ref_intervals):
-                    if (
-                        sta_sess_participation[i_interval] < threshold_num_sess
-                        and sta_obs_period[i_interval] < threshold_obs_period
-                    ):
-                        flag_most_common_interval = _find_most_common_interval(
-                            interval, older_sta_ref_intervals, []
-                        )
-                        sta_sess_participation[
-                            i_interval
-                        ] += older_sta_sess_participation[flag_most_common_interval]
-                        sta_obs_period[i_interval] = (
-                            max(
-                                [
-                                    sta_obs_interval[i_interval][1],
-                                    older_sta_obs_interval[flag_most_common_interval][
-                                        1
-                                    ],
-                                ]
+                if (
+                    any(t >= threshold_num_sess for t in older_sta_sess_participation)
+                    and any(t >= threshold_obs_period for t in older_sta_obs_period)
+                    or len(older_sta_ref_intervals) == 1
+                ):
+                    ## if all intervals fulfill criteria - consider values of first interval
+                    sta_sess_participation = [
+                        sta_sess_participation[i] + older_sta_sess_participation[0]
+                        for i, t in enumerate(sta_sess_participation)
+                    ]
+                    sta_obs_period = [
+                        sta_obs_period[i] + older_sta_obs_period[0]
+                        for i, t in enumerate(sta_obs_period)
+                    ]
+                else:
+                    ## explicitly consider values from most common interval (which will be constrained)
+                    sta_ref_intervals = [
+                        [t[0], t[1]] if t[0] != 0.0 else [sta_obs_interval[i][0], t[1]]
+                        for i, t in enumerate(sta_ref_intervals)
+                    ]
+                    older_sta_ref_intervals = [
+                        [t[0], t[1]]
+                        if t[0] != 0.0
+                        else [older_sta_obs_interval[i][0], t[1]]
+                        for i, t in enumerate(older_sta_ref_intervals)
+                    ]
+
+                    for i_interval, interval in enumerate(sta_ref_intervals):
+                        if (
+                            sta_sess_participation[i_interval] < threshold_num_sess
+                            and sta_obs_period[i_interval] < threshold_obs_period
+                        ):
+                            flag_most_common_interval = _find_most_common_interval(
+                                interval, older_sta_ref_intervals, []
                             )
-                            - min(
-                                [
-                                    sta_obs_interval[i_interval][0],
-                                    older_sta_obs_interval[flag_most_common_interval][
-                                        0
-                                    ],
-                                ]
-                            )
-                        ) / 365
-    return sta_sess_participation, sta_obs_period
+                            sta_sess_participation[
+                                i_interval
+                            ] += older_sta_sess_participation[flag_most_common_interval]
+                            sta_obs_period[i_interval] = (
+                                max(
+                                    [
+                                        sta_obs_interval[i_interval][1],
+                                        older_sta_obs_interval[
+                                            flag_most_common_interval
+                                        ][1],
+                                    ]
+                                )
+                                - min(
+                                    [
+                                        sta_obs_interval[i_interval][0],
+                                        older_sta_obs_interval[
+                                            flag_most_common_interval
+                                        ][0],
+                                    ]
+                                )
+                            ) / 365
+            elif (
+                sta == flag_velties[0][0][0]
+            ):  # if all intervals of older stations do not fulfill criteria of
+                # global estimation -> remove velties with this station
+                if all(t < threshold_num_sess for t in sta_sess_participation) or all(
+                    t < threshold_obs_period for t in sta_obs_period
+                ):
+                    GLOB_info_stations["velties"].remove(flag_velties[0])
+    return sta_sess_participation, sta_obs_period, GLOB_info_stations["velties"]
 
 
 def _find_most_common_interval(cdp1_interval, cdp2_intervals, cdps_obs_intervals):
@@ -1913,14 +1997,14 @@ def _find_most_common_interval(cdp1_interval, cdp2_intervals, cdps_obs_intervals
     flag_most_common_interval = difference_start_epochs.index(
         min(difference_start_epochs)
     )
-    cdp2_int_most_common = cdp2_intervals[flag_most_common_interval]
+    # cdp2_int_most_common = cdp2_intervals[flag_most_common_interval]
     return flag_most_common_interval
 
 
-def _collect_indices(type, code, mjd):
+def _collect_indices(ptype, code, mjd):
     index_type_code = []
     for ep in mjd:
-        index_type_code = [*index_type_code, (type, code, ep, None, None)]
+        index_type_code = [*index_type_code, (ptype, code, ep, None, None)]
     return index_type_code
 
 

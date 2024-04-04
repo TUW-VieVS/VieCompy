@@ -240,7 +240,7 @@ def writeGLOBAL(
             file.write("-CRF/VELOCITIES\n")
             file.write(block_separator)
 
-    except:
+    except Exception:
         LOG.error(ERROR_COLOR[0] + "writeGLOBAL: an error occurred!" + ERROR_COLOR[1])
         exit()
 
@@ -558,15 +558,15 @@ def _writeGLOBAL_EOPPARAM(xpo, ypo, ut, nutdx, nutdy, file):
     xpo = _format_value("XPO", fer012[xpo])
     ypo = _format_value("YPO", fer012[ypo])
     ut = _format_value("UT", fer012[ut])
-    nutx = _format_value("NUT_X", fer012[nutdx])
-    nuty = _format_value("NUT_Y", fer012[nutdy])
+    nutdx = _format_value("NUT_X", fer012[nutdx])
+    nutdy = _format_value("NUT_Y", fer012[nutdy])
     file.writelines(
         [
             xpo,
             ypo,
             ut,
-            nutx,
-            nuty,
+            nutdx,
+            nutdy,
         ]
     )
 
@@ -808,7 +808,7 @@ def writeBACKWARD(
                     + str(time.time() - st)
                     + "s)"
                 )
-    except:
+    except Exception:
         LOG.error(ERROR_COLOR[0] + "writeBACKWARD: an error occurred!" + ERROR_COLOR[1])
         print(traceback.format_exc())
         exit()
@@ -826,7 +826,7 @@ def _writeBACKWARD_TRF(
     """This function is used to write TRF estimate sof backward solution to file.
 
     :param list_of_reduced_parameter: reduced parameter
-    :type list_of_reduced_parameter: set
+    :type list_of_reduced_parameter: list
     :param list_of_sessions_sorted: sorted sessions
     :type list_of_sessions_sorted: list
     :param GLOB_sessions: objects of class Session
@@ -1152,21 +1152,21 @@ def _writeBACKWARD_TRO(param, list_of_sessions_sorted, GLOB_sessions, file):
                 continue
 
 
-def writeCatalog(case, GLOB_info, DX, MX, object_dict, BWS_DX, x0, out_folder):
+def writeCatalog(case, GLOB_info, X, MX, object_dict, BWS_X, x0, out_folder):
     """This function is used to write results of global solution to a file.
 
     :param case: TRF or CRF
     :type case: str
     :param GLOB_info: information on global solution regarding stations and sources
     :type GLOB_info: dictionary
-    :param DX: corrections for coordinates (TRF or CRF)
-    :type DX: MultiIndex DataFrame
+    :param X: estimated coordinates (TRF or CRF)
+    :type X: MultiIndex DataFrame
     :param MX: standard deviation of estimates
     :type MX: MultiIndex DataFrame
     :param object_dict: station/ source information
     :type object_dict: dict
-    :param BWS_DX: mean corrections for reduced coordinates from backward solution
-    :type BWS_DX: MultiIndex DataFrame
+    :param BWS_X: mean estimates for reduced coordinates from backward solution
+    :type BWS_X: MultiIndex DataFrame
     :param x0: a priori values for coordinates (TRF or CRF)
     :type x0: MultiIndex DataFrame
     :param out_folder: full path of output file
@@ -1182,13 +1182,13 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, BWS_DX, x0, out_folder):
         if case == "TRF":
             out_path = out_folder / "TRF_catalog.txt"
             out_path_vievs = out_folder / "TRF_catalog_vievs.txt"
-            est_velocity = "VELX" in list(set(DX.index.get_level_values("Type")))
+            est_velocity = "VELX" in list(set(X.index.get_level_values("Type")))
         elif case == "CRF":
             out_path = out_folder / "CRF_catalog.txt"
 
         vievs_catalog = []
         reference_epochs = [
-            str(t) for t in set(DX["STAX"].index.get_level_values("Ref_Epoch"))
+            str(t) for t in set(X["STAX"].index.get_level_values("Ref_Epoch"))
         ]
 
         # sorted list of stations
@@ -1196,18 +1196,18 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, BWS_DX, x0, out_folder):
             set(
                 [
                     (GLOB_info["stations"]["cdp"][t[0]], t[1], t[2], t[3])
-                    for t in DX.loc["STAX"].index
+                    for t in X.loc["STAX"].index
                 ]
             )
         )
-        if isinstance(BWS_DX, list):
+        if isinstance(BWS_X, list):
             stations_sorted = sorted(global_stations, key=lambda x: x[0])
         else:
             reduced_stations = list(
                 set(
                     [
                         (GLOB_info["stations"]["cdp"][t[0]], t[1], t[2], t[3])
-                        for t in BWS_DX.loc["STAX"].index
+                        for t in BWS_X.loc["STAX"].index
                     ]
                 )
             )
@@ -1268,18 +1268,18 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, BWS_DX, x0, out_folder):
                                 object_dict[code]["name"],
                                 "VLBI",
                                 code,
-                                DX.loc["STAX", code, re, se, ee],
-                                DX.loc["STAY", code, re, se, ee],
-                                DX.loc["STAZ", code, re, se, ee],
+                                X.loc["STAX", code, re, se, ee],
+                                X.loc["STAY", code, re, se, ee],
+                                X.loc["STAZ", code, re, se, ee],
                                 MX.loc["STAX", code, re, se, ee],
                                 MX.loc["STAY", code, re, se, ee],
                                 MX.loc["STAZ", code, re, se, ee],
                                 [],
                                 transform.mjd2yydoyssssss(se),
                                 transform.mjd2yydoyssssss(ee),
-                                DX.loc["VELX", code, re, se, ee],
-                                DX.loc["VELY", code, re, se, ee],
-                                DX.loc["VELZ", code, re, se, ee],
+                                X.loc["VELX", code, re, se, ee],
+                                X.loc["VELY", code, re, se, ee],
+                                X.loc["VELZ", code, re, se, ee],
                                 MX.loc["VELX", code, re, se, ee],
                                 MX.loc["VELY", code, re, se, ee],
                                 MX.loc["VELZ", code, re, se, ee],
@@ -1294,18 +1294,18 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, BWS_DX, x0, out_folder):
                                 object_dict[code]["name"],
                                 "VLBI",
                                 code,
-                                DX.loc["STAX", code, re, se, ee],
-                                DX.loc["STAY", code, re, se, ee],
-                                DX.loc["STAZ", code, re, se, ee],
+                                X.loc["STAX", code, re, se, ee],
+                                X.loc["STAY", code, re, se, ee],
+                                X.loc["STAZ", code, re, se, ee],
                                 MX.loc["STAX", code, re, se, ee],
                                 MX.loc["STAY", code, re, se, ee],
                                 MX.loc["STAZ", code, re, se, ee],
                                 re,
                                 se,
                                 ee,
-                                DX.loc["VELX", code, re, se, ee],
-                                DX.loc["VELY", code, re, se, ee],
-                                DX.loc["VELZ", code, re, se, ee],
+                                X.loc["VELX", code, re, se, ee],
+                                X.loc["VELY", code, re, se, ee],
+                                X.loc["VELZ", code, re, se, ee],
                                 MX.loc["VELX", code, re, se, ee],
                                 MX.loc["VELY", code, re, se, ee],
                                 MX.loc["VELZ", code, re, se, ee],
@@ -1321,9 +1321,9 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, BWS_DX, x0, out_folder):
                                 object_dict[code]["name"],
                                 "VLBI",
                                 code,
-                                DX.loc["STAX", code, re, se, ee],
-                                DX.loc["STAY", code, re, se, ee],
-                                DX.loc["STAZ", code, re, se, ee],
+                                X.loc["STAX", code, re, se, ee],
+                                X.loc["STAY", code, re, se, ee],
+                                X.loc["STAZ", code, re, se, ee],
                                 MX.loc["STAX", code, re, se, ee],
                                 MX.loc["STAY", code, re, se, ee],
                                 MX.loc["STAZ", code, re, se, ee],
@@ -1347,9 +1347,9 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, BWS_DX, x0, out_folder):
                                 object_dict[code]["name"],
                                 "VLBI",
                                 code,
-                                DX.loc["STAX", code, re, se, ee],
-                                DX.loc["STAY", code, re, se, ee],
-                                DX.loc["STAZ", code, re, se, ee],
+                                X.loc["STAX", code, re, se, ee],
+                                X.loc["STAY", code, re, se, ee],
+                                X.loc["STAZ", code, re, se, ee],
                                 MX.loc["STAX", code, re, se, ee],
                                 MX.loc["STAY", code, re, se, ee],
                                 MX.loc["STAZ", code, re, se, ee],
@@ -1378,9 +1378,9 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, BWS_DX, x0, out_folder):
                             object_dict[code]["name"],
                             "VLBI",
                             code,
-                            BWS_DX.loc["STAX", code, re, se, ee],
-                            BWS_DX.loc["STAY", code, re, se, ee],
-                            BWS_DX.loc["STAZ", code, re, se, ee],
+                            BWS_X.loc["STAX", code, re, se, ee],
+                            BWS_X.loc["STAY", code, re, se, ee],
+                            BWS_X.loc["STAZ", code, re, se, ee],
                             0,
                             0,
                             0,
@@ -1410,7 +1410,7 @@ def writeCatalog(case, GLOB_info, DX, MX, object_dict, BWS_DX, x0, out_folder):
         exit()
 
 
-def _format_list(in_type, in_list) -> list:
+def _format_list(in_type, in_list) -> str:
     """This function is used to format a list for writing output file.
 
     :param in_type: type of list (datum stations, ...)
@@ -1442,7 +1442,7 @@ def _format_list(in_type, in_list) -> list:
     return formatting_list
 
 
-def _format_list_2cases(in_type, in_dict, buffer) -> list:
+def _format_list_2cases(in_type, in_dict, buffer) -> str:
     """This function is used to format a dictionary of lists for writing output file.
 
     :param in_type: type of list (datum stations, ...)
@@ -1498,7 +1498,7 @@ def _format_value(in_type, value) -> str:
     return formatting_value
 
 
-def _format_list_of_values(in_type, list_of_values) -> list:
+def _format_list_of_values(in_type, list_of_values) -> str:
     """This function is used to format a type and list of values for writing output file.
 
     :param in_type: type of value (number of sessions, ...)

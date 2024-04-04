@@ -918,7 +918,7 @@ def generate_matrix_for_velocity_constraints(
     velties_to_be_considered: list,
     cdp2name: dict,
     sta_obs_interval: dict,
-) -> tuple[pd.DataFrame, int]:
+) -> tuple[pd.DataFrame, int, dict, list]:
     """This function is used to generate the constraint matrix for velocity ties (constant velocity over certain
     intervals of station, velocity ties between stations).
 
@@ -947,6 +947,7 @@ def generate_matrix_for_velocity_constraints(
             N_free.index.get_level_values("Type").isin(vel_types),
             N_free.columns.get_level_values("Type").isin(vel_types),
         ]
+        sta_in_N = list(set([t[1] for t in N_vel.index]))
         B_veltie = pd.DataFrame([], columns=N_vel.columns)
         veltie_index, veltie_index_i = [], 0
 
@@ -961,87 +962,94 @@ def generate_matrix_for_velocity_constraints(
         del vel_types, t
 
         # velocity ties between epochs of one station
+        velcons_to_be_considered_filtered = copy.deepcopy(velcons_to_be_considered)
         for velcons in velcons_to_be_considered:
             cdp = [key for key, value in cdp2name.items() if value == velcons][0]
-            if len(velcons_to_be_considered[velcons]) > 1:
-                x = 0
-            for period in velcons_to_be_considered[velcons]:
-                ## generate all possible combinations of intervals within period
-                combinations_intervals = list(
-                    itertools.product([period[0]], period[1:])
-                )
-                intervals_in_GS = list(
-                    B_veltie.loc[
-                        :, ("VELX", B_veltie.columns.get_level_values("Code") == cdp)
-                    ].columns
-                )
-                intervals_in_GS = sorted(intervals_in_GS, key=lambda x: x[3])
-
-                for combination in combinations_intervals:
-                    start_epoch1, end_epoch1 = combination[0][0], combination[0][1]
-                    start_epoch2, end_epoch2 = combination[1][0], combination[1][1]
-
-                    ## check if in NEQ
-                    flag_interval1 = [
-                        i
-                        for i, t in enumerate(intervals_in_GS)
-                        if t[3] == start_epoch1 and t[4] == end_epoch1
-                    ]
-                    flag_interval2 = [
-                        i
-                        for i, t in enumerate(intervals_in_GS)
-                        if t[3] == start_epoch2 and t[4] == end_epoch2
-                    ]
-
-                    if flag_interval1 == [] or flag_interval2 == []:
-                        LOG.error(
-                            ERROR_COLOR[0]
-                            + "generate_matrix_for_velocity_constraints.py: intervals of constant"
-                            " velocities were not found in NEQ!" + ERROR_COLOR[1]
-                        )
-                        exit()
-
-                    veltie_index_cdp1 = intervals_in_GS[flag_interval1[0]][1:]
-                    veltie_index_cdp2 = intervals_in_GS[flag_interval2[0]][1:]
-
-                    ## add to B_veltie
-                    for new_type in ["VCON_X", "VCON_Y", "VCON_Z"]:
-                        veltie_index.extend(
-                            [
-                                (
-                                    new_type,
-                                    cdp,
-                                    0.0,
-                                    str(start_epoch1) + "-" + str(start_epoch2),
-                                    str(end_epoch1) + "-" + str(end_epoch2),
-                                ),
-                            ]
-                        )
-                    B_veltie = _set_velocity_constraint(
-                        B_veltie, veltie_index_i, veltie_index_cdp1, veltie_index_cdp2
+            if cdp in sta_in_N:
+                for period in velcons_to_be_considered[velcons]:
+                    ## generate all possible combinations of intervals within period
+                    combinations_intervals = list(
+                        itertools.product([period[0]], period[1:])
                     )
-                    veltie_index_i = veltie_index_i + 3
+                    intervals_in_GS = list(
+                        B_veltie.loc[
+                            :,
+                            ("VELX", B_veltie.columns.get_level_values("Code") == cdp),
+                        ].columns
+                    )
+                    intervals_in_GS = sorted(intervals_in_GS, key=lambda x: x[3])
+
+                    for combination in combinations_intervals:
+                        start_epoch1, end_epoch1 = combination[0][0], combination[0][1]
+                        start_epoch2, end_epoch2 = combination[1][0], combination[1][1]
+
+                        ## check if in NEQ
+                        flag_interval1 = [
+                            i
+                            for i, t in enumerate(intervals_in_GS)
+                            if t[3] == start_epoch1 and t[4] == end_epoch1
+                        ]
+                        flag_interval2 = [
+                            i
+                            for i, t in enumerate(intervals_in_GS)
+                            if t[3] == start_epoch2 and t[4] == end_epoch2
+                        ]
+
+                        if flag_interval1 == [] or flag_interval2 == []:
+                            LOG.error(
+                                ERROR_COLOR[0]
+                                + "generate_matrix_for_velocity_constraints.py: intervals of constant"
+                                " velocities were not found in NEQ!" + ERROR_COLOR[1]
+                            )
+                            exit()
+
+                        veltie_index_cdp1 = intervals_in_GS[flag_interval1[0]][1:]
+                        veltie_index_cdp2 = intervals_in_GS[flag_interval2[0]][1:]
+
+                        ## add to B_veltie
+                        for new_type in ["VCON_X", "VCON_Y", "VCON_Z"]:
+                            veltie_index.extend(
+                                [
+                                    (
+                                        new_type,
+                                        cdp,
+                                        0.0,
+                                        str(start_epoch1) + "-" + str(start_epoch2),
+                                        str(end_epoch1) + "-" + str(end_epoch2),
+                                    ),
+                                ]
+                            )
+                        B_veltie = _set_velocity_constraint(
+                            B_veltie,
+                            veltie_index_i,
+                            veltie_index_cdp1,
+                            veltie_index_cdp2,
+                        )
+                        veltie_index_i = veltie_index_i + 3
+                    del (
+                        start_epoch1,
+                        end_epoch1,
+                        start_epoch2,
+                        end_epoch2,
+                        flag_interval1,
+                        flag_interval2,
+                        veltie_index_cdp1,
+                        veltie_index_cdp2,
+                    )
                 del (
-                    start_epoch1,
-                    end_epoch1,
-                    start_epoch2,
-                    end_epoch2,
-                    flag_interval1,
-                    flag_interval2,
-                    veltie_index_cdp1,
-                    veltie_index_cdp2,
+                    velcons,
+                    cdp,
+                    period,
+                    combinations_intervals,
+                    combination,
+                    intervals_in_GS,
                 )
-            del (
-                velcons,
-                cdp,
-                period,
-                combinations_intervals,
-                combination,
-                intervals_in_GS,
-            )
+            else:
+                del velcons_to_be_considered_filtered[velcons]
 
         # velocity ties between stations
-        for veltie in velties_to_be_considered:
+        velties_to_be_considered_filtered = copy.deepcopy(velties_to_be_considered)
+        for i_veltie, veltie in enumerate(velties_to_be_considered):
             for vtie in veltie[1]:
                 start_epoch1, end_epoch1, cdp1 = (
                     vtie[0][3],
@@ -1054,34 +1062,41 @@ def generate_matrix_for_velocity_constraints(
                     vtie[1][1],
                 )
 
-                ### add to B_veltie
-                for new_type in ["VTIE_X", "VTIE_Y", "VTIE_Z"]:
-                    veltie_index.extend(
-                        [
-                            (
-                                new_type,
-                                "-".join([cdp1, cdp2]),
-                                0.0,
-                                str(start_epoch1) + "-" + str(start_epoch2),
-                                str(end_epoch1) + "-" + str(end_epoch2),
-                            )
-                        ]
+                if cdp1 in sta_in_N and cdp2 in sta_in_N:
+                    ### add to B_veltie
+                    for new_type in ["VTIE_X", "VTIE_Y", "VTIE_Z"]:
+                        veltie_index.extend(
+                            [
+                                (
+                                    new_type,
+                                    "-".join([cdp1, cdp2]),
+                                    0.0,
+                                    str(start_epoch1) + "-" + str(start_epoch2),
+                                    str(end_epoch1) + "-" + str(end_epoch2),
+                                )
+                            ]
+                        )
+                    B_veltie = _set_velocity_constraint(
+                        B_veltie,
+                        veltie_index_i,
+                        vtie[0][1:],
+                        vtie[1][1:],
                     )
-                B_veltie = _set_velocity_constraint(
-                    B_veltie,
-                    veltie_index_i,
-                    vtie[0][1:],
-                    vtie[1][1:],
-                )
-                veltie_index_i = veltie_index_i + 3
-                del (
-                    start_epoch1,
-                    end_epoch1,
-                    cdp1,
-                    start_epoch2,
-                    end_epoch2,
-                    cdp2,
-                )
+                    veltie_index_i = veltie_index_i + 3
+                    del (
+                        start_epoch1,
+                        end_epoch1,
+                        cdp1,
+                        start_epoch2,
+                        end_epoch2,
+                        cdp2,
+                    )
+                else:
+                    velties_to_be_considered_filtered[i_veltie][1].remove(vtie)
+                    if len(velties_to_be_considered_filtered[i_veltie][1]) < 1:
+                        velties_to_be_considered_filtered.remove(
+                            velties_to_be_considered_filtered[i_veltie]
+                        )
 
         num_cons = len(B_veltie.index)
         if len(veltie_index) != 0:
@@ -1093,8 +1108,13 @@ def generate_matrix_for_velocity_constraints(
         else:
             B_veltie = None
 
-        return B_veltie, num_cons
-    except:
+        return (
+            B_veltie,
+            num_cons,
+            velcons_to_be_considered_filtered,
+            velties_to_be_considered_filtered,
+        )
+    except Exception:
         LOG.error(
             ERROR_COLOR[0]
             + "generate_matrix_for_velocity_constraints.py: an error occurred! "
@@ -1571,8 +1591,8 @@ def _change_constraint_unit_4_SOFT(
 def constraint_matrix_4_reduced_STASOU(TRForCRF, N22, formal_error):
     """This function forms constraint matrices for reduced stations or sources.
 
-    :param TRFOrCRF: "TRF" or "CRF"
-    :type TRFOrCRF: str
+    :param TRForCRF: "TRF" or "CRF"
+    :type TRForCRF: str
     :param N22: N22 matrix
     :type N22: pandas DataFrame
     :param formal_error: formal error [cm] or [mas]

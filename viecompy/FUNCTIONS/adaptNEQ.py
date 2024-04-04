@@ -71,8 +71,8 @@ def _change_index_in_multiindex(index, type_in_multiindex, new_entry) -> tuple:
 
     :param index: index of Multiindex Dataframe
     :type index: tuple
-    :param index: type of Multiindex Dataframe which should be replaced
-    :type index: str
+    :param type_in_multiindex: type of Multiindex Dataframe which should be replaced
+    :type type_in_multiindex: str
     :param new_entry: new element
     :type new_entry: int/float/str
 
@@ -464,7 +464,7 @@ def _harmonic_motion_transformation_matrix_per_session(
     """Create transformation matrix for the expansion of NEQ by linear-trigonometric motion for single session.
 
     :param N: normal equation matrix
-    :type N: dictionary
+    :type N: pandas DataFrame
     :param x0: a priori vector
     :type x0: pandas Series
     :param t0_mjd: reference epoch for velocity estimation [in mjd]
@@ -906,7 +906,6 @@ def _reduction_per_session(
         if (
             flag_BWS
         ):  # save session-wise N22, N21 and b2 for backward solution in Session class
-            # sess_dict.add_BWS(BACKWARD())
             bws_sol = BACKWARD(N12, invN22, b2, lTPl_red, sess_dict.x0)
             # save data for backward solution
             pickle_name = sess + ".pickle"

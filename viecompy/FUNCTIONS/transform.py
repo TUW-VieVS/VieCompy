@@ -3,6 +3,7 @@ import datetime
 import math
 import logging
 import numpy as np
+import pandas as pd
 
 LOG = logging.getLogger(__name__)
 
@@ -424,7 +425,7 @@ def datetime2yydoysssss(dt) -> str:
         return yydoysssss
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "datetime2yydoyssssss: an error occurred!" + ERROR_COLOR[1]
+            ERROR_COLOR[0] + "datetime2yydoysssss: an error occurred!" + ERROR_COLOR[1]
         )
         exit()
 
@@ -450,8 +451,8 @@ def yydoysssss2mjd(yydoysssss) -> float:
 def mjd2yydoyssssss(mjd) -> str:
     """This function converts mjd to yy:doy:sssss (UTC).
 
-    :param dt: MJD
-    :type dt: float
+    :param mjd: MJD
+    :type mjd: float
 
     :return: datetime value
     :rtype: str [format  yy:doy:sssss]
@@ -478,3 +479,46 @@ def year2mjd(year):
         return mjd
     else:
         LOG.error(ERROR_COLOR[0] + "Reference epoch must be integer!" + ERROR_COLOR[1])
+
+
+def xyz2uen(xyz, lam_phi):
+    sta_uen = []
+    for sta in list(lam_phi.index):
+        phi = lam_phi.loc[sta]["phi"]
+        lam = lam_phi.loc[sta]["lam"]
+        sta_xyz = xyz.loc["*" + sta].values
+
+        R = np.array(
+            [
+                [np.cos(phi) * np.cos(lam), -np.sin(lam), -np.sin(phi) * np.cos(lam)],
+                [np.cos(phi) * np.sin(lam), np.cos(lam), -np.sin(phi) * np.sin(lam)],
+                [np.sin(phi), 0, np.cos(phi)],
+            ]
+        )
+        sta_uen.append(np.linalg.inv(R).dot(sta_xyz.T))
+    uen = pd.DataFrame(sta_uen, index=list(lam_phi.index), columns=["du", "de", "dn"])
+    return uen
+
+
+def xyz2uen_sigma(xyz_sigma, lam_phi):
+    sta_uen_sigma = []
+    for sta in list(lam_phi.index):
+        phi = lam_phi.loc[sta]["phi"]
+        lam = lam_phi.loc[sta]["lam"]
+        sta_xyz_sigma = xyz_sigma.loc["*" + sta].values
+
+        R = np.array(
+            [
+                [np.cos(phi) * np.cos(lam), -np.sin(lam), -np.sin(phi) * np.cos(lam)],
+                [np.cos(phi) * np.sin(lam), np.cos(lam), -np.sin(phi) * np.sin(lam)],
+                [np.sin(phi), 0, np.cos(phi)],
+            ]
+        )
+        t = (np.linalg.inv(R) * sta_xyz_sigma).dot(np.linalg.inv(R).T)
+        sta_uen_sigma.append(np.diag(t))
+
+    uen_sigma = pd.DataFrame(
+        sta_uen_sigma, index=list(lam_phi.index), columns=["mu", "me", "mn"]
+    )
+
+    return uen_sigma

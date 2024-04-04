@@ -37,6 +37,7 @@ BLOCK_NAMES = [
     "SOLUTION/APRIORI",
     "SOLUTION/NORMAL_EQUATION_VECTOR",
     "SOLUTION/NORMAL_EQUATION_MATRIX L",
+    "SOLUTION/NORMAL_CALIBRATION LOADING_EFFECT",
 ]
 
 MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch", "Start_Epoch", "End_Epoch"]
@@ -1152,7 +1153,7 @@ def read_a_priori_CRF(
                         )
                         del selected_soln
 
-                    else:  # if coordinates are missing, collect them and afterwards search for them
+                    else:  # if coordinates are missing, collect them and afterward search for them
                         missing_sources.append([sou, SOU_in_SNX_ICRF_designator[i_sou]])
 
         # check if we need backup CRF
@@ -1173,7 +1174,7 @@ def read_a_priori_CRF(
 
             ### extract block of information
             for i, line in enumerate(data):
-                if not line.startswith("#"):  # skip comments/ headerlines
+                if not line.startswith("#"):  # skip comments/ header lines
                     sources_in_IVSfile = data[i:]
                     break
 
@@ -1243,7 +1244,7 @@ def read_a_priori_CRF(
                 ) = _generate_x0_dataframe(
                     "CRF",
                     "IVS_SrcNamesTable" if found_source else "-",
-                    sou,
+                    sou[0],
                     selected_soln,
                     collected_indices,
                     collected_values,
@@ -1303,6 +1304,9 @@ def _add_additional_breaks(intervals_apriori, intervals_add) -> dict:
     """
     try:
         VLBI_start = transform.yydoysssss2mjd("80:000:00000")
+        VLBI_now = transform.yydoysssss2mjd(
+            str(datetime.datetime.now().year + 1)[2:] + ":000:00000"
+        )
         for cdp in intervals_add:
             cdp_intervals_add = [intervals_add[cdp][t] for t in intervals_add[cdp]]
             # add epochs
@@ -1334,16 +1338,20 @@ def _add_additional_breaks(intervals_apriori, intervals_add) -> dict:
                 cdp_intervals_all = {}
                 for soln, interval in enumerate(intervals_all):
                     soln = str(soln)
-                    if interval in intervals_apriori_add:
+                    if interval in intervals_apriori_add and cdp_intervals_apriori_add[
+                        intervals_apriori_add.index(interval)
+                    ]["estimates"] != [0, 0, 0, 0, 0, 0]:
                         cdp_intervals_all[soln] = cdp_intervals_apriori_add[
                             intervals_apriori_add.index(interval)
                         ]
                     else:
                         ### calculate mean epoch
                         if interval[0] == 0:  # use 1980 as start mjd not zero
-                            mean_epoch = (interval[1] - VLBI_start) / 2
+                            mean_epoch = interval[0] + (interval[1] - VLBI_start) / 2
+                        elif interval[1] == 99999.0:
+                            mean_epoch = interval[0] + (VLBI_now - interval[0]) / 2
                         else:
-                            mean_epoch = (interval[1] - interval[0]) / 2
+                            mean_epoch = interval[0] + (interval[1] - interval[0]) / 2
 
                         mean_epoch_apriori_add = sorted(
                             mean_epoch_apriori + [mean_epoch]
@@ -1394,6 +1402,8 @@ def _add_additional_breaks(intervals_apriori, intervals_add) -> dict:
                             )
                             curr_sol.update({"epoch": interval, "ref_epoch": ref_epoch})
                         cdp_intervals_all[soln] = curr_sol
+
+                intervals_apriori[cdp] = cdp_intervals_all
 
             else:  # if station not in a priori TRF - add to dictionary as first solution
                 intervals_apriori.update({cdp: intervals_add[cdp]})
@@ -1820,7 +1830,11 @@ def readSNX(
         block_solution_apriori,
         block_solution_NEV,
         block_solution_NEM,
+        block_solution_NCLE,
     ) = _extract_SNX_block(data, BLOCK_NAMES)
+
+    # SNX_blocks = {}
+    # SNX_blocks = {name: value for name, value in zip(BLOCK_NAMES, _extract_SNX_block(data, BLOCK_NAMES))}
 
     ################################################# +FILE/REFERENCE #################################################
     file_reference = {}
