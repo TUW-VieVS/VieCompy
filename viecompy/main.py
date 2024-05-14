@@ -258,9 +258,6 @@ def main(arguments, sys_VieCompy):
             GLOB_info["sources"]["activity"],
             list(GLOB_sessions["all"]["sessions"].values()),
             GLOB_info["sources"]["all"],
-            GLOB_info["sources"]["datum"],
-            GLOB_info["sources"]["reduced"],
-            GLOB_info["sources"]["fixed"],
             os.path.join(OUT_PATH, PathGS["path_out"]),
             "source_activity.pdf",
         )
@@ -269,9 +266,6 @@ def main(arguments, sys_VieCompy):
             GLOB_info["stations"]["activity"],
             list(GLOB_sessions["all"]["sessions"].values()),
             list(GLOB_info["stations"]["all"].keys()),
-            GLOB_info["stations"]["datum"],
-            GLOB_info["stations"]["reduced"],
-            [],
             os.path.join(OUT_PATH, PathGS["path_out"]),
             "station_activity.pdf",
         )
@@ -281,8 +275,8 @@ def main(arguments, sys_VieCompy):
             GLOB_sessions["all"]["a priori"]["x0"],
             GLOB_info["sources"]["datum"],
             GLOB_info["sources"]["reduced"],
+            GLOB_info["sources"]["number_observations"],
             os.path.join(OUT_PATH, PathGS["path_out"]),
-            "source_network.pdf",
         )
         plot.plot_network(
             "TRF",
@@ -291,8 +285,8 @@ def main(arguments, sys_VieCompy):
             GLOB_info["stations"]["datum"],
             GLOB_info["stations"]["reduced"]["a priori"]
             + GLOB_info["stations"]["reduced"]["criteriaNotFulfilled"],
+            GLOB_info["stations"]["session_participation"],
             os.path.join(OUT_PATH, PathGS["path_out"]),
-            "station_network.pdf",
         )
     if ParamGS["out_plot"]:
         LOG.info("\nPlots are saved to DATA/OUT/" + PathGS["path_out"] + "!")
@@ -405,8 +399,11 @@ def main(arguments, sys_VieCompy):
         LOG.info(
             f"--- The expansion of NEQ took %s seconds (%s s per session)! ---"
             % (
-                time.time() - start_time,
-                (time.time() - start_time) / len(GLOB_sessions["all"]["sessions"]),
+                round(time.time() - start_time, 2),
+                round(
+                    (time.time() - start_time) / len(GLOB_sessions["all"]["sessions"]),
+                    2,
+                ),
             )
         )
         del start_time
@@ -428,8 +425,10 @@ def main(arguments, sys_VieCompy):
     LOG.info(
         f"--- The application of soft constraints took %s seconds (%s s per session)! ---"
         % (
-            time.time() - start_time,
-            (time.time() - start_time) / len(GLOB_sessions["all"]["sessions"]),
+            round(time.time() - start_time, 2),
+            round(
+                (time.time() - start_time) / len(GLOB_sessions["all"]["sessions"]), 2
+            ),
         )
     )
     del start_time
@@ -460,8 +459,10 @@ def main(arguments, sys_VieCompy):
     LOG.info(
         f"--- The reduction and stacking took %s seconds (%s s per session)! ---"
         % (
-            time.time() - start_time,
-            (time.time() - start_time) / len(GLOB_sessions["all"]["sessions"]),
+            round(time.time() - start_time, 2),
+            round(
+                (time.time() - start_time) / len(GLOB_sessions["all"]["sessions"]), 2
+            ),
         )
     )
 
@@ -515,7 +516,9 @@ def main(arguments, sys_VieCompy):
 
     ##################################### applying datum conditions ###################################################
     LOG.info("F ... Applying datum constraints")
-    if ParamGS["STAXYZ"] == 1 or ParamGS["SOURADE"] == 1:
+    if (ParamGS["STAXYZ"] == 1 or ParamGS["SOURADE"] == 1) and GLOB_solution[
+        "estimate"
+    ]["total_number_of_parameters"] != 0:
         GLOB_solution["constraints"]["datum"] = {}
         GLOB_solution["constraints"]["datum"]["method"] = ParamGS["cons_datum_method"]
 
@@ -619,6 +622,7 @@ def main(arguments, sys_VieCompy):
 
     ############################## global solution - estimate global parameter ########################################
     LOG.info("A ... Global solution: Estimating global parameters")
+
     start_time = time.time()
     GLOB_solution["dx"], GLOB_solution["x"], GLOB_solution["Q"] = solve.solveGLOBS(
         GLOB_solution["N"],
@@ -626,22 +630,28 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["TRF_reference_epoch"],
         GLOB_solution["x0"],
     )
-    LOG.info(
-        f" --- The estimation of global parameters took %s seconds! ---"
-        % (time.time() - start_time)
-    )
-    del GLOB_solution["N"], start_time
 
-    # check NNT/ NNR condition
-    if ParamGS["STAXYZ"] == 1 or ParamGS["SOURADE"] == 1:
-        GLOB_solution["constraints"]["datum"][
-            "fulfillment_of_constraints"
-        ] = check.check_fulfillment_of_datum_constraints(
-            GLOB_solution["dx"],
-            GLOB_solution["reference_coordinates"],
-            apply_datum_cond,
+    if GLOB_solution["estimate"]["total_number_of_parameters"] != 0:
+        LOG.info(
+            f" --- The estimation of global parameters took %s seconds! ---"
+            % round((time.time() - start_time), 2)
         )
-    del apply_datum_cond, GLOB_solution["reference_coordinates"]
+        del GLOB_solution["N"], start_time
+
+        # check NNT/ NNR condition
+        if ParamGS["STAXYZ"] == 1 or ParamGS["SOURADE"] == 1:
+            GLOB_solution["constraints"]["datum"][
+                "fulfillment_of_constraints"
+            ] = check.check_fulfillment_of_datum_constraints(
+                GLOB_solution["dx"],
+                GLOB_solution["reference_coordinates"],
+                apply_datum_cond,
+            )
+        del apply_datum_cond, GLOB_solution["reference_coordinates"]
+    else:
+        LOG.info(
+            " --- No parameters are globally estimated! Continuing with backward solution ... ---"
+        )
 
     ######################## backward solution - estimate session-wise reduced parameter ##############################
     LOG.info("B ... Backward solution: Estimating session-wise reduced parameters")
@@ -662,8 +672,11 @@ def main(arguments, sys_VieCompy):
         LOG.info(
             f" --- The estimation of backward solution took %s seconds (%s s per session)! ---"
             % (
-                time.time() - start_time,
-                (time.time() - start_time) / len(GLOB_sessions["all"]["sessions"]),
+                round(time.time() - start_time, 2),
+                round(
+                    (time.time() - start_time) / len(GLOB_sessions["all"]["sessions"]),
+                    2,
+                ),
             )
         )
         del start_time
@@ -679,7 +692,9 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["vTPv"],
         GLOB_solution["variance_factor_a_posteriori"],
         GLOB_solution["C"],
-        GLOB_solution["standard_deviation"],
+        GLOB_solution["standard_deviation_dx"],
+        GLOB_solution["standard_deviation_x"],
+        GLOB_solution["correlation_sources"],
     ) = solve.solveCOVAR(
         GLOB_solution["b"],
         GLOB_solution["dx"],
@@ -691,13 +706,16 @@ def main(arguments, sys_VieCompy):
         GLOB_solution["constraints"]["velocity"]["total_number_of_constraints"]
         if "velocity" in GLOB_solution["constraints"]
         else 0,
-        GLOB_solution["constraints"]["datum"]["total_number_of_constraints"],
+        GLOB_solution["constraints"]["datum"]["total_number_of_constraints"]
+        if "datum" in GLOB_solution["constraints"]
+        else 0,
         GLOB_solution["reduce"]["total_number_of_parameters"],
         GLOB_solution["fix"]["total_number_of_parameters"],
+        GLOB_solution["mx0"],
     )
     LOG.info(
         f"--- The estimation of covariance information took %s seconds! ---"
-        % (time.time() - start_time)
+        % round((time.time() - start_time), 2)
     )
     del GLOB_solution["b"], GLOB_solution["Q"], start_time
 
@@ -705,12 +723,18 @@ def main(arguments, sys_VieCompy):
     if ParamGS["STAAR"] or ParamGS["STAAE"] or ParamGS["STAAN"]:
         start_time = time.time()
         LOG.info("D ... Derivation of additional parameter and variances")
-        GLOB_solution["dx"], GLOB_solution["standard_deviation"] = solve.solve4addParam(
-            GLOB_solution["dx"], GLOB_solution["standard_deviation"]
+        (
+            GLOB_solution["dx"],
+            GLOB_solution["standard_deviation_dx"],
+            GLOB_solution["standard_deviation_x"],
+        ) = solve.solve4addParam(
+            GLOB_solution["dx"],
+            GLOB_solution["standard_deviation_dx"],
+            GLOB_solution["standard_deviation_x"],
         )
         LOG.info(
             f"--- The derivation of additional parameters took %s seconds! ---"
-            % (time.time() - start_time)
+            % round((time.time() - start_time), 2)
         )
         del start_time
 
@@ -719,52 +743,68 @@ def main(arguments, sys_VieCompy):
     ###################################################################################################################
     # generate output (.txt, ...)
     LOG.info(block_line)
-    LOG.info(_print_block("5. Generate output", block_line))
+    LOG.info(_print_block("5. Generate output ", block_line))
     LOG.info(block_line)
 
     ######################################### generate output #########################################################
     LOG.info("A ... Print estimates of global solution")
     # write estimates and standard deviations of global parameters to file
-    start_time = time.time()
-    write.writeGLOBAL(
-        GLOB_solution["dx"],
-        GLOB_solution["standard_deviation"],
-        GLOB_solution["constraints"],
-        GLOB_solution["variance_factor_a_posteriori"],
-        GLOB_info,
-        ParamGS,
-        GLOB_sessions["all"]["sessions"],
-        GLOB_sessions["removed"],
-        OUT_PATH / PathGS["path_out"],
-    )
-    LOG.info(
-        f"--- The generation of output (global solution) took %s seconds! ---"
-        % (time.time() - start_time)
-    )
-    del start_time
-
-    # print catalog
-    if ParamGS["out_catalog"]:
-        LOG.info("B ... Print catalogs")
+    if GLOB_solution["estimate"]["total_number_of_parameters"] != 0:
         start_time = time.time()
-        if ParamGS["STAXYZ"]:
-            write.writeCatalog(
-                "TRF",
-                GLOB_info,
-                GLOB_solution["x"],
-                GLOB_solution["standard_deviation"],
-                GLOB_sessions["all"]["stations"],
-                GLOB_sessions["all"]["BWS_STA_mean"]
-                if "BWS_STA_mean" in GLOB_sessions["all"]
-                else [],
-                GLOB_solution["x0"],
-                OUT_PATH / PathGS["path_out"],
-            )
+        write.writeGLOBAL(
+            GLOB_solution["dx"],
+            GLOB_solution["standard_deviation_dx"],
+            GLOB_solution["constraints"],
+            GLOB_solution["variance_factor_a_posteriori"],
+            GLOB_info,
+            ParamGS,
+            GLOB_sessions["all"]["sessions"],
+            GLOB_sessions["removed"],
+            OUT_PATH / PathGS["path_out"],
+        )
         LOG.info(
-            f"--- The generation of output (catalogs) took %s seconds! ---"
-            % (time.time() - start_time)
+            f"--- The generation of output (global solution) took %s seconds! ---"
+            % round((time.time() - start_time), 2)
         )
         del start_time
+
+        # print catalog
+        if ParamGS["out_catalog"]:
+            LOG.info("B ... Print catalogs")
+            start_time = time.time()
+            if ParamGS["STAXYZ"]:
+                write.writeCatalog(
+                    "TRF",
+                    GLOB_info,
+                    GLOB_solution["x"],
+                    GLOB_solution["standard_deviation_x"],
+                    [],
+                    GLOB_sessions["all"]["stations"],
+                    GLOB_sessions["all"]["BWS_STA_mean"]
+                    if "BWS_STA_mean" in GLOB_sessions["all"]
+                    else [],
+                    GLOB_solution["x0"],
+                    GLOB_solution["mx0"],
+                    OUT_PATH / PathGS["path_out"],
+                )
+            if ParamGS["SOURADE"]:
+                write.writeCatalog(
+                    "CRF",
+                    GLOB_info,
+                    GLOB_solution["x"],
+                    GLOB_solution["standard_deviation_x"],
+                    GLOB_solution["correlation_sources"],
+                    GLOB_sessions["all"]["sources"],
+                    [],
+                    GLOB_solution["x0"],
+                    GLOB_solution["mx0"],
+                    OUT_PATH / PathGS["path_out"],
+                )
+            LOG.info(
+                f"--- The generation of coordinate catalogs took %s seconds! ---"
+                % round((time.time() - start_time), 2)
+            )
+            del start_time
 
     # write estimates and standard deviations of reduced parameters to file
     if ParamGS["est_bws"] == 1:
@@ -800,21 +840,39 @@ def main(arguments, sys_VieCompy):
             list_of_reduced_parameter,
             OUT_PATH / PathGS["path_out"],
         )
+
+        ## eoxy file
+        if ParamGS["out_bws_eop"] and ParamGS["out_eoxy"]:
+            write.writeEOXY(
+                GLOB_sessions,
+                GLOB_solution["x0"],
+                GLOB_solution["mx0"],
+                GLOB_info,
+                list_of_reduced_parameter,
+                OUT_PATH / PathGS["path_out"],
+            )
+
         LOG.info(
             f"--- The generation of output (backward solution) took %s seconds (%s s per session)! ---"
             % (
-                time.time() - start_time,
-                (time.time() - start_time) / len(GLOB_sessions["all"]["sessions"]),
+                round(time.time() - start_time, 2),
+                round(
+                    (time.time() - start_time) / len(GLOB_sessions["all"]["sessions"]),
+                    2,
+                ),
             )
         )
         del start_time
 
     LOG.info(
-        f"---The processing of %s sessions with VieCompy took in total %s minutes (%s s per session)! ---"
+        f"--- The processing of %s sessions with VieCompy took in total %s minutes (%s s per session)! ---"
         % (
             len(GLOB_sessions["all"]["sessions"]),
-            (time.time() - start_time_main) / 60,
-            (time.time() - start_time_main) / len(GLOB_sessions["all"]["sessions"]),
+            round((time.time() - start_time_main) / 60, 2),
+            round(
+                (time.time() - start_time_main) / len(GLOB_sessions["all"]["sessions"]),
+                2,
+            ),
         )
     )
     del start_time_main

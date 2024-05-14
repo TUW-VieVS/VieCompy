@@ -1816,54 +1816,34 @@ def readSNX(
         exit()
 
     ## get information of individual blocks
-    (
-        block_file_reference,
-        block_file_comment,
-        block_nutation_data,
-        block_precession_data,
-        block_source_id,
-        block_site_id,
-        block_site_eccentricity,
-        block_solution_epochs,
-        block_solution_statistics,
-        block_solution_estimates,
-        block_solution_apriori,
-        block_solution_NEV,
-        block_solution_NEM,
-        block_solution_NCLE,
-    ) = _extract_SNX_block(data, BLOCK_NAMES)
-
-    # SNX_blocks = {}
-    # SNX_blocks = {name: value for name, value in zip(BLOCK_NAMES, _extract_SNX_block(data, BLOCK_NAMES))}
+    SNX_blocks = {
+        name: value
+        for name, value in zip(BLOCK_NAMES, _extract_SNX_block(data, BLOCK_NAMES))
+    }
 
     ################################################# +FILE/REFERENCE #################################################
     file_reference = {}
-    for row in block_file_reference:
+    for row in SNX_blocks["FILE/REFERENCE"]:
         row = row.split()
         file_reference[row[0]] = " ".join(row[1:])
-    del block_file_reference
 
     ################################################## +FILE/COMMENT ##################################################
-    file_comment = _get_SINEX_file_comment(block_file_comment)
-    del block_file_comment
+    file_comment = _get_SINEX_file_comment(SNX_blocks["FILE/COMMENT"])
 
     ################################################## +NUTATION/DATA #################################################
-    nutation_data = block_nutation_data[0].strip()
-    del block_nutation_data
+    nutation_data = SNX_blocks["NUTATION/DATA"][0].strip()
 
     ################################################ +PRECESSION/DATA #################################################
-    precession_data = block_precession_data[0].strip()
-    del block_precession_data
+    precession_data = SNX_blocks["PRECESSION/DATA"][0].strip()
 
     ################################################### +SOURCE/ID ####################################################
     sources = {}
-    for row in block_source_id:
+    for row in SNX_blocks["SOURCE/ID"]:
         sources[row[0:4]] = [row[5:13], row[14:30], int(row[31:])]
-    del block_source_id
 
     #################################################### +SITE/ID #####################################################
     sites = {}
-    for row in block_site_id:
+    for row in SNX_blocks["SITE/ID"]:
         sites[row[0:4].strip()] = {
             "DOMES": row[8:17],
             "Description": row[20:42].strip(),
@@ -1878,19 +1858,17 @@ def readSNX(
             ),
             "approx_h": float(row[67:74]),
         }
-    del block_site_id
 
     ############################################### +SITE/ECCENTRICITY ################################################
-    for row in block_site_eccentricity:
+    for row in SNX_blocks["SITE/ECCENTRICITY"]:
         row = row.split()
         sites[row[0]]["ecc_type"] = row[6]
         sites[row[0]]["ecc_Up/X"] = float(row[7])
         sites[row[0]]["ecc_North/Y"] = float(row[8])
         sites[row[0]]["ecc_East/Z"] = float(row[9])
-    del block_site_eccentricity
 
     ################################################ +SOLUTION/EPOCHS #################################################
-    for row in block_solution_epochs:
+    for row in SNX_blocks["SOLUTION/EPOCHS"]:
         row = row.split()
         sites[row[0]]["first_obs"] = transform.datetime2mjd(
             transform.yydoysssss2datetime(row[4])
@@ -1901,18 +1879,16 @@ def readSNX(
         sites[row[0]]["mean_obs"] = transform.datetime2mjd(
             transform.yydoysssss2datetime(row[6])
         )
-    del block_solution_epochs
 
     ############################################### +SOLUTION/STATISTICS ##############################################
     solution_statistics = {}
-    for row in block_solution_statistics:
+    for row in SNX_blocks["SOLUTION/STATISTICS"]:
         row = row.split()
         solution_statistics["_".join(row[0:-1])] = float(row[-1])
-    del block_solution_statistics
 
     ############################################### +SOLUTION/ESTIMATES ###############################################
     solution_estimates = []
-    for row in block_solution_estimates:
+    for row in SNX_blocks["SOLUTION/ESTIMATES"]:
         row = row.split()
         row[5], row[8], row[9] = (
             transform.datetime2mjd(transform.yydoysssss2datetime(row[5])),
@@ -1935,11 +1911,10 @@ def readSNX(
             "Std_Dev",
         ],
     )
-    del block_solution_estimates
 
     ######################################## +SOLUTION/APRIORI ############################################
     solution_apriori = []
-    for row in block_solution_apriori:
+    for row in SNX_blocks["SOLUTION/APRIORI"]:
         row = row.split()
         row[5], row[8], row[9] = (
             transform.datetime2mjd(transform.yydoysssss2datetime(row[5])),
@@ -1951,11 +1926,10 @@ def readSNX(
         solution_apriori,
         columns=solution_estimates.columns,
     )
-    del block_solution_apriori
 
     ######################################### +SOLUTION/NORMAL_EQUATION_VECTOR ########################################
     solution_NEV = []
-    for row in block_solution_NEV:
+    for row in SNX_blocks["SOLUTION/NORMAL_EQUATION_VECTOR"]:
         entry = row.split()
         entry[5], entry[8] = (
             transform.datetime2mjd(transform.yydoysssss2datetime(entry[5])),
@@ -1966,10 +1940,11 @@ def readSNX(
         solution_NEV,
         columns=solution_estimates.columns[:-1],
     )
-    del block_solution_NEV
 
     ######################################### +SOLUTION/NORMAL_EQUATION_MATRIX ########################################
-    if len(solution_NEV) != int([t.split()[0] for t in block_solution_NEM][-1]):
+    if len(solution_NEV) != int(
+        [t.split()[0] for t in SNX_blocks["SOLUTION/NORMAL_EQUATION_MATRIX L"]][-1]
+    ):
         LOG.error(
             "readSNX: Dimensions of normal equation vector and matrix do not match for session "
             + filename
@@ -1978,9 +1953,9 @@ def readSNX(
         )
         exit()
     solution_NEM = _get_NEM_from_SINEX(
-        np.zeros([len(solution_NEV), len(solution_NEV)]), block_solution_NEM
+        np.zeros([len(solution_NEV), len(solution_NEV)]),
+        SNX_blocks["SOLUTION/NORMAL_EQUATION_MATRIX L"],
     )
-    del block_solution_NEM
 
     ## check a priori parameterization of session-wise data
     if check_parameterization:

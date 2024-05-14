@@ -3,6 +3,7 @@ import logging
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 import numpy as np
+import datetime
 
 from .transform import xyz2ell
 from .transform import mjd2datetime
@@ -17,11 +18,8 @@ WARNING_COLOR = ["\33[93m", "\33[0m"]
 def plot_activity(
     TRForCRF,
     activity_mask,
-    list_of_dates,
+    list_of_mjds,
     list_of_names,
-    datum,
-    reduced,
-    fixed,
     out_path,
     out_filename,
 ):
@@ -31,16 +29,10 @@ def plot_activity(
     :type TRForCRF: str
     :param activity_mask: mask for activity of stations/ sources in sessions
     :type activity_mask: boolean mask (0 = not participating in session, 1 = participating)
-    :param list_of_dates: session dates
-    :type list_of_dates: list
+    :param list_of_mjds: session dates
+    :type list_of_mjds: list
     :param list_of_names: station/ source names of all sessions combined
     :type list_of_names: list of strs
-    :param datum: datum stations/sources
-    :type datum: list of strs
-    :param reduced: reduced stations/sources
-    :type reduced: list of strs
-    :param fixed: fixed sources
-    :type fixed: list of strs
     :param out_path: path to output folder
     :type out_path: str
     :param out_filename: name of output figure file
@@ -53,17 +45,39 @@ def plot_activity(
 
     try:
         # sort dates
-        sorted_indices = np.argsort(list_of_dates)
-        list_of_dates = sorted(list_of_dates)
+        sorted_indices = np.argsort(list_of_mjds)
+        list_of_mjds = sorted(list_of_mjds)
         activity_mask = activity_mask[:, sorted_indices]
+        list_of_dates = [mjd2datetime(d) for d in list_of_mjds]
 
-        num_dates = len(list_of_dates)
+        # sort stations/sources
+        occurrences_name = list(
+            enumerate(zip(np.sum(activity_mask, axis=1), list_of_names))
+        )
+        occurrences_name_sorted = sorted(
+            occurrences_name, key=lambda x: (-x[1][0], x[1][1])
+        )
+
+        sorted_indices = [t[0] for t in occurrences_name_sorted]
+        activity_mask_sorted = activity_mask[sorted_indices]
+        list_of_names_sorted = (
+            [list_of_names[i] for i in sorted_indices]
+            if TRForCRF == "TRF"
+            else [list(list_of_names.keys())[i] for i in sorted_indices]
+        )
+
+        # only plot first 50 stations/sources
+        max_num = 50
         num = len(list_of_names)
-        fig, ax = plt.subplots()
-        list_of_dates = [mjd2datetime(d) for d in list_of_dates]
 
+        if num > max_num:
+            activity_mask_sorted = activity_mask_sorted[:50, :]
+            list_of_names_sorted = list_of_names_sorted[:50]
+            num = len(list_of_names_sorted)
+
+        fig, ax = plt.subplots()
         for i, d in enumerate(list_of_dates):
-            activity = activity_mask[:, i]
+            activity = activity_mask_sorted[:, i]
             active_index = np.where(activity == 1)
             active_index = list(active_index[0])
 
@@ -77,12 +91,27 @@ def plot_activity(
             )
 
         ax.set_yticks(list(range(0, num, 1)))
-        ax.set_yticklabels(list_of_names)
+        ax.set_yticklabels(list_of_names_sorted)
+        ax.tick_params(axis="y", direction="in", left="True", right="True", length=3)
+        ax.tick_params(axis="x", direction="in", bottom="True", top="True", length=3)
         plt.yticks(fontsize=7)
+        plt.xticks(fontsize=7)
         plt.ylim([-1, num])
+        plt.gca().invert_yaxis()
 
-        ax.xaxis.set_major_locator(mdates.YearLocator())
-        ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+        solution_timespan = max(list_of_mjds) - min(list_of_mjds)
+        if solution_timespan < 365:
+            ax.xaxis.set_major_locator(mdates.MonthLocator())
+            ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y-%b"))
+        elif 365 <= solution_timespan < 365 * 10:
+            ax.xaxis.set_major_locator(mdates.YearLocator(base=1))
+            ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+        elif 365 * 10 <= solution_timespan < 365 * 20:
+            ax.xaxis.set_major_locator(mdates.YearLocator(base=5))
+            ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+        else:
+            ax.xaxis.set_major_locator(mdates.YearLocator(base=10))
+            ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
 
         # check whether sources or stations
         if TRForCRF == "TRF":
@@ -90,9 +119,8 @@ def plot_activity(
         else:
             plt.title("Global solution - source activity")
         ax.set_axisbelow(True)
-        plt.subplots_adjust(bottom=0.15, top=0.95, right=0.95, left=0.13)
+        plt.subplots_adjust(bottom=0.05, top=0.95, right=0.95, left=0.13)
         fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
-
     except PermissionError as e:
         LOG.error(
             ERROR_COLOR[0]
@@ -105,7 +133,9 @@ def plot_activity(
         exit()
 
 
-def plot_network(TRForCRF, GLOB_sessions, x0, datum, reduced, out_path, out_filename):
+def plot_network(
+    TRForCRF, GLOB_sessions, x0, datum, reduced, number_of_obs_sess, out_path
+):
     """This function plots the network of the antennas in the global solution.
 
     :param TRForCRF: indicates if TRF or CRF
@@ -118,10 +148,10 @@ def plot_network(TRForCRF, GLOB_sessions, x0, datum, reduced, out_path, out_file
     :type datum: list of strs
     :param reduced: reduced stations
     :type reduced: list of strs
+    :param number_of_obs_sess: number of observations (sources) or participating sessions (stations)
+    :type number_of_obs_sess: list of strs
     :param out_path: path to output folder
     :type out_path: str
-    :param out_filename: name of output figure file
-    :type out_filename: str
 
     External calls: transform.py
     Generated by: Lisa Kern, 08-2022
@@ -131,6 +161,7 @@ def plot_network(TRForCRF, GLOB_sessions, x0, datum, reduced, out_path, out_file
         import pygmt
 
         if TRForCRF == "TRF":
+            out_filename = "station_network.pdf"
             region = [-180, 180, -90, 90]
             fig = pygmt.Figure()
             fig.coast(
@@ -230,14 +261,28 @@ def plot_network(TRForCRF, GLOB_sessions, x0, datum, reduced, out_path, out_file
                 )
 
         else:
+            # network plot (mark datum, reduced, ...)
+            out_filename = "source_network.pdf"
             region = [-180, 180, -90, 90]
             fig = pygmt.Figure()
             fig.basemap(
                 region=region,
                 projection="W12c",
-                frame=["xa30f15g30+lRa[°]", "ya15g15+lDe[°]"],
+                # frame=["xa30f15g30+lRa[°]", "ya15g15+lDe[°]"],
+                # frame=["x15g30", "ya9015g15"]  # add title:, "WSne+tTitle"],
+                frame=["x15g30+lRa[°]", "ya9015g15+lDe[°]"],
             )
 
+            ## plot ecliptic plane
+            ecliptic_ra = np.linspace(-180, 180, 100000)
+            ecliptic_de = np.degrees(
+                np.arcsin(np.sin(np.radians(23.5)) * np.sin(np.radians(ecliptic_ra)))
+            )
+            fig.plot(
+                x=ecliptic_ra, y=ecliptic_de, style="c", color="black", pen="4p,-."
+            )
+
+            ra_all, de_all, num_obs = [], [], []
             ra_datum, de_datum = [], []
             ra_reduced, de_reduced = [], []
             ra_remaining, de_remaining = [], []
@@ -255,6 +300,9 @@ def plot_network(TRForCRF, GLOB_sessions, x0, datum, reduced, out_path, out_file
                 ra = np.rad2deg(x0.loc[("RS_RA", sou)].values[0])
                 de = np.rad2deg(x0.loc[("RS_DE", sou)].values[0])
                 ra = ra - 360 if ra > 180 else ra
+                ra_all.append(ra)
+                de_all.append(de)
+                num_obs.append(number_of_obs_sess[sou][0])
 
                 if GLOB_sessions["all"]["sources"][sou]["name"] in datum:
                     ra_datum.append(ra)
@@ -296,7 +344,7 @@ def plot_network(TRForCRF, GLOB_sessions, x0, datum, reduced, out_path, out_file
                 labels.append("defining sources")
                 colors.append("orange")
 
-            # export a separate legend figure (since fig.legend() is computationally expensive ...)
+            ## export a separate legend figure (since fig.legend() is computationally expensive ...)
             if len(labels) != 0:
                 fig_tmp = plt.figure()
                 fig_legend = plt.figure(figsize=(3, 1.25))
@@ -314,8 +362,35 @@ def plot_network(TRForCRF, GLOB_sessions, x0, datum, reduced, out_path, out_file
                         os.path.realpath(out_path), "source_network_legend.pdf"
                     )
                 )
-        fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
 
+                # number of observations plot
+                out_filename = "source_network_num_obs.pdf"
+                region = [-180, 180, -90, 90]
+                fig = pygmt.Figure()
+                fig.basemap(
+                    region=region,
+                    projection="W12c",
+                    frame=["x15g30", "ya9015g15"],
+                )
+                fig.plot(
+                    x=ecliptic_ra, y=ecliptic_de, style="c", color="black", pen="4p,-."
+                )
+
+                pygmt.makecpt(cmap="turbo", series=[0, np.array(num_obs).max()])
+                fig.plot(
+                    x=ra_all,
+                    y=de_all,
+                    size=[0.1] * len(num_obs),
+                    fill=num_obs,
+                    cmap=True,
+                    style="cc",
+                    pen=None,
+                )
+                fig.colorbar(
+                    position="JMR+o1c/0c+w7c/0.5c", frame=["x+lnumber of observations"]
+                )
+                fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
+        fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
     except Exception:
         LOG.error(ERROR_COLOR[0] + "plot_network: an error occurred!" + ERROR_COLOR[1])
         exit()

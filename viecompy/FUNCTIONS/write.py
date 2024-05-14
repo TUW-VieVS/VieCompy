@@ -210,14 +210,14 @@ def writeGLOBAL(
             file.write("+CRF/COORDINATES\n")
             if "RS_RA" in list_of_estimated_parameter:
                 file.write(
-                    "* source\t\t   dra [ms]\t\t   dde [mas]\t   mra [ms]\t\t   mde [mas]\tepoch\t   start\t   end\t\t#sess\n"
+                    "* source\t\t   dra [ms]\t\t   dde [mas]\t   mra [ms]\t\t   mde [mas]\tepoch\t   start\t   end\t\t #obs\n"
                 )
                 _writeGLOBAL_CRF(
                     "SOU",
                     DX,
                     MX,
                     GLOB_info["sources"]["all"],
-                    GLOB_info["sources"]["session_participation"],
+                    GLOB_info["sources"]["number_observations"],
                     file,
                 )
             file.write("-CRF/COORDINATES\n")
@@ -227,14 +227,14 @@ def writeGLOBAL(
             file.write("+CRF/VELOCITIES\n")
             if "RS_VRA" in list_of_estimated_parameter:
                 file.write(
-                    "* source\tvra [ms/y]\t\tvde [mas/y]\t\tmvra [ms/y]\t\tmvde [mas/y]\t\tepoch\t\tstart\t\tend\t\t#sess\n"
+                    "* source\tvra [ms/y]\t\tvde [mas/y]\t\tmvra [ms/y]\t\tmvde [mas/y]\t\tepoch\t\tstart\t\tend\t\t #obs\n"
                 )
                 _writeGLOBAL_CRF(
                     "VEL",
                     DX,
                     MX,
                     GLOB_info["sources"]["all"],
-                    GLOB_info["sources"]["session_participation"],
+                    GLOB_info["sources"]["number_observations"],
                     file,
                 )
             file.write("-CRF/VELOCITIES\n")
@@ -317,27 +317,38 @@ def _writeGLOBAL_TRFPARAM(
         )
 
     if "NNT" in info_constraints["datum"]["TRF"]["apply_conditions"]:
+        if "+ rates" in info_constraints["datum"]["TRF"]["apply_conditions"]:
+            add = info_constraints["datum"]["fulfillment_of_constraints"][
+                "TRF_NNTv"
+            ].to_list()
+        else:
+            add = []
         datum_definition_fulfillment_NNT = _format_list_of_values(
-            "datum definition fulfillment (NNT)",
+            "datum definition fulfillment (NNT [m])",
             info_constraints["datum"]["fulfillment_of_constraints"][
                 "TRF_NNT"
             ].to_list(),
+            add,
         )
     if "NNR" in info_constraints["datum"]["TRF"]["apply_conditions"]:
         if "NNT" in info_constraints["datum"]["TRF"]["apply_conditions"]:
-            datum_definition_fulfillment_NNR = _format_list_of_values(
-                "                             (NNR)",
-                info_constraints["datum"]["fulfillment_of_constraints"][
-                    "TRF_NNR"
-                ].to_list(),
-            )
+            tmp = "                             (NNR [m^2])"
         else:
-            datum_definition_fulfillment_NNT = _format_list_of_values(
-                "datum definition fulfillment (NNR)",
-                info_constraints["datum"]["fulfillment_of_constraints"][
-                    "TRF_NNR"
-                ].to_list(),
-            )
+            tmp = "datum definition fulfillment (NNR [m^2])"
+
+        if "+ rates" in info_constraints["datum"]["TRF"]["apply_conditions"]:
+            add = info_constraints["datum"]["fulfillment_of_constraints"][
+                "TRF_NNRv"
+            ].to_list()
+        else:
+            add = []
+        datum_definition_fulfillment_NNR = _format_list_of_values(
+            tmp,
+            info_constraints["datum"]["fulfillment_of_constraints"][
+                "TRF_NNR"
+            ].to_list(),
+            add,
+        )
 
     list_of_datum_stations = _format_list("datum stations", sorted(datum_stations))
     reduced_stations["a priori"] = sorted(reduced_stations["a priori"])
@@ -612,10 +623,11 @@ def _writeGLOBAL_CRFPARAM(
 
         if "NNR" in info_constraints["datum"]["CRF"]["apply_conditions"]:
             datum_definition_fulfillment = _format_list_of_values(
-                "datum definition fulfillment (NNR): ",
+                "datum definition fulfillment (NNR [rad^2])",
                 info_constraints["datum"]["fulfillment_of_constraints"][
                     "CRF_NNR"
                 ].to_list(),
+                [],
             )
 
         list_of_datum_sources = _format_list("datum sources", sorted(datum_sources))
@@ -647,7 +659,7 @@ def _writeGLOBAL_CRFPARAM(
         )
 
 
-def _writeGLOBAL_CRF(SOUorVEL, DX, MX, source_intervals, source_participation, file):
+def _writeGLOBAL_CRF(SOUorVEL, DX, MX, source_intervals, source_num_obs, file):
     if SOUorVEL == "SOU":
         indices = ["RS_RA", "RS_DE"]
     elif SOUorVEL == "VEL":
@@ -656,11 +668,9 @@ def _writeGLOBAL_CRF(SOUorVEL, DX, MX, source_intervals, source_participation, f
     sources_sorted = sorted([t[0] for t in DX.loc[indices[0]].index])
 
     for sou in sources_sorted:
-        intervals = source_intervals[sou]
-        participation = source_participation[sou]
         for epoch in DX.loc[indices[0], sou].keys():
             ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
-            p = participation[intervals[ref_epoch].index([start_epoch, end_epoch])]
+            num_obs = np.sum(source_num_obs.loc[sou])
 
             line = _format_GLOBAL(
                 "CRF",
@@ -673,7 +683,7 @@ def _writeGLOBAL_CRF(SOUorVEL, DX, MX, source_intervals, source_participation, f
                     ref_epoch,
                     start_epoch,
                     end_epoch,
-                    p,
+                    num_obs,
                 ],
             )
             file.write(line)
@@ -758,7 +768,7 @@ def writeBACKWARD(
                     if param == "EOP":
                         file.write("+EOP/CORRECTIONS\n")
                         file.write(
-                            "* parameter dx [mas/ms] mx [mas/ms]\t\tepoch\t session\n"
+                            "* [mas] for NUT_X and NUT_Y, [mas] for UT, XPO, YPO\n* parameter dx [mas/ms] mx [mas/ms]\t\tepoch\t session\n"
                         )
                         _writeBACKWARD_EOP(
                             list_of_reduced_parameter_types,
@@ -1152,23 +1162,27 @@ def _writeBACKWARD_TRO(param, list_of_sessions_sorted, GLOB_sessions, file):
                 continue
 
 
-def writeCatalog(case, GLOB_info, X, MX, object_dict, BWS_X, x0, out_folder):
+def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_folder):
     """This function is used to write results of global solution to a file.
 
     :param case: TRF or CRF
     :type case: str
     :param GLOB_info: information on global solution regarding stations and sources
     :type GLOB_info: dictionary
-    :param X: estimated coordinates (TRF or CRF)
+    :param X: estimated coordinates
     :type X: MultiIndex DataFrame
     :param MX: standard deviation of estimates
     :type MX: MultiIndex DataFrame
+    :param CORR: correlations between estimates
+    :type CORR: MultiIndex DataFrame
     :param object_dict: station/ source information
     :type object_dict: dict
     :param BWS_X: mean estimates for reduced coordinates from backward solution
     :type BWS_X: MultiIndex DataFrame
-    :param x0: a priori values for coordinates (TRF or CRF)
+    :param x0: a priori values for coordinates
     :type x0: MultiIndex DataFrame
+    :param mx0: a priori standard deviations for coordinates
+    :type mx0: MultiIndex DataFrame
     :param out_folder: full path of output file
     :type out_folder: str
 
@@ -1181,232 +1195,429 @@ def writeCatalog(case, GLOB_info, X, MX, object_dict, BWS_X, x0, out_folder):
         # filter TRF data
         if case == "TRF":
             out_path = out_folder / "TRF_catalog.txt"
-            out_path_vievs = out_folder / "TRF_catalog_vievs.txt"
+            out_path_vievs = out_folder / "TRF_catalog_VieVS.txt"
             est_velocity = "VELX" in list(set(X.index.get_level_values("Type")))
-        elif case == "CRF":
-            out_path = out_folder / "CRF_catalog.txt"
 
-        vievs_catalog = []
-        reference_epochs = [
-            str(t) for t in set(X["STAX"].index.get_level_values("Ref_Epoch"))
-        ]
+            vievs_catalog = []
+            reference_epochs = [
+                str(t) for t in set(X["STAX"].index.get_level_values("Ref_Epoch"))
+            ]
 
-        # sorted list of stations
-        global_stations = list(
-            set(
-                [
-                    (GLOB_info["stations"]["cdp"][t[0]], t[1], t[2], t[3])
-                    for t in X.loc["STAX"].index
-                ]
-            )
-        )
-        if isinstance(BWS_X, list):
-            stations_sorted = sorted(global_stations, key=lambda x: x[0])
-        else:
-            reduced_stations = list(
+            # sorted list of stations
+            global_stations = list(
                 set(
                     [
                         (GLOB_info["stations"]["cdp"][t[0]], t[1], t[2], t[3])
-                        for t in BWS_X.loc["STAX"].index
+                        for t in X.loc["STAX"].index
                     ]
                 )
             )
-            stations_sorted = sorted(
-                global_stations + reduced_stations, key=lambda x: x[0]
-            )
-        stations_sorted = sorted(stations_sorted, key=lambda x: (x[0], x[2]))
-
-        with open(out_path, "w") as file:
-            # 0: Headline
-            if est_velocity:
-                file.write(
-                    "\t\t\t\t\t\t\tSTATION POSITIONS AT EPOCH "
-                    + reference_epochs[0]
-                    + " AND VELOCITIES \n"
-                    + "\t\t\t\t\t\t\t\t\t\t\t\tVLBI STATIONS\n"
-                    + "\t\t\t\t\t\t\t\t\t(generated "
-                    + str(datetime.datetime.now())
-                    + ")\n"
-                )
-                file.write(
-                    "\nDOMES NB. SITE NAME\t\t   TECH. ID.\t\tX/Vx\t\t  Y/Vy\t\t\tZ/Vz\t Sigmas\t\t\t\t\tDATA_START   DATA_END\n"
-                )
+            if isinstance(BWS_X, list):
+                stations_sorted = sorted(global_stations, key=lambda x: x[0])
             else:
+                reduced_stations = list(
+                    set(
+                        [
+                            (GLOB_info["stations"]["cdp"][t[0]], t[1], t[2], t[3])
+                            for t in BWS_X.loc["STAX"].index
+                        ]
+                    )
+                )
+                stations_sorted = sorted(
+                    global_stations + reduced_stations, key=lambda x: x[0]
+                )
+            stations_sorted = sorted(stations_sorted, key=lambda x: (x[0], x[2]))
+
+            with open(out_path, "w") as file:
+                # 0: Headline
+                if est_velocity:
+                    file.write(
+                        "\t\t\t\t\t\t\tSTATION POSITIONS AT EPOCH "
+                        + reference_epochs[0]
+                        + " AND VELOCITIES \n"
+                        + "\t\t\t\t\t\t\t\t\t\t\t\tVLBI STATIONS\n"
+                        + "\t\t\t\t\t\t\t\t\t(generated "
+                        + str(datetime.datetime.now())
+                        + ")\n"
+                    )
+                    file.write(
+                        "\nDOMES NB. SITE NAME\t\t   TECH. ID.\t\tX/Vx\t\t  Y/Vy\t\t\tZ/Vz\t Sigmas\t\t\t\t\tDATA_START   DATA_END\n"
+                    )
+                else:
+                    file.write(
+                        "\t\t\t\t\t\t\tSTATION POSITIONS AT EPOCHS "
+                        + ", ".join(reference_epochs)
+                        + " AND VELOCITIES* \n"
+                        + "\t\t\t\t\t\t\t\t\t\t\t\tVLBI STATIONS\n"
+                        + "\t\t\t\t\t\t(generated "
+                        + str(datetime.datetime.now())
+                        + ", (*)velocities were not estimated!)\n"
+                    )
+                    file.write(
+                        "\nDOMES NB. SITE NAME\t\t   TECH. ID.\t\tX/Vx\t\t  Y/Vy\t\t\tZ/Vz\t Sigmas\t\t\t\t\tDATA_REF   DATA_START   DATA_END  \n"
+                    )
+
                 file.write(
-                    "\t\t\t\t\t\t\tSTATION POSITIONS AT EPOCHS "
-                    + ", ".join(reference_epochs)
-                    + " AND VELOCITIES* \n"
-                    + "\t\t\t\t\t\t\t\t\t\t\t\tVLBI STATIONS\n"
-                    + "\t\t\t\t\t\t(generated "
-                    + str(datetime.datetime.now())
-                    + ", (*)velocities were not estimated!)\n"
+                    "\t\t\t\t\t\t\t\t\t ------------------------------m/m/y-----------------------------\n"
                 )
                 file.write(
-                    "\nDOMES NB. SITE NAME\t\t   TECH. ID.\t\tX/Vx\t\t  Y/Vy\t\t\tZ/Vz\t Sigmas\t\t\t\t\tDATA_REF   DATA_START   DATA_END  \n"
+                    "----------------------------------------------------------------------------------------------------------------------------------------\n"
+                )
+                for sta in stations_sorted:
+                    ## extract values
+                    code = list(GLOB_info["stations"]["cdp"].keys())[
+                        list(GLOB_info["stations"]["cdp"].values()).index(sta[0])
+                    ]
+                    re, se, ee = (
+                        sta[1],
+                        sta[2],
+                        sta[3],
+                    )  # epochs (reference, start, end)
+
+                    # x_apr, mx_apr = x0.loc["STAX", code, re, se, ee], mx0.loc["STAX", code, re, se, ee]
+                    # y_apr, my_apr = x0.loc["STAY", code, re, se, ee], mx0.loc["STAY", code, re, se, ee]
+                    # z_apr, mz_apr = x0.loc["STAZ", code, re, se, ee], mx0.loc["STAZ", code, re, se, ee]
+                    vx_apr, mvx_apr = (
+                        x0.loc["VELX", code, re, se, ee],
+                        mx0.loc["VELX", code, re, se, ee],
+                    )
+                    vy_apr, mvy_apr = (
+                        x0.loc["VELY", code, re, se, ee],
+                        mx0.loc["VELY", code, re, se, ee],
+                    )
+                    vz_apr, mvz_apr = (
+                        x0.loc["VELZ", code, re, se, ee],
+                        mx0.loc["VELZ", code, re, se, ee],
+                    )
+                    flag_datum = int(sta[0] in GLOB_info["stations"]["datum"])
+
+                    ## globally estimated coordinates
+                    if sta in global_stations:
+                        x_est, mx_est = (
+                            X.loc["STAX", code, re, se, ee],
+                            MX.loc["STAX", code, re, se, ee],
+                        )
+                        y_est, my_est = (
+                            X.loc["STAY", code, re, se, ee],
+                            MX.loc["STAY", code, re, se, ee],
+                        )
+                        z_est, mz_est = (
+                            X.loc["STAZ", code, re, se, ee],
+                            MX.loc["STAZ", code, re, se, ee],
+                        )
+
+                        comment = "vienna global"
+                        if est_velocity:
+                            vx_est, mvx_est = (
+                                X.loc["VELX", code, re, se, ee],
+                                MX.loc["VELX", code, re, se, ee],
+                            )
+                            vy_est, mvy_est = (
+                                X.loc["VELY", code, re, se, ee],
+                                MX.loc["VELY", code, re, se, ee],
+                            )
+                            vz_est, mvz_est = (
+                                X.loc["VELZ", code, re, se, ee],
+                                MX.loc["VELZ", code, re, se, ee],
+                            )
+                            line = _format_catalog(
+                                "TRF",
+                                [
+                                    object_dict[code]["DOMES"],
+                                    object_dict[code]["name"],
+                                    "VLBI",
+                                    code,
+                                    x_est,
+                                    y_est,
+                                    z_est,
+                                    mx_est,
+                                    my_est,
+                                    mz_est,
+                                    [],
+                                    transform.mjd2yydoyssssss(se),
+                                    transform.mjd2yydoyssssss(ee),
+                                    vx_est,
+                                    vy_est,
+                                    vz_est,
+                                    mvx_est,
+                                    mvy_est,
+                                    mvz_est,
+                                    flag_datum,
+                                    comment,
+                                ],
+                            )
+                            line_vievs = _format_catalog(
+                                "TRF_vievs",
+                                [
+                                    object_dict[code]["DOMES"],
+                                    object_dict[code]["name"],
+                                    "VLBI",
+                                    code,
+                                    x_est,
+                                    y_est,
+                                    z_est,
+                                    mx_est,
+                                    my_est,
+                                    mz_est,
+                                    re,
+                                    se,
+                                    ee,
+                                    vx_est,
+                                    vy_est,
+                                    vz_est,
+                                    mvx_est,
+                                    mvy_est,
+                                    mvz_est,
+                                    flag_datum,
+                                    comment,
+                                ],
+                            )
+                        else:
+                            line = _format_catalog(
+                                "TRF",
+                                [
+                                    object_dict[code]["DOMES"],
+                                    object_dict[code]["name"],
+                                    "VLBI",
+                                    code,
+                                    x_est,
+                                    y_est,
+                                    z_est,
+                                    mx_est,
+                                    my_est,
+                                    mz_est,
+                                    transform.mjd2yydoyssssss(re),
+                                    transform.mjd2yydoyssssss(se),
+                                    transform.mjd2yydoyssssss(ee),
+                                    vx_apr,
+                                    vy_apr,
+                                    vz_apr,
+                                    mvx_apr,
+                                    mvy_apr,
+                                    mvz_apr,
+                                    flag_datum,
+                                    comment,
+                                ],
+                            )
+                            line_vievs = _format_catalog(
+                                "TRF_vievs",
+                                [
+                                    object_dict[code]["DOMES"],
+                                    object_dict[code]["name"],
+                                    "VLBI",
+                                    code,
+                                    x_est,
+                                    y_est,
+                                    z_est,
+                                    mx_est,
+                                    my_est,
+                                    mz_est,
+                                    re,
+                                    se,
+                                    ee,
+                                    vx_apr,
+                                    vy_apr,
+                                    vz_apr,
+                                    mvx_apr,
+                                    mvy_apr,
+                                    mvz_apr,
+                                    flag_datum,
+                                    comment,
+                                ],
+                            )
+                        vievs_catalog.append(line_vievs)
+                        file.write(line)
+                    elif sta in reduced_stations:  # relevant for vievs TRF catalog
+                        comment = "vienna reduced"
+                        line_vievs = _format_catalog(
+                            "TRF_vievs",
+                            [
+                                object_dict[code]["DOMES"],
+                                object_dict[code]["name"],
+                                "VLBI",
+                                code,
+                                BWS_X.loc["STAX", code, re, se, ee],
+                                BWS_X.loc["STAY", code, re, se, ee],
+                                BWS_X.loc["STAZ", code, re, se, ee],
+                                0,
+                                0,
+                                0,  # TODO: stochastic model of BWS
+                                re,
+                                se,
+                                ee,
+                                vx_apr,
+                                vy_apr,
+                                vz_apr,
+                                mvx_apr,
+                                mvy_apr,
+                                mvz_apr,
+                                flag_datum,
+                                comment,
+                            ],
+                        )
+                        vievs_catalog.append(line_vievs)
+            # TRF catalog for VieVS
+            with open(out_path_vievs, "w") as file_vievs:
+                file_vievs.write(
+                    "%station\t\t\tx [m]\t\t\ty [m]\t\t\tz [m]\t\t vx [m/y]\t vy [m/y]\t vz [m/y]\tepoch\t\tstart\t\tend\t\tdatum\tcomment\n"
+                )
+                file_vievs.writelines(vievs_catalog)
+        elif case == "CRF":
+            out_path = out_folder / "CRF_catalog.txt"
+            out_path_vievs = out_folder / "CRF_catalog_VieVS.txt"
+            est_velocity = "VELRA" in list(set(X.index.get_level_values("Type")))
+
+            sources_sorted = sorted(list(GLOB_info["sources"]["all"].keys()))
+            defining_sources = GLOB_info["sources"]["datum"]
+
+            ivs_catalog, vievs_catalog = [], []
+            for sou in sources_sorted:
+                ## extract values
+                ra_est, mra_est = (
+                    transform.dms2d(
+                        np.rad2deg(X.loc["RS_RA", sou].values[0]) / 15, 0, 0
+                    ),
+                    (np.rad2deg(MX.loc["RS_RA", sou].values[0]) / 15) * 3600,
+                )
+                de_est, mde_est = (
+                    transform.dms2d(np.rad2deg(X.loc["RS_DE", sou].values[0]), 0, 0),
+                    np.rad2deg(MX.loc["RS_DE", sou].values[0]) * 3600,
+                )
+                corr_ra_de = CORR.loc[sou]
+                obs_interval = GLOB_info["sources"]["observation_interval"][sou]
+                mean_MJD = np.sum(
+                    GLOB_info["sources"]["number_observations"].loc[sou]
+                    * np.array(GLOB_info["sources"]["number_observations"].columns)
+                ) / np.sum(GLOB_info["sources"]["number_observations"].loc[sou])
+
+                line = _format_catalog(
+                    "CRF",
+                    [
+                        object_dict[sou]["ICRF_designator"],
+                        sou,
+                        sou in defining_sources,
+                        ra_est,
+                        de_est,
+                        mra_est,
+                        mde_est,
+                        corr_ra_de,
+                        mean_MJD,
+                        obs_interval[0],
+                        obs_interval[1],
+                        GLOB_info["sources"]["session_participation"][sou][0],
+                        np.sum(GLOB_info["sources"]["number_observations"].loc[sou]),
+                    ],
                 )
 
-            file.write(
-                "\t\t\t\t\t\t\t\t\t ------------------------------m/m/y-----------------------------\n"
-            )
-            file.write(
-                "----------------------------------------------------------------------------------------------------------------------------------------\n"
-            )
-            for sta in stations_sorted:
-                code = list(GLOB_info["stations"]["cdp"].keys())[
-                    list(GLOB_info["stations"]["cdp"].values()).index(sta[0])
-                ]
-                flag_datum = int(sta[0] in GLOB_info["stations"]["datum"])
-                ## globally estimated coordinates
-                if sta in global_stations:
-                    comment = "vienna global"
-                    re, se, ee = sta[1], sta[2], sta[3]
-                    if est_velocity:
-                        line = _format_catalog(
-                            "TRF",
-                            [
-                                object_dict[code]["DOMES"],
-                                object_dict[code]["name"],
-                                "VLBI",
-                                code,
-                                X.loc["STAX", code, re, se, ee],
-                                X.loc["STAY", code, re, se, ee],
-                                X.loc["STAZ", code, re, se, ee],
-                                MX.loc["STAX", code, re, se, ee],
-                                MX.loc["STAY", code, re, se, ee],
-                                MX.loc["STAZ", code, re, se, ee],
-                                [],
-                                transform.mjd2yydoyssssss(se),
-                                transform.mjd2yydoyssssss(ee),
-                                X.loc["VELX", code, re, se, ee],
-                                X.loc["VELY", code, re, se, ee],
-                                X.loc["VELZ", code, re, se, ee],
-                                MX.loc["VELX", code, re, se, ee],
-                                MX.loc["VELY", code, re, se, ee],
-                                MX.loc["VELZ", code, re, se, ee],
-                                flag_datum,
-                                comment,
-                            ],
-                        )
-                        line_vievs = _format_catalog(
-                            "TRF_vievs",
-                            [
-                                object_dict[code]["DOMES"],
-                                object_dict[code]["name"],
-                                "VLBI",
-                                code,
-                                X.loc["STAX", code, re, se, ee],
-                                X.loc["STAY", code, re, se, ee],
-                                X.loc["STAZ", code, re, se, ee],
-                                MX.loc["STAX", code, re, se, ee],
-                                MX.loc["STAY", code, re, se, ee],
-                                MX.loc["STAZ", code, re, se, ee],
-                                re,
-                                se,
-                                ee,
-                                X.loc["VELX", code, re, se, ee],
-                                X.loc["VELY", code, re, se, ee],
-                                X.loc["VELZ", code, re, se, ee],
-                                MX.loc["VELX", code, re, se, ee],
-                                MX.loc["VELY", code, re, se, ee],
-                                MX.loc["VELZ", code, re, se, ee],
-                                flag_datum,
-                                comment,
-                            ],
-                        )
-                    else:
-                        line = _format_catalog(
-                            "TRF",
-                            [
-                                object_dict[code]["DOMES"],
-                                object_dict[code]["name"],
-                                "VLBI",
-                                code,
-                                X.loc["STAX", code, re, se, ee],
-                                X.loc["STAY", code, re, se, ee],
-                                X.loc["STAZ", code, re, se, ee],
-                                MX.loc["STAX", code, re, se, ee],
-                                MX.loc["STAY", code, re, se, ee],
-                                MX.loc["STAZ", code, re, se, ee],
-                                transform.mjd2yydoyssssss(re),
-                                transform.mjd2yydoyssssss(se),
-                                transform.mjd2yydoyssssss(ee),
-                                x0.loc["VELX", code, re, se, ee],
-                                x0.loc["VELY", code, re, se, ee],
-                                x0.loc["VELZ", code, re, se, ee],
-                                0,
-                                0,
-                                0,
-                                flag_datum,
-                                comment,
-                            ],
-                        )
-                        line_vievs = _format_catalog(
-                            "TRF_vievs",
-                            [
-                                object_dict[code]["DOMES"],
-                                object_dict[code]["name"],
-                                "VLBI",
-                                code,
-                                X.loc["STAX", code, re, se, ee],
-                                X.loc["STAY", code, re, se, ee],
-                                X.loc["STAZ", code, re, se, ee],
-                                MX.loc["STAX", code, re, se, ee],
-                                MX.loc["STAY", code, re, se, ee],
-                                MX.loc["STAZ", code, re, se, ee],
-                                re,
-                                se,
-                                ee,
-                                x0.loc["VELX", code, re, se, ee],
-                                x0.loc["VELY", code, re, se, ee],
-                                x0.loc["VELZ", code, re, se, ee],
-                                0,
-                                0,
-                                0,
-                                flag_datum,
-                                comment,
-                            ],
-                        )
-                    vievs_catalog.append(line_vievs)
-                    file.write(line)
-                elif sta in reduced_stations:  # relevant for vievs TRF catalog
-                    re, se, ee = sta[1], sta[2], sta[3]
-                    comment = "vienna reduced"
-                    line_vievs = _format_catalog(
-                        "TRF_vievs",
-                        [
-                            object_dict[code]["DOMES"],
-                            object_dict[code]["name"],
-                            "VLBI",
-                            code,
-                            BWS_X.loc["STAX", code, re, se, ee],
-                            BWS_X.loc["STAY", code, re, se, ee],
-                            BWS_X.loc["STAZ", code, re, se, ee],
-                            0,
-                            0,
-                            0,
-                            re,
-                            se,
-                            ee,
-                            x0.loc["VELX", code, re, se, ee],
-                            x0.loc["VELY", code, re, se, ee],
-                            x0.loc["VELZ", code, re, se, ee],
-                            0,
-                            0,
-                            0,
-                            flag_datum,
-                            comment,
-                        ],
+                line_vievs = _format_catalog(
+                    "CRF_vievs",
+                    [
+                        sou,
+                        ra_est,
+                        de_est,
+                    ],
+                )
+                ivs_catalog.append(line)
+                vievs_catalog.append(line_vievs)
+
+            with open(out_path, "w") as file:
+                # 0: Headline
+                separator = "-" * 150 + "\n"
+                if est_velocity:
+                    LOG.error("Not implemented yet!")
+                    exit()
+                else:
+                    file.write(
+                        "\t\t\t\t\t\t\tSOURCE POSITIONS "
+                        + "(generated "
+                        + str(datetime.datetime.now())
+                        + ")\n"
                     )
-                    vievs_catalog.append(line_vievs)
-        # TRF catalog for VieVS
-        with open(out_path_vievs, "w") as file_vievs:
-            file_vievs.write(
-                "%station\t\t\tx [m]\t\t\ty [m]\t\t\tz [m]\t\tvx [m/y]\tvy [m/y]\tvz [m/y]\tepoch\t\tstart\t\tend\t\tdatum\tcomment\n"
-            )
-            file_vievs.writelines(vievs_catalog)
+                    file.write(separator)
+                    file.write(
+                        "ICRF  Designation     IERS Des. Inf. Right Ascension   Declination\t\t\t  Uncertainty\t\t Corr.   Mean     First    Last      Nb     Nb\n"
+                        "\t\t\t\t\t\t\t\t\t\tJ2000.0          J2000.0             R.A.      Dec.      RA-Dc   MJD      MJD      MJD       sess.  obs.\n"
+                        '\t\t\t\t\t\t\t\t\t h  m  s            °  \'  "               s         "                 of observation span\n'
+                    )
+                    file.write(separator)
+                    file.writelines(ivs_catalog)
+
+            # CRF catalog for VieVS
+            with open(out_path_vievs, "w") as file_vievs:
+                file_vievs.write("% source\t\tRA [h m s]\t\t\t\t Dec [° ' \"]\n")
+                file_vievs.writelines(vievs_catalog)
 
     except Exception:
         LOG.error(ERROR_COLOR[0] + "writeCatalog: an error occurred!" + ERROR_COLOR[1])
+        exit()
+
+
+def writeEOXY(
+    GLOB_sessions,
+    GLOB_info,
+    list_of_reduced_parameter,
+    out_folder,
+):
+    """This function is used print an eoxy file.
+
+    :param GLOB_sessions: objects of class Session
+    :type GLOB_sessions: dictionary of objects
+    :param GLOB_info: information on global solution regarding stations and sources
+    :type GLOB_info: dictionary
+    :param list_of_reduced_parameter: list of reduced parameters [type, code]
+    :type list_of_reduced_parameter: list of tuples
+    :param out_folder: full path of output file
+    :type out_folder: str
+
+    External calls:
+    Generated by: Lisa Kern, 03-2024
+    Updates:
+    """
+
+    try:
+        st = time.time()
+        # get epochs
+        list_of_sessions = list(GLOB_sessions["all"]["sessions"].keys())
+        list_of_epochs = list(GLOB_sessions["all"]["sessions"].values())
+        sort_index = sorted(range(len(list_of_epochs)), key=lambda k: list_of_epochs[k])
+        list_of_sessions_sorted = [list_of_sessions[i] for i in sort_index]
+
+        # get list of reduced parameter types
+        list_of_reduced_parameter_types = set(
+            [t[0] for t in list_of_reduced_parameter if t[0] in EOP]
+        )
+
+        for sess in list_of_sessions_sorted:
+            sess_x = GLOB_sessions[sess].BWS["dx"]
+            for param in list_of_reduced_parameter_types:
+                xpo = sess_x.loc[param]
+
+        # generate file
+        out_name = "eoxy.eoxy"
+        out_path = out_folder / out_name
+
+        # create file
+        with open(out_path, "w") as file:
+            # 0: Headline
+            block_separator = "* ----------------------------------------------------------------------------------------------------------------------------------------------\n"
+            file.write(block_separator)
+            file.write(
+                "* RESULTS OF BACKWARD SOLUTION (generated "
+                + str(datetime.datetime.now())
+                + ")\n"
+            )
+            file.write(block_separator)
+
+        LOG.info(
+            " --- "
+            + "EOXY"
+            + ": done (generating output took "
+            + str(time.time() - st)
+            + "s)"
+        )
+    except Exception:
+        LOG.error(ERROR_COLOR[0] + "writeEOXY: an error occurred!" + ERROR_COLOR[1])
+        print(traceback.format_exc())
         exit()
 
 
@@ -1498,22 +1709,46 @@ def _format_value(in_type, value) -> str:
     return formatting_value
 
 
-def _format_list_of_values(in_type, list_of_values) -> str:
+def _format_list_of_values(
+    in_type, list_of_values, opt_list_of_additional_values
+) -> str:
     """This function is used to format a type and list of values for writing output file.
 
     :param in_type: type of value (number of sessions, ...)
     :type in_type: str
     :param list_of_values: list of values
     :type list_of_values: int/float/str
+    :param opt_list_of_additional_values: optional list of additional values
+    :type opt_list_of_additional_values: int/float/str
 
     External calls:
     Generated by: Lisa Kern, 07-2023
     Updates:
     """
-    use_format = " {:s}:\t {:>+8f}, {:>+8f}, {:>+8f}\n"
-    formatting_list = use_format.format(
-        in_type, list_of_values[0], list_of_values[1], list_of_values[2]
-    )
+    if len(opt_list_of_additional_values) == 0:
+        if len(list_of_values) == 2:
+            use_format = " {:s}:\t {:>+8f}, {:>+8f}\n"
+            formatting_list = use_format.format(
+                in_type, list_of_values[0], list_of_values[1]
+            )
+        else:
+            use_format = " {:s}:\t {:>+8f}, {:>+8f}, {:>+8f}\n"
+            formatting_list = use_format.format(
+                in_type, list_of_values[0], list_of_values[1], list_of_values[2]
+            )
+    else:
+        use_format = (
+            " {:s}:\t {:>+8f}, {:>+8f}, {:>+8f}  |  {:>+8f}, {:>+8f}, {:>+8f}\n"
+        )
+        formatting_list = use_format.format(
+            in_type,
+            list_of_values[0],
+            list_of_values[1],
+            list_of_values[2],
+            opt_list_of_additional_values[0],
+            opt_list_of_additional_values[1],
+            opt_list_of_additional_values[2],
+        )
     return formatting_list
 
 
@@ -1608,7 +1843,7 @@ def _format_BACKWARD(in_type, columns) -> str:
 
     format4TRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>10.3f}\t{:>10.3f}\t{:10s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>+8.4f}\n"
     format4CRF = " {:8s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\t{:>10.3f}\t{:>10.3f}\t{:10s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\n"
-    format4EOP = " {:8s}\t{:>+10.6f}\t{:>+10.6f}\t{:>10.3f}\t{:10s}\n"
+    format4EOP = " {:8s}\t{:>+10.5f}\t{:>+10.6f}\t{:>10.3f}\t{:10s}\n"
     format4TRO = " {:8s}\t{:8s}\t{:>+10.6f}\t{:>+10.6f}\t{:>10.3f}\t{:10s}\n"
 
     if in_type == "TRF":
@@ -1720,9 +1955,11 @@ def _format_catalog(in_type, columns) -> str:
     format4TRF_vievs = "{:9s}\t\t{:>+13.4f}\t{:>+13.4f}\t{:>+13.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:8s}\t{:8s}\t{:8s}\t{:1s}\t{:20s}\n"
 
     format4CRF = (
-        "{:8s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\t{"
-        ":>10.3f}\t{:>10.3f}\t{:10s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{"
-        ":>+2.4f}\t{:>+2.4f}\n"
+        "ICRF {:16s}  {:8s}  {:1s}  {:>02.0f} {:>02.0f} {:>011.8f} {:>3s} {:>02.0f} {:>011.8f}  {:>10.8f} {:>10.8f} {"
+        ":>6s}  {:>7.1f} {:>7.1f} {:>7.1f} {:>7.0f} {:>7.0f}\n"
+    )
+    format4CRF_vievs = (
+        "{:8s}\t\t{:>02.0f} {:>02.0f} {:>011.8f}\t\t{:>3s} {:>02.0f} {:>011.8f}\n"
     )
 
     if in_type == "TRF":
@@ -1772,9 +2009,9 @@ def _format_catalog(in_type, columns) -> str:
             round(columns[4], 4),
             round(columns[5], 4),
             round(columns[6], 4),
-            round(columns[13], 4),
-            round(columns[14], 4),
-            round(columns[15], 4),
+            round(columns[13], 5),
+            round(columns[14], 5),
+            round(columns[15], 5),
             str(int(round(columns[10], 0))),
             str(int(round(columns[11], 0))),
             str(int(round(columns[12], 0))),
@@ -1782,45 +2019,57 @@ def _format_catalog(in_type, columns) -> str:
             columns[20],
         )
     elif in_type == "CRF":
-        ra_dms, mra_dms = (
-            transform.hms2rad([columns[1]]),
-            transform.hms2rad([columns[3]]),
-        )
-        de_dms, mde_dms = (
-            transform.dms2d(np.rad2deg(columns[2]), 0, 0),
-            transform.dms2d(np.rad2deg(columns[4]), 0, 0),
-        )
-        ra0_dms, mra0_dms = (
-            transform.hms2rad([columns[8]]),
-            transform.hms2rad([columns[10]]),
-        )
-        de0_dms, mde0_dms = (
-            transform.dms2d(np.rad2deg(columns[9]), 0, 0),
-            transform.dms2d(np.rad2deg(columns[11]), 0, 0),
-        )
+        de_str = str(abs(columns[4][0]))
+        if abs(columns[4][0]) < 10:
+            de_str = "0" + de_str
+        if columns[4][0] < 0:
+            de_str = "-" + de_str
+        else:
+            de_str = " " + de_str
+
+        corr_str = str(abs(columns[7]))[0:5]
+        if columns[7] < 0:
+            corr_str = "-" + corr_str
+        else:
+            corr_str = " " + corr_str
+
         line = format4CRF.format(
             columns[0],
-            ra_dms[0],
-            ra_dms[1],
-            round(ra_dms[2], 4),
-            de_dms[0],
-            de_dms[1],
-            round(de_dms[2], 4),
-            round(mra_dms, 4),
-            round(mde_dms, 4),
-            round(columns[5], 3),
-            round(columns[6], 3),
-            columns[7],
-            ra0_dms[0],
-            ra0_dms[1],
-            round(ra0_dms[2], 4),
-            de0_dms[0],
-            de0_dms[1],
-            round(de0_dms[2], 4),
-            round(mra0_dms[0], 4),
-            round(mde0_dms, 4),
+            columns[1],
+            "D" if columns[2] else " ",
+            columns[3][0],
+            columns[3][1],
+            round(columns[3][2], 8),
+            de_str,
+            columns[4][1],
+            round(columns[4][2], 8),
+            round(columns[5], 8),
+            round(columns[6], 8),
+            corr_str,
+            round(columns[8], 1),
+            round(columns[9], 1),
+            round(columns[10], 1),
+            columns[11],
+            columns[12],
         )
+    elif in_type == "CRF_vievs":
+        de_str = str(abs(columns[2][0]))
+        if abs(columns[2][0]) < 10:
+            de_str = "0" + de_str
+        if columns[2][0] < 0:
+            de_str = "-" + de_str
+        else:
+            de_str = " " + de_str
 
+        line = format4CRF_vievs.format(
+            columns[0],
+            columns[1][0],
+            columns[1][1],
+            round(columns[1][2], 8),
+            de_str,
+            columns[2][1],
+            round(columns[2][2], 8),
+        )
     else:
-        raise RuntimeError("_format_BACKWARD: An error occurred!")
+        raise RuntimeError("_format_catalog: An error occurred!")
     return line

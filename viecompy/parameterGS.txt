@@ -56,4 +56,5 @@ out_bws_trf = 1
 out_bws_eop = 1
 out_bws_tropo = 0
 out_catalog = 1
+out_eoxy = 0
 out_plot = 0

@@ -178,6 +178,7 @@ def dms2d(d, m, s):
         sign = np.sign(d)
         # convert decimal degrees to degrees, minutes and seconds
         if not d.is_integer() and m == 0 and s == 0:
+            d = abs(d)
             d_int = int(d)
             m_float = (d - d_int) * 60
             m_int = int(m_float)

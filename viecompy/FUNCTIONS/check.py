@@ -1119,8 +1119,9 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> tuple[dict, di
         iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
         sources_sess1 = GLOB_sessions[iter_sessions[0]].sources
 
-        # get source participation (number of participating sessions)
+        # get source participation (number of participating sessions, observations)
         GLOB_info_sources["session_participation"] = {}
+        GLOB_info_sources["number_observations"] = pd.DataFrame()
 
         # first session
         GLOB_info_sources["all"] = dict()
@@ -1140,6 +1141,10 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> tuple[dict, di
                 GLOB_sessions["all"]["sessions"][iter_sessions[0]],
                 GLOB_sessions["all"]["sessions"][iter_sessions[0]],
             ]
+            GLOB_info_sources["number_observations"].loc[
+                name, GLOB_sessions["all"]["sessions"][iter_sessions[0]]
+            ] = sources_sess1[t].num_obs
+
         if len(iter_sessions) > 1:
             GLOB_info_sources["activity"] = np.concatenate(
                 (
@@ -1246,9 +1251,16 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> tuple[dict, di
                         session_mjd,
                         session_mjd,
                     ]
+                GLOB_info_sources["number_observations"].loc[sou, session_mjd] = (
+                    GLOB_sessions[sess].sources[code].num_obs
+                )
                 del j, code, sou
             del i, GLOB_sessions[sess].sources, sess
         del sources_sess1
+
+        GLOB_info_sources["number_observations"] = GLOB_info_sources[
+            "number_observations"
+        ].fillna(0)
 
         # check which sources are datum/ reduced/ fixed
         # fixed sources
@@ -2025,8 +2037,8 @@ def print_statistics(nest, nred, nfix):
     number_est = sum(nest.values())
     number_red = sum(nred.values())
     number_fix = sum(nfix.values())
-    if number_est == 0:
-        raise ValueError("No parameters are estimated! The program will stop! ...")
+    # if number_est == 0:
+    # raise ValueError("No parameters are estimated! The program will stop! ...")
 
     indices = [
         "Station coordinates",
@@ -2240,6 +2252,7 @@ def check_fulfillment_of_datum_constraints(
         STAX = list(set([t for t in ref_TRF_CRF["TRF"].index if t[0] == "STAX"]))
 
         ## check NNT condition fulfillment
+        ### station positions
         if "NNT" in apply_datum_cond["TRF"]:
             datum_cond_fulfillment["TRF_NNT"] = pd.Series(
                 [
@@ -2253,14 +2266,38 @@ def check_fulfillment_of_datum_constraints(
             if any(abs(datum_cond_fulfillment["TRF_NNT"]) > 1e-9):
                 LOG.error(
                     ERROR_COLOR[0]
-                    + "check_fulfillment_of_datum_constraints: TRF NNT conditions are not fulfilled (>1e-9)!"
+                    + "check_fulfillment_of_datum_constraints: NNT conditions of station positions are not fulfilled (>1e-9)!"
                     + ERROR_COLOR[1]
                 )
                 print(datum_cond_fulfillment["TRF_NNT"])
             else:
-                LOG.info("TRF NNT conditions are fulfilled (<1e-9)!")
+                LOG.info("NNT conditions of station positions are fulfilled (<1e-9)!")
+
+            ### station velocities
+            if "+ rates" in apply_datum_cond["TRF"]:
+                datum_cond_fulfillment["TRF_NNTv"] = pd.Series(
+                    [
+                        sum(dx_global["VELX"]),
+                        sum(dx_global["VELY"]),
+                        sum(dx_global["VELZ"]),
+                    ],
+                    index=["TRF_Tvx", "TRF_Tvy", "TRF_Tvz"],
+                )
+
+                if any(abs(datum_cond_fulfillment["TRF_NNTv"]) > 1e-9):
+                    LOG.error(
+                        ERROR_COLOR[0]
+                        + "check_fulfillment_of_datum_constraints: NNT conditions of station velocities are not fulfilled (>1e-9)!"
+                        + ERROR_COLOR[1]
+                    )
+                    print(datum_cond_fulfillment["TRF_NNT"])
+                else:
+                    LOG.info(
+                        "NNT conditions of station velocities are fulfilled (<1e-9)!"
+                    )
 
         ## check NNR condition fulfillment
+        ### station positions
         if "NNR" in apply_datum_cond["TRF"]:
             TRF_NNR = np.zeros(3)
             for idx, stax in enumerate(STAX):
@@ -2276,8 +2313,8 @@ def check_fulfillment_of_datum_constraints(
                 ]
                 ### normalizing vectors (quasi equivalent to scaling of x0_norm) - to ensure more numerical stability
                 ### of cross product
-                x0_norm = x0 / np.linalg.norm(x0)
-                dx_norm = dx / np.linalg.norm(dx)
+                x0_norm = np.array(x0) / np.linalg.norm(x0)
+                dx_norm = np.array(dx) / np.linalg.norm(dx)
                 cp_norm = np.cross(x0_norm, dx_norm)
                 TRF_NNR = TRF_NNR + cp_norm
 
@@ -2289,30 +2326,97 @@ def check_fulfillment_of_datum_constraints(
             if any(abs(datum_cond_fulfillment["TRF_NNR"]) > 1e-9):
                 LOG.error(
                     ERROR_COLOR[0]
-                    + "check_fulfillment_of_datum_constraints: TRF NNR conditions are not fulfilled (>1e-9)!"
+                    + "check_fulfillment_of_datum_constraints: NNR conditions of station positions are not fulfilled (>1e-9)!"
                     + ERROR_COLOR[1]
                 )
                 print(datum_cond_fulfillment["TRF_NNR"])
             else:
-                LOG.info("TRF NNR conditions are fulfilled (<1e-9)!")
+                LOG.info("NNR conditions of station positions are fulfilled (<1e-9)!")
+
+            ### station positions
+            if "+ rates" in apply_datum_cond["TRF"]:
+                TRF_NNRv = np.zeros(3)
+                for idx, stax in enumerate(STAX):
+                    x0 = [
+                        ref_TRF_CRF["TRF"][stax],
+                        ref_TRF_CRF["TRF"]["STAY", stax[1], stax[2], stax[3], stax[4]],
+                        ref_TRF_CRF["TRF"]["STAZ", stax[1], stax[2], stax[3], stax[4]],
+                    ]
+                    dx = [
+                        dx_global[stax],
+                        dx_global["STAY", stax[1], stax[2], stax[3], stax[4]],
+                        dx_global["STAZ", stax[1], stax[2], stax[3], stax[4]],
+                    ]
+                    vx0 = [
+                        ref_TRF_CRF["TRF"]["VELX", stax[1], stax[2], stax[3], stax[4]],
+                        ref_TRF_CRF["TRF"]["VELY", stax[1], stax[2], stax[3], stax[4]],
+                        ref_TRF_CRF["TRF"]["VELZ", stax[1], stax[2], stax[3], stax[4]],
+                    ]
+                    dvx = [
+                        dx_global["VELX", stax[1], stax[2], stax[3], stax[4]],
+                        dx_global["VELY", stax[1], stax[2], stax[3], stax[4]],
+                        dx_global["VELZ", stax[1], stax[2], stax[3], stax[4]],
+                    ]
+                    ### normalizing vectors (quasi equivalent to scaling of x0_norm) - to ensure more numerical stability
+                    ### of cross product
+                    x0_norm = np.array(x0) / np.linalg.norm(x0)
+                    dx_norm = np.array(dx) / np.linalg.norm(dx)
+                    vx0_norm = np.array(vx0) / np.linalg.norm(vx0)
+                    dvx_norm = np.array(dvx) / np.linalg.norm(dvx)
+                    cp_norm1 = np.cross(x0_norm, dvx_norm)
+                    cp_norm2 = np.cross(dx_norm, vx0_norm)
+                    TRF_NNRv = TRF_NNRv + (cp_norm1 + cp_norm2)
+
+                datum_cond_fulfillment["TRF_NNRv"] = pd.Series(
+                    [TRF_NNRv[0], TRF_NNRv[1], TRF_NNRv[2]],
+                    index=["TRF_Rvx", "TRF_Rvy", "TRF_Rvz"],
+                )
+
+                if any(abs(datum_cond_fulfillment["TRF_NNRv"]) > 1e-9):
+                    LOG.error(
+                        ERROR_COLOR[0]
+                        + "check_fulfillment_of_datum_constraints: NNR conditions of station velocities are not fulfilled (>1e-9)!"
+                        + ERROR_COLOR[1]
+                    )
+                    print(datum_cond_fulfillment["TRF_NNRv"])
+                else:
+                    LOG.info(
+                        "NNR conditions of station velocities are fulfilled (<1e-9)!"
+                    )
 
     # CRF
     if apply_datum_cond["CRF"] != "":
+        SOURA = list(set([t for t in ref_TRF_CRF["CRF"].index if t[0] == "RS_RA"]))
+
         ## check NNR condition fulfillment
         if "NNR" in apply_datum_cond["CRF"]:
+            CRF_NNR = np.zeros(2)
+            for idx, soura in enumerate(SOURA):
+                x0 = [
+                    ref_TRF_CRF["CRF"][soura],
+                    ref_TRF_CRF["CRF"]["RS_DE", soura[1], soura[2], soura[3], soura[4]],
+                ]
+                dx = [
+                    dx_global[soura],
+                    dx_global["RS_DE", soura[1], soura[2], soura[3], soura[4]],
+                ]
+
+                cp = np.cross(x0, dx)
+                CRF_NNR = CRF_NNR + cp
+
             datum_cond_fulfillment["CRF_NNR"] = pd.Series(
-                [0, 0, 0],
-                index=["CRF_Rx", "CRF_Ry", "CRF_Rz"],
+                [CRF_NNR[0], CRF_NNR[1]],
+                index=["CRF_Rra", "CRF_Rde"],
             )
 
-        if any(abs(datum_cond_fulfillment["CRF_NNR"]) > 1e-9):
-            LOG.error(
-                ERROR_COLOR[0]
-                + "check_fulfillment_of_datum_constraints: CRF NNR conditions are not fulfilled (>1e-9)!"
-                + ERROR_COLOR[1]
-            )
-            print(datum_cond_fulfillment["CRF_NNR"])
-        else:
-            LOG.info("CRF NNR conditions are fulfilled (<1e-9)!")
+            if any(abs(datum_cond_fulfillment["CRF_NNR"]) > 1e-9):
+                LOG.error(
+                    ERROR_COLOR[0]
+                    + "check_fulfillment_of_datum_constraints: NNR conditions of source positions are not fulfilled (>1e-9)!"
+                    + ERROR_COLOR[1]
+                )
+                print(datum_cond_fulfillment["CRF_NNR"])
+            else:
+                LOG.info("NNR conditions of source positions are fulfilled (<1e-9)!")
 
     return datum_cond_fulfillment
