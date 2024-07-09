@@ -472,7 +472,7 @@ def solveCOVAR(
             corr_dx_sou = _derive_correlation(C_global)
 
         # calculate covariance matrix / standard deviation of session-wise parameters
-        if hasattr(GLOB_sessions[iter_sessions[0]].BWS, "Q22"):
+        if "Q22" in GLOB_sessions[iter_sessions[0]].BWS:
             if 1:
                 LOG.error(ERROR_COLOR[0] + "CHECK COVAR 4 BWS!" + ERROR_COLOR[1])
             else:

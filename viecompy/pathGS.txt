@@ -3,7 +3,7 @@
 #######################################################################################################################
 ########################################## mandatory input files ######################################################
 path_in="viecompy/DATA/SNX/REFSOL"
-path_out="REFSOL"
+path_out="test"
 path_STA_ns_codes="viecompy/DATA/GLOB/TRF/ns-codes.txt"
 ########################################## additional input files #####################################################
 path_STA_datum="viecompy/DATA/GLOB/TRF/DATUM/TRF_datum_vie2020.txt"

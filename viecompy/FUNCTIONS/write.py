@@ -831,7 +831,7 @@ def writeBACKWARD(
                     " --- "
                     + param
                     + ": done (generating output took "
-                    + str(time.time() - st)
+                    + str(round(time.time() - st, 2))
                     + "s)"
                 )
     except Exception:

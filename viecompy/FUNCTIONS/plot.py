@@ -45,6 +45,7 @@ def plot_activity(
 
     try:
         # sort dates
+        list_of_mjds = [t[0] for t in list_of_mjds]
         sorted_indices = np.argsort(list_of_mjds)
         list_of_mjds = sorted(list_of_mjds)
         activity_mask = activity_mask[:, sorted_indices]
@@ -302,7 +303,7 @@ def plot_network(
                 ra = ra - 360 if ra > 180 else ra
                 ra_all.append(ra)
                 de_all.append(de)
-                num_obs.append(number_of_obs_sess[sou][0])
+                num_obs.append(sum(number_of_obs_sess.loc[sou]))
 
                 if GLOB_sessions["all"]["sources"][sou]["name"] in datum:
                     ra_datum.append(ra)
