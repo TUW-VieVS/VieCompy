@@ -157,12 +157,19 @@ def main(arguments, sys_VieCompy):
     list_of_sessions_in_folder = check.get_input_folder_content(PathGS["path_in"])
 
     # check if there is a pickle file within the folder and check its parameterization and content
+    save_pickle = 0
     pickle_file_parameterization = os.path.join(
         PathGS["path_in"], "pickle_parameterization.toml"
     )
     pickle_file = os.path.join(
         PathGS["path_in"], os.path.basename(PathGS["path_in"]) + ".pickle"
     )
+
+    if save_pickle == 0:
+        if os.path.exists(pickle_file):
+            os.remove(pickle_file)
+        if os.path.exists(pickle_file_parameterization):
+            os.remove(pickle_file_parameterization)
 
     if os.path.exists(pickle_file):
         ## read parameterization file
@@ -230,11 +237,12 @@ def main(arguments, sys_VieCompy):
         )
 
         ## save pickle + parameterization
-        with open(pickle_file, "wb") as file:
-            pickle.dump(GLOB_sessions, file)
-        with open(pickle_file_parameterization, "w") as file:
-            toml.dump(ParamGS, file)
-            toml.dump(PathGS, file)
+        if save_pickle:
+            with open(pickle_file, "wb") as file:
+                pickle.dump(GLOB_sessions, file)
+            with open(pickle_file_parameterization, "w") as file:
+                toml.dump(ParamGS, file)
+                toml.dump(PathGS, file)
     del pickle_file, list_of_sessions_in_folder
     ######################################### checking stations and sources ###########################################
     LOG.info("B ... Checking stations and sources")
@@ -290,7 +298,7 @@ def main(arguments, sys_VieCompy):
         )
     if ParamGS["out_plot"]:
         LOG.info("\nPlots are saved to DATA/OUT/" + PathGS["path_out"] + "!")
-    del GLOB_info["sources"]["activity"], GLOB_info["stations"]["activity"]
+    del GLOB_info["sources"]["activity"]
 
     ########################################### analyse parameters ####################################################
     LOG.info("C ... Analyse parameters")
@@ -309,8 +317,9 @@ def main(arguments, sys_VieCompy):
         os.path.join(OUT_PATH, PathGS["path_out"]),
         GLOB_info,
         GLOB_sessions["all"]["parameters"],
+        GLOB_sessions["all"]["sessions"],
     )
-    del GLOB_sessions["all"]["parameters"]
+    del GLOB_info["stations"]["activity"], GLOB_sessions["all"]["parameters"]
 
     ###################################################################################################################
     #                                       3. PREPARING GLOBAL NEQ                                                   #

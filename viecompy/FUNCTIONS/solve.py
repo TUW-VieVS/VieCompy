@@ -322,7 +322,14 @@ def _backward_solution_per_session(
     with open(OUT_PATH / out_path / "RED_BWS_DATA" / pickle_name, "rb") as file:
         bws_sol = pickle.load(file)
 
-    invN22, N12, b2, x0 = (bws_sol.invN22, bws_sol.N12, bws_sol.b2, bws_sol.x0)
+    invN22, N12, b2, x0, lTPl2_red = (
+        bws_sol.invN22,
+        bws_sol.N12,
+        bws_sol.b2,
+        bws_sol.x0,
+        bws_sol.lTPl,
+    )
+
     # filter global solution
     index_reduced = N12.columns
     index_estimated = N12.index
@@ -334,6 +341,8 @@ def _backward_solution_per_session(
     N21 = N12.transpose()
     subtrahend = invN22.dot(N21).dot(dx_global_filtered)
     dx = minuend.subtract(subtrahend)
+
+    vTPv2_red = lTPl2_red - dx.transpose().dot(b2)
 
     # total values (x0 + dx)
     index_red_in_x0 = x0.index.intersection(index_reduced)
@@ -349,6 +358,8 @@ def _backward_solution_per_session(
 
     sess_dict.BWS["dx"] = dx.sort_index()
     sess_dict.BWS["x"] = x.sort_index()
+    sess_dict.BWS["lTPl"] = lTPl2_red
+    sess_dict.BWS["vTPv"] = vTPv2_red
 
     # cofactor-matrix Q
     if len(Q_global_filtered) == 0:  # N11 is empty

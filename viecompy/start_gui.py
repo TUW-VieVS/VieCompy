@@ -136,9 +136,7 @@ if __name__ == "__main__":
                     self.tab_general.others.cb_catalog,
                     self.tab_param_datum.crf.label_path_datum_sources,
                     self.tab_param_datum.crf.path_datum_sources,
-                    self.tab_param_datum.crf.cb_path_SOU_reduce,
                     self.tab_param_datum.crf.path_reduced_sources,
-                    self.tab_param_datum.crf.cb_path_SOU_fix,
                     self.tab_param_datum.crf.path_fixed_sources,
                     self.tab_param_datum.constraints.cb_apply_CRF_NNR,
                     self.tab_param_datum.constraints.cb_apply_CRF_dz,
@@ -147,9 +145,7 @@ if __name__ == "__main__":
             )
             self.tab_param_datum.crf.label_path_datum_sources.setEnabled(False)
             self.tab_param_datum.crf.path_datum_sources.setEnabled(False)
-            self.tab_param_datum.crf.cb_path_SOU_reduce.setEnabled(False)
             self.tab_param_datum.crf.path_reduced_sources.setEnabled(False)
-            self.tab_param_datum.crf.cb_path_SOU_fix.setEnabled(False)
             self.tab_param_datum.crf.path_fixed_sources.setEnabled(False)
             self.tab_param_datum.constraints.cb_apply_CRF_NNR.setEnabled(False)
             self.tab_param_datum.constraints.cb_apply_CRF_dz.setEnabled(False)

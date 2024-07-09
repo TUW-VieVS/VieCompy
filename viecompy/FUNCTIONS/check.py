@@ -92,6 +92,19 @@ def check_input_parameterization(ParamGS) -> dict:
             ParamGS["STA_velocity_refepoch"]
         )
 
+    # check criteria for fixing of ERP
+    if (
+        ParamGS["STA_fixERP_network_size"] != 0
+        and sum([1 for t in [ParamGS["XPO"], ParamGS["YPO"], ParamGS["UT"]] if t != 0])
+        != 0
+    ):
+        LOG.info(
+            f"ERPs are fixed for VLBI sessions with less than %s stations!"
+            % (str(ParamGS["STA_fixERP_network_size"]),)
+        )
+    else:
+        ParamGS["STA_fixERP_network_size"] = 0
+
     # check criteria for global station coordinates/velocity estimation
     if ParamGS["STAXYZ"] == 1:
         if ParamGS["STA_criteria_global_est"] == 1 or ParamGS[
@@ -504,8 +517,8 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> tuple[dict, 
             GLOB_info_stations["session_participation"][name] = [1]
             GLOB_info_stations["observation_interval"][name] = [
                 [
-                    GLOB_sessions["all"]["sessions"][iter_sessions[0]],
-                    GLOB_sessions["all"]["sessions"][iter_sessions[0]],
+                    GLOB_sessions["all"]["sessions"][iter_sessions[0]][0],
+                    GLOB_sessions["all"]["sessions"][iter_sessions[0]][0],
                 ],
             ]
         del name, cdp
@@ -533,7 +546,7 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> tuple[dict, 
         )  # generate conversion dict
 
         for i, sess in enumerate(iter_sessions):
-            session_mjd = GLOB_sessions["all"]["sessions"][sess]
+            session_mjd = GLOB_sessions["all"]["sessions"][sess][0]
             if i == 0:  # skip first iteration
                 del GLOB_sessions[sess].stations
                 continue
@@ -1138,11 +1151,11 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> tuple[dict, di
             )
             GLOB_info_sources["session_participation"][name] = [1]
             GLOB_info_sources["observation_interval"][name] = [
-                GLOB_sessions["all"]["sessions"][iter_sessions[0]],
-                GLOB_sessions["all"]["sessions"][iter_sessions[0]],
+                GLOB_sessions["all"]["sessions"][iter_sessions[0]][0],
+                GLOB_sessions["all"]["sessions"][iter_sessions[0]][0],
             ]
             GLOB_info_sources["number_observations"].loc[
-                name, GLOB_sessions["all"]["sessions"][iter_sessions[0]]
+                name, GLOB_sessions["all"]["sessions"][iter_sessions[0]][0]
             ] = sources_sess1[t].num_obs
 
         if len(iter_sessions) > 1:
@@ -1164,7 +1177,7 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> tuple[dict, di
             )
 
         for i, sess in enumerate(iter_sessions):
-            session_mjd = GLOB_sessions["all"]["sessions"][sess]
+            session_mjd = GLOB_sessions["all"]["sessions"][sess][0]
             if i == 0:  # skip first iteration
                 del GLOB_sessions[sess].sources
                 continue
@@ -1370,7 +1383,7 @@ def check_NEQ(GLOB_sessions, ParamGS):
 
 
 def check_parameterization_of_global_solution(
-    ParamGS, out_path, GLOB_info, global_parameters
+    ParamGS, out_path, GLOB_info, global_parameters, dict_of_sessions
 ) -> tuple[list, list, list, dict]:
     """This function determines the number of estimated and reduced parameters, writes them to console and checks
     which parameters need to be in global N-matrix (=N11) and which need to be reduced (=N22).
@@ -1383,6 +1396,8 @@ def check_parameterization_of_global_solution(
     :type GLOB_info: dictionary
     :param global_parameters: objects of class Parameter
     :type global_parameters: dictionary of objects
+    :param dict_of_sessions: sessions
+    :type dict_of_sessions: dictionary
 
     :return: indices of parameters which are estimated (= N11) and reduced (= N22) and fixed
     :rtype: list of tuples
@@ -1795,17 +1810,17 @@ def check_parameterization_of_global_solution(
             if ParamGS[param] == 0:
                 nfix["EOP"] = nfix["EOP"] + len(global_parameters[param].epochs)
                 for mjd in global_parameters[param].epochs:
-                    index_fix = [*index_fix, (param, "----", mjd, None, None)]
+                    index_fix = [*index_fix, (param, "----", mjd[0], mjd[1], mjd[2])]
             ### EOPs are estimated
             if ParamGS[param] == 1:
                 nest["EOP"] = nest["EOP"] + len(global_parameters[param].epochs)
                 for mjd in global_parameters[param].epochs:
-                    index_est = [*index_est, (param, "----", mjd, None, None)]
+                    index_est = [*index_est, (param, "----", mjd[0], mjd[1], mjd[2])]
             # EOPs are reduced
             elif ParamGS[param] == 2:
                 nred["EOP"] = nred["EOP"] + len(global_parameters[param].epochs)
                 for mjd in global_parameters[param].epochs:
-                    index_red = [*index_red, (param, "----", mjd, None, None)]
+                    index_red = [*index_red, (param, "----", mjd[0], mjd[1], mjd[2])]
         ### Tropospheric parameters are always reduced
         elif param in {"TGETOT", "TGNTOT", "TROTOT"}:
             with concurrent.futures.ThreadPoolExecutor() as executor:
@@ -1824,6 +1839,25 @@ def check_parameterization_of_global_solution(
     ## calculate dimensions for new N-matrix = number of estimated global parameters
     nred["TGENTOT"] = sum(1 for item in index_red if item[0] in {"TGETOT", "TGNTOT"})
     nred["TROTOT"] = sum(1 for item in index_red if item[0] == "TROTOT")
+
+    ## fix ERPs for VLBI sessions with less than n stations
+    if ParamGS["STA_fixERP_network_size"] != 0:
+        (
+            index_est,
+            index_red,
+            index_fix,
+            diff_indices,
+        ) = _check_fixERP_station_network(
+            ParamGS["STA_fixERP_network_size"],
+            GLOB_info,
+            dict_of_sessions,
+            index_est,
+            index_red,
+            index_fix,
+        )
+        nest["EOP"] = nest["EOP"] + diff_indices[0]
+        nred["EOP"] = nred["EOP"] + diff_indices[1]
+        nfix["EOP"] = nfix["EOP"] + diff_indices[2]
 
     # print summary to console
     print_statistics(nest, nred, nfix)
@@ -2018,6 +2052,99 @@ def _collect_indices(ptype, code, mjd):
     for ep in mjd:
         index_type_code = [*index_type_code, (ptype, code, ep, None, None)]
     return index_type_code
+
+
+def _check_fixERP_station_network(
+    fixERP_network_size, GLOB_info, dict_of_sessions, index_est, index_red, index_fix
+) -> tuple[list, list, list, list]:
+    """This function checks the number of participating stations per session and fixes ERPs im necessary.
+
+    :param fixERP_network_size: minimum network size of session where ERPs can be estimated or reduced else fixed
+    :type fixERP_network_size: integer
+    :param GLOB_info: information on global solution regarding stations and sources
+    :type GLOB_info: dictionary
+    :param dict_of_sessions: sessions
+    :type dict_of_sessions: dictionary
+    :param index_est: list of to-be estimated parameters
+    :type index_est: list of tuples
+    :param index_red: list of to-be session-wise reduced parameters
+    :type index_red: list of tuples
+    :param index_fix: list of to-be fixed parameters
+    :type index_fix: list of tuples
+
+    :return: updates lists
+    :rtype: list of tuples
+
+    External calls:
+    Generated by: Lisa Kern, 07-2024
+    Updates:
+    """
+
+    ERP = ["XPO", "YPO", "UT"]
+    list_of_sessions = list(dict_of_sessions.values())
+    list_of_stations = list(GLOB_info["stations"]["all"].keys())
+    list_of_reduced_stations = (
+        GLOB_info["stations"]["reduced"]["a priori"]
+        + GLOB_info["stations"]["reduced"]["criteriaNotFulfilled"]
+    )
+    index_of_reduced_stations = [
+        list_of_stations.index(t) for t in list_of_reduced_stations
+    ]
+
+    # exclude reduced stations from activity mask
+    mask = np.ones(GLOB_info["stations"]["activity"].shape[0], dtype=bool)
+    mask[index_of_reduced_stations] = False
+    activity_mask_wo_reduced_stations = GLOB_info["stations"]["activity"][mask]
+
+    # get number of participating stations per session (column sums)
+    number_of_participating_stations_per_session = np.sum(
+        activity_mask_wo_reduced_stations, axis=0
+    )
+
+    # mark sessions with network size < threshold
+    flag_network_size = (
+        number_of_participating_stations_per_session < fixERP_network_size
+    )
+    fixERP_sessions = np.array(list_of_sessions)[flag_network_size, 1:3].tolist()
+
+    # search for indices and transfer them from estimation/reduction to fix
+    number_of_parameter_before = np.array(
+        [len(index_est), len(index_red), len(index_fix)]
+    )
+    if len(fixERP_sessions) != 0:
+        index_est_ERP = [
+            i
+            for i, t in enumerate(index_est)
+            if t[0] in ERP and [t[3], t[4]] in fixERP_sessions
+        ]
+        if len(index_est_ERP) != 0:
+            index_est, index_fix = _transfer_entries_between_lists(
+                index_est, index_fix, index_est_ERP
+            )
+
+        index_red_ERP = [
+            i
+            for i, t in enumerate(index_red)
+            if t[0] in ERP and [t[3], t[4]] in fixERP_sessions
+        ]
+        if len(index_red_ERP) != 0:
+            index_red, index_fix = _transfer_entries_between_lists(
+                index_red, index_fix, index_red_ERP
+            )
+
+    number_of_parameter_after = np.array(
+        [len(index_est), len(index_red), len(index_fix)]
+    )
+    diff_number_of_parameter = list(
+        number_of_parameter_after - number_of_parameter_before
+    )
+    return index_est, index_red, index_fix, diff_number_of_parameter
+
+
+def _transfer_entries_between_lists(from_list, to_list, indices):
+    for index in sorted(indices, reverse=True):
+        to_list.append(from_list.pop(index))
+    return from_list, to_list
 
 
 def print_statistics(nest, nred, nfix):

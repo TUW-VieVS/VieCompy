@@ -178,6 +178,7 @@ def writeGLOBAL(
                 ParamGS["UT"],
                 ParamGS["NUT_X"],
                 ParamGS["NUT_Y"],
+                ParamGS["STA_fixERP_network_size"],
                 file,
             )
             file.write("-EOP/PARAMETERIZATION\n")
@@ -564,22 +565,37 @@ def _writeGLOBAL_SEASA(
                 file.write(line)
 
 
-def _writeGLOBAL_EOPPARAM(xpo, ypo, ut, nutdx, nutdy, file):
+def _writeGLOBAL_EOPPARAM(xpo, ypo, ut, nutdx, nutdy, fixERP_network_size, file):
     fer012 = {0: "fixed", 1: "estimated", 2: "reduced"}
     xpo = _format_value("XPO", fer012[xpo])
     ypo = _format_value("YPO", fer012[ypo])
     ut = _format_value("UT", fer012[ut])
     nutdx = _format_value("NUT_X", fer012[nutdx])
     nutdy = _format_value("NUT_Y", fer012[nutdy])
-    file.writelines(
-        [
-            xpo,
-            ypo,
-            ut,
-            nutdx,
-            nutdy,
-        ]
-    )
+    if fixERP_network_size != 0:
+        fixERP = " fixed ERP for sessions with network size: <%s\n" % str(
+            fixERP_network_size
+        )
+        file.writelines(
+            [
+                xpo,
+                ypo,
+                ut,
+                nutdx,
+                nutdy,
+                fixERP,
+            ]
+        )
+    else:
+        file.writelines(
+            [
+                xpo,
+                ypo,
+                ut,
+                nutdx,
+                nutdy,
+            ]
+        )
 
 
 def _writeGLOBAL_EOP(DX, check4EOP, file):
@@ -902,7 +918,7 @@ def _writeBACKWARD_TRF(
                             0,
                             0,
                             ref_epoch,
-                            GLOB_sessions["all"]["sessions"][sess],
+                            GLOB_sessions["all"]["sessions"][sess][0],
                             sess,
                             glob_x0.loc[
                                 "STAX",
@@ -1018,7 +1034,7 @@ def _writeBACKWARD_CRF(
                             0,
                             0,
                             ref_epoch,
-                            GLOB_sessions["all"]["sessions"][sess],
+                            GLOB_sessions["all"]["sessions"][sess][0],
                             sess,
                             glob_x0.loc[
                                 "RS_RA",

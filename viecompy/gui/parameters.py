@@ -248,6 +248,21 @@ class General(QGroupBox):
 class AdditionalParameter(QGroupBox):
     def __init__(self, write_gui_settings: Callable):
         super().__init__("Additional parameters")
+        # fix ERP for sessions with less than stations
+        self.cb_fix_ERP = QCheckBox("Fix ERP for sessions with network size: <")
+        self.cb_fix_ERP.toggled.connect(lambda: write_gui_settings())
+        self.le_fix_ERP = QLineEdit()
+        self.le_fix_ERP.textChanged.connect(lambda: write_gui_settings())
+
+        self.le_fix_ERP.setEnabled(False)
+
+        self.cb_fix_ERP.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_fix_ERP.isChecked(),
+                self.le_fix_ERP,
+            )
+        )
+
         # criteria for global estimation of station coordinates
         self.cb_criteria_for_global_est = QCheckBox(
             "Set criteria for global estimation of station coordinates:"
@@ -328,22 +343,25 @@ class AdditionalParameter(QGroupBox):
         # add widgets
         # layout
         grid_layout = QGridLayout()
-        grid_layout.addWidget(self.cb_criteria_for_global_est, 0, 0)
-        grid_layout.addWidget(self.label_num_sess, 0, 1)
-        grid_layout.addWidget(self.le_num_sess, 0, 2)
-        grid_layout.addWidget(self.label_obs_period, 0, 3)
-        grid_layout.addWidget(self.le_obs_period, 0, 4)
+        grid_layout.addWidget(self.cb_fix_ERP, 0, 0)
+        grid_layout.addWidget(self.le_fix_ERP, 0, 1)
 
-        grid_layout.addWidget(self.cb_estimate_STAVAR, 1, 0)
-        grid_layout.addWidget(self.cb_estimate_AR, 1, 1)
-        grid_layout.addWidget(self.cb_estimate_AE, 1, 2)
-        grid_layout.addWidget(self.cb_estimate_AN, 1, 3)
-        grid_layout.addWidget(self.path_STAVAR, 1, 4)
+        grid_layout.addWidget(self.cb_criteria_for_global_est, 1, 0)
+        grid_layout.addWidget(self.label_num_sess, 1, 1)
+        grid_layout.addWidget(self.le_num_sess, 1, 2)
+        grid_layout.addWidget(self.label_obs_period, 1, 3)
+        grid_layout.addWidget(self.le_obs_period, 1, 4)
 
-        grid_layout.addWidget(self.cb_estimate_STAVEL, 2, 0)
-        grid_layout.addWidget(self.le_estimate_STAVEL, 2, 1)
+        grid_layout.addWidget(self.cb_estimate_STAVAR, 2, 0)
+        grid_layout.addWidget(self.cb_estimate_AR, 2, 1)
+        grid_layout.addWidget(self.cb_estimate_AE, 2, 2)
+        grid_layout.addWidget(self.cb_estimate_AN, 2, 3)
+        grid_layout.addWidget(self.path_STAVAR, 2, 4)
 
-        grid_layout.addWidget(self.cb_estimate_SOUVEL, 3, 0)
+        grid_layout.addWidget(self.cb_estimate_STAVEL, 3, 0)
+        grid_layout.addWidget(self.le_estimate_STAVEL, 3, 1)
+
+        grid_layout.addWidget(self.cb_estimate_SOUVEL, 4, 0)
 
         self.setLayout(grid_layout)
 

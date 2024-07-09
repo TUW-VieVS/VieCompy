@@ -223,7 +223,7 @@ def expandNEQ_motion(
 
     # check time span of global solution
     sess_epochs = np.array(list(GLOB_sessions["all"]["sessions"].values()))
-    time_span = (max(sess_epochs) - min(sess_epochs)) / 365  # in years
+    time_span = (max(sess_epochs[:, 0]) - min(sess_epochs[:, 0])) / 365  # in years
 
     if time_span < 2.5:
         LOG.warning(
@@ -245,7 +245,7 @@ def expandNEQ_motion(
             glob_b[sess],
             glob_x0_tilde,
             referenceEpoch,
-            GLOB_sessions["all"]["sessions"][sess],
+            GLOB_sessions["all"]["sessions"][sess][0],
             flag_linear_motion,
             flag_harmonic_motion,
             harmonic_variations,
@@ -903,10 +903,14 @@ def _reduction_per_session(
         del Nb_red
 
         ## save information for backward solution
-        if (
-            flag_BWS
-        ):  # save session-wise N22, N21 and b2 for backward solution in Session class
-            bws_sol = BACKWARD(N12, invN22, b2, lTPl_red, sess_dict.x0)
+        if flag_BWS:
+            # reduce lTPl for backward solution
+            invN11 = pd.DataFrame(np.linalg.inv(N11.values), N11.columns, N11.index)
+            lTPl_red_bws = sess_dict.lTPl - b1.dot(invN11).dot(b1)
+
+            # save session-wise N22, N21 and b2 for backward solution in Session class
+            bws_sol = BACKWARD(N12, invN22, b2, lTPl_red_bws, sess_dict.x0)
+
             # save data for backward solution
             pickle_name = sess + ".pickle"
             with open(

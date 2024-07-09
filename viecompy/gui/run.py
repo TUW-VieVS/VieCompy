@@ -54,6 +54,8 @@ def gui_to_parameters(self) -> dict:
             val = 9e99
         elif param_name == "STA_criteria_global_est":
             val = [0, 0]
+        else:
+            val = 0
         params[param_name] = val
     for param_name, dropdown_field, lineedit_field in GUI_TO_PARAMS[
         "dropdown_lineedits"

@@ -363,7 +363,7 @@ def SINEX2Session(
         start_time = time.time()
         (
             sess_removed,
-            sess_midnight,
+            sess_epochs,
             sess_dict,
             globalTRF_reference_epoch,
             globalCRF_reference_epoch,
@@ -395,32 +395,40 @@ def SINEX2Session(
             },
         }
         GLOB_sessions["removed"]["RMS"].extend(sess_removed)
-        GLOB_sessions["all"]["sessions"].update(sess_midnight)
+        GLOB_sessions["all"]["sessions"].update(sess_epochs)
         GLOB_sessions.update(sess_dict)
-        del sess_removed, sess_midnight, sess_dict
+        del sess_removed, sess_epochs, sess_dict
 
         # collect parameter information of all sessions
         ## station
         for sess in GLOB_sessions["all"]["sessions"].keys():
             ## station
             GLOB_sessions["all"]["stations"] = _collect_global_information(
-                "STA", GLOB_sessions[sess].stations, GLOB_sessions["all"]["stations"]
+                "STA",
+                GLOB_sessions[sess].stations,
+                GLOB_sessions["all"]["stations"],
+                GLOB_sessions["all"]["sessions"][sess],
             )
             ## source
             GLOB_sessions["all"]["sources"] = _collect_global_information(
-                "SOU", GLOB_sessions[sess].sources, GLOB_sessions["all"]["sources"]
+                "SOU",
+                GLOB_sessions[sess].sources,
+                GLOB_sessions["all"]["sources"],
+                GLOB_sessions["all"]["sessions"][sess],
             )
             ## parameter
             GLOB_sessions["all"]["parameters"] = _collect_global_information(
                 "PAR",
                 GLOB_sessions[sess].parameters,
                 GLOB_sessions["all"]["parameters"],
+                GLOB_sessions["all"]["sessions"][sess],
             )
             ## a priori values
             GLOB_sessions["all"]["a priori"] = _collect_global_information(
                 "x0",
                 [GLOB_sessions[sess].x0_glob, GLOB_sessions[sess].mx0_glob],
                 GLOB_sessions["all"]["a priori"],
+                GLOB_sessions["all"]["sessions"][sess],
             )
             del (
                 GLOB_sessions[sess].parameters,
@@ -562,7 +570,14 @@ def _filter_dataframe(DF, index, value) -> pd.DataFrame:
 
 
 def _generate_multiindex_4_NEQ(
-    case, NEQ_type, NEQ_code, NEQ_refepoch, SNX_sources, aprioriTRF, aprioriCRF
+    case,
+    NEQ_type,
+    NEQ_code,
+    NEQ_refepoch,
+    SNX_sources,
+    aprioriTRF,
+    aprioriCRF,
+    session_epochs,
 ) -> pd.MultiIndex:
     """This function is used to generate MultiIndex for x0 and NEQ.
 
@@ -580,6 +595,8 @@ def _generate_multiindex_4_NEQ(
     :type aprioriTRF: dictionary {cdp: {}}
     :param aprioriCRF: a priori CRF information
     :type aprioriCRF: dictionary {IERS name: {}}
+    :param session_epochs: epochs of session [start, end]
+    :type session_epochs: list
 
     :return: MultiIndex vector
     :rtype: pandas MultiIndex
@@ -594,8 +611,11 @@ def _generate_multiindex_4_NEQ(
     col_code = list(NEQ_code)
     col_refepoch = list(NEQ_refepoch)
 
-    # flag source entries
+    # flag source/EOP entries
     flag_sou = np.array(list(map(lambda x: x == "RS_RA" or x == "RS_DE", col_type)))
+    flag_eop = list(
+        map(lambda x: x in ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"], col_type)
+    )
 
     # reference/ start/ end epoch dependent on case (x0 or NEQ)
     if case == "x0":
@@ -607,6 +627,10 @@ def _generate_multiindex_4_NEQ(
         for idx, item in enumerate(col_code):
             if flag_sou[idx]:
                 col_code[idx] = SNX_sources[item][0]
+
+            if flag_eop[idx]:
+                col_startepoch[idx] = session_epochs[0]
+                col_endepoch[idx] = session_epochs[1]
 
     elif case == "NEQ":
         col_startepoch = [None] * len(col_refepoch)
@@ -628,6 +652,10 @@ def _generate_multiindex_4_NEQ(
                 col_refepoch[idx] = aprioriCRF[col_code[idx]]["mean_epoch"]
                 col_startepoch[idx] = aprioriCRF[col_code[idx]]["start_epoch"]
                 col_endepoch[idx] = aprioriCRF[col_code[idx]]["end_epoch"]
+
+            if flag_eop[idx]:
+                col_startepoch[idx] = session_epochs[0]
+                col_endepoch[idx] = session_epochs[1]
 
         col_refepoch, col_startepoch, col_endepoch = (
             np.array(col_refepoch),
@@ -690,7 +718,7 @@ def _collect_apriori_information_from_SNX(
     return aprioriXYZ
 
 
-def _collect_global_information(case, session_dict, global_dict) -> dict:
+def _collect_global_information(case, session_dict, global_dict, sess_epochs) -> dict:
     """This function is used collect information on stations, sources and parameters of all sessions from global
     solution.
 
@@ -700,6 +728,8 @@ def _collect_global_information(case, session_dict, global_dict) -> dict:
     :type session_dict: dict
     :param global_dict: dictionary with global information
     :type global_dict: dict
+    :param sess_epochs: epochs of session [midnight, start, end]
+    :type sess_epochs: list
 
     :return: dictionary with global information
     :rtype: dictionary
@@ -770,9 +800,11 @@ def _collect_global_information(case, session_dict, global_dict) -> dict:
             if identifier in EOP:
                 if identifier not in global_dict:
                     global_dict[identifier] = Parameter(identifier, [])
-                global_dict[identifier].epochs.extend(session_dict[identifier].epochs)
-                global_dict[identifier].epochs = list(
-                    set(global_dict[identifier].epochs)
+                global_dict[identifier].epochs.extend(
+                    [
+                        [t, sess_epochs[1], sess_epochs[2]]
+                        for t in session_dict[identifier].epochs
+                    ]
                 )
                 global_dict[identifier].epochs.sort()
 
@@ -829,13 +861,13 @@ def _generate_Session_parallel(
         )
 
     # save result
-    sess_removed, sess_midnight = [], {}
+    sess_removed, sess_epochs = [], {}
     result = list(result)
 
     tmp = [
         sess_removed.append(result_tuple[0])
         if result_tuple[2] == []
-        else sess_midnight.update({result_tuple[0]: result_tuple[1]})
+        else sess_epochs.update({result_tuple[0]: result_tuple[1]})
         for result_tuple in result
     ]
     sess_dict = {
@@ -847,7 +879,7 @@ def _generate_Session_parallel(
     globalCRF_reference_epoch = result[0][3][1]
     return (
         sess_removed,
-        sess_midnight,
+        sess_epochs,
         sess_dict,
         globalTRF_reference_epoch,
         globalCRF_reference_epoch,
@@ -863,7 +895,7 @@ def _generate_Session(
     user_defined_discontinuities,
     current_number_of_session,
     max_number_of_sessions,
-) -> tuple[str, float, Session, list]:
+) -> tuple[str, list, Session, list]:
     """This function is used to generate Session object out of SNX object.
 
     :param parameterization_session: a priori parameterization of input sessions
@@ -968,7 +1000,7 @@ def _generate_Session(
         for i, cdp in enumerate(STA_CDPs):
             ## collect station information from SINEX
             entries_with_cdp_in_SNX = _filter_dataframe(SNX.apriori, "Code", cdp)
-            ## stations is not found in SNX - CDP changed?
+            ## station is not found in SNX APRIORI - CDP changed?
             if len(entries_with_cdp_in_SNX) == 0:
                 entries_with_cdp_in_SNX = _filter_dataframe(SNX.apriori, "Code", "0000")
                 if len(_filter_dataframe(entries_with_cdp_in_SNX, "Type", "STAX")) > 1:
@@ -1100,6 +1132,7 @@ def _generate_Session(
             SNX.sources,
             aprioriTRF,
             aprioriCRF,
+            [SNX.header["start_time_mjd"], SNX.header["end_time_mjd"]],
         )
 
         b = pd.Series(
@@ -1121,6 +1154,7 @@ def _generate_Session(
             SNX.sources,
             aprioriTRF,
             aprioriCRF,
+            [SNX.header["start_time_mjd"], SNX.header["end_time_mjd"]],
         )
 
         x0_SINEX = pd.Series(SNX.apriori["Estimated_value"].values, index=multiIndex_x0)
@@ -1153,7 +1187,11 @@ def _generate_Session(
         )
         return (
             current_sess_name,
-            midnight_of_session,
+            [
+                midnight_of_session,
+                SNX.header["start_time_mjd"],
+                SNX.header["end_time_mjd"],
+            ],
             session,
             [globalTRF_reference_epoch, globalCRF_reference_epoch],
         )

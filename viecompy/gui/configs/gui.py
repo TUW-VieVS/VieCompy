@@ -12,6 +12,7 @@ GUI_DEFAULTS = {
         "self.tab_general.others.cb_plot": False,
         # Parameterization/General
         "self.tab_param_general.additional.cb_criteria_for_global_est": True,
+        "self.tab_param_general.additional.cb_fix_ERP": False,
         "self.tab_param_general.additional.cb_estimate_STAVAR": False,
         "self.tab_param_general.additional.cb_estimate_AR": False,
         "self.tab_param_general.additional.cb_estimate_AE": False,
@@ -267,8 +268,8 @@ GUI_TO_PARAMS = {
         ("STA_reduce", "tab_param_datum.trf.cb_STA_reduce"),
         ("STA_velcons", "tab_param_datum.trf.cb_constant_velocity"),
         ("STA_velties", "tab_param_datum.trf.cb_velocity_ties"),
-        ("SOU_reduce", "tab_param_datum.crf.cb_path_SOU_reduce"),
-        ("SOU_fix", "tab_param_datum.crf.cb_path_SOU_fix"),
+        ("SOU_reduce", "tab_param_datum.crf.cb_SOU_reduce"),
+        ("SOU_fix", "tab_param_datum.crf.cb_SOU_fix"),
         ("cons_datum_TRF_NNT", "tab_param_datum.constraints.cb_apply_TRF_NNT"),
         ("cons_datum_TRF_NNR", "tab_param_datum.constraints.cb_apply_TRF_NNR"),
         ("cons_datum_TRF_NNS", "tab_param_datum.constraints.cb_apply_TRF_NNS"),
@@ -295,6 +296,11 @@ GUI_TO_PARAMS = {
             "maxRMS",
             "tab_general.others.cb_max_variance",
             "tab_general.others.max_variance",
+        ),
+        (
+            "STA_fixERP_network_size",
+            "tab_param_general.additional.cb_fix_ERP",
+            "tab_param_general.additional.le_fix_ERP",
         ),
         (
             "STA_velocity_refepoch",
