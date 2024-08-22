@@ -18,7 +18,6 @@ import time
 import warnings
 import sys
 import shutil
-import winsound
 from plyer import notification
 
 warnings.simplefilter(action="ignore", category=FutureWarning)
@@ -973,7 +972,6 @@ def main(arguments, sys_VieCompy):
         )
     )
 
-    winsound.Beep(300, 1000)
     notification.notify(
         title="Processing with VieCompy finished",
         message="The processing has finished running successfully. Check the results to review the output.",
