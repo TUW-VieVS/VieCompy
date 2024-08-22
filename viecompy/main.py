@@ -348,6 +348,7 @@ def main(arguments, sys_VieCompy):
         glob_N[sess] = GLOB_sessions[sess].N
         glob_b[sess] = GLOB_sessions[sess].b
         del GLOB_sessions[sess].N, GLOB_sessions[sess].b
+    del sess
 
     # define reference epoch of global solution
     ## if velocities are estimated, the selected reference epoch for velocity determination is chosen
@@ -365,22 +366,23 @@ def main(arguments, sys_VieCompy):
 
     ############################################ adapt a priori values ################################################
     LOG.info("A ... Collect/adapt a priori values")
-    GLOB_solution["x0"], GLOB_solution["mx0"] = adaptNEQ.adapt_x0(
-        GLOB_sessions["all"]["a priori"],
-        GLOB_info["stations"]["cdp"],
-        [
-            GLOB_info["stations"]["velcons"] if ParamGS["STA_velcons"] else [],
-            GLOB_info["stations"]["velties"] if ParamGS["STA_velties"] else [],
-        ],
-        [
-            GLOB_sessions["all"]["a priori"]["reference_frames"]["TRF"][
-                "reference_epoch"
+    GLOB_solution["x0"], GLOB_solution["mx0"], GLOB_solution["x0_aprioriTRF"] = (
+        adaptNEQ.adapt_x0(
+            GLOB_sessions["all"]["a priori"],
+            GLOB_info["stations"]["cdp"],
+            [
+                GLOB_info["stations"]["velcons"] if ParamGS["STA_velcons"] else [],
+                GLOB_info["stations"]["velties"] if ParamGS["STA_velties"] else [],
             ],
-            GLOB_solution["TRF_reference_epoch"],
-        ],
+            [
+                GLOB_sessions["all"]["a priori"]["reference_frames"]["TRF"][
+                    "reference_epoch"
+                ],
+                GLOB_solution["TRF_reference_epoch"],
+            ],
+        )
     )
     del (
-        sess,
         GLOB_sessions["all"]["a priori"]["x0"],
         GLOB_sessions["all"]["a priori"]["mx0"],
     )
@@ -419,7 +421,12 @@ def main(arguments, sys_VieCompy):
                 glob_b,
                 GLOB_solution["x0"],
                 GLOB_sessions,
-                ParamGS["STA_velocity_refepoch"],
+                [
+                    GLOB_sessions["all"]["a priori"]["reference_frames"]["TRF"][
+                        "reference_epoch"
+                    ],
+                    GLOB_solution["TRF_reference_epoch"],
+                ],
                 est_linear_TRF_motion,
                 est_harmonic_TRF_motion,
                 (
@@ -428,6 +435,40 @@ def main(arguments, sys_VieCompy):
                     else {}
                 ),
             )
+
+            # adjust reference epoch in parameter to-be estimated/reduced/fixedF
+            if (
+                est_linear_TRF_motion
+                and GLOB_solution["TRF_reference_epoch"]
+                != GLOB_sessions["all"]["a priori"]["reference_frames"]["TRF"][
+                    "reference_epoch"
+                ]
+            ):
+                GLOB_solution["estimate"]["parameter"] = [
+                    (
+                        (t[0], t[1], GLOB_solution["TRF_reference_epoch"], t[3], t[4])
+                        if t[0] in ["STAX", "STAY", "STAZ", "VELX", "VELY", "VELZ"]
+                        else t
+                    )
+                    for t in GLOB_solution["estimate"]["parameter"]
+                ]
+                GLOB_solution["reduce"]["parameter"] = [
+                    (
+                        (t[0], t[1], GLOB_solution["TRF_reference_epoch"], t[3], t[4])
+                        if t[0] in ["STAX", "STAY", "STAZ", "VELX", "VELY", "VELZ"]
+                        else t
+                    )
+                    for t in GLOB_solution["reduce"]["parameter"]
+                ]
+                GLOB_solution["fix"]["parameter"] = [
+                    (
+                        (t[0], t[1], GLOB_solution["TRF_reference_epoch"], t[3], t[4])
+                        if t[0] in ["STAX", "STAY", "STAZ", "VELX", "VELY", "VELZ"]
+                        else t
+                    )
+                    for t in GLOB_solution["fix"]["parameter"]
+                ]
+
         if est_linear_CRF_motion:
             glob_N, glob_b, GLOB_solution["x0"] = adaptNEQ.expandNEQ_motion(
                 "CRF",
@@ -979,4 +1020,6 @@ def get_parser():
 if __name__ == "__main__":
     parser = get_parser()
     args = parser.parse_args()
-    main(args, common.VieCompy)
+    main(
+        args,
+    )

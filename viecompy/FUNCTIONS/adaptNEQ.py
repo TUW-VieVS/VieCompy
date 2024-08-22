@@ -103,34 +103,52 @@ def _change_index_in_multiindex(index, type_in_multiindex, new_entry) -> tuple:
     return index_tuple
 
 
-def _change_multiindex_index_in_pandas(
-    multiindices, level, current_index, new_index, mask
+def _adjust_multiindex_in_matrix(
+    matrix, level, cur_indices, new_indices, condition_mask
 ):
-    if type(current_index) == float:
-        current_index = [current_index]
+    # check for pandas Series or DataFrame
+    flag_matrix = 0
+    if len(matrix.shape) == 2:
+        flag_matrix = 1
 
-    if type(new_index) == float:
-        new_index = [new_index]
+    # get current indices
+    indices = matrix.index
 
-    multiindices = list(multiindices)
+    if flag_matrix == 1:
+        if not indices.equals(matrix.columns):
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + "Error in _adjust_multiindex_in_matrix!"
+                + common.ERROR_COLOR[1]
+            )
+
+    cur_indices = [cur_indices] if isinstance(cur_indices, float) else cur_indices
+    new_indices = [new_indices] if isinstance(new_indices, float) else new_indices
+
+    # replace indices
+    indices = list(indices)
     i_level = common.MULTIINDEX_LEVELS.index(level)
-    for i_line, line in enumerate(multiindices):
-        if mask[i_line]:
+    for i_line, line in enumerate(indices):
+        if condition_mask[i_line]:
             line = list(line)
-            if line[i_level] in current_index:
-                ci = current_index.index(line[i_level])
-                line[i_level] = new_index[ci]
-                multiindices[i_line] = tuple(line)
+            if line[i_level] in cur_indices:
+                ci = cur_indices.index(line[i_level])
+                line[i_level] = new_indices[ci]
+                indices[i_line] = tuple(line)
 
-    multiindices = pd.MultiIndex.from_tuples(
-        multiindices, names=common.MULTIINDEX_LEVELS
-    )
+    indices = pd.MultiIndex.from_tuples(indices, names=common.MULTIINDEX_LEVELS)
 
-    return multiindices
+    # generate matrix with new indices
+    if flag_matrix == 1:
+        matrix = pd.DataFrame(matrix.values, index=indices, columns=indices)
+    else:
+        matrix = pd.Series(matrix.values, index=indices)
+
+    return matrix, indices
 
 
 def adapt_x0(x0, cdp2name, vties, reference_epochs):
-    """This function is used to adapt the a priori values if velocity ties exist.
+    """This function is used to adapt the a priori values.
 
     :param x0: collection of global a priori values and uncertainties
     :type x0: dict
@@ -154,9 +172,13 @@ def adapt_x0(x0, cdp2name, vties, reference_epochs):
     current_refepoch = reference_epochs[0]
     final_refepoch = reference_epochs[1]
 
-    # maskSTA = (x0.index.get_level_values("Type").isin(["STAX", "STAY", "STAZ", "VELX", "VELY", "VELZ"])) & (
-    #        x0.index.get_level_values("Ref_Epoch") == current_refepoch)
-    # x0_aprioriTRF = x0[maskSTA]
+    # save coordinates of a priori TRF
+    maskSTA = (
+        x0.index.get_level_values("Type").isin(
+            ["STAX", "STAY", "STAZ", "VELX", "VELY", "VELZ"]
+        )
+    ) & (x0.index.get_level_values("Ref_Epoch") == current_refepoch)
+    x0_aprioriTRF = x0[maskSTA]
     ############################################################################################# check reference epoch
     if current_refepoch != final_refepoch:
         delta_refepoch = (final_refepoch - current_refepoch) / 365.25
@@ -168,8 +190,8 @@ def adapt_x0(x0, cdp2name, vties, reference_epochs):
         ]
 
         S = delta_refepoch * x0_VELXYZ
-        S.index = _change_multiindex_index_in_pandas(
-            S.index,
+        S, _ = _adjust_multiindex_in_matrix(
+            S,
             "Type",
             ["VELX", "VELY", "VELZ"],
             ["STAX", "STAY", "STAZ"],
@@ -178,13 +200,12 @@ def adapt_x0(x0, cdp2name, vties, reference_epochs):
         S = S.reindex(x0.index).fillna(0)
         x0 = x0 + S
 
-        # change reference epoch in indices of coordinates and velocities
-        # new_indices = _change_multiindex_index_in_pandas(x0.index, "Ref_Epoch", [current_refepoch], [final_refepoch],
-        #                                                 maskSTA)
-        # x0 = pd.Series(x0.values, index=new_indices)
-        # new_indices = _change_multiindex_index_in_pandas(mx0.index, "Ref_Epoch", [current_refepoch], [final_refepoch],
-        #                                                 maskSTA)
-        # mx0 = pd.Series(mx0.values, index=new_indices)
+        x0, _ = _adjust_multiindex_in_matrix(
+            x0, "Ref_Epoch", [current_refepoch], [final_refepoch], maskSTA
+        )
+        mx0, _ = _adjust_multiindex_in_matrix(
+            mx0, "Ref_Epoch", [current_refepoch], [final_refepoch], maskSTA
+        )
 
     ########################################################################################### check for velocity ties
     # adapt x0
@@ -237,7 +258,7 @@ def adapt_x0(x0, cdp2name, vties, reference_epochs):
             x0.loc[slave_vtie] = master_x0.values
             mx0.loc[slave_vtie] = master_mx0.values
 
-    return x0, mx0
+    return x0, mx0, x0_aprioriTRF
 
 
 def change_unit_NEQ(
@@ -301,7 +322,7 @@ def expandNEQ_motion(
     glob_b,
     glob_x0,
     GLOB_sessions,
-    referenceEpoch,
+    reference_epochs,
     flag_linear_motion,
     flag_harmonic_motion,
     harmonic_variations,
@@ -318,8 +339,8 @@ def expandNEQ_motion(
     :type glob_x0: pandas Series
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
-    :param referenceEpoch: reference epoch for motion estimation [in years]
-    :type referenceEpoch: int
+    :param reference_epochs: reference epochs of apriori TRF and final TRF
+    :type reference_epochs: list
     :param flag_linear_motion: if linear motion should be estimated
     :type flag_linear_motion: 0 or 1
     :param flag_harmonic_motion: if harmonic motion should be estimated
@@ -372,7 +393,7 @@ def expandNEQ_motion(
             glob_N[sess],
             glob_b[sess],
             glob_x0_tilde,
-            referenceEpoch,
+            reference_epochs,
             GLOB_sessions["all"]["sessions"][sess][0],
             flag_linear_motion,
             flag_harmonic_motion,
@@ -389,8 +410,8 @@ def _motion_transformation_per_session(
     N,
     b,
     x0,
-    t0_yr,
-    ti_mjd,
+    reference_epochs,
+    sess_epoch,
     flag_linear_motion,
     flag_harmonic_motion,
     harmonic_variations,
@@ -407,10 +428,10 @@ def _motion_transformation_per_session(
     :type b: pandas Series
     :param x0: a priori vector
     :type x0: pandas Series
-    :param t0_yr: reference epoch for velocity estimation [in years]
-    :type t0_yr: int/float
-    :param ti_mjd: reference epoch of session (midnight of session) [in mjd]
-    :type ti_mjd: int
+    :param reference_epochs: reference epochs of apriori TRF and final TRF
+    :type reference_epochs: list
+    :param sess_epoch: reference epoch of session (midnight of session) [in mjd]
+    :type sess_epoch: int
     :param flag_linear_motion: if linear motion should be estimated
     :type flag_linear_motion: 0 or 1
     :param flag_harmonic_motion: if harmonic motion should be estimated
@@ -439,6 +460,9 @@ def _motion_transformation_per_session(
         )
 
     # generate transformation matrix S and get a priori values of added parameters q0
+    apriori_refep = reference_epochs[0]
+    new_refep = reference_epochs[1]
+
     ## linear motion
     tmp = pd.MultiIndex.from_tuples([], names=common.MULTIINDEX_LEVELS)
     S_linear, q0_linear, ut_index_linear = (
@@ -457,7 +481,7 @@ def _motion_transformation_per_session(
             q0_linear,
             ut_index_linear,
         ) = _linear_motion_transformation_matrix_per_session(
-            TRForCRF, N, x0, t0_yr, ti_mjd
+            TRForCRF, N, x0, new_refep, sess_epoch
         )
     ## harmonic motion
     if flag_harmonic_motion:
@@ -466,7 +490,7 @@ def _motion_transformation_per_session(
             q0_harmonic,
             ut_index_harmonic,
         ) = _harmonic_motion_transformation_matrix_per_session(
-            N, x0, t0_yr, ti_mjd, harmonic_variations
+            N, x0, new_refep, sess_epoch, harmonic_variations
         )
 
     if flag_linear_motion == 0 and flag_harmonic_motion == 1:
@@ -496,6 +520,22 @@ def _motion_transformation_per_session(
     bx = b.filter(ut_index, axis=0)
     Stb = Sx.transpose().dot(bx)
     b_tilde = pd.concat([b, Stb.squeeze()])
+
+    # adjust reference epoch in NEQ (if necessary)
+    if apriori_refep != new_refep:
+        if not N_tilde.columns.equals(N_tilde.index) and N_tilde.columns.equals(
+            b_tilde.index
+        ):
+            exit()
+        mask = (
+            N_tilde.index.get_level_values("Type").isin(
+                ["STAX", "STAY", "STAZ", "VELX", "VELY", "VELZ"]
+            )
+        ) & (N_tilde.index.get_level_values("Ref_Epoch") == apriori_refep)
+        N_tilde, new_indices = _adjust_multiindex_in_matrix(
+            N_tilde, "Ref_Epoch", apriori_refep, new_refep, mask
+        )
+        b_tilde = pd.Series(b_tilde.values, index=new_indices)
 
     q0 = q0.squeeze()
     x0_tilde = pd.concat([x0, q0[~q0.index.isin(x0.index)]])
@@ -569,6 +609,9 @@ def _linear_motion_transformation_matrix_per_session(
             ## generate new indices, collect q0
             for i, ai in enumerate(add_index):
                 u_index_full = _change_index_in_multiindex(line, "Type", add_index[i])
+                u_index_full = _change_index_in_multiindex(
+                    u_index_full, "Ref_Epoch", t0_mjd
+                )
                 if TRForCRF == "TRF":
                     q0.loc[tmp_index + i] = x0.loc[u_index_full]
 

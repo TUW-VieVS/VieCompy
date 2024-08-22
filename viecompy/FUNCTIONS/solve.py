@@ -117,7 +117,7 @@ def _estimate_total_values(
                     if ref_epoch_in_N != global_ref_epoch[cdp]:
                         x0_STAX_wrong_ref_epoch.append(x0_STAX_sta)
             elif isinstance(global_ref_epoch, float):
-                # compare reference epoch of NEQ entries and epoch of velocity estimation
+                # compare reference epoch of NEQ entries and global reference epoch
                 x0_STAX_wrong_ref_epoch = x0_STAX[
                     x0_STAX.index.get_level_values("Ref_Epoch") != global_ref_epoch
                 ].index

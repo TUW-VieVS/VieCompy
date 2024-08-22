@@ -78,8 +78,10 @@ def generate_matrix_for_datum_constraints(
     try:
         ## TRF
         ### prepare empty pandas Dataframe for datum matrix and a priori coordinate vector
-        B_TRF, ref_coord["TRF"] = _form_constraint_matrix_4_DATUM("TRF", N_index)
+        B_TRF = _form_constraint_matrix_4_DATUM("TRF", N_index)
         STAX = [t[:] for t in N_index if t[0] == "STAX"]  # list of type STAX
+
+        ref_coord["TRF"] = []  # collect reference coordinates of datum stations
 
         ### fill condition matrix and a priori coordinate vector
         for line in STAX:
@@ -89,18 +91,12 @@ def generate_matrix_for_datum_constraints(
                 sta in datum_TRF
             ):  # check if current station is a datum station (partial-trace-minimum)
                 #### fill a priori coordinate vector
-                (
-                    ref_coord["TRF"].loc[line],
-                    ref_coord["TRF"].loc[
-                        _change_index_in_multiindex(line, "Type", "STAY")
-                    ],
-                    ref_coord["TRF"].loc[
-                        _change_index_in_multiindex(line, "Type", "STAZ")
-                    ],
-                ) = (
-                    x0.loc[line],
-                    x0.loc[_change_index_in_multiindex(line, "Type", "STAY")],
-                    x0.loc[_change_index_in_multiindex(line, "Type", "STAZ")],
+                ref_coord["TRF"].append(line)
+                ref_coord["TRF"].append(
+                    _change_index_in_multiindex(line, "Type", "STAY")
+                )
+                ref_coord["TRF"].append(
+                    _change_index_in_multiindex(line, "Type", "STAZ")
                 )
                 if not est_VX:
                     #### fill condition matrix
@@ -119,20 +115,14 @@ def generate_matrix_for_datum_constraints(
 
                 elif est_VX:  # if velocities are estimated - add columns/rows
                     #### fill a priori coordinate vector
-                    (
-                        ref_coord["TRF"].loc[
-                            _change_index_in_multiindex(line, "Type", "VELX")
-                        ],
-                        ref_coord["TRF"].loc[
-                            _change_index_in_multiindex(line, "Type", "VELY")
-                        ],
-                        ref_coord["TRF"].loc[
-                            _change_index_in_multiindex(line, "Type", "VELZ")
-                        ],
-                    ) = (
-                        x0.loc[_change_index_in_multiindex(line, "Type", "VELX")],
-                        x0.loc[_change_index_in_multiindex(line, "Type", "VELY")],
-                        x0.loc[_change_index_in_multiindex(line, "Type", "VELZ")],
+                    ref_coord["TRF"].append(
+                        _change_index_in_multiindex(line, "Type", "VELX")
+                    )
+                    ref_coord["TRF"].append(
+                        _change_index_in_multiindex(line, "Type", "VELY")
+                    )
+                    ref_coord["TRF"].append(
+                        _change_index_in_multiindex(line, "Type", "VELZ")
                     )
                     #### fill condition matrix
                     (
@@ -153,26 +143,10 @@ def generate_matrix_for_datum_constraints(
                         ],
                         "TRF",
                     )
-            else:
-                ref_coord["TRF"] = ref_coord["TRF"].drop(line)
-                ref_coord["TRF"] = ref_coord["TRF"].drop(
-                    _change_index_in_multiindex(line, "Type", "STAY")
-                )
-                ref_coord["TRF"] = ref_coord["TRF"].drop(
-                    _change_index_in_multiindex(line, "Type", "STAZ")
-                )
-                if est_VX:
-                    ref_coord["TRF"] = ref_coord["TRF"].drop(
-                        _change_index_in_multiindex(line, "Type", "VELX")
-                    )
-                    ref_coord["TRF"] = ref_coord["TRF"].drop(
-                        _change_index_in_multiindex(line, "Type", "VELY")
-                    )
-                    ref_coord["TRF"] = ref_coord["TRF"].drop(
-                        _change_index_in_multiindex(line, "Type", "VELZ")
-                    )
-
             del code, line, refep, sta
+
+        ref_coord["TRF"] = x0.loc[ref_coord["TRF"]]
+
         ### drop columns
         B_TRF = _drop_columns_in_constraint_matrix_4_DATUM(
             "TRF", apply_datum_cond["TRF"], est_VX, B_TRF
@@ -185,8 +159,10 @@ def generate_matrix_for_datum_constraints(
         ## CRF
         if apply_datum_cond["CRF"] != "":
             ### prepare empty pandas Dataframe for datum matrix and a priori coordinate vector
-            B_CRF, ref_coord["CRF"] = _form_constraint_matrix_4_DATUM("CRF", N_index)
+            B_CRF = _form_constraint_matrix_4_DATUM("CRF", N_index)
             SOURA = [t[:] for t in N_index if t[0] == "RS_RA"]  # list of type RS_RA
+
+            ref_coord["CRF"] = []  # collect reference coordinates of datum stations
 
             ### fill condition matrix and a priori coordinate vector
             for line in SOURA:
@@ -195,14 +171,9 @@ def generate_matrix_for_datum_constraints(
                     code in datum_CRF
                 ):  # check if current source is a datum source (partial-trace-minimum)
                     #### fill a priori coordinate vector
-                    (
-                        ref_coord["CRF"].loc[line],
-                        ref_coord["CRF"].loc[
-                            _change_index_in_multiindex(line, "Type", "RS_DE")
-                        ],
-                    ) = (
-                        x0.loc[line],
-                        x0.loc[_change_index_in_multiindex(line, "Type", "RS_DE")],
+                    ref_coord["CRF"].append(line)
+                    ref_coord["CRF"].append(
+                        _change_index_in_multiindex(line, "Type", "RS_DE")
                     )
 
                     if not est_VRA:
@@ -245,19 +216,10 @@ def generate_matrix_for_datum_constraints(
                             ],
                             "CRF",
                         )
-                else:
-                    ref_coord["CRF"] = ref_coord["CRF"].drop(line)
-                    ref_coord["CRF"] = ref_coord["CRF"].drop(
-                        _change_index_in_multiindex(line, "Type", "RS_DE")
-                    )
-                    if est_VRA:
-                        ref_coord["CRF"] = ref_coord["CRF"].drop(
-                            _change_index_in_multiindex(line, "Type", "RS_DER")
-                        )
-                        ref_coord["CRF"] = ref_coord["CRF"].drop(
-                            _change_index_in_multiindex(line, "Type", "RS_RAR")
-                        )
                 del line, code, refep
+
+            ref_coord["CRF"] = x0.loc[ref_coord["CRF"]]
+
             ### drop columns
             B_CRF = _drop_columns_in_constraint_matrix_4_DATUM(
                 "CRF", apply_datum_cond["CRF"], est_VRA, B_CRF
@@ -489,14 +451,14 @@ def _check_selected_method(TRF_datum_method, CRF_datum_method, TRF_datum_scaling
             )
 
 
-def _form_constraint_matrix_4_DATUM(case, N_index) -> tuple[pd.DataFrame, pd.Series]:
+def _form_constraint_matrix_4_DATUM(case, N_index) -> pd.DataFrame:
     """This function forms an empty datum matrix with right indices.
     :param case: TRF or CRF
     :type case: str
     :param N_index: indices of N
     :type N_index: list of tuples
 
-    :return: empty datum matrix, empty reference coordinates vector
+    :return: empty datum matrix
     :rtype:
 
     External calls:
@@ -532,12 +494,7 @@ def _form_constraint_matrix_4_DATUM(case, N_index) -> tuple[pd.DataFrame, pd.Ser
         columns=B_column,
     )
 
-    ref_coord = pd.Series(  # empty a priori coordinate vector
-        np.zeros(len(B_index)),
-        index=B_index,
-    )
-
-    return B_empty, ref_coord
+    return B_empty
 
 
 def _fill_constraint_matrix_4_DATUM(ref_coord, TRFOrCRF) -> np.array:

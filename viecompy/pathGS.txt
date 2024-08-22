@@ -2,8 +2,12 @@
 #                                   Parameterization for Global Solution                                              #
 #######################################################################################################################
 ########################################## mandatory input files ######################################################
-path_in="viecompy/DATA/SNX/REFSOL"
-path_out="test"
+#path_in="D:/Data4VieCompy/SINEX/GENESIS/estORB_redEOPGRD"
+#path_out="GENESIS/estORB_red/estORB_redEOPGRD/redALL_noZWDCons"
+#path_in="D:/Data4VieCompy/SINEX/test_reduceALL"
+#path_out="test_reduceALL"
+path_in = "D:/Data4VieCompy/SINEX/cont17xb_refepoch2017"
+path_out = "cont17xb_refepoch2017__"
 path_STA_ns_codes="viecompy/DATA/GLOB/TRF/ns-codes.txt"
 ########################################## additional input files #####################################################
 path_STA_datum="viecompy/DATA/GLOB/TRF/DATUM/TRF_datum_vie2020.txt"
