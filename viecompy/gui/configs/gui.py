@@ -12,7 +12,7 @@ GUI_DEFAULTS = {
         "self.tab_general.others.cb_plot": False,
         # Parameterization/General
         "self.tab_param_general.additional.cb_criteria_for_global_est": True,
-        "self.tab_param_general.additional.cb_fix_ERP": False,
+        "self.tab_param_general.additional.cb_fix_EOP": False,
         "self.tab_param_general.additional.cb_estimate_STAVAR": False,
         "self.tab_param_general.additional.cb_estimate_AR": False,
         "self.tab_param_general.additional.cb_estimate_AE": False,
@@ -298,8 +298,8 @@ GUI_TO_PARAMS = {
             "tab_general.others.max_variance",
         ),
         (
-            "STA_fixERP_network_size",
-            "tab_param_general.additional.cb_fix_ERP",
+            "STA_fixEOP_network_size",
+            "tab_param_general.additional.cb_fix_EOP",
             "tab_param_general.additional.le_fix_ERP",
         ),
         (

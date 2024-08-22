@@ -13,49 +13,9 @@ import shutil
 
 from .adaptNEQ import _change_index_in_multiindex
 from .SINEX2Session import Session
+from . import common
 
 LOG = logging.getLogger(__name__)
-
-# defines output color for warnings/ errors
-ERROR_COLOR = ["\33[91m", "\33[0m"]
-WARNING_COLOR = ["\33[93m", "\33[0m"]
-
-OUT_PATH = pathlib.Path("viecompy/DATA/OUT")
-
-TRANSFORMATION_PARAMETERS = [
-    "TRF_Tx",
-    "TRF_Ty",
-    "TRF_Tz",
-    "TRF_m",
-    "TRF_Rx",
-    "TRF_Ry",
-    "TRF_Rz",
-    "TRF_Tx_rate",
-    "TRF_Ty_rate",
-    "TRF_Tz_rate",
-    "TRF_m_rate",
-    "TRF_Rx_rate",
-    "TRF_Ry_rate",
-    "TRF_Rz_rate",
-    "CRF_Tz",
-    "CRF_Rx",
-    "CRF_Ry",
-    "CRF_Rz",
-    "CRF_Rx_rate",
-    "CRF_Ry_rate",
-    "CRF_Rz_rate",
-]
-
-VELOCITY_TIES = [
-    "VTIE_X",
-    "VTIE_Y",
-    "VTIE_Z",
-    "VCON_X",
-    "VCON_Y",
-    "VCON_Z",
-]
-
-MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch", "Start_Epoch", "End_Epoch"]
 
 
 def solveGLOBS(
@@ -102,18 +62,24 @@ def solveGLOBS(
                     + str(cond_N)
                     + "!"
                 )
-                LOG.warning(WARNING_COLOR[0] + out + WARNING_COLOR[1])
+                LOG.warning(common.WARNING_COLOR[0] + out + common.WARNING_COLOR[1])
 
         return dx_global.sort_index(), x_global.sort_index(), Q_global
 
     except np.linalg.LinAlgError as e:
         if "Singular matrix" in str(e):
             LOG.error(
-                ERROR_COLOR[0] + "solveGLOBS: N-matrix is singular!" + ERROR_COLOR[1]
+                common.ERROR_COLOR[0]
+                + "solveGLOBS: N-matrix is singular!"
+                + common.ERROR_COLOR[1]
             )
             exit()
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "solveGLOBS: an error occurred!" + ERROR_COLOR[1])
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "solveGLOBS: an error occurred!"
+            + common.ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -161,45 +127,6 @@ def _estimate_total_values(
                     "The reference epoch of some a priori values needs to be adjusted ..."
                 )
 
-                for line in x0_STAX_wrong_ref_epoch:
-                    old_ref_epoch = line[2]
-                    index_old_ref_epoch = [
-                        line,
-                        _change_index_in_multiindex(line, "Type", "STAY"),
-                        _change_index_in_multiindex(line, "Type", "STAZ"),
-                        _change_index_in_multiindex(line, "Type", "VELX"),
-                        _change_index_in_multiindex(line, "Type", "VELY"),
-                        _change_index_in_multiindex(line, "Type", "VELZ"),
-                    ]
-                    x_old_ref_epoch = x0_global.loc[index_old_ref_epoch[:3]].values
-                    vx_old_ref_epoch = x0_global.loc[index_old_ref_epoch[3:]].values
-
-                    # calculate new a priori values at global reference epoch
-                    x_new_ref_epoch = (
-                        x_old_ref_epoch
-                        + vx_old_ref_epoch * (global_ref_epoch - old_ref_epoch) / 365.25
-                    )
-                    vx_new_ref_epoch = vx_old_ref_epoch
-                    index_new_ref_epoch = [
-                        _change_index_in_multiindex(line, "Ref_Epoch", global_ref_epoch)
-                        for line in index_old_ref_epoch
-                    ]
-
-                    index_new_ref_epoch = pd.MultiIndex.from_tuples(
-                        index_new_ref_epoch,
-                        names=MULTIINDEX_LEVELS,
-                    )
-                    x0_global = pd.concat(
-                        [
-                            x0_global,
-                            pd.Series(
-                                [*x_new_ref_epoch, *vx_new_ref_epoch],
-                                index=index_new_ref_epoch,
-                            ),
-                        ]
-                    )
-                    x0_global = x0_global.drop(index_old_ref_epoch, errors="ignore")
-
         # calculate total estimates
         x = (
             x0_global.add(dx_global).dropna().sort_index(level=["Code", "Type"])
@@ -208,9 +135,9 @@ def _estimate_total_values(
         return x, x0_global
     except Exception:
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + "_estimate_total_values: an error occurred!"
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
         exit()
 
@@ -246,19 +173,19 @@ def solveBWS_parallel(
         ## drop transformation parameters, velocity ties from global parameters dx and Q
         Q_global = (
             Q_global.sort_index(axis=0)
-            .drop(TRANSFORMATION_PARAMETERS, axis=0, errors="ignore")
+            .drop(common.TRANSFORMATION_PARAMETERS_TRF, axis=0, errors="ignore")
             .sort_index(axis=1)
-            .drop(TRANSFORMATION_PARAMETERS, axis=1, errors="ignore")
+            .drop(common.TRANSFORMATION_PARAMETERS_TRF, axis=1, errors="ignore")
             .sort_index(axis=0)
-            .drop(VELOCITY_TIES, axis=0, errors="ignore")
+            .drop(common.VELOCITY_TIES, axis=0, errors="ignore")
             .sort_index(axis=1)
-            .drop(VELOCITY_TIES, axis=1, errors="ignore")
+            .drop(common.VELOCITY_TIES, axis=1, errors="ignore")
         )
         dx_global = (
             dx_global.sort_index()
-            .drop(TRANSFORMATION_PARAMETERS, errors="ignore")
+            .drop(common.TRANSFORMATION_PARAMETERS_TRF, errors="ignore")
             .sort_index()
-            .drop(VELOCITY_TIES, errors="ignore")
+            .drop(common.VELOCITY_TIES, errors="ignore")
         )
 
         iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
@@ -291,10 +218,14 @@ def solveBWS_parallel(
             GLOB_sessions["all"]["BWS_STA_mean"] = BWS_STA_mean.groupby(
                 level=[0, 1, 2, 3, 4]
             ).mean()
-        shutil.rmtree(os.path.join(OUT_PATH, PathGS["path_out"], "RED_BWS_DATA"))
+        shutil.rmtree(os.path.join(common.OUT_PATH, PathGS["path_out"], "RED_BWS_DATA"))
         return GLOB_sessions
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "solveBWS: an error occurred!" + ERROR_COLOR[1])
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "solveBWS: an error occurred!"
+            + common.ERROR_COLOR[1]
+        )
         print(traceback.format_exc())
         exit()
 
@@ -319,15 +250,18 @@ def _backward_solution_per_session(
         )
 
     pickle_name = sess + ".pickle"
-    with open(OUT_PATH / out_path / "RED_BWS_DATA" / pickle_name, "rb") as file:
+    with open(common.OUT_PATH / out_path / "RED_BWS_DATA" / pickle_name, "rb") as file:
         bws_sol = pickle.load(file)
 
-    invN22, N12, b2, x0, lTPl2_red = (
+    N11, invN22, N12, b1, b2, x0, lTPl2_red, vTPv = (
+        bws_sol.N11,
         bws_sol.invN22,
         bws_sol.N12,
+        bws_sol.b1,
         bws_sol.b2,
         bws_sol.x0,
         bws_sol.lTPl,
+        bws_sol.vTPv,
     )
 
     # filter global solution
@@ -342,7 +276,14 @@ def _backward_solution_per_session(
     subtrahend = invN22.dot(N21).dot(dx_global_filtered)
     dx = minuend.subtract(subtrahend)
 
-    vTPv2_red = lTPl2_red - dx.transpose().dot(b2)
+    # vTPv
+    invN11 = pd.DataFrame(np.linalg.inv(N11.values), N11.columns, N11.index)
+    if b1.size == 0:
+        b2_red = b2
+    else:
+        b2_red = b2.subtract(N21.dot(invN11).dot(b1))
+
+    # vTPv2_red = lTPl2_red - dx.transpose().dot(b2_red)
 
     # total values (x0 + dx)
     index_red_in_x0 = x0.index.intersection(index_reduced)
@@ -359,14 +300,14 @@ def _backward_solution_per_session(
     sess_dict.BWS["dx"] = dx.sort_index()
     sess_dict.BWS["x"] = x.sort_index()
     sess_dict.BWS["lTPl"] = lTPl2_red
-    sess_dict.BWS["vTPv"] = vTPv2_red
+    sess_dict.BWS["vTPv"] = vTPv  # vTPv2_red
 
     # cofactor-matrix Q
     if len(Q_global_filtered) == 0:  # N11 is empty
         Q22 = invN22
     else:
         Q22 = invN22.add(invN22.dot(N21).dot(Q_global_filtered).dot(N12).dot(invN22))
-    sess_dict.BWS["Q22"] = Q22.sort_index()
+    sess_dict.BWS["Q"] = Q22.sort_index()
     return sess_dict, x_STA
 
 
@@ -433,6 +374,7 @@ def solveCOVAR(
 
         iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
 
+        num_of_prev_cons_sess_4BWS = {}
         for sess in iter_sessions:
             dof_sess = GLOB_sessions[sess].info.number_of_degrees_of_freedom
             num_obs_sess = GLOB_sessions[sess].info.number_of_observations
@@ -440,6 +382,8 @@ def solveCOVAR(
             num_of_prev_cons_sess = (
                 dof_sess - num_obs_sess + num_unk_sess
             )  # number of previously applied constraints
+            num_of_prev_cons_sess_4BWS.update({sess: num_of_prev_cons_sess})
+
             num_of_prev_red_sess = (
                 num_unk_sess
                 - GLOB_sessions[sess].info.number_of_prev_estimated_parameters
@@ -472,27 +416,30 @@ def solveCOVAR(
             corr_dx_sou = _derive_correlation(C_global)
 
         # calculate covariance matrix / standard deviation of session-wise parameters
-        if "Q22" in GLOB_sessions[iter_sessions[0]].BWS:
-            if 1:
-                LOG.error(ERROR_COLOR[0] + "CHECK COVAR 4 BWS!" + ERROR_COLOR[1])
+        if "Q" in GLOB_sessions[iter_sessions[0]].BWS:
+            if 0:
+                LOG.error(
+                    common.ERROR_COLOR[0] + "CHECK COVAR 4 BWS!" + common.ERROR_COLOR[1]
+                )
             else:
                 for sess in iter_sessions:
-                    b2 = GLOB_sessions[sess].BWS.b2
-                    invN22 = GLOB_sessions[sess].BWS.invN22
+                    vTPv_BWS = GLOB_sessions[sess].BWS["vTPv"]
+
+                    n_BWS = GLOB_sessions[sess].info.number_of_observations
+                    u_BWS = GLOB_sessions[sess].info.number_of_unknowns
+                    c_BWS = num_of_prev_cons_sess_4BWS[sess] + num_cons_soft[sess]
 
                     # calculate variance factor a posteriori
-                    dof_BWS = dof_global  # degree of freedom
-                    vTPv_BWS = (
-                        lTPl_global - b2.transpose().dot(invN22).dot(b2)
-                    ) - dxGbr  # vTPv of session-wise solution
+                    dof_BWS = n_BWS - u_BWS + c_BWS  # degree of freedom
                     sigma0_2_BWS = (
                         vTPv_BWS / dof_BWS
                     )  # variance of unit weight a posteriori
 
                     # derive covariance matrices and extract variances/ standard deviations for session-wise parameters
-                    C_BWS = sigma0_2_BWS * GLOB_sessions[sess].BWS.Q
+                    # C_BWS = sigma0_2_BWS * GLOB_sessions[sess].BWS["Q"]
+                    C_BWS = GLOB_sessions[sess].BWS["Q"]
                     std_BWS = _extract_standard_deviation(C_BWS)
-                    GLOB_sessions[sess].BWS.add_CovarianceInfo(C_BWS, std_BWS)
+                    GLOB_sessions[sess].BWS["standard_deviation_dx"] = std_BWS
 
         return (
             GLOB_sessions,
@@ -508,7 +455,11 @@ def solveCOVAR(
         )
 
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "solveCOVAR: an error occurred!" + ERROR_COLOR[1])
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "solveCOVAR: an error occurred!"
+            + common.ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -529,16 +480,16 @@ def _extract_standard_deviation(Covar) -> pd.Series:
         var = [Covar.loc[p, p] for p in Covar.index]
         var = pd.Series(var, index=Covar.index)
         var = var.sort_index()
-        var = var.drop(TRANSFORMATION_PARAMETERS, errors="ignore")
+        var = var.drop(common.TRANSFORMATION_PARAMETERS_TRF, errors="ignore")
     else:
         raise TypeError("Input matrix must be a pandas DataFrame!")
 
     std = pd.Series(np.sqrt(var.values), var.index)
     if not all(var.values > 0):
         LOG.warning(
-            WARNING_COLOR[0]
+            common.WARNING_COLOR[0]
             + "The covariance matrix contains large/ negative variances due to possible numerical issues - the "
-            "solution may not be reasonable!" + WARNING_COLOR[1]
+            "solution may not be reasonable!" + common.WARNING_COLOR[1]
         )
     return std
 
@@ -683,11 +634,15 @@ def solve4addParam(dx_global, std_dx_global, std_x_global):
             # make new series with amplitudes and phases
             dx_seasonal = pd.Series(
                 dx_seasonal_A_phi,
-                index=pd.MultiIndex.from_tuples(indices, names=MULTIINDEX_LEVELS),
+                index=pd.MultiIndex.from_tuples(
+                    indices, names=common.MULTIINDEX_LEVELS
+                ),
             )
             std_seasonal = pd.Series(
                 mx_seasonal_A_phi,
-                index=pd.MultiIndex.from_tuples(indices, names=MULTIINDEX_LEVELS),
+                index=pd.MultiIndex.from_tuples(
+                    indices, names=common.MULTIINDEX_LEVELS
+                ),
             )
 
             # combine

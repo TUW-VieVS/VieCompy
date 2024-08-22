@@ -248,18 +248,18 @@ class General(QGroupBox):
 class AdditionalParameter(QGroupBox):
     def __init__(self, write_gui_settings: Callable):
         super().__init__("Additional parameters")
-        # fix ERP for sessions with less than stations
-        self.cb_fix_ERP = QCheckBox("Fix ERP for sessions with network size: <")
-        self.cb_fix_ERP.toggled.connect(lambda: write_gui_settings())
-        self.le_fix_ERP = QLineEdit()
-        self.le_fix_ERP.textChanged.connect(lambda: write_gui_settings())
+        # fix EOP for sessions with less than stations
+        self.cb_fix_EOP = QCheckBox("Fix EOP for sessions with network size: <")
+        self.cb_fix_EOP.toggled.connect(lambda: write_gui_settings())
+        self.le_fix_EOP = QLineEdit()
+        self.le_fix_EOP.textChanged.connect(lambda: write_gui_settings())
 
-        self.le_fix_ERP.setEnabled(False)
+        self.le_fix_EOP.setEnabled(False)
 
-        self.cb_fix_ERP.stateChanged.connect(
+        self.cb_fix_EOP.stateChanged.connect(
             lambda: disable_on_button_checked(
-                self.cb_fix_ERP.isChecked(),
-                self.le_fix_ERP,
+                self.cb_fix_EOP.isChecked(),
+                self.le_fix_EOP,
             )
         )
 
@@ -343,8 +343,8 @@ class AdditionalParameter(QGroupBox):
         # add widgets
         # layout
         grid_layout = QGridLayout()
-        grid_layout.addWidget(self.cb_fix_ERP, 0, 0)
-        grid_layout.addWidget(self.le_fix_ERP, 0, 1)
+        grid_layout.addWidget(self.cb_fix_EOP, 0, 0)
+        grid_layout.addWidget(self.le_fix_EOP, 0, 1)
 
         grid_layout.addWidget(self.cb_criteria_for_global_est, 1, 0)
         grid_layout.addWidget(self.label_num_sess, 1, 1)

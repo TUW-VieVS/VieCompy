@@ -10,15 +10,10 @@ import copy
 import re
 import concurrent
 import itertools
-from . import transform
+from . import transform_basic
+from . import common
 
 LOG = logging.getLogger(__name__)
-
-MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch"]
-
-# defines output color for warnings/ errors
-ERROR_COLOR = ["\33[91m", "\33[0m"]
-WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 
 def check_input_parameterization(ParamGS) -> dict:
@@ -41,16 +36,16 @@ def check_input_parameterization(ParamGS) -> dict:
     # check if station coordinates are fixed
     if ParamGS["STAXYZ"] == 0:
         LOG.warning(
-            WARNING_COLOR[0] + "Station coordinates are fixed!" + WARNING_COLOR[1]
+            common.WARNING_COLOR[0]
+            + "Station coordinates are fixed! NNT condition is deactivated!"
+            + common.WARNING_COLOR[1]
         )
         ## change TRF related input
         (
             ParamGS["cons_datum_TRF_NNT"],
-            ParamGS["cons_datum_TRF_NNR"],
             ParamGS["cons_datum_TRF_NNS"],
             ParamGS["cons_datum_TRF_scaling_translation"],
-            ParamGS["cons_datum_TRF_scaling_rotation"],
-        ) = (0, 0, 0, "", "")
+        ) = (0, 0, "")
 
     if ParamGS["cons_datum_TRF_NNT"] == 0:
         ParamGS["cons_datum_TRF_scaling_translation"] = "None"
@@ -61,9 +56,9 @@ def check_input_parameterization(ParamGS) -> dict:
     if (ParamGS["STAXYZ"] == 0) and (ParamGS["VELXYZ"] == 1):
         ParamGS["VELXYZ"] = 0
         LOG.warning(
-            WARNING_COLOR[0]
+            common.WARNING_COLOR[0]
             + "Station velocities cannot be estimated without station coordinates! Station "
-            "velocities will be fixed!" + WARNING_COLOR[1]
+            "velocities will be fixed!" + common.WARNING_COLOR[1]
         )
 
     # check reference epoch for station velocity estimation
@@ -73,9 +68,9 @@ def check_input_parameterization(ParamGS) -> dict:
             or isinstance(ParamGS["STA_velocity_refepoch"], int)
         ):
             LOG.error(
-                ERROR_COLOR[0]
+                common.ERROR_COLOR[0]
                 + "Invalid value for the station velocity reference epoch!"
-                + ERROR_COLOR[1]
+                + common.ERROR_COLOR[1]
             )
             exit()
         if (
@@ -83,27 +78,39 @@ def check_input_parameterization(ParamGS) -> dict:
             or ParamGS["STA_velocity_refepoch"] > datetime.datetime.now().year + 1
         ):
             LOG.error(
-                ERROR_COLOR[0]
+                common.ERROR_COLOR[0]
                 + "Invalid value for the station velocity reference epoch!"
-                + ERROR_COLOR[1]
+                + common.ERROR_COLOR[1]
             )
             exit()
-        ParamGS["STA_velocity_refepoch"] = transform.year2mjd(
+        ParamGS["STA_velocity_refepoch"] = transform_basic.year2mjd(
             ParamGS["STA_velocity_refepoch"]
         )
 
-    # check criteria for fixing of ERP
+    # check criteria for fixing of EOP
     if (
-        ParamGS["STA_fixERP_network_size"] != 0
-        and sum([1 for t in [ParamGS["XPO"], ParamGS["YPO"], ParamGS["UT"]] if t != 0])
+        ParamGS["STA_fixEOP_network_size"] != 0
+        and sum(
+            [
+                1
+                for t in [
+                    ParamGS["XPO"],
+                    ParamGS["YPO"],
+                    ParamGS["UT"],
+                    ParamGS["NUT_X"],
+                    ParamGS["NUT_Y"],
+                ]
+                if t != 0
+            ]
+        )
         != 0
     ):
         LOG.info(
-            f"ERPs are fixed for VLBI sessions with less than %s stations!"
-            % (str(ParamGS["STA_fixERP_network_size"]),)
+            f"EOPs are fixed for VLBI sessions with less than %s stations!"
+            % (str(ParamGS["STA_fixEOP_network_size"]),)
         )
     else:
-        ParamGS["STA_fixERP_network_size"] = 0
+        ParamGS["STA_fixEOP_network_size"] = 0
 
     # check criteria for global station coordinates/velocity estimation
     if ParamGS["STAXYZ"] == 1:
@@ -133,42 +140,43 @@ def check_input_parameterization(ParamGS) -> dict:
         ]:
             ParamGS["STA_criteria_global_est"] = [0, 0]
             LOG.warning(
-                WARNING_COLOR[0]
+                common.WARNING_COLOR[0]
                 + f"Criteria for global estimation of station coordinates/velocities are "
-                f"deactivated!" + WARNING_COLOR[1]
+                f"deactivated!" + common.WARNING_COLOR[1]
             )
         elif isinstance(ParamGS["STA_criteria_global_est"], list):
             if len(ParamGS["STA_criteria_global_est"]) != 2:
                 LOG.error(
-                    ERROR_COLOR[0]
+                    common.ERROR_COLOR[0]
                     + "Parameter for the criteria for global estimation of station coordinates"
-                    "/velocities is not in the right format!" + ERROR_COLOR[1]
+                    "/velocities is not in the right format!" + common.ERROR_COLOR[1]
                 )
             else:
                 LOG.warning(
-                    WARNING_COLOR[0]
+                    common.WARNING_COLOR[0]
                     + f"Criteria for global estimation of station coordinates/velocities are set to "
                     f"a minimum of %s sessions and %s years (custom values)!"
                     % (
                         str(int(ParamGS["STA_criteria_global_est"][0])),
                         str(ParamGS["STA_criteria_global_est"][1]),
                     )
-                    + WARNING_COLOR[1]
+                    + common.WARNING_COLOR[1]
                 )
 
     # check formal error for reduced stations
     if ParamGS["STA_reduce"]:
         if ParamGS["STA_reduce_formal_error"] == 0:
             LOG.warning(
-                WARNING_COLOR[0]
+                common.WARNING_COLOR[0]
                 + "Reduced stations are not constrained!"
-                + WARNING_COLOR[1]
+                + common.WARNING_COLOR[1]
             )
         else:
             LOG.warning(
-                WARNING_COLOR[0]
+                common.WARNING_COLOR[0]
                 + f"Reduced stations are constrained with a formal error of "
-                f"{str(ParamGS['STA_reduce_formal_error'])}cm!" + WARNING_COLOR[1]
+                f"{str(ParamGS['STA_reduce_formal_error'])}cm!"
+                + common.WARNING_COLOR[1]
             )
     else:
         ParamGS["STA_reduce_formal_error"] = 0
@@ -179,9 +187,9 @@ def check_input_parameterization(ParamGS) -> dict:
         ParamGS["STAAE"] = 0
         ParamGS["STAAN"] = 0
         LOG.warning(
-            WARNING_COLOR[0]
+            common.WARNING_COLOR[0]
             + "Seasonal variations of station position cannot be reduced! Seasonal variations will be fixed!"
-            + WARNING_COLOR[1]
+            + common.WARNING_COLOR[1]
         )
 
     seasonalVAR = ParamGS["STAAR"] or ParamGS["STAAE"] or ParamGS["STAAN"]
@@ -190,10 +198,10 @@ def check_input_parameterization(ParamGS) -> dict:
         ParamGS["STAAE"] = 0
         ParamGS["STAAN"] = 0
         LOG.warning(
-            WARNING_COLOR[0]
+            common.WARNING_COLOR[0]
             + "Seasonal variations of station position cannot be estimated if the station "
             "coordinates are fixed! Seasonal variations will be fixed!"
-            + WARNING_COLOR[1]
+            + common.WARNING_COLOR[1]
         )
 
     # check if source coordinates are estimated
@@ -209,9 +217,9 @@ def check_input_parameterization(ParamGS) -> dict:
         if ParamGS["cons_datum_CRF_NNR"] != 1:
             ParamGS["cons_datum_CRF_NNR"] = 1
             LOG.warning(
-                WARNING_COLOR[0]
+                common.WARNING_COLOR[0]
                 + "Source velocities are estimated - NNR conditions need to be applied!"
-                + WARNING_COLOR[1]
+                + common.WARNING_COLOR[1]
             )
 
     if ParamGS["cons_datum_CRF_NNR"] == 0:
@@ -221,24 +229,25 @@ def check_input_parameterization(ParamGS) -> dict:
     if (ParamGS["SOURADE"] == 0) and (ParamGS["VELRADE"] == 1):
         ParamGS["VELRADE"] = 0
         LOG.warning(
-            WARNING_COLOR[0]
+            common.WARNING_COLOR[0]
             + "Source velocities cannot be estimated without source coordinates! Source velocities "
-            "will be fixed!" + WARNING_COLOR[1]
+            "will be fixed!" + common.WARNING_COLOR[1]
         )
 
     # check formal error for reduced sources
     if ParamGS["SOU_reduce"]:
         if ParamGS["SOU_reduce_formal_error"] == 0:
             LOG.warning(
-                WARNING_COLOR[0]
+                common.WARNING_COLOR[0]
                 + "Reduced sources are not constrained!"
-                + WARNING_COLOR[1]
+                + common.WARNING_COLOR[1]
             )
         else:
             LOG.warning(
-                WARNING_COLOR[0]
+                common.WARNING_COLOR[0]
                 + f"Reduced sources are constrained with a formal error of "
-                f"{str(ParamGS['path_SOU_reduce_formal_error'])}mas!" + WARNING_COLOR[1]
+                f"{str(ParamGS['path_SOU_reduce_formal_error'])}mas!"
+                + common.WARNING_COLOR[1]
             )
     else:
         ParamGS["SOU_reduce_formal_error"] = 0
@@ -252,11 +261,11 @@ def check_input_parameterization(ParamGS) -> dict:
         ParamGS["NUT_Y"] = ParamGS["EOP"]
 
         LOG.warning(
-            WARNING_COLOR[0]
+            common.WARNING_COLOR[0]
             + "All EOPs will be "
             + flag2status[ParamGS["EOP"]]
             + "!"
-            + WARNING_COLOR[1]
+            + common.WARNING_COLOR[1]
         )
 
     # check if clock, zenith wet delays and tropospheric gradients are reduced
@@ -267,9 +276,26 @@ def check_input_parameterization(ParamGS) -> dict:
             ParamGS["TGETOT"],
         ) = (2, 2, 2)
         LOG.warning(
-            WARNING_COLOR[0]
+            common.WARNING_COLOR[0]
             + "Clock parameters, ZWDs and gradients will be reduced!"
-            + WARNING_COLOR[1]
+            + common.WARNING_COLOR[1]
+        )
+
+    # check if "ORB" is defined, if yes apply value to all orbital parameters
+    if "ORB" in ParamGS:
+        ParamGS["ORBSMA"] = ParamGS["ORB"]
+        ParamGS["ORBECC"] = ParamGS["ORB"]
+        ParamGS["ORBINC"] = ParamGS["ORB"]
+        ParamGS["ORBRAN"] = ParamGS["ORB"]
+        ParamGS["ORBAOP"] = ParamGS["ORB"]
+        ParamGS["ORBAOL"] = ParamGS["ORB"]
+
+        LOG.warning(
+            common.WARNING_COLOR[0]
+            + "All orbital parameters will be "
+            + flag2status[ParamGS["ORB"]]
+            + "!"
+            + common.WARNING_COLOR[1]
         )
 
     # check datum settings
@@ -292,27 +318,27 @@ def check_input_parameterization(ParamGS) -> dict:
             val = ParamGS["cons_datum_TRF_formal_error"]
         except Exception:
             LOG.error(
-                ERROR_COLOR[0]
+                common.ERROR_COLOR[0]
                 + "Formal error for datum constraints is not selected!"
-                + ERROR_COLOR[1]
+                + common.ERROR_COLOR[1]
             )
             exit()
         else:
             if val <= 0:
                 LOG.error(
-                    ERROR_COLOR[0]
+                    common.ERROR_COLOR[0]
                     + "Invalid value for formal error for datum constraints!"
-                    + ERROR_COLOR[1]
+                    + common.ERROR_COLOR[1]
                 )
                 exit()
 
     if ParamGS["STAXYZ"] and ParamGS["out_catalog"]:
         if ParamGS["est_bws"] == 0:
             LOG.error(
-                ERROR_COLOR[0]
+                common.ERROR_COLOR[0]
                 + "The estimation of the backward solution is deactivated. If you want to "
                 "create a new TRF, you may need to activate the backward solution "
-                "in \norder to obtain a complete catalog!" + ERROR_COLOR[1]
+                "in \norder to obtain a complete catalog!" + common.ERROR_COLOR[1]
             )
 
     return ParamGS
@@ -335,9 +361,9 @@ def get_input_folder_content(path2InputFolder) -> dict:
 
     if not os.path.exists(path2InputFolder):
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + f"The input folder {path2InputFolder} does not exist!"
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
         exit()
 
@@ -369,10 +395,10 @@ def get_input_folder_content(path2InputFolder) -> dict:
 
         if len(check_suffix) != 1:
             LOG.error(
-                ERROR_COLOR[0]
+                common.ERROR_COLOR[0]
                 + "The SINEX files within the selected input folder have different suffixes and therefore very likely "
                 "different session-wise a priori parameterization were used ..."
-                + ERROR_COLOR[1]
+                + common.ERROR_COLOR[1]
             )
             exit()
 
@@ -414,9 +440,9 @@ def get_pickle_content(list_of_sessions_in_pickle, list_of_sessions_in_folder) -
                 list_of_sessions_in_pickle[sess] for sess in sessions_union
             ]:  # if modification date not equal - stop process
                 LOG.error(
-                    ERROR_COLOR[0]
+                    common.ERROR_COLOR[0]
                     + ".pickle file includes sessions which have changed! Process stops ..."
-                    + ERROR_COLOR[1]
+                    + common.ERROR_COLOR[1]
                 )
                 exit()
 
@@ -432,18 +458,18 @@ def get_pickle_content(list_of_sessions_in_pickle, list_of_sessions_in_folder) -
                 len(sessions_missing_in_folder) != 0
             ):  # if there are files missing in folder - stop process
                 LOG.error(
-                    ERROR_COLOR[0]
+                    common.ERROR_COLOR[0]
                     + "There are some files missing in the folder which are in the .pickle file. Process stops ..."
-                    + ERROR_COLOR[1]
+                    + common.ERROR_COLOR[1]
                 )
                 exit()
             if (
                 len(sessions_missing_in_pickle) != 0
             ):  # if there are files missing in pickle - include them!
                 LOG.warning(
-                    WARNING_COLOR[0]
+                    common.WARNING_COLOR[0]
                     + "There are some files missing in the .pickle file which are in the input folder. File is expanded ..."
-                    + WARNING_COLOR[1]
+                    + common.WARNING_COLOR[1]
                 )
                 list_of_sessions_missing_in_pickle = {
                     sess: list_of_sessions_in_folder[sess]
@@ -457,17 +483,17 @@ def get_pickle_content(list_of_sessions_in_pickle, list_of_sessions_in_folder) -
                 list_of_sessions_in_pickle[sess] for sess in sessions_in_folder
             ]:  # if modification date not equal - stop process
                 LOG.error(
-                    ERROR_COLOR[0]
+                    common.ERROR_COLOR[0]
                     + ".pickle file contains information of SINEX files that seems to have changed! Process stops ..."
-                    + ERROR_COLOR[1]
+                    + common.ERROR_COLOR[1]
                 )
                 exit()
 
     else:
         LOG.warning(
-            WARNING_COLOR[0]
+            common.WARNING_COLOR[0]
             + " ... .pickle file from input folder is used as input!"
-            + WARNING_COLOR[1]
+            + common.WARNING_COLOR[1]
         )
         return {}
 
@@ -586,11 +612,11 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> tuple[dict, 
                             ]
                         )
                         LOG.error(
-                            ERROR_COLOR[0]
+                            common.ERROR_COLOR[0]
                             + "Station "
                             + sta
                             + " has two different reference epochs!"
-                            + ERROR_COLOR[1]
+                            + common.ERROR_COLOR[1]
                         )
                         exit()
                     else:
@@ -757,9 +783,9 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> tuple[dict, 
         return GLOB_sessions, GLOB_info_stations
     except Exception:
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + "check_station_information: an error occurred!"
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
         print(traceback.format_exc())
         exit()
@@ -839,9 +865,12 @@ def check_station_velocity_ties_between_intervals(
             # since end epochs of station intervals might have changed (extended))
             for i, interval in enumerate(intervals):
                 interval_gs_in_interval_velcons = [
-                    1 if interval[0] <= t <= interval[1]
-                    # and interval[0] <= end_epochs_gs[i] <= interval[1]
-                    else 0
+                    (
+                        1
+                        if interval[0] <= t <= interval[1]
+                        # and interval[0] <= end_epochs_gs[i] <= interval[1]
+                        else 0
+                    )
                     for i, t in enumerate(start_epochs_gs)
                 ]
 
@@ -1037,14 +1066,14 @@ def check_station_velocity_ties_between_stations(
                             ]
                             if cdp2_int_most_common in veltie_index_cdp2:
                                 LOG.warning(
-                                    WARNING_COLOR[0]
+                                    common.WARNING_COLOR[0]
                                     + "The velocity ties between two stations ("
                                     + cdp_combination[0]
                                     + ", "
                                     + cdp_combination[1]
                                     + ") are interfering with"
                                     " the intervals of one of "
-                                    "the stations!" + WARNING_COLOR[1]
+                                    "the stations!" + common.WARNING_COLOR[1]
                                 )
                             veltie_index_cdp1.append(cdp1_int)
                             veltie_index_cdp2.append(cdp2_int_most_common)
@@ -1072,23 +1101,23 @@ def check_station_velocity_ties_between_stations(
                             ]
                             if cdp1_int_most_common in veltie_index_cdp1:
                                 LOG.warning(
-                                    WARNING_COLOR[0]
+                                    common.WARNING_COLOR[0]
                                     + "The velocity ties between two stations ("
                                     + cdp_combination[0]
                                     + ", "
                                     + cdp_combination[1]
                                     + ") are interfering with"
                                     " the intervals of one of "
-                                    "the stations!" + WARNING_COLOR[1]
+                                    "the stations!" + common.WARNING_COLOR[1]
                                 )
                             veltie_index_cdp1.append(cdp1_int_most_common)
                             veltie_index_cdp2.append(cdp2_int)
                         del cdp2_int, cdp1_int_most_common
                 else:
                     LOG.error(
-                        ERROR_COLOR[0]
+                        common.ERROR_COLOR[0]
                         + "Error occurred while checking velocity ties!"
-                        + ERROR_COLOR[1]
+                        + common.ERROR_COLOR[1]
                     )
                     exit()
 
@@ -1201,11 +1230,11 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> tuple[dict, di
                             ]
                         )
                         LOG.error(
-                            ERROR_COLOR[0]
+                            common.ERROR_COLOR[0]
                             + "Source "
                             + sou
                             + " has two different reference epochs!"
-                            + ERROR_COLOR[1]
+                            + common.ERROR_COLOR[1]
                         )
                         exit()
                     else:
@@ -1300,9 +1329,9 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> tuple[dict, di
         )
         if len(checkreddat) != 0:
             LOG.warning(
-                WARNING_COLOR[0]
+                common.WARNING_COLOR[0]
                 + "Some sources are fixed/reduced AND selected as datum station! They will be fixed/reduced ..."
-                + WARNING_COLOR[1]
+                + common.WARNING_COLOR[1]
             )
         check4sou = list(set(GLOB_info_sources["datum"]) & set(sources_combined_names))
         GLOB_info_sources["datum"] = check4sou
@@ -1310,9 +1339,9 @@ def check_source_information(GLOB_sessions, GLOB_info_sources) -> tuple[dict, di
         return GLOB_sessions, GLOB_info_sources
     except Exception:
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + "check_source_information: an error occurred!"
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
         print(traceback.format_exc())
         exit()
@@ -1340,15 +1369,19 @@ def check_NEQ(GLOB_sessions, ParamGS):
         paramGS = [
             x
             for x in list(ParamGS.keys())
-            if not x.startswith(
-                (
-                    "cons_",
-                    "STA_",
-                    "SOU_",
-                    "maxRMS",
-                    "est_",
-                    "out_",
+            if not (
+                x.startswith(
+                    (
+                        "cons_",
+                        "STA_",
+                        "SOU_",
+                        "maxRMS",
+                        "est_",
+                        "out_",
+                        "EOP",
+                    )
                 )
+                or x == "ORB"
             )
         ]
 
@@ -1375,15 +1408,15 @@ def check_NEQ(GLOB_sessions, ParamGS):
     red_param_missing_in_N = set(red_param_missing_in_N)
     if red_param_missing_in_N:
         LOG.warning(
-            WARNING_COLOR[0]
+            common.WARNING_COLOR[0]
             + f"The following to-be session-wise reduced parameters are not included "
             f"in some/ all NEQs: {', '.join(red_param_missing_in_N)}"
-            + WARNING_COLOR[1],
+            + common.WARNING_COLOR[1],
         )
 
 
 def check_parameterization_of_global_solution(
-    ParamGS, out_path, GLOB_info, global_parameters, dict_of_sessions
+    ParamGS, out_path, GLOB_info, global_parameters, dict_of_sessions, optional_args
 ) -> tuple[list, list, list, dict]:
     """This function determines the number of estimated and reduced parameters, writes them to console and checks
     which parameters need to be in global N-matrix (=N11) and which need to be reduced (=N22).
@@ -1398,6 +1431,8 @@ def check_parameterization_of_global_solution(
     :type global_parameters: dictionary of objects
     :param dict_of_sessions: sessions
     :type dict_of_sessions: dictionary
+    :param optional_args: optional arguments (satellites)
+    :type optional_args: dictionary
 
     :return: indices of parameters which are estimated (= N11) and reduced (= N22) and fixed
     :rtype: list of tuples
@@ -1491,13 +1526,13 @@ def check_parameterization_of_global_solution(
                         for i_flag, flag in enumerate(flag_int):
                             if flag:
                                 LOG.warning(
-                                    WARNING_COLOR[0]
+                                    common.WARNING_COLOR[0]
                                     + f"Station {sta} has an interval {sta_ref_intervals[i_flag]} "
                                     "not fulfilling criteria for global estimation. At the "
                                     "moment, all \nintervals are globally estimated if at least "
                                     "one interval fulfills criteria. Consider "
                                     "introducing velocity constraints!"
-                                    + WARNING_COLOR[1]
+                                    + common.WARNING_COLOR[1]
                                 )
 
             ## if one of the intervals fulfills criteria -> all do
@@ -1521,6 +1556,9 @@ def check_parameterization_of_global_solution(
                 ################################################################################ all stations are fixed
                 if ParamGS["STAXYZ"] == 0:
                     index_fix = [*index_fix, *new_index]
+                ############################################################################## all stations are reduced
+                elif ParamGS["STAXYZ"] == 2:
+                    index_red = [*index_red, *new_index]
                 ################################################################################ stations are estimated
                 #### check if some are reduced/fixed
                 elif ParamGS["STAXYZ"] == 1:
@@ -1564,36 +1602,36 @@ def check_parameterization_of_global_solution(
 
     if ParamGS["STAXYZ"] and len(index_est) == 0:
         LOG.warning(
-            WARNING_COLOR[0]
+            common.WARNING_COLOR[0]
             + f"No station coordinates are globally estimated as the criteria ("
             f"minimum number of %s sessions and observation period of %s years) have not been met!"
             % (
                 str(int(ParamGS["STA_criteria_global_est"][0])),
                 str(ParamGS["STA_criteria_global_est"][1]),
             )
-            + WARNING_COLOR[1]
+            + common.WARNING_COLOR[1]
         )
 
     add_reduce_sta = set([t[0] for t in add_reduce])
     flag_datum_reduced = list(set(GLOB_info["stations"]["datum"]) & set(add_reduce_sta))
     if len(flag_datum_reduced) != 0:
         LOG.warning(
-            WARNING_COLOR[0]
+            common.WARNING_COLOR[0]
             + f"The following datum stations (or not all intervals) are not fulfilling the criteria for global estimation of station "
             f"coordinates/velocities \n(minimum number of {int(threshold_num_sess)} sessions and observation period of "
             f"{threshold_obs_period} years): {', '.join(flag_datum_reduced)}"
-            + WARNING_COLOR[1]
+            + common.WARNING_COLOR[1]
         )
         user_input = input(
-            WARNING_COLOR[0]
+            common.WARNING_COLOR[0]
             + "Enter 'yes' if you want to continue anyways, else the process stops: "
-            + WARNING_COLOR[1]
+            + common.WARNING_COLOR[1]
         )
         if user_input.lower() == "yes":
             LOG.warning(
-                WARNING_COLOR[0]
+                common.WARNING_COLOR[0]
                 + "Datum stations are not removed from global estimation ..."
-                + WARNING_COLOR[1]
+                + common.WARNING_COLOR[1]
             )
             # re-add indices from reduction to estimation
             for sta in flag_datum_reduced:
@@ -1639,22 +1677,12 @@ def check_parameterization_of_global_solution(
             velties.append([t for k, t in enumerate(veltie) if flag_est[k] == 1])
     GLOB_info["stations"]["velties"] = velties
 
-    nest["STA"] = sum([1 for t in index_est if t[0] in ["STAX", "STAY", "STAZ"]])
-    nred["STA"] = sum([1 for t in index_red if t[0] in ["STAX", "STAY", "STAZ"]])
-    nfix["STA"] = sum([1 for t in index_fix if t[0] in ["STAX", "STAY", "STAZ"]])
-    nest["STA_VEL"] = sum([1 for t in index_est if t[0] in ["VELX", "VELY", "VELZ"]])
-    nred["STA_VEL"] = sum([1 for t in index_red if t[0] in ["VELX", "VELY", "VELZ"]])
-    nfix["STA_VEL"] = sum([1 for t in index_fix if t[0] in ["VELX", "VELY", "VELZ"]])
-
     ### seasonal variations of station positions
-    nest["STAAR"], nest["STAAE"], nest["STAAN"] = 0, 0, 0
-    nfix["STAAR"], nfix["STAAE"], nfix["STAAN"] = 0, 0, 0
     if ParamGS["STAAR"] or ParamGS["STAAE"] or ParamGS["STAAN"]:
         for sta_epoch in [
             t for t in index_est if t[0] == "STAX"
         ]:  # estimated stations -> estimate amplitudes
             if ParamGS["STAAR"] == 1:  # amplitudes (semi-annual, annual)
-                nest["STAAR"] = nest["STAAR"] + 4
                 index_est = [
                     *index_est,
                     ("ARCsa", *sta_epoch[1:]),
@@ -1663,7 +1691,6 @@ def check_parameterization_of_global_solution(
                     ("ARSa", *sta_epoch[1:]),
                 ]
             if ParamGS["STAAE"] == 1:
-                nest["STAAE"] = nest["STAAE"] + 4
                 index_est = [
                     *index_est,
                     ("AECsa", *sta_epoch[1:]),
@@ -1672,7 +1699,6 @@ def check_parameterization_of_global_solution(
                     ("AESa", *sta_epoch[1:]),
                 ]
             if ParamGS["STAAN"] == 1:
-                nest["STAAN"] = nest["STAAN"] + 4
                 index_est = [
                     *index_est,
                     ("ANCsa", *sta_epoch[1:]),
@@ -1684,7 +1710,6 @@ def check_parameterization_of_global_solution(
             t for t in index_fix if t[0] == "STAX"
         ]:  # reduced/fixed stations
             if ParamGS["STAAR"] == 1:  # amplitudes (semi-annual, annual)
-                nfix["STAAR"] = nfix["STAAR"] + 4
                 index_fix = [
                     *index_fix,
                     ("ARCsa", *sta_epoch[1:]),
@@ -1693,7 +1718,6 @@ def check_parameterization_of_global_solution(
                     ("ARSa", *sta_epoch[1:]),
                 ]
             if ParamGS["STAAE"] == 1:
-                nfix["STAAE"] = nfix["STAAE"] + 4
                 index_fix = [
                     *index_fix,
                     ("AECsa", *sta_epoch[1:]),
@@ -1702,7 +1726,6 @@ def check_parameterization_of_global_solution(
                     ("AESa", *sta_epoch[1:]),
                 ]
             if ParamGS["STAAN"] == 1:
-                nfix["STAAN"] = nfix["STAAN"] + 4
                 index_fix = [
                     *index_fix,
                     ("ANCsa", *sta_epoch[1:]),
@@ -1711,26 +1734,20 @@ def check_parameterization_of_global_solution(
                     ("ANSa", *sta_epoch[1:]),
                 ]
 
-    nest["seasA"] = nest["STAAR"] + nest["STAAE"] + nest["STAAN"]
-    nfix["seasA"] = nfix["STAAR"] + nfix["STAAE"] + nfix["STAAN"]
-
     ## Source
     ### coordinates
     LOG.info(" ... processing source parameter")
-    nest["RS"], nred["RS"], nfix["RS"] = 0, 0, 0
-    nest["RS_VEL"], nfix["RS_VEL"] = 0, 0
     for sou in GLOB_info["sources"]["all"]:
         for ref_ep in GLOB_info["sources"]["all"][sou]:
             for ep in GLOB_info["sources"]["all"][sou][ref_ep]:
                 new_index = [
                     ("RS_RA", sou, ref_ep, ep[0], ep[1]),
                     ("RS_DE", sou, ref_ep, ep[0], ep[1]),
-                    ("RS_VRA", sou, ref_ep, ep[0], ep[1]),
-                    ("RS_VDE", sou, ref_ep, ep[0], ep[1]),
+                    ("RS_RAR", sou, ref_ep, ep[0], ep[1]),
+                    ("RS_DER", sou, ref_ep, ep[0], ep[1]),
                 ]
                 #### all sources are fixed
                 if ParamGS["SOURADE"] == 0:
-                    nfix["RS"] = nfix["RS"] + 2
                     index_fix = [*index_fix, *new_index[0:2]]
                 #### sources are estimated - check if some are reduced/fixed
                 elif ParamGS["SOURADE"] == 1:
@@ -1745,80 +1762,35 @@ def check_parameterization_of_global_solution(
                                 "There is more than one reference epoch for source "
                                 + sou
                             )
-                        nest["RS"] = nest["RS"] + 2
                         if ParamGS["VELRADE"] == 1:
                             index_est = [*index_est, *new_index]
-                            nest["RS_VEL"] = nest["RS_VEL"] + 2
                         else:
                             index_est = [*index_est, *new_index[0:2]]
                     #### source is reduced
                     elif sou in GLOB_info["sources"]["reduced"]:  # station is reduced
-                        nred["RS"] = nred["RS"] + 2
-                        nfix["RS_VEL"] = nfix["RS_VEL"] + 2
                         index_red = [*index_red, *new_index[0:2]]
                         index_fix = [*index_fix, *new_index[2:]]
                     #### source is fixed
                     elif sou in GLOB_info["sources"]["fixed"]:
-                        nfix["RS"] = nfix["RS"] + 2
                         index_fix = [*index_fix, *new_index[0:2]]
 
     ## check if there is a problem with the allocation of estimated/ reduced/ fixed
-    tmp = list(set(index_est) & set(index_red))
-    if len(tmp) != 0:
-        LOG.error(
-            ERROR_COLOR[0]
-            + f"In the lists of estimated and reduced parameters, there are overlaps in the "
-            f"indices (see error.txt)!" + ERROR_COLOR[1]
-        )
-        mode = "a" if os.path.exists(os.path.join(out_path, "error.txt")) else "w"
-        with open(os.path.join(out_path, "error.txt"), mode) as file:
-            file.write("% indices included in estimated and reduced\n")
-            for line in tmp:
-                file.write(str(line) + "\n")
-    tmp = list(set(index_est) & set(index_fix))
-    if len(tmp) != 0:
-        LOG.error(
-            ERROR_COLOR[0]
-            + f"In the lists of estimated and fixed parameters, there are overlaps in the "
-            f"indices (see error.txt)!" + ERROR_COLOR[1]
-        )
-        mode = "a" if os.path.exists(os.path.join(out_path, "error.txt")) else "w"
-        with open(os.path.join(out_path, "error.txt"), mode) as file:
-            file.write("% indices included in estimated and fixed\n")
-            for line in tmp:
-                file.write(str(line) + "\n")
-    tmp = list(set(index_fix) & set(index_red))
-    if len(tmp) != 0:
-        LOG.error(
-            ERROR_COLOR[0]
-            + f"In the lists of reduced and fixed parameters, there are overlaps in the "
-            f"indices (see error.txt)!" + ERROR_COLOR[1]
-        )
-        mode = "a" if os.path.exists(os.path.join(out_path, "error.txt")) else "w"
-        with open(os.path.join(out_path, "error.txt"), mode) as file:
-            file.write("% indices included in reduced and fixed\n")
-            for line in tmp:
-                file.write(str(line) + "\n")
+    check_estredfix_lists(index_est, index_red, index_fix, out_path)
 
     ## EOP, ZWD, tropo gradients - time steps
     LOG.info(" ... processing EOP, atmospheric parameter")
-    nest["EOP"], nred["EOP"], nfix["EOP"] = 0, 0, 0
-    nred["TGENTOT"], nred["TROTOT"] = 0, 0
     for param in global_parameters.keys():
-        if param in {"XPO", "YPO", "UT", "NUT_X", "NUT_Y"}:  # EOP
+        if param in common.EOP:  # EOP
             ### EOPs are fixed
             if ParamGS[param] == 0:
-                nfix["EOP"] = nfix["EOP"] + len(global_parameters[param].epochs)
                 for mjd in global_parameters[param].epochs:
                     index_fix = [*index_fix, (param, "----", mjd[0], mjd[1], mjd[2])]
             ### EOPs are estimated
             if ParamGS[param] == 1:
-                nest["EOP"] = nest["EOP"] + len(global_parameters[param].epochs)
                 for mjd in global_parameters[param].epochs:
                     index_est = [*index_est, (param, "----", mjd[0], mjd[1], mjd[2])]
             # EOPs are reduced
             elif ParamGS[param] == 2:
-                nred["EOP"] = nred["EOP"] + len(global_parameters[param].epochs)
                 for mjd in global_parameters[param].epochs:
                     index_red = [*index_red, (param, "----", mjd[0], mjd[1], mjd[2])]
         ### Tropospheric parameters are always reduced
@@ -1836,19 +1808,64 @@ def check_parameterization_of_global_solution(
             )
             index_red = [*index_red, *index_red_param]
 
-    ## calculate dimensions for new N-matrix = number of estimated global parameters
-    nred["TGENTOT"] = sum(1 for item in index_red if item[0] in {"TGETOT", "TGNTOT"})
-    nred["TROTOT"] = sum(1 for item in index_red if item[0] == "TROTOT")
+    ## Orbits
+    ### Keplerian elements
+    if "satellites" in optional_args:
+        LOG.info(" ... processing orbital parameter")
+        sat_parameters = optional_args["satellites"]
+        for sat in sat_parameters.keys():
+            for param in sat_parameters[sat].epochs:
+                ### fixed
+                if ParamGS[param] == 0:
+                    for mjd in sat_parameters[sat].epochs[param]:
+                        index_fix = [*index_fix, (param, sat, None, 0.0, 99999.0)]
+                ###  estimated
+                if ParamGS[param] == 1:
+                    for mjd in sat_parameters[sat].epochs[param]:
+                        index_est = [*index_est, (param, sat, None, 0.0, 99999.0)]
+                # reduced
+                elif ParamGS[param] == 2:
+                    for mjd in sat_parameters[sat].epochs[param]:
+                        index_red = [*index_red, (param, sat, None, 0.0, 99999.0)]
 
-    ## fix ERPs for VLBI sessions with less than n stations
-    if ParamGS["STA_fixERP_network_size"] != 0:
+    ## calculate dimensions for new N-matrix = number of estimated global parameters
+    index_est, index_red, index_fix = (
+        list(set(index_est)),
+        list(set(index_red)),
+        list(set(index_fix)),
+    )
+    nest["STA"] = sum([1 for t in index_est if t[0] in ["STAX", "STAY", "STAZ"]])
+    nred["STA"] = sum([1 for t in index_red if t[0] in ["STAX", "STAY", "STAZ"]])
+    nfix["STA"] = sum([1 for t in index_fix if t[0] in ["STAX", "STAY", "STAZ"]])
+    nest["STA_VEL"] = sum([1 for t in index_est if t[0] in ["VELX", "VELY", "VELZ"]])
+    nred["STA_VEL"] = sum([1 for t in index_red if t[0] in ["VELX", "VELY", "VELZ"]])
+    nfix["STA_VEL"] = sum([1 for t in index_fix if t[0] in ["VELX", "VELY", "VELZ"]])
+    nest["seasA"] = sum([1 for t in index_est if t[0] in common.SHA])
+    nfix["seasA"] = sum([1 for t in index_fix if t[0] in common.SHA])
+    nest["RS"] = sum([1 for t in index_est if t[0] in ["RS_RA", "RS_DE"]])
+    nred["RS"] = sum([1 for t in index_red if t[0] in ["RS_RA", "RS_DE"]])
+    nfix["RS"] = sum([1 for t in index_fix if t[0] in ["RS_RA", "RS_DE"]])
+    nest["RS_VEL"] = sum([1 for t in index_est if t[0] in ["RS_RAR", "RS_DER"]])
+    nred["RS_VEL"] = sum([1 for t in index_red if t[0] in ["RS_RAR", "RS_DER"]])
+    nfix["RS_VEL"] = sum([1 for t in index_fix if t[0] in ["RS_RAR", "RS_DER"]])
+    nest["EOP"] = sum([1 for t in index_est if t[0] in common.EOP])
+    nred["EOP"] = sum([1 for t in index_red if t[0] in common.EOP])
+    nfix["EOP"] = sum([1 for t in index_fix if t[0] in common.EOP])
+    nred["TROTOT"] = sum([1 for t in index_red if t[0] in ["TROTOT"]])
+    nred["TGENTOT"] = sum([1 for t in index_red if t[0] in ["TGETOT", "TGNTOT"]])
+    nest["ORB"] = sum([1 for t in index_est if t[0] in common.ORB])
+    nred["ORB"] = sum([1 for t in index_red if t[0] in common.ORB])
+    nfix["ORB"] = sum([1 for t in index_fix if t[0] in common.ORB])
+
+    ## fix EOP for VLBI sessions with less than n stations
+    if ParamGS["STA_fixEOP_network_size"] != 0:
         (
             index_est,
             index_red,
             index_fix,
             diff_indices,
-        ) = _check_fixERP_station_network(
-            ParamGS["STA_fixERP_network_size"],
+        ) = _check_fixEOP_station_network(
+            ParamGS["STA_fixEOP_network_size"],
             GLOB_info,
             dict_of_sessions,
             index_est,
@@ -1890,7 +1907,46 @@ def check_parameterization_of_global_solution(
         if len(GLOB_info["stations"]["fixed"]) > 0:
             t = [sta for sta in GLOB_info["stations"]["fixed"]]
             LOG.info(f"The following stations are fixed: {', '.join(t)}")
-    return list(set(index_est)), list(set(index_red)), list(set(index_fix)), GLOB_info
+    return index_est, index_red, index_fix, GLOB_info
+
+
+def check_estredfix_lists(index_est, index_red, index_fix, out_path):
+    tmp = list(set(index_est) & set(index_red))
+    if len(tmp) != 0:
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + f"In the lists of estimated and reduced parameters, there are overlaps in the "
+            f"indices (see error.txt)!" + common.ERROR_COLOR[1]
+        )
+        mode = "a" if os.path.exists(os.path.join(out_path, "error.txt")) else "w"
+        with open(os.path.join(out_path, "error.txt"), mode) as file:
+            file.write("% indices included in estimated and reduced\n")
+            for line in tmp:
+                file.write(str(line) + "\n")
+    tmp = list(set(index_est) & set(index_fix))
+    if len(tmp) != 0:
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + f"In the lists of estimated and fixed parameters, there are overlaps in the "
+            f"indices (see error.txt)!" + common.ERROR_COLOR[1]
+        )
+        mode = "a" if os.path.exists(os.path.join(out_path, "error.txt")) else "w"
+        with open(os.path.join(out_path, "error.txt"), mode) as file:
+            file.write("% indices included in estimated and fixed\n")
+            for line in tmp:
+                file.write(str(line) + "\n")
+    tmp = list(set(index_fix) & set(index_red))
+    if len(tmp) != 0:
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + f"In the lists of reduced and fixed parameters, there are overlaps in the "
+            f"indices (see error.txt)!" + common.ERROR_COLOR[1]
+        )
+        mode = "a" if os.path.exists(os.path.join(out_path, "error.txt")) else "w"
+        with open(os.path.join(out_path, "error.txt"), mode) as file:
+            file.write("% indices included in reduced and fixed\n")
+            for line in tmp:
+                file.write(str(line) + "\n")
 
 
 def _consider_velties_in_fulfillment_of_criteria(
@@ -1915,9 +1971,11 @@ def _consider_velties_in_fulfillment_of_criteria(
                 sta_sess_participation[i] for i in find_interval
             )
             sta_sess_participation = [
-                velcons_sess_participation
-                if i in find_interval
-                else sta_sess_participation[i]
+                (
+                    velcons_sess_participation
+                    if i in find_interval
+                    else sta_sess_participation[i]
+                )
                 for i, t in enumerate(sta_sess_participation)
             ]
             velcons_obs_interval = (
@@ -1967,9 +2025,11 @@ def _consider_velties_in_fulfillment_of_criteria(
                         for i, t in enumerate(sta_ref_intervals)
                     ]
                     older_sta_ref_intervals = [
-                        [t[0], t[1]]
-                        if t[0] != 0.0
-                        else [older_sta_obs_interval[i][0], t[1]]
+                        (
+                            [t[0], t[1]]
+                            if t[0] != 0.0
+                            else [older_sta_obs_interval[i][0], t[1]]
+                        )
                         for i, t in enumerate(older_sta_ref_intervals)
                     ]
 
@@ -2017,19 +2077,19 @@ def _find_most_common_interval(cdp1_interval, cdp2_intervals, cdps_obs_intervals
     if len(cdps_obs_intervals) != 0:
         # get intervals (replace with first/last observation epoch if 0/99999
         cdp1_interval = [
-            cdp1_interval[3]
-            if cdp1_interval[3] != 0.0
-            else min(
-                [t[0] for t in cdps_obs_intervals[cdp1_interval[1]]]
+            (
+                cdp1_interval[3]
+                if cdp1_interval[3] != 0.0
+                else min([t[0] for t in cdps_obs_intervals[cdp1_interval[1]]])
             ),  # start epoch of first interval
             cdp1_interval[4],
         ]
         cdp2_intervals = [
             [
-                cdp2_int[3]
-                if cdp2_int[3] != 0.0
-                else min(
-                    [t[0] for t in cdps_obs_intervals[cdp2_int[1]]]
+                (
+                    cdp2_int[3]
+                    if cdp2_int[3] != 0.0
+                    else min([t[0] for t in cdps_obs_intervals[cdp2_int[1]]])
                 ),  # start epoch of first interval
                 cdp2_int[4],
             ]
@@ -2054,13 +2114,13 @@ def _collect_indices(ptype, code, mjd):
     return index_type_code
 
 
-def _check_fixERP_station_network(
-    fixERP_network_size, GLOB_info, dict_of_sessions, index_est, index_red, index_fix
+def _check_fixEOP_station_network(
+    fixEOP_network_size, GLOB_info, dict_of_sessions, index_est, index_red, index_fix
 ) -> tuple[list, list, list, list]:
-    """This function checks the number of participating stations per session and fixes ERPs im necessary.
+    """This function checks the number of participating stations per session and fixes EOPs im necessary.
 
-    :param fixERP_network_size: minimum network size of session where ERPs can be estimated or reduced else fixed
-    :type fixERP_network_size: integer
+    :param fixEOP_network_size: minimum network size of session where EOPs can be estimated or reduced else fixed
+    :type fixEOP_network_size: integer
     :param GLOB_info: information on global solution regarding stations and sources
     :type GLOB_info: dictionary
     :param dict_of_sessions: sessions
@@ -2072,7 +2132,7 @@ def _check_fixERP_station_network(
     :param index_fix: list of to-be fixed parameters
     :type index_fix: list of tuples
 
-    :return: updates lists
+    :return: updated lists
     :rtype: list of tuples
 
     External calls:
@@ -2080,7 +2140,6 @@ def _check_fixERP_station_network(
     Updates:
     """
 
-    ERP = ["XPO", "YPO", "UT"]
     list_of_sessions = list(dict_of_sessions.values())
     list_of_stations = list(GLOB_info["stations"]["all"].keys())
     list_of_reduced_stations = (
@@ -2103,33 +2162,33 @@ def _check_fixERP_station_network(
 
     # mark sessions with network size < threshold
     flag_network_size = (
-        number_of_participating_stations_per_session < fixERP_network_size
+        number_of_participating_stations_per_session < fixEOP_network_size
     )
-    fixERP_sessions = np.array(list_of_sessions)[flag_network_size, 1:3].tolist()
+    fixEOP_sessions = np.array(list_of_sessions)[flag_network_size, 1:3].tolist()
 
     # search for indices and transfer them from estimation/reduction to fix
     number_of_parameter_before = np.array(
         [len(index_est), len(index_red), len(index_fix)]
     )
-    if len(fixERP_sessions) != 0:
-        index_est_ERP = [
+    if len(fixEOP_sessions) != 0:
+        index_est_EOP = [
             i
             for i, t in enumerate(index_est)
-            if t[0] in ERP and [t[3], t[4]] in fixERP_sessions
+            if t[0] in common.EOP and [t[3], t[4]] in fixEOP_sessions
         ]
-        if len(index_est_ERP) != 0:
+        if len(index_est_EOP) != 0:
             index_est, index_fix = _transfer_entries_between_lists(
-                index_est, index_fix, index_est_ERP
+                index_est, index_fix, index_est_EOP
             )
 
-        index_red_ERP = [
+        index_red_EOP = [
             i
             for i, t in enumerate(index_red)
-            if t[0] in ERP and [t[3], t[4]] in fixERP_sessions
+            if t[0] in common.EOP and [t[3], t[4]] in fixEOP_sessions
         ]
-        if len(index_red_ERP) != 0:
+        if len(index_red_EOP) != 0:
             index_red, index_fix = _transfer_entries_between_lists(
-                index_red, index_fix, index_red_ERP
+                index_red, index_fix, index_red_EOP
             )
 
     number_of_parameter_after = np.array(
@@ -2176,6 +2235,7 @@ def print_statistics(nest, nred, nfix):
         "Zenith wet delays",
         "Gradients",
         "EOP",
+        "Orbital elements",
     ]
     dict_indices = [
         "STA",
@@ -2186,6 +2246,7 @@ def print_statistics(nest, nred, nfix):
         "TGENTOT",
         "TROTOT",
         "EOP",
+        "ORB",
     ]
 
     print(
@@ -2321,24 +2382,24 @@ def check_datum_constraints(ParamGS) -> dict:
     if ParamGS["STAXYZ"]:
         if ParamGS["cons_datum_TRF_NNT"] != 1:
             LOG.warning(
-                WARNING_COLOR[0]
-                + "For the estimation of station coordinates, NNT conditions should be "
-                "applied! This estimation might not work ..." + WARNING_COLOR[1]
+                common.WARNING_COLOR[0]
+                + "For the estimation of station coordinates solely from VLBI, NNT conditions should be "
+                "applied! This estimation might not work ..." + common.WARNING_COLOR[1]
             )
-        if est_EOP and ParamGS["cons_datum_TRF_NNR"] != 1:
-            LOG.warning(
-                WARNING_COLOR[0]
-                + "For the estimation of EOPs, NNR conditions should be applied! This estimation "
-                "might not work ..." + WARNING_COLOR[1]
-            )
+    if est_EOP and ParamGS["cons_datum_TRF_NNR"] != 1:
+        LOG.warning(
+            common.WARNING_COLOR[0]
+            + "For the estimation of EOPs solely from VLBI, NNR conditions should be applied! This estimation "
+            "might not work ..." + common.WARNING_COLOR[1]
+        )
 
     # CRF
     if ParamGS["SOURADE"]:  # if source coordinates are to-be estimated, apply NNR
         if ParamGS["cons_datum_CRF_NNR"] != 1:
             LOG.warning(
-                WARNING_COLOR[0]
+                common.WARNING_COLOR[0]
                 + "For the estimation of source coordinates, NNR conditions must be applied! "
-                "This estimation might not work ..." + WARNING_COLOR[1]
+                "This estimation might not work ..." + common.WARNING_COLOR[1]
             )
 
     user_defined_datum_cons_TRF = [t for t in user_defined_datum_cons_TRF if t != ""]
@@ -2392,9 +2453,9 @@ def check_fulfillment_of_datum_constraints(
 
             if any(abs(datum_cond_fulfillment["TRF_NNT"]) > 1e-9):
                 LOG.error(
-                    ERROR_COLOR[0]
+                    common.ERROR_COLOR[0]
                     + "check_fulfillment_of_datum_constraints: NNT conditions of station positions are not fulfilled (>1e-9)!"
-                    + ERROR_COLOR[1]
+                    + common.ERROR_COLOR[1]
                 )
                 print(datum_cond_fulfillment["TRF_NNT"])
             else:
@@ -2413,9 +2474,9 @@ def check_fulfillment_of_datum_constraints(
 
                 if any(abs(datum_cond_fulfillment["TRF_NNTv"]) > 1e-9):
                     LOG.error(
-                        ERROR_COLOR[0]
+                        common.ERROR_COLOR[0]
                         + "check_fulfillment_of_datum_constraints: NNT conditions of station velocities are not fulfilled (>1e-9)!"
-                        + ERROR_COLOR[1]
+                        + common.ERROR_COLOR[1]
                     )
                     print(datum_cond_fulfillment["TRF_NNT"])
                 else:
@@ -2452,9 +2513,9 @@ def check_fulfillment_of_datum_constraints(
 
             if any(abs(datum_cond_fulfillment["TRF_NNR"]) > 1e-9):
                 LOG.error(
-                    ERROR_COLOR[0]
+                    common.ERROR_COLOR[0]
                     + "check_fulfillment_of_datum_constraints: NNR conditions of station positions are not fulfilled (>1e-9)!"
-                    + ERROR_COLOR[1]
+                    + common.ERROR_COLOR[1]
                 )
                 print(datum_cond_fulfillment["TRF_NNR"])
             else:
@@ -2501,9 +2562,9 @@ def check_fulfillment_of_datum_constraints(
 
                 if any(abs(datum_cond_fulfillment["TRF_NNRv"]) > 1e-9):
                     LOG.error(
-                        ERROR_COLOR[0]
+                        common.ERROR_COLOR[0]
                         + "check_fulfillment_of_datum_constraints: NNR conditions of station velocities are not fulfilled (>1e-9)!"
-                        + ERROR_COLOR[1]
+                        + common.ERROR_COLOR[1]
                     )
                     print(datum_cond_fulfillment["TRF_NNRv"])
                 else:
@@ -2538,9 +2599,9 @@ def check_fulfillment_of_datum_constraints(
 
             if any(abs(datum_cond_fulfillment["CRF_NNR"]) > 1e-9):
                 LOG.error(
-                    ERROR_COLOR[0]
+                    common.ERROR_COLOR[0]
                     + "check_fulfillment_of_datum_constraints: NNR conditions of source positions are not fulfilled (>1e-9)!"
-                    + ERROR_COLOR[1]
+                    + common.ERROR_COLOR[1]
                 )
                 print(datum_cond_fulfillment["CRF_NNR"])
             else:

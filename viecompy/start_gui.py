@@ -12,7 +12,6 @@ import sys
 
 import gui.configs.gui
 import gui.configs.logs
-import main
 from gui import common
 from gui import start
 from gui import general

@@ -18,10 +18,19 @@ YPO = 2
 UT = 2
 NUT_X = 2
 NUT_Y = 2
+ORB = 0       # if activated, status of all orbital parameters is defined
+ORBSMA = 1
+ORBECC = 2
+ORBINC = 1
+ORBRAN = 1
+ORBAOP = 2
+ORBAOL = 1
 ############################################## soft constraints #######################################################
 cons_TROTOT_rel_cm = 1.5
 cons_TGETOT_rel_cm = 0.05
 cons_TGNTOT_rel_cm = 0.05
+#cons_TGETOT_abs_cm = 0.1
+#cons_TGNTOT_abs_cm = 0.1
 cons_XPO_rel_mas = 10            # 24h - loose 10mas, tight 0.001mas
 cons_YPO_rel_mas = 10
 cons_UT_rel_mas = 10
@@ -39,7 +48,7 @@ cons_datum_TRF_scaling_translation = "None"   # ["None", "sqrtN"]
 cons_datum_TRF_scaling_rotation = "RE_const"  # ["RE_const", "RE_calc", "None"]
 cons_datum_CRF_scaling_rotation = "None"
 ############################################# station / source estimation #############################################
-STA_fixERP_network_size = 0       # fix ERPs for sessions with less than n stations
+STA_fixEOP_network_size = 0       # fix EOPs for sessions with less than n stations
 STA_criteria_global_est = [0, 0]  # criteria for global estimation of station coordinates (default [15, 5])
 STA_velocity_refepoch = 2015
 STA_additional_breaks = 0
@@ -50,12 +59,12 @@ STA_reduce_formal_error = 0       # [cm]
 SOU_fix = 0
 SOU_reduce = 0
 SOU_reduce_formal_error = 2       # [mas]
-################################################# solution / output ###################################################
+############################################# backward solution / output ##############################################
 maxRMS = 9e99
 est_bws = 1
 out_bws_trf = 1
 out_bws_eop = 1
-out_bws_tropo = 0
+out_bws_tropo = 1
 out_catalog = 1
 out_eoxy = 0
 out_plot = 0

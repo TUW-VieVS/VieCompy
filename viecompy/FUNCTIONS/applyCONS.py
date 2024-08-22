@@ -4,7 +4,6 @@ import itertools
 import logging
 import math
 import re
-
 import numpy as np
 import pandas as pd
 from scipy.linalg import block_diag
@@ -12,81 +11,16 @@ import warnings
 import traceback
 
 from .adaptNEQ import _change_index_in_multiindex
-from . import transform
+from . import transform_basic
+from . import common
 
 warnings.simplefilter("error", np.VisibleDeprecationWarning)
 
 LOG = logging.getLogger(__name__)
 
-MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch", "Start_Epoch", "End_Epoch"]
-
-KNOWN_PARAMETERS = (
-    "TROTOT",
-    "TGNTOT",
-    "TGETOT",
-    "XPO",
-    "YPO",
-    "UT",
-    "NUT_X",
-    "NUT_Y",
-    "RS_RA",
-    "RS_DE",
-    "RS_VRA",
-    "RS_VDE",
-    "STAX",
-    "STAY",
-    "STAZ",
-    "VELX",
-    "VELY",
-    "VELZ",
-    "ARCsa",
-    "AECsa",
-    "ANCsa",
-    "ARSsa",
-    "AESsa",
-    "ANSsa",
-    "ARCa",
-    "AECa",
-    "ANCa",
-    "ARSa",
-    "AESa",
-    "ANSa",
-)
-
 REGEX_ABS_CONSTRAINT = re.compile(r"cons_.*_abs_.*")
 
 REGEX_REL_CONSTRAINT = re.compile(r"cons_.*_rel_.*")
-
-TRANSFORMATION_PARAMETERS_TRF = [
-    "TRF_Tx",
-    "TRF_Ty",
-    "TRF_Tz",
-    "TRF_m",
-    "TRF_Rx",
-    "TRF_Ry",
-    "TRF_Rz",
-    "TRF_Tx_rate",
-    "TRF_Ty_rate",
-    "TRF_Tz_rate",
-    "TRF_m_rate",
-    "TRF_Rx_rate",
-    "TRF_Ry_rate",
-    "TRF_Rz_rate",
-]
-
-TRANSFORMATION_PARAMETERS_CRF = [
-    "CRF_Rx",
-    "CRF_Ry",
-    "CRF_Rz",
-    "CRF_Tz",
-    "CRF_Rx_rate",
-    "CRF_Ry_rate",
-    "CRF_Rz_rate",
-]
-
-# defines output color for warnings/ errors
-ERROR_COLOR = ["\33[91m", "\33[0m"]
-WARNING_COLOR = ["\33[93m", "\33[0m"]
 
 
 def generate_matrix_for_datum_constraints(
@@ -134,7 +68,7 @@ def generate_matrix_for_datum_constraints(
     est_VX = "VELX" in set(
         [t[0] for t in N_index]
     )  # check if velocities are to be estimated
-    est_VRA = "RS_VRA" in set(
+    est_VRA = "RS_RAR" in set(
         [t[0] for t in N_index]
     )  # check if velocities are to be estimated
 
@@ -295,10 +229,10 @@ def generate_matrix_for_datum_constraints(
                                 _change_index_in_multiindex(line, "Type", "RS_DE")
                             ],
                             B_CRF.loc[
-                                _change_index_in_multiindex(line, "Type", "RS_VRA")
+                                _change_index_in_multiindex(line, "Type", "RS_RAR")
                             ],
                             B_CRF.loc[
-                                _change_index_in_multiindex(line, "Type", "RS_VDE")
+                                _change_index_in_multiindex(line, "Type", "RS_DER")
                             ],
                         ) = _fill_constraint_matrix_4_DATUM(
                             [
@@ -318,10 +252,10 @@ def generate_matrix_for_datum_constraints(
                     )
                     if est_VRA:
                         ref_coord["CRF"] = ref_coord["CRF"].drop(
-                            _change_index_in_multiindex(line, "Type", "RS_VDE")
+                            _change_index_in_multiindex(line, "Type", "RS_DER")
                         )
                         ref_coord["CRF"] = ref_coord["CRF"].drop(
-                            _change_index_in_multiindex(line, "Type", "RS_VRA")
+                            _change_index_in_multiindex(line, "Type", "RS_RAR")
                         )
                 del line, code, refep
             ### drop columns
@@ -345,9 +279,9 @@ def generate_matrix_for_datum_constraints(
         if apply_datum_cond["CRF"] != "":
             if method_scaling_CRF != "None":
                 LOG.error(
-                    ERROR_COLOR[0]
+                    common.ERROR_COLOR[0]
                     + "applyDATUM: Scaling of constraint matrix for CRF datum definition has not been implemented yet!"
-                    + ERROR_COLOR[1]
+                    + common.ERROR_COLOR[1]
                 )
 
         ############################################ apply condition matrix ###########################################
@@ -362,9 +296,9 @@ def generate_matrix_for_datum_constraints(
 
     except Exception:
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + "generate_matrix_for_datum_constraints.py: an error occurred!"
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
         print(traceback.format_exc())
         exit()
@@ -448,7 +382,7 @@ def applyDATUM(
             )
 
         ## CRF
-        est_VRA = "RS_VRA" in set(
+        est_VRA = "RS_RAR" in set(
             [t[0] for t in N_index]
         )  # check if velocities are to be estimated
 
@@ -486,9 +420,10 @@ def applyDATUM(
                 != round(np.sum(np.triu(stability_matrix)), 12)
             ):
                 LOG.warning(
-                    WARNING_COLOR[0]
+                    common.WARNING_COLOR[0]
                     + "Attention! The frame stability seems to be not optimal. Consider "
-                    "changing/improving the datum definition..." + WARNING_COLOR[1]
+                    "changing/improving the datum definition..."
+                    + common.WARNING_COLOR[1]
                 )
 
             ## Apply datum
@@ -509,13 +444,17 @@ def applyDATUM(
                 )
 
             N_datum.index.names, N_datum.columns.names = (
-                MULTIINDEX_LEVELS,
-                MULTIINDEX_LEVELS,
+                common.MULTIINDEX_LEVELS,
+                common.MULTIINDEX_LEVELS,
             )
             N_datum = N_datum.fillna(0)
         return N_datum, b_datum
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "applyDATUM.py: an error occurred!" + ERROR_COLOR[1])
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "applyDATUM.py: an error occurred!"
+            + common.ERROR_COLOR[1]
+        )
         print(traceback.format_exc())
         exit()
 
@@ -567,11 +506,11 @@ def _form_constraint_matrix_4_DATUM(case, N_index) -> tuple[pd.DataFrame, pd.Ser
     # prepare pandas Dataframe for condition matrix and a priori coordinate vector
     if case == "TRF":
         search_types = ["STAX", "STAY", "STAZ", "VELX", "VELY", "VELZ"]
-        TRANSFORMATION_PARAMETERS = TRANSFORMATION_PARAMETERS_TRF
+        TRANSFORMATION_PARAMETERS = common.TRANSFORMATION_PARAMETERS_TRF
 
     elif case == "CRF":
-        search_types = ["RS_RA", "RS_DE", "RS_VRA", "RS_VDE"]
-        TRANSFORMATION_PARAMETERS = TRANSFORMATION_PARAMETERS_CRF
+        search_types = ["RS_RA", "RS_DE", "RS_RAR", "RS_DER"]
+        TRANSFORMATION_PARAMETERS = common.TRANSFORMATION_PARAMETERS_CRF
     else:
         raise RuntimeError
 
@@ -582,10 +521,10 @@ def _form_constraint_matrix_4_DATUM(case, N_index) -> tuple[pd.DataFrame, pd.Ser
     # define indices of datum matrix B
     B_column = pd.MultiIndex.from_tuples(
         [(line, "----", 99999, 0, 99999) for line in TRANSFORMATION_PARAMETERS],
-        names=MULTIINDEX_LEVELS,
+        names=common.MULTIINDEX_LEVELS,
     )
 
-    B_index = pd.MultiIndex.from_tuples(types_refep, names=MULTIINDEX_LEVELS)
+    B_index = pd.MultiIndex.from_tuples(types_refep, names=common.MULTIINDEX_LEVELS)
 
     B_empty = pd.DataFrame(  # empty condition matrix
         np.zeros([len(B_index), len(B_column)]),
@@ -997,9 +936,10 @@ def generate_matrix_for_velocity_constraints(
 
                         if flag_interval1 == [] or flag_interval2 == []:
                             LOG.error(
-                                ERROR_COLOR[0]
+                                common.ERROR_COLOR[0]
                                 + "generate_matrix_for_velocity_constraints.py: intervals of constant"
-                                " velocities were not found in NEQ!" + ERROR_COLOR[1]
+                                " velocities were not found in NEQ!"
+                                + common.ERROR_COLOR[1]
                             )
                             exit()
 
@@ -1101,7 +1041,7 @@ def generate_matrix_for_velocity_constraints(
         num_cons = len(B_veltie.index)
         if len(veltie_index) != 0:
             B_veltie = B_veltie.set_index(
-                pd.MultiIndex.from_tuples(veltie_index, names=MULTIINDEX_LEVELS)
+                pd.MultiIndex.from_tuples(veltie_index, names=common.MULTIINDEX_LEVELS)
             )
             B_veltie = B_veltie.fillna(0)
             B_veltie = B_veltie.transpose()
@@ -1116,9 +1056,9 @@ def generate_matrix_for_velocity_constraints(
         )
     except Exception:
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + "generate_matrix_for_velocity_constraints.py: an error occurred! "
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
 
 
@@ -1204,14 +1144,31 @@ def applySOFT(
     # check if parameters are valid
     for N in glob_N.values():
         parameters = set([line[0] for line in N.index])
-        if any(parameter not in KNOWN_PARAMETERS for parameter in parameters):
+        if any(
+            parameter not in list(common.KNOWN_PARAMETERS.keys())
+            for parameter in parameters
+        ):
             raise RuntimeError(f"Unknown parameter in {parameters} in SINEX file!")
 
     rel_constraints = [c for c in ParamGS.keys() if re.match(REGEX_REL_CONSTRAINT, c)]
     abs_constraints = [c for c in ParamGS.keys() if re.match(REGEX_ABS_CONSTRAINT, c)]
     for N in glob_N.values():
-        parameters_in_SNX = set([line[0] for line in N.index])
-        for param in parameters_in_SNX:
+        N_indices = list(set([line[0] for line in N.index]))
+        parameters_SNX_possible_cons = [
+            item
+            for item in N_indices
+            if item
+            not in ["STAX", "STAY", "STAZ", "VELX", "VELY", "VELZ", "RS_RA", "RS_DE"]
+        ]
+        parameters_SNX_possible_cons = set(
+            [
+                line if ParamGS[line] in [1, 2] else None
+                for line in parameters_SNX_possible_cons
+            ]
+        )
+        parameters_SNX_possible_cons.discard(None)
+
+        for param in parameters_SNX_possible_cons:
             rel_constraint_of_cur_param = [
                 c for c in rel_constraints if c.startswith(f"cons_{param}_rel")
             ]
@@ -1243,38 +1200,42 @@ def applySOFT(
 
         break  # we only want first
 
-    with concurrent.futures.ProcessPoolExecutor() as executor:
-        result = executor.map(
-            _constraint_matrix_per_session,
-            [x for x in glob_N.values()],
-            [x for x in glob_b.values()],
-            itertools.repeat(ParamGS),
-        )
-    result = list(result)
-    glob_Nc = {sess: result_tuple[0] for sess, result_tuple in zip(glob_N, result)}
-    glob_bc = {sess: result_tuple[1] for sess, result_tuple in zip(glob_N, result)}
-    # num_cons_soft = np.sum((result_tuple[2] for result_tuple in result))
-    num_cons_soft = {
-        sess: result_tuple[2] for sess, result_tuple in zip(glob_N, result)
-    }
+    if applied_cons:
+        with concurrent.futures.ProcessPoolExecutor() as executor:
+            result = executor.map(
+                _constraint_matrix_per_session,
+                [x for x in glob_N.values()],
+                [x for x in glob_b.values()],
+                itertools.repeat(ParamGS),
+                itertools.repeat(parameters_SNX_possible_cons),
+            )
+        result = list(result)
+        glob_Nc = {sess: result_tuple[0] for sess, result_tuple in zip(glob_N, result)}
+        glob_bc = {sess: result_tuple[1] for sess, result_tuple in zip(glob_N, result)}
+        # num_cons_soft = np.sum((result_tuple[2] for result_tuple in result))
+        num_cons_soft = {
+            sess: result_tuple[2] for sess, result_tuple in zip(glob_N, result)
+        }
 
-    return glob_Nc, glob_bc, applied_cons, num_cons_soft
+        return glob_Nc, glob_bc, applied_cons, num_cons_soft
+    else:
+        return glob_N, glob_b, {}, {}
 
 
 def _constraint_matrix_per_session(
-    N: pd.DataFrame, b: pd.DataFrame, ParamGS: dict
+    N: pd.DataFrame,
+    b: pd.DataFrame,
+    ParamGS: dict,
+    parameters_SNX_possible_cons: set,
 ) -> tuple[pd.DataFrame, pd.DataFrame, int]:
     """Create constraints matrix (and vector) for single session"""
-    # check which parameters are included in N/b matrices (e.g., usually clock parameters are excluded/ reduced in SINEX file)
-    parameter_in_SNX = set([line[0] for line in N.index])
-
     # generate H and Ph matrix
     Hi = []
     Phi = []
     hi = []
     order_params = []
 
-    for param in parameter_in_SNX:
+    for param in parameters_SNX_possible_cons:
         Hi_, Phi_, hi_, order_params_ = _get_constraint_matrices_per_parameter(
             param, N, ParamGS
         )
@@ -1294,7 +1255,7 @@ def _constraint_matrix_per_session(
         Ph = block_diag(*Phi)
         h = np.concatenate([hii for hii in hi if max(hii.shape) > 0])
         sorting_order = pd.MultiIndex.from_tuples(
-            sorting_order, names=MULTIINDEX_LEVELS
+            sorting_order, names=common.MULTIINDEX_LEVELS
         )
         H = pd.DataFrame(H, columns=sorting_order)
         Ht = H.transpose()
@@ -1323,6 +1284,7 @@ def _get_constraint_matrices_per_parameter(
     h_rel = np.empty((0, 0))
     h_abs = np.empty((0, 0))
     sorting_order = []
+    _sorting_order = []
 
     ####################################### relative constraints ##########################################
     key_rel = "cons_" + param + "_rel"  # key name of relative constraint
@@ -1336,13 +1298,10 @@ def _get_constraint_matrices_per_parameter(
         H_rel, Ph_rel, h_rel, _sorting_order = _form_constraint_matrix_4_SOFT(
             param, cons, N.index, [], "rel"
         )
-        sorting_order.extend(_sorting_order)
 
     ####################################### absolute constraints ##########################################
     key_abs = "cons_" + param + "_abs"  # key name of absolute constraint
     if any((match := item).startswith(key_abs) for item in ParamGS.keys()):
-        LOG.info("Check if absolute constraints are applied correctly!")
-        exit()
         cons_unit = match.split("_")[-1]
 
         # adjust unit of constraint
@@ -1352,6 +1311,8 @@ def _get_constraint_matrices_per_parameter(
         H_abs, Ph_abs, h_abs, _sorting_order = _form_constraint_matrix_4_SOFT(
             param, cons, N.index, [], "abs"
         )
+
+    if len(_sorting_order) != 0:
         sorting_order.extend(_sorting_order)
 
     # if both relative and absolute constraints to be applied: combine matrices
@@ -1454,15 +1415,15 @@ def _form_constraint_matrix_4_SOFT(
         return H, Ph, h, sorting_order
     except NameError:
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + '_form_constraint_matrix_4_SOFT: Define type of constraint as "rel" or "abs"!'
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
     except Exception:
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + "_form_constraint_matrix_4_SOFT: an error occurred!"
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
         print(traceback.format_exc())
         exit()
@@ -1498,9 +1459,9 @@ def _check_constraint_unit_4_SOFT(
             used_cons_value = input_cons_value
         else:
             LOG.error(
-                ERROR_COLOR[0]
+                common.ERROR_COLOR[0]
                 + "_check_constraint_unit_4_SOFT: Constraints for station coordinates and atmospheric parameters need to be specified in [cm] or [m]!"
-                + ERROR_COLOR[1]
+                + common.ERROR_COLOR[1]
             )
 
     # UT [mas] or [ms]
@@ -1513,9 +1474,9 @@ def _check_constraint_unit_4_SOFT(
             used_cons_value = input_cons_value
         else:
             LOG.error(
-                ERROR_COLOR[0]
+                common.ERROR_COLOR[0]
                 + "_check_constraint_unit_4_SOFT: Constraints for UT need to be specified in [mas] or [ms]!"
-                + ERROR_COLOR[1]
+                + common.ERROR_COLOR[1]
             )
 
     # source coordinates [mas] or [rad]
@@ -1528,9 +1489,9 @@ def _check_constraint_unit_4_SOFT(
             used_cons_value = input_cons_value
         else:
             LOG.error(
-                ERROR_COLOR[0]
+                common.ERROR_COLOR[0]
                 + "_check_constraint_unit_4_SOFT: Constraints for source coordinates need to be specified in [mas] or [rad]!"
-                + ERROR_COLOR[1]
+                + common.ERROR_COLOR[1]
             )
 
     # PM, NUT [mas]
@@ -1539,9 +1500,9 @@ def _check_constraint_unit_4_SOFT(
             used_cons_value = input_cons_value
         else:
             LOG.error(
-                ERROR_COLOR[0]
+                common.ERROR_COLOR[0]
                 + "_check_constraint_unit_4_SOFT: Constraints for polar motion and nutation need to be specified in [mas]!"
-                + ERROR_COLOR[1]
+                + common.ERROR_COLOR[1]
             )
 
     else:

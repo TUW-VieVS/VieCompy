@@ -1,18 +1,13 @@
 import numpy as np
 import datetime
 import logging
-from . import transform
+from . import transform_basic
+from . import common
 import time
 import traceback
+import os
 
 LOG = logging.getLogger(__name__)
-
-# defines output color for warnings/ errors
-ERROR_COLOR = ["\33[91m", "\33[0m"]
-WARNING_COLOR = ["\33[93m", "\33[0m"]
-
-EOP = ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]
-TRO = ["TROTOT", "TGETOT", "TGNTOT"]
 
 
 def writeGLOBAL(
@@ -60,11 +55,11 @@ def writeGLOBAL(
         list_of_estimated_parameter = set([item[0] for item in DX.index])
         with open(out_path, "w") as file:
             # 0: Headline
-            block_separator = "* ---------------------------------------------------------------------------------------------------------------------------------------------------\n"
+            block_separator = "* ------------------------------------------------------------------------------------------------------------------------------------------------------------\n"
             file.write(block_separator)
             file.write(
                 "* RESULTS OF GLOBAL SOLUTION (generated "
-                + str(datetime.datetime.now())
+                + datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 + ")\n"
             )
             file.write(block_separator)
@@ -85,9 +80,7 @@ def writeGLOBAL(
             file.write("+TRF/PARAMETERIZATION\n")
             _writeGLOBAL_TRFPARAM(
                 info_constraints,
-                ParamGS["cons_datum_TRF_formal_error"]
-                if info_constraints["datum"]["method"] != "Helmert Rendering"
-                else None,
+                ParamGS["cons_datum_TRF_formal_error"],
                 ParamGS["cons_datum_method"],
                 ParamGS["STA_reduce_formal_error"],
                 GLOB_info["stations"]["datum"],
@@ -178,15 +171,15 @@ def writeGLOBAL(
                 ParamGS["UT"],
                 ParamGS["NUT_X"],
                 ParamGS["NUT_Y"],
-                ParamGS["STA_fixERP_network_size"],
+                ParamGS["STA_fixEOP_network_size"],
                 file,
             )
             file.write("-EOP/PARAMETERIZATION\n")
             file.write(block_separator)
 
-            # 4: EOP/CORRECTIONS
+            # 5: EOP/CORRECTIONS
             file.write("+EOP/CORRECTIONS\n")
-            check4EOP = list(set(EOP) & list_of_estimated_parameter)
+            check4EOP = list(set(common.EOP) & list_of_estimated_parameter)
             check4EOP.sort()
             if len(check4EOP) != 0:
                 file.write("* parameter dx [mas/ms] mx [mas/ms]\t\tepoch\n")
@@ -194,7 +187,7 @@ def writeGLOBAL(
             file.write("-EOP/CORRECTIONS\n")
             file.write(block_separator)
 
-            # 5: CRF/PARAMETERIZATION
+            # 6: CRF/PARAMETERIZATION
             file.write("+CRF/PARAMETERIZATION\n")
             _writeGLOBAL_CRFPARAM(
                 info_constraints,
@@ -207,7 +200,7 @@ def writeGLOBAL(
             file.write("-CRF/PARAMETERIZATION\n")
             file.write(block_separator)
 
-            # 6A: CRF/COORDINATES
+            # 7A: CRF/COORDINATES
             file.write("+CRF/COORDINATES\n")
             if "RS_RA" in list_of_estimated_parameter:
                 file.write(
@@ -224,9 +217,9 @@ def writeGLOBAL(
             file.write("-CRF/COORDINATES\n")
             file.write(block_separator)
 
-            # 3B: CRF/VELOCITIES
+            # 7B: CRF/VELOCITIES
             file.write("+CRF/VELOCITIES\n")
-            if "RS_VRA" in list_of_estimated_parameter:
+            if "RS_RAR" in list_of_estimated_parameter:
                 file.write(
                     "* source\tvra [ms/y]\t\tvde [mas/y]\t\tmvra [ms/y]\t\tmvde [mas/y]\t\tepoch\t\tstart\t\tend\t\t #obs\n"
                 )
@@ -241,8 +234,40 @@ def writeGLOBAL(
             file.write("-CRF/VELOCITIES\n")
             file.write(block_separator)
 
+            # 4: ORBITS/PARAMETERIZATION
+            file.write("+ORB/PARAMETERIZATION\n")
+            _writeGLOBAL_ORBPARAM(
+                ParamGS["ORBSMA"],
+                ParamGS["ORBECC"],
+                ParamGS["ORBINC"],
+                ParamGS["ORBRAN"],
+                ParamGS["ORBAOP"],
+                ParamGS["ORBAOL"],
+                file,
+            )
+            file.write("-ORB/PARAMETERIZATION\n")
+            file.write(block_separator)
+
+            # 9: ORBITS
+            file.write("+ORB/CORRECTIONS\n")
+            if len(set(common.ORB) & set(list_of_estimated_parameter)) != 0:
+                file.write(
+                    "* satellite   sma [cm]\t  eps [cm]\t  inc [mas]   ran [mas]   aop [mas]   aol [mas]\t\tmsma [cm]\tmeps [cm]\tminc [mas]\tmran [mas]\tmaop [mas]\tmaol [mas]\n"
+                )
+                _writeGLOBAL_ORB(
+                    DX,
+                    MX,
+                    file,
+                )
+            file.write("-ORB/CORRECTIONS\n")
+            file.write(block_separator)
+
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "writeGLOBAL: an error occurred!" + ERROR_COLOR[1])
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "writeGLOBAL: an error occurred!"
+            + common.ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -293,63 +318,67 @@ def _writeGLOBAL_TRFPARAM(
     velties_stations,
     file,
 ):
-    if info_constraints["datum"]["TRF"]["apply_conditions"] == "":
-        datum_definition = _format_value("datum definition", "/")
-    elif cons_datum_method in [
-        "Constraints with Covariances (H)",
-        "Constraints with Covariances (B)",
-    ]:
-        datum_definition = _format_value(
-            "datum definition",
-            info_constraints["datum"]["TRF"]["apply_conditions"]
-            + " ("
-            + info_constraints["datum"]["method"]
-            + ", variance = "
-            + str(cons_datum_TRF_formal_error)
-            + " mm)",
-        )
-    elif cons_datum_method == "Helmert Rendering":
-        datum_definition = _format_value(
-            "datum definition",
-            info_constraints["datum"]["TRF"]["apply_conditions"]
-            + " ("
-            + info_constraints["datum"]["method"]
-            + ")",
-        )
+    if "datum" in info_constraints:
+        if info_constraints["datum"]["method"] == "Helmert Rendering":
+            cons_datum_TRF_formal_error = None
 
-    if "NNT" in info_constraints["datum"]["TRF"]["apply_conditions"]:
-        if "+ rates" in info_constraints["datum"]["TRF"]["apply_conditions"]:
-            add = info_constraints["datum"]["fulfillment_of_constraints"][
-                "TRF_NNTv"
-            ].to_list()
-        else:
-            add = []
-        datum_definition_fulfillment_NNT = _format_list_of_values(
-            "datum definition fulfillment (NNT [m])",
-            info_constraints["datum"]["fulfillment_of_constraints"][
-                "TRF_NNT"
-            ].to_list(),
-            add,
-        )
-    if "NNR" in info_constraints["datum"]["TRF"]["apply_conditions"]:
+        if info_constraints["datum"]["TRF"]["apply_conditions"] == "":
+            datum_definition = _format_value("datum definition", "/")
+        elif cons_datum_method in [
+            "Constraints with Covariances (H)",
+            "Constraints with Covariances (B)",
+        ]:
+            datum_definition = _format_value(
+                "datum definition",
+                info_constraints["datum"]["TRF"]["apply_conditions"]
+                + " ("
+                + info_constraints["datum"]["method"]
+                + ", variance = "
+                + str(cons_datum_TRF_formal_error)
+                + " mm)",
+            )
+        elif cons_datum_method == "Helmert Rendering":
+            datum_definition = _format_value(
+                "datum definition",
+                info_constraints["datum"]["TRF"]["apply_conditions"]
+                + " ("
+                + info_constraints["datum"]["method"]
+                + ")",
+            )
+
         if "NNT" in info_constraints["datum"]["TRF"]["apply_conditions"]:
-            tmp = "                             (NNR [m^2])"
-        else:
-            tmp = "datum definition fulfillment (NNR [m^2])"
+            if "+ rates" in info_constraints["datum"]["TRF"]["apply_conditions"]:
+                add = info_constraints["datum"]["fulfillment_of_constraints"][
+                    "TRF_NNTv"
+                ].to_list()
+            else:
+                add = []
+            datum_definition_fulfillment_NNT = _format_list_of_values(
+                "datum definition fulfillment (NNT [m])",
+                info_constraints["datum"]["fulfillment_of_constraints"][
+                    "TRF_NNT"
+                ].to_list(),
+                add,
+            )
+        if "NNR" in info_constraints["datum"]["TRF"]["apply_conditions"]:
+            if "NNT" in info_constraints["datum"]["TRF"]["apply_conditions"]:
+                tmp = "                             (NNR [m^2])"
+            else:
+                tmp = "datum definition fulfillment (NNR [m^2])"
 
-        if "+ rates" in info_constraints["datum"]["TRF"]["apply_conditions"]:
-            add = info_constraints["datum"]["fulfillment_of_constraints"][
-                "TRF_NNRv"
-            ].to_list()
-        else:
-            add = []
-        datum_definition_fulfillment_NNR = _format_list_of_values(
-            tmp,
-            info_constraints["datum"]["fulfillment_of_constraints"][
-                "TRF_NNR"
-            ].to_list(),
-            add,
-        )
+            if "+ rates" in info_constraints["datum"]["TRF"]["apply_conditions"]:
+                add = info_constraints["datum"]["fulfillment_of_constraints"][
+                    "TRF_NNRv"
+                ].to_list()
+            else:
+                add = []
+            datum_definition_fulfillment_NNR = _format_list_of_values(
+                tmp,
+                info_constraints["datum"]["fulfillment_of_constraints"][
+                    "TRF_NNR"
+                ].to_list(),
+                add,
+            )
 
     list_of_datum_stations = _format_list("datum stations", sorted(datum_stations))
     reduced_stations["a priori"] = sorted(reduced_stations["a priori"])
@@ -398,13 +427,17 @@ def _writeGLOBAL_TRFPARAM(
     )
     file.writelines(
         [
-            datum_definition,
-            datum_definition_fulfillment_NNT
-            if "datum_definition_fulfillment_NNT" in locals()
-            else "",
-            datum_definition_fulfillment_NNR
-            if "datum_definition_fulfillment_NNR" in locals()
-            else "",
+            datum_definition if "datum_definition" in locals() else "",
+            (
+                datum_definition_fulfillment_NNT
+                if "datum_definition_fulfillment_NNT" in locals()
+                else ""
+            ),
+            (
+                datum_definition_fulfillment_NNR
+                if "datum_definition_fulfillment_NNR" in locals()
+                else ""
+            ),
             list_of_datum_stations,
             list_of_reduced_stations,
             formal_error_reduce,
@@ -433,7 +466,9 @@ def _writeGLOBAL_TRF(
         cdp = list(station_codes.keys())[list(station_codes.values()).index(sta)]
         for epoch in DX.loc[indices[0], cdp].keys():
             ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
-            p = participation[intervals[ref_epoch].index([start_epoch, end_epoch])]
+            p = participation[
+                intervals[list(intervals.keys())[0]].index([start_epoch, end_epoch])
+            ]
 
             line = _format_GLOBAL(
                 "TRF",
@@ -566,12 +601,12 @@ def _writeGLOBAL_SEASA(
 
 
 def _writeGLOBAL_EOPPARAM(xpo, ypo, ut, nutdx, nutdy, fixERP_network_size, file):
-    fer012 = {0: "fixed", 1: "estimated", 2: "reduced"}
-    xpo = _format_value("XPO", fer012[xpo])
-    ypo = _format_value("YPO", fer012[ypo])
-    ut = _format_value("UT", fer012[ut])
-    nutdx = _format_value("NUT_X", fer012[nutdx])
-    nutdy = _format_value("NUT_Y", fer012[nutdy])
+    common.fix_est_red = {0: "fixed", 1: "estimated", 2: "reduced"}
+    xpo = _format_value("XPO", common.fix_est_red[xpo])
+    ypo = _format_value("YPO", common.fix_est_red[ypo])
+    ut = _format_value("UT", common.fix_est_red[ut])
+    nutdx = _format_value("NUT_X", common.fix_est_red[nutdx])
+    nutdy = _format_value("NUT_Y", common.fix_est_red[nutdy])
     if fixERP_network_size != 0:
         fixERP = " fixed ERP for sessions with network size: <%s\n" % str(
             fixERP_network_size
@@ -628,23 +663,24 @@ def _writeGLOBAL_CRFPARAM(
     fixed_sources,
     file,
 ):
-    if info_constraints["datum"]["CRF"]["apply_conditions"]:
-        datum_definition = _format_value(
-            "datum definition",
-            info_constraints["datum"]["CRF"]["apply_conditions"]
-            + " ("
-            + info_constraints["datum"]["method"]
-            + ")",
-        )
-
-        if "NNR" in info_constraints["datum"]["CRF"]["apply_conditions"]:
-            datum_definition_fulfillment = _format_list_of_values(
-                "datum definition fulfillment (NNR [rad^2])",
-                info_constraints["datum"]["fulfillment_of_constraints"][
-                    "CRF_NNR"
-                ].to_list(),
-                [],
+    if "datum" in info_constraints:
+        if info_constraints["datum"]["CRF"]["apply_conditions"]:
+            datum_definition = _format_value(
+                "datum definition",
+                info_constraints["datum"]["CRF"]["apply_conditions"]
+                + " ("
+                + info_constraints["datum"]["method"]
+                + ")",
             )
+
+            if "NNR" in info_constraints["datum"]["CRF"]["apply_conditions"]:
+                datum_definition_fulfillment = _format_list_of_values(
+                    "datum definition fulfillment (NNR [rad^2])",
+                    info_constraints["datum"]["fulfillment_of_constraints"][
+                        "CRF_NNR"
+                    ].to_list(),
+                    [],
+                )
 
         list_of_datum_sources = _format_list("datum sources", sorted(datum_sources))
         list_of_reduced_sources = _format_list(
@@ -663,10 +699,12 @@ def _writeGLOBAL_CRFPARAM(
         list_of_fixed_sources = _format_list("fixed sources", sorted(fixed_sources))
         file.writelines(
             [
-                datum_definition,
-                datum_definition_fulfillment
-                if "datum_definition_fulfillment" in locals()
-                else "",
+                datum_definition if "datum_definition" in locals() else "",
+                (
+                    datum_definition_fulfillment
+                    if "datum_definition_fulfillment" in locals()
+                    else ""
+                ),
                 list_of_datum_sources,
                 list_of_reduced_sources,
                 formal_error_reduce,
@@ -679,7 +717,7 @@ def _writeGLOBAL_CRF(SOUorVEL, DX, MX, source_intervals, source_num_obs, file):
     if SOUorVEL == "SOU":
         indices = ["RS_RA", "RS_DE"]
     elif SOUorVEL == "VEL":
-        indices = ["RS_VRA", "RS_VDE"]
+        indices = ["RS_RAR", "RS_DER"]
 
     sources_sorted = sorted([t[0] for t in DX.loc[indices[0]].index])
 
@@ -703,6 +741,98 @@ def _writeGLOBAL_CRF(SOUorVEL, DX, MX, source_intervals, source_num_obs, file):
                 ],
             )
             file.write(line)
+
+
+def _writeGLOBAL_ORBPARAM(sma, ecc, inc, ran, aop, aol, file):
+    sma = _format_value("SMA", common.fix_est_red[sma])
+    ecc = _format_value("ECC", common.fix_est_red[ecc])
+    inc = _format_value("INC", common.fix_est_red[inc])
+    ran = _format_value("RAN", common.fix_est_red[ran])
+    aop = _format_value("AOP", common.fix_est_red[aop])
+    aol = _format_value("AOL", common.fix_est_red[aol])
+
+    file.writelines(
+        [
+            sma,
+            ecc,
+            inc,
+            ran,
+            aop,
+            aol,
+        ]
+    )
+
+
+def _writeGLOBAL_ORB(DX, MX, file):
+    sat = "GENESIS"
+    list_of_indices = [t[0] for t in list(set(DX.index))]
+    line = _format_GLOBAL(
+        "ORB",
+        [
+            sat,
+            (
+                DX.loc["ORBSMA", sat, None, 0.0, 99999.0]
+                if "ORBSMA" in list_of_indices
+                else None
+            ),
+            (
+                DX.loc["ORBECC", sat, None, 0.0, 99999.0]
+                if "ORBECC" in list_of_indices
+                else None
+            ),
+            (
+                DX.loc["ORBINC", sat, None, 0.0, 99999.0]
+                if "ORBINC" in list_of_indices
+                else None
+            ),
+            (
+                DX.loc["ORBRAN", sat, None, 0.0, 99999.0]
+                if "ORBRAN" in list_of_indices
+                else None
+            ),
+            (
+                DX.loc["ORBAOP", sat, None, 0.0, 99999.0]
+                if "ORBAOP" in list_of_indices
+                else None
+            ),
+            (
+                DX.loc["ORBAOL", sat, None, 0.0, 99999.0]
+                if "ORBAOL" in list_of_indices
+                else None
+            ),
+            (
+                DX.loc["ORBSMA", sat, None, 0.0, 99999.0]
+                if "ORBSMA" in list_of_indices
+                else None
+            ),
+            (
+                MX.loc["ORBECC", sat, None, 0.0, 99999.0]
+                if "ORBECC" in list_of_indices
+                else None
+            ),
+            (
+                MX.loc["ORBINC", sat, None, 0.0, 99999.0]
+                if "ORBINC" in list_of_indices
+                else None
+            ),
+            (
+                MX.loc["ORBRAN", sat, None, 0.0, 99999.0]
+                if "ORBRAN" in list_of_indices
+                else None
+            ),
+            (
+                MX.loc["ORBAOP", sat, None, 0.0, 99999.0]
+                if "ORBAOP" in list_of_indices
+                else None
+            ),
+            (
+                MX.loc["ORBAOL", sat, None, 0.0, 99999.0]
+                if "ORBAOL" in list_of_indices
+                else None
+            ),
+        ],
+    )
+    file.write(line)
 
 
 def writeBACKWARD(
@@ -742,11 +872,27 @@ def writeBACKWARD(
         # get list of reduced parameter types
         list_of_reduced_parameter_types = set([t[0] for t in list_of_reduced_parameter])
 
-        for param in [["STAX"], ["RS_RA"], EOP, ["TGETOT"], ["TGNTOT"], ["TROTOT"]]:
+        for param in [
+            ["STAX"],
+            ["RS_RA"],
+            common.EOP,
+            ["TGETOT"],
+            ["TGNTOT"],
+            ["TROTOT"],
+            common.ORB,
+        ]:
             if len(set(param) & list_of_reduced_parameter_types) != 0:
                 st = time.time()
-                param = param[0] if len(param) == 1 else "EOP"
-                param = "TRF" if param == "STAX" else param
+                if len(param) == 1:
+                    param = param[0]
+                    if param == "STAX":
+                        param = "TRF"
+                elif "XPO" in param:
+                    param = "EOP"
+                elif "ORBSMA" in param:
+                    param = "ORB"
+                else:
+                    continue
                 out_name = "bws_" + param + "_estimates.txt"
                 out_path = out_folder / out_name
 
@@ -757,7 +903,7 @@ def writeBACKWARD(
                     file.write(block_separator)
                     file.write(
                         "* RESULTS OF BACKWARD SOLUTION (generated "
-                        + str(datetime.datetime.now())
+                        + datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                         + ")\n"
                     )
                     file.write(block_separator)
@@ -766,7 +912,7 @@ def writeBACKWARD(
                     if param == "TRF":
                         file.write("+TRF/COORDINATES\n")
                         file.write(
-                            "* station\t\t   x [m]\t\t   y [m]\t\t   z [m]\t mx [cm]\t my [cm]\t mz [cm]\t\tepoch  session epoch session\t\t  x0 [m]\t\t  y0 [m]\t\t  z0 [m]\t mx0 [cm]\t my0 [cm]\t mz0 [cm]\n"
+                            "* station\t\t   x [m]\t\t   y [m]\t\t   z [m]\t mx [m]\t\t my [m]\t\t mz [m]\t\tepoch  session epoch session\t\t  x0 [m]\t\t  y0 [m]\t\t  z0 [m]\t\t mx0 [m]\t my0 [m]\t mz0 [m]\n"
                         )
                         _writeBACKWARD_TRF(
                             list_of_reduced_parameter,
@@ -827,6 +973,22 @@ def writeBACKWARD(
                         )
                         file.write("-" + param + "/CORRECTIONS\n")
                         file.write(block_separator)
+
+                    # ORB/CORRECTIONS
+                    if param == "ORB":
+                        file.write("+ORB/CORRECTIONS\n")
+                        file.write(
+                            "* [m] for SMA, [] for ECC, [mas] for INC, RAN, AOP, AOL\n* satellite\tparameter\t   dx [m/-/mas]\t\t\t mx [m/-/mas]\t\t epoch\t session\n"
+                        )
+                        _writeBACKWARD_ORB(
+                            list_of_reduced_parameter_types,
+                            list_of_sessions_sorted,
+                            GLOB_sessions,
+                            file,
+                        )
+
+                        file.write("-ORB/CORRECTIONS\n")
+                        file.write(block_separator)
                 LOG.info(
                     " --- "
                     + param
@@ -835,7 +997,11 @@ def writeBACKWARD(
                     + "s)"
                 )
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "writeBACKWARD: an error occurred!" + ERROR_COLOR[1])
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "writeBACKWARD: an error occurred!"
+            + common.ERROR_COLOR[1]
+        )
         print(traceback.format_exc())
         exit()
 
@@ -849,7 +1015,7 @@ def _writeBACKWARD_TRF(
     glob_mx0,
     file,
 ):
-    """This function is used to write TRF estimate sof backward solution to file.
+    """This function is used to write TRF estimates of backward solution to file.
 
     :param list_of_reduced_parameter: reduced parameter
     :type list_of_reduced_parameter: list
@@ -876,7 +1042,7 @@ def _writeBACKWARD_TRF(
     for red_sta in stations_sorted:
         for sess in list_of_sessions_sorted:
             sess_x = GLOB_sessions[sess].BWS["x"]
-            # std = GLOB_sessions[sess].BWS["std"]
+            sess_std = GLOB_sessions[sess].BWS["standard_deviation_dx"]
             cdp = list(station_codes.keys())[
                 list(station_codes.values()).index(red_sta)
             ]
@@ -914,9 +1080,27 @@ def _writeBACKWARD_TRF(
                                 start_epoch,
                                 end_epoch,
                             ],
-                            0,
-                            0,
-                            0,
+                            sess_std.loc[
+                                "STAX",
+                                cdp,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            sess_std.loc[
+                                "STAY",
+                                cdp,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            sess_std.loc[
+                                "STAZ",
+                                cdp,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
                             ref_epoch,
                             GLOB_sessions["all"]["sessions"][sess][0],
                             sess,
@@ -977,7 +1161,7 @@ def _writeBACKWARD_CRF(
     glob_mx0,
     file,
 ):
-    """This function is used to write CRF estimate sof backward solution to file.
+    """This function is used to write CRF estimates of backward solution to file.
 
     :param list_of_reduced_parameter: reduced parameter
     :type list_of_reduced_parameter: set
@@ -1003,7 +1187,7 @@ def _writeBACKWARD_CRF(
     for name_red_sou in list_of_reduced_SOU:
         for sess in list_of_sessions_sorted:
             sess_x = GLOB_sessions[sess].BWS["x"]
-            # std = GLOB_sessions[sess].BWS["std"]
+            sess_std = GLOB_sessions[sess].BWS["standard_deviation_dx"]
 
             find_red_sou = set([t[1] for t in sess_x.index])
             if name_red_sou in find_red_sou:
@@ -1031,8 +1215,20 @@ def _writeBACKWARD_CRF(
                                 start_epoch,
                                 end_epoch,
                             ],
-                            0,
-                            0,
+                            sess_std.loc[
+                                "RS_RA",
+                                name_red_sou,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
+                            sess_std.loc[
+                                "RS_DE",
+                                name_red_sou,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
                             ref_epoch,
                             GLOB_sessions["all"]["sessions"][sess][0],
                             sess,
@@ -1074,7 +1270,7 @@ def _writeBACKWARD_CRF(
 def _writeBACKWARD_EOP(
     list_of_reduced_parameter_types, list_of_sessions_sorted, GLOB_sessions, file
 ):
-    """This function is used to write EOP estimate sof backward solution to file.
+    """This function is used to write EOP estimates of backward solution to file.
 
     :param list_of_reduced_parameter_types: reduced parameter types
     :type list_of_reduced_parameter_types: set
@@ -1089,16 +1285,16 @@ def _writeBACKWARD_EOP(
     Generated by: Lisa Kern, 10-2023
     Updates:
     """
-    check4EOP = list(set(EOP) & list_of_reduced_parameter_types)
+    check4EOP = list(set(common.EOP) & list_of_reduced_parameter_types)
     check4EOP.sort()
     for red_eop in check4EOP:
         for sess in list_of_sessions_sorted:
-            dx = GLOB_sessions[sess].BWS["dx"]
-            # std = GLOB_sessions[sess].BWS["std"]
+            sess_dx = GLOB_sessions[sess].BWS["dx"]
+            sess_std = GLOB_sessions[sess].BWS["standard_deviation_dx"]
 
-            find_red_eop = set([t[0] for t in dx.index])
+            find_red_eop = set([t[0] for t in sess_dx.index])
             if red_eop in find_red_eop:
-                for epoch in dx.loc[red_eop, "----"].keys():
+                for epoch in sess_dx.loc[red_eop, "----"].keys():
                     ref_epoch, start_epoch, end_epoch = (
                         epoch[0],
                         epoch[1],
@@ -1108,14 +1304,20 @@ def _writeBACKWARD_EOP(
                         "EOP",
                         [
                             red_eop,
-                            dx.loc[
+                            sess_dx.loc[
                                 red_eop,
                                 "----",
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            0,
+                            sess_std.loc[
+                                red_eop,
+                                "----",
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ],
                             ref_epoch,
                             sess,
                         ],
@@ -1126,7 +1328,7 @@ def _writeBACKWARD_EOP(
 
 
 def _writeBACKWARD_TRO(param, list_of_sessions_sorted, GLOB_sessions, file):
-    """This function is used to write tropospheric estimate sof backward solution to file.
+    """This function is used to write tropospheric estimates of backward solution to file.
 
     :param param: reduced parameter type
     :type param: str
@@ -1142,14 +1344,14 @@ def _writeBACKWARD_TRO(param, list_of_sessions_sorted, GLOB_sessions, file):
     Updates:
     """
     for sess in list_of_sessions_sorted:
-        dx = GLOB_sessions[sess].BWS["dx"]
-        # std = GLOB_sessions[sess].BWS["std"]
+        sess_dx = GLOB_sessions[sess].BWS["dx"]
+        sess_std = GLOB_sessions[sess].BWS["standard_deviation_dx"]
 
-        find_red_tro = set([t[0] for t in dx.index])
+        find_red_tro = set([t[0] for t in sess_dx.index])
         if param in find_red_tro:
-            for sta in dx.loc[param].keys():
-                cdp = sta[0]
-                for epoch in dx.loc[param, cdp].keys():
+            stations = set([t[0] for t in sess_dx.loc[param].keys()])
+            for cdp in stations:
+                for epoch in sess_dx.loc[param, cdp].keys():
                     ref_epoch, start_epoch, end_epoch = (
                         epoch[0],
                         epoch[1],
@@ -1160,7 +1362,7 @@ def _writeBACKWARD_TRO(param, list_of_sessions_sorted, GLOB_sessions, file):
                         [
                             param,
                             GLOB_sessions["all"]["stations"][cdp]["name"],
-                            dx.loc[
+                            sess_dx.loc[
                                 param,
                                 cdp,
                                 ref_epoch,
@@ -1168,7 +1370,14 @@ def _writeBACKWARD_TRO(param, list_of_sessions_sorted, GLOB_sessions, file):
                                 end_epoch,
                             ]
                             * 100,  # m -> cm
-                            0,
+                            sess_std.loc[
+                                param,
+                                cdp,
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ]
+                            * 100,  # m -> cm
                             ref_epoch,
                             sess,
                         ],
@@ -1176,6 +1385,72 @@ def _writeBACKWARD_TRO(param, list_of_sessions_sorted, GLOB_sessions, file):
                     file.write(line)
             else:
                 continue
+
+
+def _writeBACKWARD_ORB(
+    list_of_reduced_parameter_types, list_of_sessions_sorted, GLOB_sessions, file
+):
+    """This function is used to write ORB estimates of backward solution to file.
+
+    :param list_of_reduced_parameter_types: reduced parameter types
+    :type list_of_reduced_parameter_types: set
+    :param list_of_sessions_sorted: sorted sessions
+    :type list_of_sessions_sorted: list
+    :param GLOB_sessions: objects of class Session
+    :type GLOB_sessions: dictionary
+    :param file: file
+    :type file: TextIOWrapper
+
+    External calls:
+    Generated by: Lisa Kern, 10-2023
+    Updates:
+    """
+    check4ORB = list(set(common.ORB) & list_of_reduced_parameter_types)
+    check4ORB.sort()
+    for red_ORB in check4ORB:
+        scale_factor = 1
+        # if red_ORB in ["ORBSMA"]:
+        #    scale_factor = 100  # m -> cm
+        for sess in list_of_sessions_sorted:
+            sess_dx = GLOB_sessions[sess].BWS["dx"]
+            sess_std = GLOB_sessions[sess].BWS["standard_deviation_dx"]
+
+            find_red_ORB = set([t[0] for t in sess_dx.index])
+            if red_ORB in find_red_ORB:
+                for epoch in sess_dx.loc[red_ORB, "GENESIS"].keys():
+                    ref_epoch, start_epoch, end_epoch = (
+                        epoch[0],
+                        epoch[1],
+                        epoch[2],
+                    )
+                    line = _format_BACKWARD(
+                        "ORB",
+                        [
+                            "GENESIS",
+                            red_ORB,
+                            sess_dx.loc[
+                                red_ORB,
+                                "GENESIS",
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ]
+                            * scale_factor,
+                            sess_std.loc[
+                                red_ORB,
+                                "GENESIS",
+                                ref_epoch,
+                                start_epoch,
+                                end_epoch,
+                            ]
+                            * scale_factor,
+                            ref_epoch,
+                            sess,
+                        ],
+                    )
+                    file.write(line)
+                else:
+                    continue
 
 
 def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_folder):
@@ -1253,7 +1528,7 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                         + " AND VELOCITIES \n"
                         + "\t\t\t\t\t\t\t\t\t\t\t\tVLBI STATIONS\n"
                         + "\t\t\t\t\t\t\t\t\t(generated "
-                        + str(datetime.datetime.now())
+                        + datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                         + ")\n"
                     )
                     file.write(
@@ -1266,7 +1541,7 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                         + " AND VELOCITIES* \n"
                         + "\t\t\t\t\t\t\t\t\t\t\t\tVLBI STATIONS\n"
                         + "\t\t\t\t\t\t(generated "
-                        + str(datetime.datetime.now())
+                        + datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                         + ", (*)velocities were not estimated!)\n"
                     )
                     file.write(
@@ -1350,8 +1625,8 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                                     my_est,
                                     mz_est,
                                     [],
-                                    transform.mjd2yydoyssssss(se),
-                                    transform.mjd2yydoyssssss(ee),
+                                    transform_basic.mjd2yydoyssssss(se),
+                                    transform_basic.mjd2yydoyssssss(ee),
                                     vx_est,
                                     vy_est,
                                     vz_est,
@@ -1402,9 +1677,9 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                                     mx_est,
                                     my_est,
                                     mz_est,
-                                    transform.mjd2yydoyssssss(re),
-                                    transform.mjd2yydoyssssss(se),
-                                    transform.mjd2yydoyssssss(ee),
+                                    transform_basic.mjd2yydoyssssss(re),
+                                    transform_basic.mjd2yydoyssssss(se),
+                                    transform_basic.mjd2yydoyssssss(ee),
                                     vx_apr,
                                     vy_apr,
                                     vz_apr,
@@ -1490,13 +1765,15 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
             for sou in sources_sorted:
                 ## extract values
                 ra_est, mra_est = (
-                    transform.dms2d(
+                    transform_basic.dms2d(
                         np.rad2deg(X.loc["RS_RA", sou].values[0]) / 15, 0, 0
                     ),
                     (np.rad2deg(MX.loc["RS_RA", sou].values[0]) / 15) * 3600,
                 )
                 de_est, mde_est = (
-                    transform.dms2d(np.rad2deg(X.loc["RS_DE", sou].values[0]), 0, 0),
+                    transform_basic.dms2d(
+                        np.rad2deg(X.loc["RS_DE", sou].values[0]), 0, 0
+                    ),
                     np.rad2deg(MX.loc["RS_DE", sou].values[0]) * 3600,
                 )
                 corr_ra_de = CORR.loc[sou]
@@ -1546,7 +1823,7 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                     file.write(
                         "\t\t\t\t\t\t\tSOURCE POSITIONS "
                         + "(generated "
-                        + str(datetime.datetime.now())
+                        + datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                         + ")\n"
                     )
                     file.write(separator)
@@ -1564,13 +1841,18 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                 file_vievs.writelines(vievs_catalog)
 
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "writeCatalog: an error occurred!" + ERROR_COLOR[1])
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "writeCatalog: an error occurred!"
+            + common.ERROR_COLOR[1]
+        )
         exit()
 
 
 def writeEOXY(
     GLOB_sessions,
-    GLOB_info,
+    station_activity,
+    soft_constraints,
     list_of_reduced_parameter,
     out_folder,
 ):
@@ -1578,8 +1860,10 @@ def writeEOXY(
 
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
-    :param GLOB_info: information on global solution regarding stations and sources
-    :type GLOB_info: dictionary
+    :param station_activity: information on stations activity during sessions
+    :type station_activity: list
+    :param soft_constraints: information on soft constraints
+    :type soft_constraints: dict
     :param list_of_reduced_parameter: list of reduced parameters [type, code]
     :type list_of_reduced_parameter: list of tuples
     :param out_folder: full path of output file
@@ -1591,38 +1875,113 @@ def writeEOXY(
     """
 
     try:
-        st = time.time()
+        out_path = os.path.join(out_folder, os.path.basename(out_folder) + ".eoxy")
+
         # get epochs
         list_of_sessions = list(GLOB_sessions["all"]["sessions"].keys())
         list_of_epochs = list(GLOB_sessions["all"]["sessions"].values())
-        sort_index = sorted(range(len(list_of_epochs)), key=lambda k: list_of_epochs[k])
+        list_of_start_epochs = [t[0] for t in list_of_epochs]
+        sort_index = sorted(
+            range(len(list_of_start_epochs)), key=lambda k: list_of_epochs[k]
+        )
         list_of_sessions_sorted = [list_of_sessions[i] for i in sort_index]
+        list_of_epochs_sorted = [list_of_epochs[i] for i in sort_index]
+        del list_of_sessions, list_of_epochs, sort_index, list_of_start_epochs
 
         # get list of reduced parameter types
-        list_of_reduced_parameter_types = set(
-            [t[0] for t in list_of_reduced_parameter if t[0] in EOP]
+        list_of_reduced_eops = set(
+            [t[0] for t in list_of_reduced_parameter if t[0] in common.EOP]
         )
+        missing_eops = set(common.EOP) - list_of_reduced_eops
+        soft_constraints = {
+            k: v for k, v in soft_constraints.items() if k in list_of_reduced_eops
+        }
 
-        for sess in list_of_sessions_sorted:
-            sess_x = GLOB_sessions[sess].BWS["dx"]
-            for param in list_of_reduced_parameter_types:
-                xpo = sess_x.loc[param]
-
-        # generate file
-        out_name = "eoxy.eoxy"
-        out_path = out_folder / out_name
-
-        # create file
         with open(out_path, "w") as file:
-            # 0: Headline
-            block_separator = "* ----------------------------------------------------------------------------------------------------------------------------------------------\n"
-            file.write(block_separator)
-            file.write(
-                "* RESULTS OF BACKWARD SOLUTION (generated "
-                + str(datetime.datetime.now())
-                + ")\n"
+            generation_time = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+            start_time = transform_basic.mjd2datetime(
+                list_of_epochs_sorted[0][0]
+            ).strftime("%Y-%m-%dT%H:%M:%S")
+            end_time = transform_basic.mjd2datetime(
+                list_of_epochs_sorted[-1][0]
+            ).strftime("%Y-%m-%dT%H:%M:%S")
+
+            # Headline
+            ivs_eop_version = "3.0"
+            line = (
+                "%=IVS-EOP "
+                + ivs_eop_version
+                + " VIE "
+                + generation_time
+                + " VIE "
+                + start_time
+                + " "
+                + end_time
+                + " UTC R\n"
             )
-            file.write(block_separator)
+            file.write(line)
+
+            # Header
+            file.write("+HEADER\n")
+            line = [
+                "GENERATION_TIME\t\t" + generation_time + "\n",
+                "START_TIME\t\t" + start_time + "\n",
+                "END_TIME\t\t" + end_time + "\n",
+                "DESCRIPTION\t\t"
+                + "Earth orientation parameters from the VLBI global solution (session-wise reduced parameters)\n",
+                "ANALYSIS_CENTER\t\t" + "VIE (TU Wien, Austria)\n",
+                "CONTACT\t\t" + "VIE Analysis Center (vlbi_contact@tuwien.ac.at)\n",
+                "SOFTWARE\t\t"
+                + "VieVS VieCompy v"
+                + str(common.VieCompy["version"])
+                + "\n",
+                "TECHNIQUE\t\t" + "VLBI\n",
+                (
+                    "NUTATION_TYPE\t\tCIO-BASED\n"
+                    if GLOB_sessions["all"]["a priori"]["parameterization"][
+                        "NutationModel"
+                    ]
+                    == "IAU2006/2000a"
+                    else "NUTATION_TYPE\t\t?\n" "ROTATION_TYPE\t\t" + "UT1-UTC_LOD\n"
+                ),
+                "TRF_APRIORI\t\t"
+                + GLOB_sessions["all"]["a priori"]["reference_frames"]["TRF"]["frame"]
+                + "\n",
+                "CRF_APRIORI\t\t"
+                + GLOB_sessions["all"]["a priori"]["reference_frames"]["CRF"]["frame"]
+                + "\n",
+                "EOP_SUBDAILY\t\t"
+                + GLOB_sessions["all"]["a priori"]["parameterization"]["OceanTides"]
+                + "\n",
+                "EOP_APRIORI\t\t"
+                + GLOB_sessions["all"]["a priori"]["parameterization"]["EOP"]
+                + "\n",
+            ]
+            file.writelines(line)
+            file.writelines(
+                [
+                    "EOP_ESTIMATED\t\t" + k + "\t" + v["rel"] + "\n"
+                    for k, v in soft_constraints.items()
+                ]
+            )
+            file.write(
+                "NUMBER_OF_ENTRIES\t\t" + str(len(list_of_sessions_sorted)) + "\n"
+            )
+            file.write("-HEADER\n")
+
+            # Data
+            format = "12.6f "
+            for i_sess, sess in enumerate(list_of_sessions_sorted):
+                time_span = (
+                    list_of_sessions_sorted[i][2] - list_of_sessions_sorted[i][1]
+                ) * 24  # [h]
+                sess_x = GLOB_sessions[sess].BWS["x"]
+                for param in common.EOP:
+                    if param == "XPO":
+                        if param in list_of_reduced_eops:
+                            xpo = sess_x.loc[param]
+                        else:
+                            xpo = "NA"
 
         LOG.info(
             " --- "
@@ -1632,7 +1991,11 @@ def writeEOXY(
             + "s)"
         )
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "writeEOXY: an error occurred!" + ERROR_COLOR[1])
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "writeEOXY: an error occurred!"
+            + common.ERROR_COLOR[1]
+        )
         print(traceback.format_exc())
         exit()
 
@@ -1786,6 +2149,7 @@ def _format_GLOBAL(in_type, columns) -> str:
     format4CRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>10.3f}\t{:>10.3f}\t{:>10.3f}\t{:>5.0f}\n"
     format4EOP = " {:8s}\t{:>+10.4f}\t{:>+10.4f}\t{:>10.3f}\n"
     format4Amplitudes = "\t\t{:>8.4f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+5.1f}\t{:>+5.1f}\t{:>+5.1f}\t{:>+5.1f}\t{:>+5.1f}\t{:>+5.1f}\n"
+    format4ORB = " {:8s}\t{:>+11.6f}\t{:>+11.6f}\t{:>+11.6f}\t{:>+11.6f}\t{:>+11.6f}  {:>+11.6f}\t{:>10.4f}\t{:>10.4f}\t{:>10.4f}\t{:>10.4f}\t{:>10.4f}\t{:>10.4f}\n"
 
     if in_type == "TRF":
         line = format4TRF.format(
@@ -1837,6 +2201,22 @@ def _format_GLOBAL(in_type, columns) -> str:
             round(columns[1][10], 1),
             round(columns[1][11], 1),
         )
+    elif in_type == "ORB":
+        line = format4ORB.format(
+            columns[0],
+            round(columns[1] * 100, 6) if columns[1] is not None else 0,  # m -> cm
+            round(columns[2] * 100, 15) if columns[2] is not None else 0,  # m -> cm
+            round(columns[3], 6) if columns[3] is not None else 0,  # mas
+            round(columns[4], 6) if columns[4] is not None else 0,  # mas
+            round(columns[5], 6) if columns[5] is not None else 0,  # mas
+            round(columns[6], 6) if columns[6] is not None else 0,  # mas
+            round(columns[7] * 100, 4) if columns[7] is not None else 0,  # m -> cm
+            round(columns[8] * 100, 4) if columns[8] is not None else 0,  # m -> cm
+            round(columns[9], 4) if columns[9] is not None else 0,  # mas
+            round(columns[10], 4) if columns[10] is not None else 0,  # mas
+            round(columns[11], 4) if columns[11] is not None else 0,  # mas
+            round(columns[12], 4) if columns[12] is not None else 0,  # mas
+        )
 
     else:
         raise RuntimeError("_format_GLOBAL: An error occurred!")
@@ -1861,6 +2241,7 @@ def _format_BACKWARD(in_type, columns) -> str:
     format4CRF = " {:8s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\t{:>10.3f}\t{:>10.3f}\t{:10s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\n"
     format4EOP = " {:8s}\t{:>+10.5f}\t{:>+10.6f}\t{:>10.3f}\t{:10s}\n"
     format4TRO = " {:8s}\t{:8s}\t{:>+10.6f}\t{:>+10.6f}\t{:>10.3f}\t{:10s}\n"
+    format4ORB = " {:8s}\t{:8s}\t{:>+15.10}\t {:>+20.15}\t{:>10.3f}\t{:10s}\n"
 
     if in_type == "TRF":
         line = format4TRF.format(
@@ -1868,36 +2249,36 @@ def _format_BACKWARD(in_type, columns) -> str:
             round(columns[1], 4),
             round(columns[2], 4),
             round(columns[3], 4),
-            round(columns[4], 4) * 100,  # m -> cm
-            round(columns[5], 4) * 100,
-            round(columns[6], 4) * 100,
+            round(columns[4], 4),
+            round(columns[5], 4),
+            round(columns[6], 4),
             round(columns[7], 3),
             round(columns[8], 3),
             columns[9],
             round(columns[10], 4),
             round(columns[11], 4),
             round(columns[12], 4),
-            round(columns[13], 4) * 100,
-            round(columns[14], 4) * 100,
-            round(columns[15], 4) * 100,
+            round(columns[13], 4),
+            round(columns[14], 4),
+            round(columns[15], 4),
         )
 
     elif in_type == "CRF":
         ra_dms, mra_dms = (
-            transform.hms2rad([columns[1]]),
-            transform.hms2rad([columns[3]]),
+            transform_basic.hms2rad([columns[1]]),
+            transform_basic.hms2rad([columns[3]]),
         )
         de_dms, mde_dms = (
-            transform.dms2d(np.rad2deg(columns[2]), 0, 0),
-            transform.dms2d(np.rad2deg(columns[4]), 0, 0),
+            transform_basic.dms2d(np.rad2deg(columns[2]), 0, 0),
+            transform_basic.dms2d(np.rad2deg(columns[4]), 0, 0),
         )
         ra0_dms, mra0_dms = (
-            transform.hms2rad([columns[8]]),
-            transform.hms2rad([columns[10]]),
+            transform_basic.hms2rad([columns[8]]),
+            transform_basic.hms2rad([columns[10]]),
         )
         de0_dms, mde0_dms = (
-            transform.dms2d(np.rad2deg(columns[9]), 0, 0),
-            transform.dms2d(np.rad2deg(columns[11]), 0, 0),
+            transform_basic.dms2d(np.rad2deg(columns[9]), 0, 0),
+            transform_basic.dms2d(np.rad2deg(columns[11]), 0, 0),
         )
         line = format4CRF.format(
             columns[0],
@@ -1938,6 +2319,16 @@ def _format_BACKWARD(in_type, columns) -> str:
             round(columns[2], 6),
             round(columns[3], 6),
             round(columns[4], 3),
+            columns[5],
+        )
+
+    elif in_type == "ORB":
+        line = format4ORB.format(
+            columns[0],
+            columns[1],
+            round(columns[2], 10),
+            round(columns[3], 15),
+            round(columns[4], 3) if columns[3] is not None else 0,
             columns[5],
         )
     else:

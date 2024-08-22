@@ -6,41 +6,15 @@ import os
 import re
 import toml
 import itertools
-import pathlib
 import numpy as np
 import pandas as pd
 import traceback
 from itertools import chain
 
-from . import transform
+from . import transform_basic
+from . import common
 
 LOG = logging.getLogger(__name__)
-
-# defines output color for warnings/ errors
-ERROR_COLOR = ["\33[91m", "\33[0m"]
-WARNING_COLOR = ["\33[93m", "\33[0m"]
-
-OUT_PATH = pathlib.Path("viecompy/DATA/OUT")
-
-# blocks in SINEX file
-BLOCK_NAMES = [
-    "FILE/REFERENCE",
-    "FILE/COMMENT",
-    "NUTATION/DATA",
-    "PRECESSION/DATA",
-    "SOURCE/ID",
-    "SITE/ID",
-    "SITE/ECCENTRICITY",
-    "SOLUTION/EPOCHS",
-    "SOLUTION/STATISTICS",
-    "SOLUTION/ESTIMATES",
-    "SOLUTION/APRIORI",
-    "SOLUTION/NORMAL_EQUATION_VECTOR",
-    "SOLUTION/NORMAL_EQUATION_MATRIX L",
-    "SOLUTION/NORMAL_CALIBRATION LOADING_EFFECT",
-]
-
-MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch", "Start_Epoch", "End_Epoch"]
 
 
 class SINEX:
@@ -132,14 +106,16 @@ def get_parameter_for_GS(filepath) -> dict:
         return parameterGS
     except FileNotFoundError:
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + "get_parameter_for_GS: File with parameters for global solution not found!"
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
         exit()
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "get_parameter_for_GS: an error occurred!" + ERROR_COLOR[1]
+            common.ERROR_COLOR[0]
+            + "get_parameter_for_GS: an error occurred!"
+            + common.ERROR_COLOR[1]
         )
         exit()
 
@@ -161,21 +137,23 @@ def get_path_for_GS(filepath) -> dict:
         return toml.load(filepath)
     except FileNotFoundError:
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + "get_path_for_GS: File with paths for global solution not found!"
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
         exit()
     except toml.decoder.TomlDecodeError:
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + "get_path_for_GS: pathGS.txt/.toml contains \ which can not be decoded!"
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
         exit()
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "get_path_for_GS: an error occurred!" + ERROR_COLOR[1]
+            common.ERROR_COLOR[0]
+            + "get_path_for_GS: an error occurred!"
+            + common.ERROR_COLOR[1]
         )
         exit()
 
@@ -239,9 +217,9 @@ def read_input_files(ParamGS, PathGS) -> dict:
                         GLOB_info["stations"]["domes"][domes] = name
         else:
             LOG.error(
-                ERROR_COLOR[0]
+                common.ERROR_COLOR[0]
                 + f"read_input_files: File {PathGS['STA_ns_codes']} could not be found!"
-                + ERROR_COLOR[1]
+                + common.ERROR_COLOR[1]
             )
             exit()
         del cdp, domes, desc, name
@@ -271,18 +249,18 @@ def read_input_files(ParamGS, PathGS) -> dict:
         GLOB_info["stations"]["user_defined_discontinuities"] = dict()
         if ParamGS["STA_additional_breaks"]:
             if os.path.exists(PathGS["path_STA_additional_breaks"]):
-                GLOB_info["stations"][
-                    "user_defined_discontinuities"
-                ] = _read_discont_file(PathGS["path_STA_additional_breaks"])
+                GLOB_info["stations"]["user_defined_discontinuities"] = (
+                    _read_discont_file(PathGS["path_STA_additional_breaks"])
+                )
             else:
                 LOG.error(
-                    ERROR_COLOR[0]
+                    common.ERROR_COLOR[0]
                     + "read_input_files:: File "
                     + PathGS["path_STA_additional_breaks"]
                     + " could not be found in the "
                     + os.path.basename(PathGS["path_STA_additional_breaks"])
                     + " directory!"
-                    + ERROR_COLOR[1]
+                    + common.ERROR_COLOR[1]
                 )
                 exit()
 
@@ -322,12 +300,16 @@ def read_input_files(ParamGS, PathGS) -> dict:
                             if not i % 2:
                                 epoch.append(
                                     [
-                                        transform.yydoysssss2mjd(line[i + 1])
-                                        if line[i + 1] != "00:000:00000"
-                                        else 0.0,
-                                        transform.yydoysssss2mjd(line[i + 2])
-                                        if line[i + 2] != "99:999:99999"
-                                        else 99999.0,
+                                        (
+                                            transform_basic.yydoysssss2mjd(line[i + 1])
+                                            if line[i + 1] != "00:000:00000"
+                                            else 0.0
+                                        ),
+                                        (
+                                            transform_basic.yydoysssss2mjd(line[i + 2])
+                                            if line[i + 2] != "99:999:99999"
+                                            else 99999.0
+                                        ),
                                     ]
                                 )
                     else:
@@ -388,7 +370,9 @@ def read_input_files(ParamGS, PathGS) -> dict:
         return GLOB_info
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "read_input_files: an error occurred!" + ERROR_COLOR[1]
+            common.ERROR_COLOR[0]
+            + "read_input_files: an error occurred!"
+            + common.ERROR_COLOR[1]
         )
         exit()
 
@@ -434,17 +418,21 @@ def _read_files(filepath) -> list:
             return list_of_entries
         else:
             LOG.error(
-                ERROR_COLOR[0]
+                common.ERROR_COLOR[0]
                 + f"read_input_files: File "
                 + filepath
                 + " could not be found in the "
                 + os.path.basename(filepath)
                 + " directory!"
-                + ERROR_COLOR[1]
+                + common.ERROR_COLOR[1]
             )
             exit()
     except Exception:
-        LOG.error(ERROR_COLOR[0] + "_read_files: an error occurred!" + ERROR_COLOR[1])
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "_read_files: an error occurred!"
+            + common.ERROR_COLOR[1]
+        )
         exit()
 
 
@@ -458,7 +446,7 @@ def _read_discont_file(filepath) -> dict:
     :return: discontinuities per station
     :rtype: dictionary
 
-    External calls: transform.py
+    External calls: transform_basic.py
     Generated by: Lisa Kern, 10-2023
     Updates:
     """
@@ -498,7 +486,9 @@ def _read_discont_file(filepath) -> dict:
                     STA_additional_breaks_wo_apriori_values.append(cdp)
                 else:
                     if re.match(r"[0-9]{2}:[0-9]{3}:[0-9]{5}", sol_cdp_estimates[0][4]):
-                        ref_epoch = transform.yydoysssss2mjd(sol_cdp_estimates[0][4])
+                        ref_epoch = transform_basic.yydoysssss2mjd(
+                            sol_cdp_estimates[0][4]
+                        )
                     else:
                         ref_epoch = float(sol_cdp_estimates[0][4])
                     sol_cdp_estimates_uncertainties = [
@@ -510,9 +500,9 @@ def _read_discont_file(filepath) -> dict:
                         sol_cdp_estimates_uncertainties.extend([0, 0, 0])
                     elif len(sol_cdp_estimates) != 6:
                         LOG.error(
-                            ERROR_COLOR[0]
+                            common.ERROR_COLOR[0]
                             + "_read_discont_file: an error occurred!"
-                            + ERROR_COLOR[1]
+                            + common.ERROR_COLOR[1]
                         )
                     STA_additional_breaks_w_apriori_values.append(cdp)
 
@@ -521,7 +511,7 @@ def _read_discont_file(filepath) -> dict:
                     start_end[0] = (
                         0
                         if start_end[0] == "00:000:00000"
-                        else transform.yydoysssss2mjd(start_end[0])
+                        else transform_basic.yydoysssss2mjd(start_end[0])
                     )
                 else:
                     start_end[0] = float(start_end[0])
@@ -529,7 +519,7 @@ def _read_discont_file(filepath) -> dict:
                     start_end[1] = (
                         99999
                         if start_end[1] == "00:000:00000"
-                        else transform.yydoysssss2mjd(start_end[1])
+                        else transform_basic.yydoysssss2mjd(start_end[1])
                     )
                 else:
                     start_end[1] = float(start_end[1])
@@ -538,11 +528,11 @@ def _read_discont_file(filepath) -> dict:
                 if cdp in additional_intervals_apriori:
                     if soln in additional_intervals_apriori[cdp]:
                         LOG.error(
-                            ERROR_COLOR[0]
+                            common.ERROR_COLOR[0]
                             + "Within the given discontinuity file the same solution number is used twice for station "
                             + cdp
                             + "! Please adjust solution numbers or uncomment line if break should not be used!"
-                            + ERROR_COLOR[1]
+                            + common.ERROR_COLOR[1]
                         )
                         exit()
                     additional_intervals_apriori[cdp].update(
@@ -570,39 +560,41 @@ def _read_discont_file(filepath) -> dict:
                 set(STA_additional_breaks_wo_apriori_values)
             )
             LOG.warning(
-                WARNING_COLOR[0]
+                common.WARNING_COLOR[0]
                 + "No a priori coordinates for additional breaks in station coordinates are provided in "
                 "corresponding input file. A priori values are set to\nzero and reference epoch is set to 2015.0"
                 " for the following stations: "
                 + ", ".join(STA_additional_breaks_wo_apriori_values)
-                + WARNING_COLOR[1]
+                + common.WARNING_COLOR[1]
             )
         if len(STA_additional_breaks_w_apriori_values) != 0:
             STA_additional_breaks_w_apriori_values = list(
                 set(STA_additional_breaks_w_apriori_values)
             )
             LOG.warning(
-                WARNING_COLOR[0]
+                common.WARNING_COLOR[0]
                 + "A priori coordinates for additional breaks in station coordinates are provided in "
                 "corresponding input file and are used in the \ncombination process for the following "
                 "stations: "
                 + ", ".join(STA_additional_breaks_w_apriori_values)
-                + WARNING_COLOR[1]
+                + common.WARNING_COLOR[1]
             )
         return additional_intervals_apriori
 
     except FileNotFoundError:
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + " readVLBIDiscont: File "
             + filepath
             + " not found!"
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
         exit()
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "readVLBIDiscont: an error occurred!" + ERROR_COLOR[1]
+            common.ERROR_COLOR[0]
+            + "readVLBIDiscont: an error occurred!"
+            + common.ERROR_COLOR[1]
         )
         exit()
 
@@ -628,7 +620,7 @@ def read_a_priori_TRF(
     :return: dictionary with station information
     :rtype: dictionary
 
-    External calls: transform.py
+    External calls: transform_basic.py
     Generated by: Lisa Kern, 05-2022
     Updates:
     """
@@ -646,11 +638,11 @@ def read_a_priori_TRF(
             case = "VieVS_format"
         else:
             LOG.error(
-                ERROR_COLOR[0]
+                common.ERROR_COLOR[0]
                 + "read_a_priori_TRF: The selected TRF file "
                 + trf_file
                 + " has not been implemented yet! Please use ITRF2014, ITRF2020 or vievsTRF!"
-                + ERROR_COLOR[1]
+                + common.ERROR_COLOR[1]
             )
             exit()
 
@@ -672,7 +664,7 @@ def read_a_priori_TRF(
             del data
 
             ### extract reference epoch
-            aprioriTRF["reference_epoch"] = transform.yydoysssss2mjd(
+            aprioriTRF["reference_epoch"] = transform_basic.yydoysssss2mjd(
                 block_estimate[0].split()[5]
             )
 
@@ -715,12 +707,12 @@ def read_a_priori_TRF(
 
             if missing_stations:  # if there are missing stations, check vievsTRF
                 LOG.warning(
-                    WARNING_COLOR[0]
+                    common.WARNING_COLOR[0]
                     + "No a priori coordinates ("
                     + trf_file
                     + ") found for the following stations (checking vievsTrf_2020.txt ...): "
                     + ", ".join([t for t in missing_stations])
-                    + WARNING_COLOR[1]
+                    + common.WARNING_COLOR[1]
                 )
 
                 # open file
@@ -743,13 +735,13 @@ def read_a_priori_TRF(
                     found_station = 1
                     if not selected_soln:
                         LOG.error(
-                            ERROR_COLOR[0]
+                            common.ERROR_COLOR[0]
                             + "No a priori coordinates for station "
                             + cdp
                             + " at epoch "
                             + str(current_mjd)
                             + " found! Coordinates and velocities are set to zero!"
-                            + ERROR_COLOR[1]
+                            + common.ERROR_COLOR[1]
                         )
                         found_station = 0
                         selected_soln = _find_epoch(station, current_mjd, {})
@@ -786,13 +778,13 @@ def read_a_priori_TRF(
                 found_station = 1
                 if "selected_soln" not in locals():
                     LOG.error(
-                        ERROR_COLOR[0]
+                        common.ERROR_COLOR[0]
                         + "No a priori coordinates for station "
                         + cdp
                         + " at epoch "
                         + str(current_mjd)
                         + " found! Coordinates and velocities are set to zero!"
-                        + ERROR_COLOR[1]
+                        + common.ERROR_COLOR[1]
                     )
                     found_station = 0
                     selected_soln = _find_epoch(station, current_mjd, {})
@@ -821,7 +813,7 @@ def read_a_priori_TRF(
                 collected_indices[3],
                 collected_indices[4],
             ],
-            names=MULTIINDEX_LEVELS,
+            names=common.MULTIINDEX_LEVELS,
         )
         aprioriTRF["x0"] = pd.Series(
             collected_values[0],
@@ -835,16 +827,18 @@ def read_a_priori_TRF(
         return aprioriTRF
     except FileNotFoundError:
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + "read_a_priori_TRF: File "
             + trffile
             + " could not be found in the DATA/GLOB/TRF/ directory!"
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
         exit()
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "read_a_priori_TRF: an error occurred!" + ERROR_COLOR[1]
+            common.ERROR_COLOR[0]
+            + "read_a_priori_TRF: an error occurred!"
+            + common.ERROR_COLOR[1]
         )
         print(traceback.format_exc())
         exit()
@@ -867,7 +861,7 @@ def read_a_priori_CRF(
     :return: dictionary with source information
     :rtype: dictionary
 
-    External calls: transform.py
+    External calls: transform_basic.py
     Generated by: Lisa Kern, 05-2022
     Updates:
     """
@@ -907,11 +901,11 @@ def read_a_priori_CRF(
                 break
             elif i > 100:  # first 100 lines are not matching any format
                 LOG.error(
-                    ERROR_COLOR[0]
+                    common.ERROR_COLOR[0]
                     + "read_a_priori_CRF: The format of the selected CRF file "
                     + crf_file
                     + " has not been implemented yet!"
-                    + ERROR_COLOR[1]
+                    + common.ERROR_COLOR[1]
                 )
                 exit()
 
@@ -924,7 +918,7 @@ def read_a_priori_CRF(
 
         ################################################ ICRF3S/X #####################################################
         if case == "ICRF_formatted":
-            aprioriCRF["reference_epoch"] = transform.datetime2mjd(
+            aprioriCRF["reference_epoch"] = transform_basic.datetime2mjd(
                 datetime.datetime(2000, 1, 1, 0, 0)
             )
 
@@ -964,20 +958,20 @@ def read_a_priori_CRF(
                     "ref_epoch": 2000.0,
                     "mean_epoch": float(line[12 + k]),
                     "estimates": [
-                        transform.hms2rad(
+                        transform_basic.hms2rad(
                             [
                                 int(line[3 + k]),
                                 int(line[4 + k]),
                                 float(line[5 + k]),
                             ]
                         ),
-                        transform.deg2rad(
+                        transform_basic.deg2rad(
                             int(line[6 + k]), int(line[7 + k]), float(line[8 + k])
                         ),
                     ],
                     "uncertainties": [
-                        transform.hms2rad([0, 0, float(line[9 + k])]),
-                        transform.deg2rad(0, 0, float(line[10 + k])),
+                        transform_basic.hms2rad([0, 0, float(line[9 + k])]),
+                        transform_basic.deg2rad(0, 0, float(line[10 + k])),
                     ],
                 }
 
@@ -998,12 +992,12 @@ def read_a_priori_CRF(
 
             if missing_sources:  # if there are missing sources, check vie2022b_sx
                 # LOG.warning(
-                #     WARNING_COLOR[0]
+                #     common.WARNING_COLOR[0]
                 #     + "No a priori coordinates ("
                 #     + crf_file
                 #     + ") found for the following sources (checking vie2022b_sx.txt ...): "
                 #     + ", ".join([t[0] for t in missing_sources])
-                #     + WARNING_COLOR[1]
+                #     + common.WARNING_COLOR[1]
                 # )
 
                 # open file
@@ -1043,11 +1037,11 @@ def read_a_priori_CRF(
                         line = data[idx_source].split()
                     else:  # if coordinates are missing, set 0
                         LOG.error(
-                            ERROR_COLOR[0]
+                            common.ERROR_COLOR[0]
                             + "No a priori coordinates for source "
                             + sou_iers
                             + " found! Coordinates are set to zero!"
-                            + ERROR_COLOR[1]
+                            + common.ERROR_COLOR[1]
                         )
                         selected_soln = {
                             "defining source": 0,
@@ -1072,22 +1066,22 @@ def read_a_priori_CRF(
                             "mean_epoch": float(line[12 + k]),
                             "ref_epoch": 2000.0,
                             "estimates": [
-                                transform.hms2rad(
+                                transform_basic.hms2rad(
                                     [
                                         int(line[3 + k]),
                                         int(line[4 + k]),
                                         float(line[5 + k]),
                                     ]
                                 ),
-                                transform.deg2rad(
+                                transform_basic.deg2rad(
                                     int(line[6 + k]),
                                     int(line[7 + k]),
                                     float(line[8 + k]),
                                 ),
                             ],
                             "uncertainties": [
-                                transform.hms2rad([0, 0, float(line[9 + k])]),
-                                transform.deg2rad(0, 0, float(line[10 + k])),
+                                transform_basic.hms2rad([0, 0, float(line[9 + k])]),
+                                transform_basic.deg2rad(0, 0, float(line[10 + k])),
                             ],
                         }
 
@@ -1122,14 +1116,14 @@ def read_a_priori_CRF(
                             "epoch": [0.0, 99999.0],
                             "ref_epoch": float(line[7]),
                             "estimates": [
-                                transform.hms2rad(
+                                transform_basic.hms2rad(
                                     [
                                         int(line[1]),
                                         int(line[2]),
                                         float(line[3]),
                                     ]
                                 ),
-                                transform.deg2rad(
+                                transform_basic.deg2rad(
                                     int(line[4]), int(line[5]), float(line[6])
                                 ),
                             ],
@@ -1159,12 +1153,12 @@ def read_a_priori_CRF(
         # check if we need backup CRF
         if missing_sources:
             LOG.warning(
-                WARNING_COLOR[0]
+                common.WARNING_COLOR[0]
                 + "No "
                 + crf_file
                 + " coordinates found for the following sources (checking IVS_SrcNamesTable.txt ...): "
                 + ", ".join([t[0] for t in missing_sources])
-                + WARNING_COLOR[1]
+                + common.WARNING_COLOR[1]
             )
 
             # open file
@@ -1196,11 +1190,11 @@ def read_a_priori_CRF(
 
                 else:
                     LOG.error(
-                        ERROR_COLOR[0]
+                        common.ERROR_COLOR[0]
                         + "read_a_priori_CRF: No coordinates found for source "
                         + sou_iers
                         + "! Coordinates are set to zero!"
-                        + ERROR_COLOR[1]
+                        + common.ERROR_COLOR[1]
                     )
                     selected_soln = {
                         "defining source": 0,
@@ -1218,14 +1212,14 @@ def read_a_priori_CRF(
                         "mean_epoch": 55555.0,
                         "ref_epoch": 0.0,
                         "estimates": [
-                            transform.hms2rad(
+                            transform_basic.hms2rad(
                                 [
                                     int(line[5]),
                                     int(line[6]),
                                     float(line[7]),
                                 ],
                             ),
-                            transform.deg2rad(
+                            transform_basic.deg2rad(
                                 int(line[8]),
                                 int(line[9]),
                                 float(line[10]),
@@ -1260,7 +1254,7 @@ def read_a_priori_CRF(
                 collected_indices[3],
                 collected_indices[4],
             ],
-            names=MULTIINDEX_LEVELS,
+            names=common.MULTIINDEX_LEVELS,
         )
         aprioriCRF["x0"] = pd.Series(
             collected_values[0],
@@ -1273,16 +1267,18 @@ def read_a_priori_CRF(
         return aprioriCRF
     except FileNotFoundError:
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + "read_a_priori_CRF: File "
             + crffile
             + " could not be found in the DATA/GLOB/CRF/ directory!"
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
         exit()
     except Exception:
         LOG.error(
-            ERROR_COLOR[0] + "read_a_priori_CRF: an error occurred!" + ERROR_COLOR[1]
+            common.ERROR_COLOR[0]
+            + "read_a_priori_CRF: an error occurred!"
+            + common.ERROR_COLOR[1]
         )
         exit()
 
@@ -1303,8 +1299,8 @@ def _add_additional_breaks(intervals_apriori, intervals_add) -> dict:
     Updates:
     """
     try:
-        VLBI_start = transform.yydoysssss2mjd("80:000:00000")
-        VLBI_now = transform.yydoysssss2mjd(
+        VLBI_start = transform_basic.yydoysssss2mjd("80:000:00000")
+        VLBI_now = transform_basic.yydoysssss2mjd(
             str(datetime.datetime.now().year + 1)[2:] + ":000:00000"
         )
         for cdp in intervals_add:
@@ -1411,9 +1407,9 @@ def _add_additional_breaks(intervals_apriori, intervals_add) -> dict:
         return intervals_apriori
     except Exception:
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + "_add_additional_breaks: an error occurred!"
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
 
 
@@ -1508,13 +1504,13 @@ def _extract_TRF_intervals_apriori(case, data) -> dict:
 
             for soln in cdp_epochs:
                 epoch = [
-                    transform.yydoysssss2mjd(soln.split()[4]),
-                    transform.yydoysssss2mjd(soln.split()[5]),
+                    transform_basic.yydoysssss2mjd(soln.split()[4]),
+                    transform_basic.yydoysssss2mjd(soln.split()[5]),
                 ]
                 mean_epoch = epoch[0] + (epoch[1] - epoch[0]) / 2
                 soln = soln.split()[2]
                 estimates = [t for t in cdp_estimates if t.split()[4] == soln]
-                ref_epoch = transform.yydoysssss2mjd(estimates[0].split()[5])
+                ref_epoch = transform_basic.yydoysssss2mjd(estimates[0].split()[5])
                 if len(estimates) == 6:
                     uncertainties = [float(t.split()[9]) for t in estimates]
                     estimates = [float(t.split()[8]) for t in estimates]
@@ -1567,11 +1563,11 @@ def _extract_TRF_intervals_apriori(case, data) -> dict:
 
     else:
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + "_extract_TRF_intervals_apriori: given format "
             + case
             + " not implemented yet!"
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
         exit()
 
@@ -1643,13 +1639,13 @@ def _find_epoch(current_cdp, current_mjd, intervals_apriori_in_trf):
             selected_soln = []
     if "selected_soln" not in locals():  # station is not found in a priori TRF
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + "No interval for station "
             + current_cdp
             + " at MJD "
             + str(current_mjd)
             + " found!"
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
         exit()
     return selected_soln
@@ -1721,7 +1717,7 @@ def _generate_x0_dataframe(
 
     multiIndex = pd.MultiIndex.from_arrays(
         [types, [code] * len(types), re_extend, se_extend, ee_extend],
-        names=MULTIINDEX_LEVELS,
+        names=common.MULTIINDEX_LEVELS,
     )
     x0_dict["x0"] = pd.Series(
         selected_soln["estimates"],
@@ -1778,7 +1774,7 @@ def readSNX(
     :return: SINEX
     :rtype: object of class SINEX
 
-    External calls: transform.py
+    External calls: transform_basic.py
     Generated by: Lisa Kern, 10-2022
     Updates:
     """
@@ -1809,16 +1805,18 @@ def readSNX(
         and header_info["agency_code"] == "VIE"
     ):
         LOG.error(
-            ERROR_COLOR[0]
+            common.ERROR_COLOR[0]
             + "The possibility to include SINEX files from different techniques or ACs has not "
-            "been implemented yet!" + ERROR_COLOR[1]
+            "been implemented yet!" + common.ERROR_COLOR[1]
         )
         exit()
 
     ## get information of individual blocks
     SNX_blocks = {
         name: value
-        for name, value in zip(BLOCK_NAMES, _extract_SNX_block(data, BLOCK_NAMES))
+        for name, value in zip(
+            common.BLOCK_NAMES, _extract_SNX_block(data, common.BLOCK_NAMES)
+        )
     }
 
     ################################################# +FILE/REFERENCE #################################################
@@ -1870,14 +1868,14 @@ def readSNX(
     ################################################ +SOLUTION/EPOCHS #################################################
     for row in SNX_blocks["SOLUTION/EPOCHS"]:
         row = row.split()
-        sites[row[0]]["first_obs"] = transform.datetime2mjd(
-            transform.yydoysssss2datetime(row[4])
+        sites[row[0]]["first_obs"] = transform_basic.datetime2mjd(
+            transform_basic.yydoysssss2datetime(row[4])
         )
-        sites[row[0]]["last_obs"] = transform.datetime2mjd(
-            transform.yydoysssss2datetime(row[5])
+        sites[row[0]]["last_obs"] = transform_basic.datetime2mjd(
+            transform_basic.yydoysssss2datetime(row[5])
         )
-        sites[row[0]]["mean_obs"] = transform.datetime2mjd(
-            transform.yydoysssss2datetime(row[6])
+        sites[row[0]]["mean_obs"] = transform_basic.datetime2mjd(
+            transform_basic.yydoysssss2datetime(row[6])
         )
 
     ############################################### +SOLUTION/STATISTICS ##############################################
@@ -1891,7 +1889,7 @@ def readSNX(
     for row in SNX_blocks["SOLUTION/ESTIMATES"]:
         row = row.split()
         row[5], row[8], row[9] = (
-            transform.datetime2mjd(transform.yydoysssss2datetime(row[5])),
+            transform_basic.datetime2mjd(transform_basic.yydoysssss2datetime(row[5])),
             float(row[8]),
             float(row[9]),
         )
@@ -1917,7 +1915,7 @@ def readSNX(
     for row in SNX_blocks["SOLUTION/APRIORI"]:
         row = row.split()
         row[5], row[8], row[9] = (
-            transform.datetime2mjd(transform.yydoysssss2datetime(row[5])),
+            transform_basic.datetime2mjd(transform_basic.yydoysssss2datetime(row[5])),
             float(row[8]),
             float(row[9]),
         )
@@ -1932,7 +1930,7 @@ def readSNX(
     for row in SNX_blocks["SOLUTION/NORMAL_EQUATION_VECTOR"]:
         entry = row.split()
         entry[5], entry[8] = (
-            transform.datetime2mjd(transform.yydoysssss2datetime(entry[5])),
+            transform_basic.datetime2mjd(transform_basic.yydoysssss2datetime(entry[5])),
             float(entry[8]),
         )
         solution_NEV.append(entry)
@@ -1949,7 +1947,7 @@ def readSNX(
             "readSNX: Dimensions of normal equation vector and matrix do not match for session "
             + filename
             + "! Process stops ..."
-            + ERROR_COLOR[1]
+            + common.ERROR_COLOR[1]
         )
         exit()
     solution_NEM = _get_NEM_from_SINEX(
@@ -1978,12 +1976,12 @@ def readSNX(
             )
             if len(flag_errors) != 0:
                 LOG.error(
-                    ERROR_COLOR[0]
+                    common.ERROR_COLOR[0]
                     + "Slave session: "
                     + filename
                     + " has a different a priori parameterization"
                     "(see remove_sessions.txt for more information)! "
-                    "Stop processing ..." + ERROR_COLOR[1]
+                    "Stop processing ..." + common.ERROR_COLOR[1]
                 )
 
                 with open(
@@ -2084,15 +2082,15 @@ def _get_header(filename, header_line) -> dict:
         "filename": filename,
         "version": header_line[1],
         "file_agency_code": header_line[2],
-        "creation_time_mjd": transform.datetime2mjd(
-            transform.yydoysssss2datetime(header_line[3])
+        "creation_time_mjd": transform_basic.datetime2mjd(
+            transform_basic.yydoysssss2datetime(header_line[3])
         ),
         "agency_code": header_line[4],
-        "start_time_mjd": transform.datetime2mjd(
-            transform.yydoysssss2datetime(header_line[5])
+        "start_time_mjd": transform_basic.datetime2mjd(
+            transform_basic.yydoysssss2datetime(header_line[5])
         ),
-        "end_time_mjd": transform.datetime2mjd(
-            transform.yydoysssss2datetime(header_line[6])
+        "end_time_mjd": transform_basic.datetime2mjd(
+            transform_basic.yydoysssss2datetime(header_line[6])
         ),
         "observation_code": header_line[7],
         "number_of_estimates": header_line[8].replace(",", ""),
@@ -2198,9 +2196,9 @@ def _get_SINEX_file_comment(data) -> dict:
                 ]
             else:
                 LOG.error(
-                    ERROR_COLOR[0]
+                    common.ERROR_COLOR[0]
                     + "readSNX: Unknown clock parameterization!"
-                    + ERROR_COLOR[1]
+                    + common.ERROR_COLOR[1]
                 )
                 exit()
 
@@ -2216,9 +2214,9 @@ def _get_SINEX_file_comment(data) -> dict:
                 )
             else:
                 LOG.error(
-                    ERROR_COLOR[0]
+                    common.ERROR_COLOR[0]
                     + "readSNX: Unknown atmosphere parameterization!"
-                    + ERROR_COLOR[1]
+                    + common.ERROR_COLOR[1]
                 )
                 exit()
 
