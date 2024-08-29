@@ -58,6 +58,7 @@ LOG = logging.getLogger(__name__)
 
 
 def main(arguments, sys_VieCompy):
+    enable_notification = 0
     block_line = (
         "-----------------------------------------------------------------------------------------------------"
         "----------------------------------------------"
@@ -977,6 +978,16 @@ def main(arguments, sys_VieCompy):
         )
     )
     del start_time_main
+
+    if enable_notification:
+        from plyer import notification
+
+        notification.notify(
+            title="Processing with VieCompy finished",
+            message="The processing has finished running successfully. Check the results to review the output.",
+            app_name="PyCharm",
+            timeout=20,
+        )
 
 
 def _print_block(text, block_line):
