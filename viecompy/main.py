@@ -18,7 +18,6 @@ import time
 import warnings
 import sys
 import shutil
-from plyer import notification
 
 warnings.simplefilter(action="ignore", category=FutureWarning)
 logging.getLogger("matplotlib").setLevel(logging.WARNING)
@@ -976,13 +975,6 @@ def main(arguments, sys_VieCompy):
                 2,
             ),
         )
-    )
-
-    notification.notify(
-        title="Processing with VieCompy finished",
-        message="The processing has finished running successfully. Check the results to review the output.",
-        app_name="PyCharm",
-        timeout=20,
     )
     del start_time_main
 
