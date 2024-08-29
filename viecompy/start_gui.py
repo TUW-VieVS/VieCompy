@@ -18,8 +18,11 @@ from gui import general
 from gui import parameters
 from gui import run
 import main
+from FUNCTIONS import common as com
 
-logging.config.dictConfig(gui.configs.logs.LOGGING_CONFIG)
+logging.config.fileConfig(
+    os.path.join("viecompy", "logging.conf"), disable_existing_loggers=False
+)
 LOGGER = logging.getLogger(__name__)
 
 SETTINGS_TO_CALL = {
@@ -49,7 +52,7 @@ def run_main_script(parameter_file: str, paths_file: str):
         ]
     )
     LOGGER.info(f"Calling main script with arguments: {args}")
-    main.main(args, main.VieCompy)
+    main.main(args, com.VieCompy)
 
 
 if __name__ == "__main__":
@@ -164,36 +167,6 @@ if __name__ == "__main__":
                     self.tab_param_general.general.rb_source_coords_est.isChecked(),
                     self.tab_param_general.general.rb_ant_coords_est.isChecked(),
                     self.tab_param_datum.constraints.dd_method,
-                )
-            )
-
-            ### check if Checkbox "Use for all EOP" is checked -> use checkbox input from XPO for all EOP
-            self.tab_param_general.general.cb_all_eop.toggled.connect(
-                lambda: common.combine_radiobuttons_on_check(
-                    self.tab_param_general.general.cb_all_eop.isChecked(),
-                    [
-                        self.tab_param_general.general.rb_xpo_fix,
-                        self.tab_param_general.general.rb_xpo_est,
-                        self.tab_param_general.general.rb_xpo_red,
-                    ],
-                    [
-                        self.tab_param_general.general.rb_ypo_fix,
-                        self.tab_param_general.general.rb_ut1_fix,
-                        self.tab_param_general.general.rb_nutdx_fix,
-                        self.tab_param_general.general.rb_nutdy_fix,
-                    ],
-                    [
-                        self.tab_param_general.general.rb_ypo_est,
-                        self.tab_param_general.general.rb_ut1_est,
-                        self.tab_param_general.general.rb_nutdx_est,
-                        self.tab_param_general.general.rb_nutdy_est,
-                    ],
-                    [
-                        self.tab_param_general.general.rb_ypo_red,
-                        self.tab_param_general.general.rb_ut1_red,
-                        self.tab_param_general.general.rb_nutdx_red,
-                        self.tab_param_general.general.rb_nutdy_red,
-                    ],
                 )
             )
 

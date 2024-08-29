@@ -417,29 +417,28 @@ def solveCOVAR(
 
         # calculate covariance matrix / standard deviation of session-wise parameters
         if "Q" in GLOB_sessions[iter_sessions[0]].BWS:
-            if 0:
-                LOG.error(
-                    common.ERROR_COLOR[0] + "CHECK COVAR 4 BWS!" + common.ERROR_COLOR[1]
+            for sess in iter_sessions:
+                vTPv_BWS = GLOB_sessions[sess].BWS["vTPv"]
+
+                n_BWS = GLOB_sessions[sess].info.number_of_observations
+                u_BWS = GLOB_sessions[sess].info.number_of_unknowns
+                c_BWS = (
+                    num_of_prev_cons_sess_4BWS[sess] + num_cons_soft[sess]
+                    if sess in num_cons_soft
+                    else num_of_prev_cons_sess_4BWS[sess]
                 )
-            else:
-                for sess in iter_sessions:
-                    vTPv_BWS = GLOB_sessions[sess].BWS["vTPv"]
 
-                    n_BWS = GLOB_sessions[sess].info.number_of_observations
-                    u_BWS = GLOB_sessions[sess].info.number_of_unknowns
-                    c_BWS = num_of_prev_cons_sess_4BWS[sess] + num_cons_soft[sess]
+                # calculate variance factor a posteriori
+                dof_BWS = n_BWS - u_BWS + c_BWS  # degree of freedom
+                sigma0_2_BWS = (
+                    vTPv_BWS / dof_BWS
+                )  # variance of unit weight a posteriori
 
-                    # calculate variance factor a posteriori
-                    dof_BWS = n_BWS - u_BWS + c_BWS  # degree of freedom
-                    sigma0_2_BWS = (
-                        vTPv_BWS / dof_BWS
-                    )  # variance of unit weight a posteriori
-
-                    # derive covariance matrices and extract variances/ standard deviations for session-wise parameters
-                    # C_BWS = sigma0_2_BWS * GLOB_sessions[sess].BWS["Q"]
-                    C_BWS = GLOB_sessions[sess].BWS["Q"]
-                    std_BWS = _extract_standard_deviation(C_BWS)
-                    GLOB_sessions[sess].BWS["standard_deviation_dx"] = std_BWS
+                # derive covariance matrices and extract variances/ standard deviations for session-wise parameters
+                # C_BWS = sigma0_2_BWS * GLOB_sessions[sess].BWS["Q"]
+                C_BWS = GLOB_sessions[sess].BWS["Q"]
+                std_BWS = _extract_standard_deviation(C_BWS)
+                GLOB_sessions[sess].BWS["standard_deviation_dx"] = std_BWS
 
         return (
             GLOB_sessions,

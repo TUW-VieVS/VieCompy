@@ -30,20 +30,44 @@ def gui_to_parameters(self) -> dict:
 
     # check soft constraints
     for param_name, checkbox_field, lineedit_field in GUI_TO_PARAMS["soft_constraints"]:
-        if eval(f"self.{checkbox_field}").isChecked():
-            params[param_name] = float(eval(f"self.{lineedit_field}").text())
-
+        rel_abs = "_rel" if "rel" in param_name else "_abs"
+        p = param_name.split("cons_")[1].split(rel_abs, 1)[0]
+        if p in params and params[p] != 0:  # check is parameter is not fixed
+            if eval(f"self.{checkbox_field}").isChecked():
+                params[param_name] = float(eval(f"self.{lineedit_field}").text())
+    del rel_abs
     # others
     for param_name, checkbox_field in GUI_TO_PARAMS["checkboxes"]:
         val = eval(f"self.{checkbox_field}").isChecked()
+        if param_name in [
+            "STAAR",
+            "STAAE",
+            "STAAN",
+            "VELXYZ",
+            "STA_additional_breaks",
+            "STA_velcons",
+            "STA_velties",
+            "cons_datum_TRF_NNT",
+            "cons_datum_TRF_NNR",
+            "cons_datum_TRF_NNS",
+        ]:
+            if not params["STAXYZ"]:
+                val = False
+        if param_name in ["VELRADE", "cons_datum_CRF_NNR", "cons_datum_CRF_dz"]:
+            if not params["SOURADE"]:
+                val = False
         params[param_name] = int(val)
+
     for param_name, dropdown_field in GUI_TO_PARAMS["dropdowns"]:
         val: str = eval(f"self.{dropdown_field}").currentText()
         params[param_name] = val
+
     for param_name, checkbox_field, lineedit_field in GUI_TO_PARAMS[
         "checkbox_lineedits"
     ]:
-        if eval(f"self.{checkbox_field}").isChecked():
+        if param_name == "STA_criteria_global_est" and not params["STAXYZ"]:
+            val = [0, 0]
+        elif eval(f"self.{checkbox_field}").isChecked():
             if isinstance(lineedit_field, list):
                 val = []
                 for lef in lineedit_field:
@@ -57,6 +81,7 @@ def gui_to_parameters(self) -> dict:
         else:
             val = 0
         params[param_name] = val
+
     for param_name, dropdown_field, lineedit_field in GUI_TO_PARAMS[
         "dropdown_lineedits"
     ]:
@@ -64,6 +89,8 @@ def gui_to_parameters(self) -> dict:
         if field != "Helmert Rendering":
             val = float(eval(f"self.{lineedit_field}").text())
             params[param_name] = val
+        else:
+            params[param_name] = 0
     return params
 
 

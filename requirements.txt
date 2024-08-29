@@ -12,3 +12,4 @@ toml==0.10.2
 setuptools==72.1.0
 fonttools==4.53.1
 psutil==6.0.0
+plyer==2.1.0

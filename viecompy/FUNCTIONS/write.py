@@ -252,7 +252,7 @@ def writeGLOBAL(
             file.write("+ORB/CORRECTIONS\n")
             if len(set(common.ORB) & set(list_of_estimated_parameter)) != 0:
                 file.write(
-                    "* satellite   sma [cm]\t  eps [cm]\t  inc [mas]   ran [mas]   aop [mas]   aol [mas]\t\tmsma [cm]\tmeps [cm]\tminc [mas]\tmran [mas]\tmaop [mas]\tmaol [mas]\n"
+                    "* satellite    sma [cm]\t   eps [cm]\t  inc [mas]\t  ran [mas]   aop [mas]\t   aol [mas]\t msma [cm]\t meps [cm]\tminc [mas]\tmran [mas]\tmaop [mas]\tmaol [mas]\n"
                 )
                 _writeGLOBAL_ORB(
                     DX,
@@ -801,7 +801,7 @@ def _writeGLOBAL_ORB(DX, MX, file):
                 else None
             ),
             (
-                DX.loc["ORBSMA", sat, None, 0.0, 99999.0]
+                MX.loc["ORBSMA", sat, None, 0.0, 99999.0]
                 if "ORBSMA" in list_of_indices
                 else None
             ),
@@ -1408,9 +1408,6 @@ def _writeBACKWARD_ORB(
     check4ORB = list(set(common.ORB) & list_of_reduced_parameter_types)
     check4ORB.sort()
     for red_ORB in check4ORB:
-        scale_factor = 1
-        # if red_ORB in ["ORBSMA"]:
-        #    scale_factor = 100  # m -> cm
         for sess in list_of_sessions_sorted:
             sess_dx = GLOB_sessions[sess].BWS["dx"]
             sess_std = GLOB_sessions[sess].BWS["standard_deviation_dx"]
@@ -1434,16 +1431,14 @@ def _writeBACKWARD_ORB(
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
-                            ]
-                            * scale_factor,
+                            ],
                             sess_std.loc[
                                 red_ORB,
                                 "GENESIS",
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
-                            ]
-                            * scale_factor,
+                            ],
                             ref_epoch,
                             sess,
                         ],
@@ -1852,6 +1847,7 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
 def writeEOXY(
     GLOB_sessions,
     station_activity,
+    station_ivscode,
     soft_constraints,
     list_of_reduced_parameter,
     out_folder,
@@ -1862,6 +1858,8 @@ def writeEOXY(
     :type GLOB_sessions: dictionary of objects
     :param station_activity: information on stations activity during sessions
     :type station_activity: list
+    :param station_ivscode: IVS code of stations
+    :type station_ivscode: dict
     :param soft_constraints: information on soft constraints
     :type soft_constraints: dict
     :param list_of_reduced_parameter: list of reduced parameters [type, code]
@@ -1875,7 +1873,11 @@ def writeEOXY(
     """
 
     try:
-        out_path = os.path.join(out_folder, os.path.basename(out_folder) + ".eoxy")
+
+        st = time.time()
+        out_path = os.path.join(
+            out_folder, os.path.basename(out_folder) + "_midnight.eoxy"
+        )
 
         # get epochs
         list_of_sessions = list(GLOB_sessions["all"]["sessions"].keys())
@@ -1892,7 +1894,6 @@ def writeEOXY(
         list_of_reduced_eops = set(
             [t[0] for t in list_of_reduced_parameter if t[0] in common.EOP]
         )
-        missing_eops = set(common.EOP) - list_of_reduced_eops
         soft_constraints = {
             k: v for k, v in soft_constraints.items() if k in list_of_reduced_eops
         }
@@ -1925,17 +1926,17 @@ def writeEOXY(
             file.write("+HEADER\n")
             line = [
                 "GENERATION_TIME\t\t" + generation_time + "\n",
-                "START_TIME\t\t" + start_time + "\n",
-                "END_TIME\t\t" + end_time + "\n",
-                "DESCRIPTION\t\t"
+                "START_TIME\t\t\t" + start_time + "\n",
+                "END_TIME\t\t\t" + end_time + "\n",
+                "DESCRIPTION\t\t\t"
                 + "Earth orientation parameters from the VLBI global solution (session-wise reduced parameters)\n",
                 "ANALYSIS_CENTER\t\t" + "VIE (TU Wien, Austria)\n",
-                "CONTACT\t\t" + "VIE Analysis Center (vlbi_contact@tuwien.ac.at)\n",
-                "SOFTWARE\t\t"
+                "CONTACT\t\t\t\t" + "VIE Analysis Center (vlbi_contact@tuwien.ac.at)\n",
+                "SOFTWARE\t\t\t"
                 + "VieVS VieCompy v"
                 + str(common.VieCompy["version"])
                 + "\n",
-                "TECHNIQUE\t\t" + "VLBI\n",
+                "TECHNIQUE\t\t\t" + "VLBI\n",
                 (
                     "NUTATION_TYPE\t\tCIO-BASED\n"
                     if GLOB_sessions["all"]["a priori"]["parameterization"][
@@ -1944,44 +1945,167 @@ def writeEOXY(
                     == "IAU2006/2000a"
                     else "NUTATION_TYPE\t\t?\n" "ROTATION_TYPE\t\t" + "UT1-UTC_LOD\n"
                 ),
-                "TRF_APRIORI\t\t"
+                "TRF_APRIORI\t\t\t"
                 + GLOB_sessions["all"]["a priori"]["reference_frames"]["TRF"]["frame"]
                 + "\n",
-                "CRF_APRIORI\t\t"
+                "CRF_APRIORI\t\t\t"
                 + GLOB_sessions["all"]["a priori"]["reference_frames"]["CRF"]["frame"]
                 + "\n",
                 "EOP_SUBDAILY\t\t"
                 + GLOB_sessions["all"]["a priori"]["parameterization"]["OceanTides"]
                 + "\n",
-                "EOP_APRIORI\t\t"
+                "EOP_APRIORI\t\t\t"
                 + GLOB_sessions["all"]["a priori"]["parameterization"]["EOP"]
                 + "\n",
             ]
             file.writelines(line)
             file.writelines(
                 [
-                    "EOP_ESTIMATED\t\t" + k + "\t" + v["rel"] + "\n"
+                    (
+                        "EOP_ESTIMATED\t\t" + k + "\t" + v["rel"] + "\n"
+                        if k in ["NUT_X", "NUT_Y"]
+                        else "EOP_ESTIMATED\t\t" + k + "\t\t" + v["rel"] + "\n"
+                    )
                     for k, v in soft_constraints.items()
                 ]
             )
-            file.write(
-                "NUMBER_OF_ENTRIES\t\t" + str(len(list_of_sessions_sorted)) + "\n"
-            )
+
+            file.write("NUMBER_OF_ENTRIES\t" + str(len(list_of_sessions_sorted)) + "\n")
             file.write("-HEADER\n")
 
             # Data
-            format = "12.6f "
+            file.write("+DATA\n")
+            file.write("# All fields are in free format separated by blanks.\n")
+            file.write("# If a parameter was not estimated a filler NA is placed.\n")
+            file.write(
+                "#     1           2        3          4        5      6       7         8         9          10       11       12       13        14        15        16       17     18       19       20         21          22       23      24        25        26          27        28      29          30                                                                31\n"
+            )
+            file.write(
+                "#   epoch       xPol      yPol      dUT1      dX     dY     sig_xP    sig_yP    sig_UT     sig_dX   sig_dY    wRMS   cor_xPyP  cor_xPUT  cor_yPUT  cor_dXdY   nObs   sessID   span      xPolR      yPolR       LOD      dXR     dYR    sig_xPR    sig_yPR     sig_LOD   sig_dXR sig_dYR     network                                                          comments\n"
+            )
+            file.write(
+                "#   [MJD]       [as]      [as]       [s]     [mas]  [mas]    [as]      [as]      [s]        [mas]    [mas]    [ps]     [-]       [-]       [-]       [-]      [-]     [-]      [h]     [as/d]     [as/d]       [s]    [mas/d] [mas/d]   [as/d]     [as/d]       [s]     [mas/d] [mas/d]       [-]                                                               [-]\n"
+            )
+
+            filler = "NA"
+            station_ivscode = [
+                station_ivscode[t] for t in list(station_activity[0].keys())
+            ]
+            station_ivscode = np.array(station_ivscode)
+            eoxy_parameter_order = {"XPO": 1, "YPO": 2, "UT": 3, "NUT_X": 4, "NUT_Y": 5}
+
+            format_line = (
+                "{:>12.6f} {:>9s} {:>9s} {:>10s} {:>6s} {:>6s} {:>9s} {:>9s} {:>10s}   {:>6s}   "
+                "{:>6s}  {:>7s} {:>9s} {:>9s} {:>9s} {:>9s} {:>6d}   {:>6s}   {:>5.2f}  {:>9s}  "
+                "{:>9s}  {:>10s} {:>7s} {:>7s}  {:>9s}  {:>9s}  {:>10s} {:>7s} {:>7s}     {:64s} {:64s}\n"
+            )
+
+            data = []
             for i_sess, sess in enumerate(list_of_sessions_sorted):
-                time_span = (
-                    list_of_sessions_sorted[i][2] - list_of_sessions_sorted[i][1]
-                ) * 24  # [h]
+                # estimates and standard deviations
                 sess_x = GLOB_sessions[sess].BWS["x"]
-                for param in common.EOP:
-                    if param == "XPO":
-                        if param in list_of_reduced_eops:
-                            xpo = sess_x.loc[param]
-                        else:
-                            xpo = "NA"
+                sess_std = GLOB_sessions[sess].BWS["standard_deviation_dx"]
+                sess_x_eop = sess_x[
+                    sess_x.index.get_level_values("Type").isin(common.EOP)
+                ]
+                mjd_eop = set(sess_x_eop.index.get_level_values("Ref_Epoch"))
+                for i_mjd, mjd in enumerate(mjd_eop):
+                    line = [filler] * 31
+                    line[0] = round(mjd, 6)
+                    for param in common.EOP:
+                        if param in ["XPO", "YPO"]:
+                            if param in list_of_reduced_eops:
+                                val = str(
+                                    round(
+                                        sess_x_eop.loc[param, "----", mjd].values[0]
+                                        / 1000,
+                                        7,
+                                    )
+                                )  # mas to as
+                                line[eoxy_parameter_order[param]] = (
+                                    "-" + val[2:] if -1 < float(val) < 0 else val
+                                )
+                                line[eoxy_parameter_order[param] + 5] = (
+                                    "{:>09.7f}".format(
+                                        round(
+                                            sess_std.loc[param, "----", mjd].values[0]
+                                            / 1000,
+                                            7,
+                                        )
+                                    )
+                                )
+
+                        elif param in ["NUT_X", "NUT_Y"]:
+                            if param in list_of_reduced_eops:
+                                val = str(
+                                    round(
+                                        sess_x_eop.loc[param, "----", mjd].values[0], 4
+                                    )
+                                )
+                                line[eoxy_parameter_order[param]] = (
+                                    "-" + val[2:] if -1 < float(val) < 0 else val
+                                )
+                                line[eoxy_parameter_order[param] + 5] = (
+                                    "{:>06.4f}".format(
+                                        round(
+                                            sess_std.loc[param, "----", mjd].values[0],
+                                            4,
+                                        )
+                                    )
+                                )
+
+                        elif param == "UT":
+                            if param in list_of_reduced_eops:
+                                val = str(
+                                    round(
+                                        sess_x_eop.loc[param, "----", mjd].values[0]
+                                        / 1000,
+                                        8,
+                                    )
+                                )  # ms to s
+                                line[eoxy_parameter_order[param]] = (
+                                    "-" + val[2:] if -1 < float(val) < 0 else val
+                                )
+                                line[eoxy_parameter_order[param] + 5] = (
+                                    "{:>010.8f}".format(
+                                        round(
+                                            sess_std.loc[param, "----", mjd].values[0]
+                                            / 1000,
+                                            7,
+                                        )
+                                    )
+                                )
+
+                    # line[11] = 0  # weighted RMS [ps]
+                    line[16] = GLOB_sessions[
+                        sess
+                    ].info.number_of_observations  # number of observations
+                    line[17] = "------"  # IVS session code
+                    line[18] = round(
+                        (
+                            list_of_epochs_sorted[i_sess][2]
+                            - list_of_epochs_sorted[i_sess][1]
+                            # session duration
+                        )
+                        * 24,
+                        2,
+                    )  # [h]
+
+                    # network
+                    mask = station_activity[1][:, i_sess]
+                    mask = mask.astype(bool)
+                    network = list(station_ivscode[mask])
+                    line[29] = "-".join([s for s in network])
+                    line[30] = ""
+
+                    data.append(line)
+            data = sorted(data, key=lambda x: float(x[0]))
+            for line in data:
+                # Apply the format to the line and write it to the file
+                file.write(format_line.format(*line))
+
+            file.write("-DATA\n")
+            file.write("%IVS-EOP 3.0 END\n")
 
         LOG.info(
             " --- "

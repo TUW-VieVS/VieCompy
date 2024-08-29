@@ -7,6 +7,7 @@ from PyQt5.QtWidgets import QVBoxLayout
 from PyQt5.QtWidgets import QWidget
 from PyQt5 import QtGui, QtCore
 import main
+from FUNCTIONS import common
 
 LOGGER = logging.getLogger(__name__)
 
@@ -72,9 +73,9 @@ class Info(QGroupBox):
         text = (
             "VieCompy is still under development!\n"
             + "Software version v"
-            + str(main.VieCompy["version"])
+            + str(common.VieCompy["version"])
             + "\nworks for SINEX files v"
-            + str(main.VieCompy["SINEX version"])
+            + str(common.VieCompy["SINEX version"])
         )
         label2 = QLabel(text)
         font = label2.font()

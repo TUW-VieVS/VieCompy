@@ -901,7 +901,7 @@ def main(arguments, sys_VieCompy):
             del start_time
 
     # write estimates and standard deviations of reduced parameters to file
-    if ParamGS["est_bws"] == 1:
+    if ParamGS["est_bws"] == 1 and len(GLOB_solution["reduce"]["parameter"]) != 0:
         LOG.info("C ... Print estimates of backward solution")
         start_time = time.time()
         list_of_reduced_parameter = list(
@@ -917,13 +917,13 @@ def main(arguments, sys_VieCompy):
             list_of_reduced_parameter = [
                 param
                 for param in list_of_reduced_parameter
-                if param[0] not in ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]
+                if param[0] not in common.EOP
             ]
         if ParamGS["out_bws_tropo"] == 0:
             list_of_reduced_parameter = [
                 param
                 for param in list_of_reduced_parameter
-                if param[0] not in ["TROTOT", "TGNTOT", "TGETOT"]
+                if param[0] not in common.ATM
             ]
 
         write.writeBACKWARD(
@@ -936,13 +936,19 @@ def main(arguments, sys_VieCompy):
         )
 
         ## eoxy file
-        if ParamGS["out_bws_eop"] and ParamGS["out_eoxy"]:
+        if (
+            ParamGS["out_bws_eop"]
+            and ParamGS["out_eoxy"]
+            and len(set([t[0] for t in list_of_reduced_parameter]) & set(common.EOP))
+            != 0
+        ):
             write.writeEOXY(
                 GLOB_sessions,
                 [
                     GLOB_info["stations"]["session_participation"],
                     GLOB_info["stations"]["activity"],
                 ],
+                GLOB_info["stations"]["ivscode"],
                 GLOB_solution["constraints"]["soft"]["parameter"],
                 list_of_reduced_parameter,
                 common.OUT_PATH / PathGS["path_out"],
@@ -1018,6 +1024,4 @@ def get_parser():
 if __name__ == "__main__":
     parser = get_parser()
     args = parser.parse_args()
-    main(
-        args,
-    )
+    main(args, common.VieCompy)

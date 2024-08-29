@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import QLabel
 from PyQt5.QtWidgets import QLineEdit
 from PyQt5.QtWidgets import QVBoxLayout
 from PyQt5.QtWidgets import QWidget
+from PyQt5.QtCore import Qt
 
 from .common import add_connect_radiobutton
 from .common import display_cb_options_button_checked
@@ -118,28 +119,17 @@ class Others(QGroupBox):
             "Perform a backward solution (calculate session-wise reduced parameters)"
         )
 
-        self.label_bws_out = QLabel("... generate output files for:")
-        self.label_bws_out.setVisible(False)
+        self.label_bws_out = QLabel("... generate output files for:  ")
 
         ## generate TRF output
         self.cb_out_bws_trf = QCheckBox("station coordinates")
-        self.cb_out_bws_trf.setVisible(False)
         ## generate EOP output
         self.cb_out_bws_eop = QCheckBox("EOP")
-        self.cb_out_bws_eop.setVisible(False)
         ## generate TRO output
         self.cb_out_bws_tropo = QCheckBox("troposphere")
-        self.cb_out_bws_tropo.setVisible(False)
 
-        self.cb_bws.stateChanged.connect(
-            lambda: display_cb_options_button_checked(
-                self.cb_bws.isChecked(),
-                self.label_bws_out,
-                self.cb_out_bws_trf,
-                self.cb_out_bws_eop,
-                self.cb_out_bws_tropo,
-            )
-        )
+        # generate TRF/CRF catalogs
+        self.cb_eoxy = QCheckBox(".eoxy file")
 
         # generate TRF/CRF catalogs
         self.cb_catalog = QCheckBox("Generate TRF/CRF catalogs")
@@ -153,6 +143,7 @@ class Others(QGroupBox):
             self.cb_out_bws_trf,
             self.cb_out_bws_eop,
             self.cb_out_bws_tropo,
+            self.cb_eoxy,
             self.cb_catalog,
             self.cb_plot,
         )
@@ -160,18 +151,26 @@ class Others(QGroupBox):
         # layout
         grid_layout = QGridLayout()
         grid_layout.addWidget(self.cb_max_variance, 0, 0)
-        grid_layout.addWidget(self.max_variance, 0, 1, 1, 3)
-        grid_layout.addWidget(self.max_variance_warning, 0, 4)
+        grid_layout.addWidget(self.max_variance, 0, 1)
+        grid_layout.addWidget(self.max_variance_warning, 0, 2, 1, 3)
 
         grid_layout.addWidget(self.cb_bws, 1, 0)
         grid_layout.addWidget(self.label_bws_out, 1, 1)
         grid_layout.addWidget(self.cb_out_bws_trf, 1, 2)
-        grid_layout.addWidget(self.cb_out_bws_eop, 1, 3)
-        grid_layout.addWidget(self.cb_out_bws_tropo, 1, 4)
+        grid_layout.addWidget(self.cb_out_bws_tropo, 1, 3)
+        grid_layout.addWidget(self.cb_out_bws_eop, 1, 4)
+        grid_layout.addWidget(self.cb_eoxy, 1, 5)
 
         grid_layout.addWidget(self.cb_catalog, 2, 0)
 
         grid_layout.addWidget(self.cb_plot, 3, 0)
+
+        grid_layout.setColumnStretch(0, 1)
+        grid_layout.setColumnStretch(1, 0)
+        grid_layout.setColumnStretch(2, 1)
+        grid_layout.setColumnStretch(3, 1)
+        grid_layout.setColumnStretch(4, 1)
+        grid_layout.setColumnStretch(5, 1)
 
         self.setLayout(grid_layout)
 

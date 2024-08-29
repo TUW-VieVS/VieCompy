@@ -183,6 +183,7 @@ def read_input_files(ParamGS, PathGS) -> dict:
         # CDP and DOMES of stations ('ns-codes.txt')
         GLOB_info["stations"]["cdp"] = dict()
         GLOB_info["stations"]["domes"] = dict()
+        GLOB_info["stations"]["ivscode"] = dict()
         GLOB_info["stations"]["colocated_stations"] = dict()
 
         sta_wo_cdp = []
@@ -215,6 +216,9 @@ def read_input_files(ParamGS, PathGS) -> dict:
                         sta_wo_cdp.append([ivs_code, name, desc])
                     if not domes.startswith("--"):
                         GLOB_info["stations"]["domes"][domes] = name
+                    if not name.startswith("--"):
+                        GLOB_info["stations"]["ivscode"][name] = ivs_code
+
         else:
             LOG.error(
                 common.ERROR_COLOR[0]

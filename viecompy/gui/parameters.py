@@ -14,6 +14,9 @@ from PyQt5.QtWidgets import QLabel
 from PyQt5.QtWidgets import QRadioButton
 from PyQt5.QtWidgets import QVBoxLayout
 from PyQt5.QtWidgets import QWidget
+from PyQt5.QtWidgets import QSpacerItem
+from PyQt5.QtWidgets import QSizePolicy
+from PyQt5.QtCore import Qt
 from fontTools.merge import layout
 
 from .common import add_connect_radiobutton
@@ -91,8 +94,6 @@ class General(QGroupBox):
         group_together(self, self.rb_source_coords_est, self.rb_source_coords_fix)
 
         # EOP
-        self.cb_all_eop = QCheckBox("Use settings for all EOP")
-
         self.rb_xpo_est = QRadioButton("")
         self.rb_xpo_fix = QRadioButton("")
         self.rb_xpo_red = QRadioButton("")
@@ -157,61 +158,147 @@ class General(QGroupBox):
             self.rb_zwd_red,
             self.rb_grad_red,
         )
+
+        # ORB
+        self.rb_orbsma_est = QRadioButton("")
+        self.rb_orbsma_fix = QRadioButton("")
+        self.rb_orbsma_red = QRadioButton("")
+        group_together(self, self.rb_orbsma_est, self.rb_orbsma_fix, self.rb_orbsma_red)
+
+        self.rb_orbecc_est = QRadioButton("")
+        self.rb_orbecc_fix = QRadioButton("")
+        self.rb_orbecc_red = QRadioButton("")
+        group_together(self, self.rb_orbecc_est, self.rb_orbecc_fix, self.rb_orbecc_red)
+
+        self.rb_orbinc_est = QRadioButton("")
+        self.rb_orbinc_fix = QRadioButton("")
+        self.rb_orbinc_red = QRadioButton("")
+        group_together(self, self.rb_orbinc_est, self.rb_orbinc_fix, self.rb_orbinc_red)
+
+        self.rb_orbran_est = QRadioButton("")
+        self.rb_orbran_fix = QRadioButton("")
+        self.rb_orbran_red = QRadioButton("")
+        group_together(self, self.rb_orbran_est, self.rb_orbran_fix, self.rb_orbran_red)
+
+        self.rb_orbaop_est = QRadioButton("")
+        self.rb_orbaop_fix = QRadioButton("")
+        self.rb_orbaop_red = QRadioButton("")
+        group_together(self, self.rb_orbaop_est, self.rb_orbaop_fix, self.rb_orbaop_red)
+
+        self.rb_orbaol_est = QRadioButton("")
+        self.rb_orbaol_fix = QRadioButton("")
+        self.rb_orbaol_red = QRadioButton("")
+        group_together(self, self.rb_orbaol_est, self.rb_orbaol_fix, self.rb_orbaol_red)
+
         # Set layout (ie put the objects to proper position)
         # ==================================================
+        # spacer = QSpacerItem(250, 5, QSizePolicy.Minimum, QSizePolicy.Minimum)
+
+        # layout.addItem(spacer, 0, 1)
         layout.addWidget(QLabel("estimate"), 0, 3)
         layout.addWidget(QLabel("fix"), 0, 4)
         layout.addWidget(QLabel("reduce"), 0, 5)
 
-        layout.addWidget(QLabel("\t\tTRF"), 1, 1)
-        layout.addWidget(QLabel("station coordinates"), 1, 2)
+        layout.addWidget(QLabel("estimate"), 0, 9)
+        layout.addWidget(QLabel("fix"), 0, 10)
+        layout.addWidget(QLabel("reduce"), 0, 11)
+        # layout.addItem(spacer, 0, 7)
+
+        layout.addWidget(QLabel("\tTRF"), 1, 1, alignment=Qt.AlignRight)
+        layout.addWidget(QLabel("station coordinates"), 1, 2, alignment=Qt.AlignRight)
         layout.addWidget(self.rb_ant_coords_est, 1, 3)
         layout.addWidget(self.rb_ant_coords_fix, 1, 4)
         layout.addWidget(self.rb_ant_coords_red, 1, 5)
 
-        layout.addWidget(QLabel("\t\tCRF"), 2, 1)
-        layout.addWidget(QLabel("source coordinates"), 2, 2)
+        layout.addWidget(QLabel("\tORB"), 1, 7, alignment=Qt.AlignRight)
+        layout.addWidget(QLabel("semi-major axis"), 1, 8, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_orbsma_est, 1, 9)
+        layout.addWidget(self.rb_orbsma_fix, 1, 10)
+        layout.addWidget(self.rb_orbsma_red, 1, 11)
+
+        layout.addWidget(QLabel("\tCRF"), 2, 1, alignment=Qt.AlignRight)
+        layout.addWidget(QLabel("source coordinates"), 2, 2, alignment=Qt.AlignRight)
         layout.addWidget(self.rb_source_coords_est, 2, 3)
         layout.addWidget(self.rb_source_coords_fix, 2, 4)
         layout.addWidget(self.rb_source_coords_red, 2, 5)
 
-        layout.addWidget(QLabel("\t\tEOP"), 4, 1)
-        layout.addWidget(QLabel("XPO"), 4, 2)
-        layout.addWidget(self.rb_xpo_est, 4, 3)
-        layout.addWidget(self.rb_xpo_fix, 4, 4)
-        layout.addWidget(self.rb_xpo_red, 4, 5)
-        layout.addWidget(self.cb_all_eop, 4, 6)
+        layout.addWidget(QLabel("eccentricity"), 2, 8, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_orbecc_est, 2, 9)
+        layout.addWidget(self.rb_orbecc_fix, 2, 10)
+        layout.addWidget(self.rb_orbecc_red, 2, 11)
 
-        layout.addWidget(QLabel("YPO"), 5, 2)
-        layout.addWidget(self.rb_ypo_est, 5, 3)
-        layout.addWidget(self.rb_ypo_fix, 5, 4)
-        layout.addWidget(self.rb_ypo_red, 5, 5)
+        layout.addWidget(QLabel("XPO"), 3, 2, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_xpo_est, 3, 3)
+        layout.addWidget(self.rb_xpo_fix, 3, 4)
+        layout.addWidget(self.rb_xpo_red, 3, 5)
 
-        layout.addWidget(QLabel("UT1"), 6, 2)
-        layout.addWidget(self.rb_ut1_est, 6, 3)
-        layout.addWidget(self.rb_ut1_fix, 6, 4)
-        layout.addWidget(self.rb_ut1_red, 6, 5)
+        layout.addWidget(QLabel("inclination"), 3, 8, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_orbinc_est, 3, 9)
+        layout.addWidget(self.rb_orbinc_fix, 3, 10)
+        layout.addWidget(self.rb_orbinc_red, 3, 11)
 
-        layout.addWidget(QLabel("NUT_DX"), 7, 2)
-        layout.addWidget(self.rb_nutdx_est, 7, 3)
-        layout.addWidget(self.rb_nutdx_fix, 7, 4)
-        layout.addWidget(self.rb_nutdx_red, 7, 5)
+        layout.addWidget(QLabel("YPO"), 4, 2, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_ypo_est, 4, 3)
+        layout.addWidget(self.rb_ypo_fix, 4, 4)
+        layout.addWidget(self.rb_ypo_red, 4, 5)
 
-        layout.addWidget(QLabel("NUT_DY"), 8, 2)
-        layout.addWidget(self.rb_nutdy_est, 8, 3)
-        layout.addWidget(self.rb_nutdy_fix, 8, 4)
-        layout.addWidget(self.rb_nutdy_red, 8, 5)
+        layout.addWidget(
+            QLabel("right ascension of ascending node"), 4, 8, alignment=Qt.AlignRight
+        )
+        layout.addWidget(self.rb_orbran_est, 4, 9)
+        layout.addWidget(self.rb_orbran_fix, 4, 10)
+        layout.addWidget(self.rb_orbran_red, 4, 11)
 
-        layout.addWidget(QLabel("\t\ttroposphere"), 9, 1)
-        layout.addWidget(QLabel("zenith wet delays"), 9, 2)
-        layout.addWidget(self.rb_zwd_est, 9, 3)
-        layout.addWidget(self.rb_zwd_fix, 9, 4)
-        layout.addWidget(self.rb_zwd_red, 9, 5)
+        layout.addWidget(QLabel("\tEOP"), 5, 1, alignment=Qt.AlignRight)
+        layout.addWidget(QLabel("UT1"), 5, 2, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_ut1_est, 5, 3)
+        layout.addWidget(self.rb_ut1_fix, 5, 4)
+        layout.addWidget(self.rb_ut1_red, 5, 5)
 
-        layout.addWidget(QLabel("gradients"), 10, 2)
-        layout.addWidget(self.rb_grad_est, 10, 3)
-        layout.addWidget(self.rb_grad_fix, 10, 4)
-        layout.addWidget(self.rb_grad_red, 10, 5)
+        layout.addWidget(QLabel("argument of perigee"), 5, 8, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_orbaop_est, 5, 9)
+        layout.addWidget(self.rb_orbaop_fix, 5, 10)
+        layout.addWidget(self.rb_orbaop_red, 5, 11)
+
+        layout.addWidget(QLabel("NUT_DX"), 6, 2, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_nutdx_est, 6, 3)
+        layout.addWidget(self.rb_nutdx_fix, 6, 4)
+        layout.addWidget(self.rb_nutdx_red, 6, 5)
+
+        layout.addWidget(QLabel("argument of latitude"), 6, 8, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_orbaol_est, 6, 9)
+        layout.addWidget(self.rb_orbaol_fix, 6, 10)
+        layout.addWidget(self.rb_orbaol_red, 6, 11)
+
+        layout.addWidget(QLabel("NUT_DY"), 7, 2, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_nutdy_est, 7, 3)
+        layout.addWidget(self.rb_nutdy_fix, 7, 4)
+        layout.addWidget(self.rb_nutdy_red, 7, 5)
+
+        layout.addWidget(QLabel("\ttroposphere"), 8, 1, alignment=Qt.AlignRight)
+        layout.addWidget(QLabel("zenith wet delays"), 8, 2, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_zwd_est, 8, 3)
+        layout.addWidget(self.rb_zwd_fix, 8, 4)
+        layout.addWidget(self.rb_zwd_red, 8, 5)
+
+        layout.addWidget(QLabel("gradients"), 9, 2, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_grad_est, 9, 3)
+        layout.addWidget(self.rb_grad_fix, 9, 4)
+        layout.addWidget(self.rb_grad_red, 9, 5)
+
+        layout.setColumnStretch(0, 1)
+        layout.setColumnStretch(1, 1)
+        layout.setColumnStretch(2, 1)
+        layout.setColumnStretch(3, 1)
+        layout.setColumnStretch(4, 1)
+        layout.setColumnStretch(5, 1)
+        layout.setColumnStretch(6, 0)
+        layout.setColumnStretch(7, 1)
+        layout.setColumnStretch(8, 1)
+        layout.setColumnStretch(9, 1)
+        layout.setColumnStretch(10, 1)
+        layout.setColumnStretch(11, 1)
+        layout.setColumnStretch(12, 1)
 
         self.setLayout(layout)
 
@@ -249,12 +336,12 @@ class AdditionalParameter(QGroupBox):
     def __init__(self, write_gui_settings: Callable):
         super().__init__("Additional parameters")
         # fix EOP for sessions with less than stations
-        self.cb_fix_EOP = QCheckBox("Fix EOP for sessions with network size: <")
+        self.cb_fix_EOP = QCheckBox("Fix EOP for sessions with less than")
         self.cb_fix_EOP.toggled.connect(lambda: write_gui_settings())
         self.le_fix_EOP = QLineEdit()
         self.le_fix_EOP.textChanged.connect(lambda: write_gui_settings())
-
         self.le_fix_EOP.setEnabled(False)
+        self.la_fix_EOP = QLabel("stations")
 
         self.cb_fix_EOP.stateChanged.connect(
             lambda: disable_on_button_checked(
@@ -345,18 +432,19 @@ class AdditionalParameter(QGroupBox):
         grid_layout = QGridLayout()
         grid_layout.addWidget(self.cb_fix_EOP, 0, 0)
         grid_layout.addWidget(self.le_fix_EOP, 0, 1)
+        grid_layout.addWidget(self.la_fix_EOP, 0, 2)
 
         grid_layout.addWidget(self.cb_criteria_for_global_est, 1, 0)
         grid_layout.addWidget(self.label_num_sess, 1, 1)
         grid_layout.addWidget(self.le_num_sess, 1, 2)
-        grid_layout.addWidget(self.label_obs_period, 1, 3)
-        grid_layout.addWidget(self.le_obs_period, 1, 4)
+        grid_layout.addWidget(self.label_obs_period, 1, 4)
+        grid_layout.addWidget(self.le_obs_period, 1, 5)
 
         grid_layout.addWidget(self.cb_estimate_STAVAR, 2, 0)
         grid_layout.addWidget(self.cb_estimate_AR, 2, 1)
         grid_layout.addWidget(self.cb_estimate_AE, 2, 2)
         grid_layout.addWidget(self.cb_estimate_AN, 2, 3)
-        grid_layout.addWidget(self.path_STAVAR, 2, 4)
+        grid_layout.addWidget(self.path_STAVAR, 2, 4, 1, 2)
 
         grid_layout.addWidget(self.cb_estimate_STAVEL, 3, 0)
         grid_layout.addWidget(self.le_estimate_STAVEL, 3, 1)
