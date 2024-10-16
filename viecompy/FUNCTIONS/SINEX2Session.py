@@ -201,6 +201,8 @@ class Session:
     :type N: multiIndex DataFrame
     :param b: right hand side vector
     :type b: multiIndex DataFrame
+    :param b_cal_loading: calibration vector (loading effect)
+    :type b_cal_loading: DataFrame
     :param lTPl: weighted square sum of observed-computed (lTPl)
     :type lTPl: float
     :param sess_satellites: gathered information on satellites (optimal)
@@ -220,6 +222,7 @@ class Session:
         mx0_RF,
         N,
         b,
+        b_cal_loading,
         lTPl,
         sess_satellites=None,
     ):
@@ -235,6 +238,7 @@ class Session:
         self.mx0_glob = mx0_RF  # a priori uncertainties from a priori reference frame at reference epoch
         self.N = N  # normal equation matrix
         self.b = b  # right hand side vector
+        self.b_cal_loading = b_cal_loading  # calibration vector (loading effects)
         self.lTPl = lTPl  # lTPl
         self.BWS = {}  # data for backward solution / results (placeholder)
 
@@ -1204,7 +1208,7 @@ def _generate_Session(
         )
         globalCRF_reference_epoch = aprioriCRF["reference_epoch"]
 
-        ## generate MultiIndex DataFrames for x0, N, b
+        ## generate MultiIndex DataFrames for x0, N, b, b_cal_loading
         # NEQ
         multiIndex_NEQ = _generate_multiindex_4_NEQ(
             "NEQ",
@@ -1226,6 +1230,11 @@ def _generate_Session(
             index=multiIndex_NEQ,
             columns=multiIndex_NEQ,
         )
+        if len(SNX.NormalCalibrationVector_LoadingEffect) != 0:
+            b_cal_loading = SNX.NormalCalibrationVector_LoadingEffect
+            b_cal_loading.index = multiIndex_NEQ
+        else:
+            b_cal_loading = None
 
         # x0
         multiIndex_x0 = _generate_multiindex_4_NEQ(
@@ -1265,6 +1274,7 @@ def _generate_Session(
             mx0_RF,
             N,
             b,
+            b_cal_loading,
             SNX.statistics["WEIGHTED_SQUARE_SUM_OF_O-C"],
             sess_SAT if len(sess_SAT) > 0 else None,
         )

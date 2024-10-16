@@ -978,7 +978,7 @@ def writeBACKWARD(
                     if param == "ORB":
                         file.write("+ORB/CORRECTIONS\n")
                         file.write(
-                            "* [m] for SMA, [] for ECC, [mas] for INC, RAN, AOP, AOL\n* satellite\tparameter\t   dx [m/-/mas]\t\t\t mx [m/-/mas]\t\t epoch\t session\n"
+                            "* [m] for SMA, ECC, [mas] for INC, RAN, AOP, AOL\n* satellite\tparameter\t   dx [m/mas]\t\t\t mx [m/mas]\t\t\t epoch\t session\n"
                         )
                         _writeBACKWARD_ORB(
                             list_of_reduced_parameter_types,

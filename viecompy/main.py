@@ -342,11 +342,19 @@ def main(arguments, sys_VieCompy):
     LOG.info(_print_block("3. Preparing NEQs", block_line))
     LOG.info(block_line)
 
-    glob_N, glob_b = {}, {}
+    STA_reverseCalibration_loading = 0
+
+    glob_N, glob_b, glob_b_cal_loading = {}, {}, {}
     for sess in list(GLOB_sessions["all"]["sessions"].keys()):
         glob_N[sess] = GLOB_sessions[sess].N
         glob_b[sess] = GLOB_sessions[sess].b
-        del GLOB_sessions[sess].N, GLOB_sessions[sess].b
+        if STA_reverseCalibration_loading:
+            glob_b_cal_loading[sess] = GLOB_sessions[sess].b_cal_loading
+        del (
+            GLOB_sessions[sess].N,
+            GLOB_sessions[sess].b,
+            GLOB_sessions[sess].b_cal_loading,
+        )
     del sess
 
     # define reference epoch of global solution
@@ -386,6 +394,22 @@ def main(arguments, sys_VieCompy):
         GLOB_sessions["all"]["a priori"]["mx0"],
     )
 
+    ######################################### reverse/apply calibrations ##############################################
+    LOG.info("B ... Reversing calibrations")
+    if STA_reverseCalibration_loading:
+        glob_b = adaptNEQ.reverseCalibration(glob_b, glob_b_cal_loading)
+        LOG.info(" - reversing loading effects")
+
+        # Apply loading effects
+        # ...
+        LOG.warning(
+            common.WARNING_COLOR[0]
+            + "Attention! Loading effects corrections are reversed and are currently not reapplied..."
+            + common.WARNING_COLOR[1]
+        )
+    else:
+        LOG.info(" ... nothing to reverse ... continuing process")
+
     ########################################## scaling of parameters/ NEQ #############################################
     LOG.info("B ... Scaling/transforming of parameters in NEQ")
     if "ORBECC" in [
@@ -402,7 +426,7 @@ def main(arguments, sys_VieCompy):
             1 / 29600000,  # semi major axis [m]
         )
     else:
-        LOG.debug("... nothing to scale ... continuing process")
+        LOG.info(" ... nothing to scale ... continuing process")
 
     ################################### expansion of normal equation system ###########################################
     LOG.info("C ... Expansion of NEQs")
@@ -492,7 +516,7 @@ def main(arguments, sys_VieCompy):
         )
         del start_time
     else:
-        LOG.debug("... nothing to add ... continuing process")
+        LOG.debug(" ... nothing to add ... continuing process")
     del est_linear_TRF_motion, est_harmonic_TRF_motion, est_linear_CRF_motion
 
     ############################## applying parameter constraints (absolute + relative) ###############################
@@ -597,7 +621,7 @@ def main(arguments, sys_VieCompy):
             GLOB_info["stations"]["observation_interval"],
         )
     else:
-        LOG.debug("... no velocity ties are considered ... continuing process")
+        LOG.debug(" ... no velocity ties are considered ... continuing process")
 
     ##################################### applying datum conditions ###################################################
     LOG.info("G ... Applying datum constraints")
