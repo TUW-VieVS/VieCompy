@@ -281,23 +281,6 @@ def check_input_parameterization(ParamGS) -> dict:
             + common.WARNING_COLOR[1]
         )
 
-    # check if "ORB" is defined, if yes apply value to all orbital parameters
-    if "ORB" in ParamGS:
-        ParamGS["ORBSMA"] = ParamGS["ORB"]
-        ParamGS["ORBECC"] = ParamGS["ORB"]
-        ParamGS["ORBINC"] = ParamGS["ORB"]
-        ParamGS["ORBRAN"] = ParamGS["ORB"]
-        ParamGS["ORBAOP"] = ParamGS["ORB"]
-        ParamGS["ORBAOL"] = ParamGS["ORB"]
-
-        LOG.warning(
-            common.WARNING_COLOR[0]
-            + "All orbital parameters will be "
-            + flag2status[ParamGS["ORB"]]
-            + "!"
-            + common.WARNING_COLOR[1]
-        )
-
     # check datum settings
     allowed_methods = (
         "Helmert Rendering",
@@ -1381,7 +1364,6 @@ def check_NEQ(GLOB_sessions, ParamGS):
                         "EOP",
                     )
                 )
-                or x == "ORB"
             )
         ]
 
@@ -1416,7 +1398,7 @@ def check_NEQ(GLOB_sessions, ParamGS):
 
 
 def check_parameterization_of_global_solution(
-    ParamGS, out_path, GLOB_info, global_parameters, dict_of_sessions, optional_args
+    ParamGS, out_path, GLOB_info, global_parameters, dict_of_sessions
 ) -> tuple[list, list, list, dict]:
     """This function determines the number of estimated and reduced parameters, writes them to console and checks
     which parameters need to be in global N-matrix (=N11) and which need to be reduced (=N22).
@@ -1431,8 +1413,6 @@ def check_parameterization_of_global_solution(
     :type global_parameters: dictionary of objects
     :param dict_of_sessions: sessions
     :type dict_of_sessions: dictionary
-    :param optional_args: optional arguments (satellites)
-    :type optional_args: dictionary
 
     :return: indices of parameters which are estimated (= N11) and reduced (= N22) and fixed
     :rtype: list of tuples
@@ -1808,26 +1788,6 @@ def check_parameterization_of_global_solution(
             )
             index_red = [*index_red, *index_red_param]
 
-    ## Orbits
-    ### Keplerian elements
-    if "satellites" in optional_args:
-        LOG.info(" ... processing orbital parameter")
-        sat_parameters = optional_args["satellites"]
-        for sat in sat_parameters.keys():
-            for param in sat_parameters[sat].epochs:
-                ### fixed
-                if ParamGS[param] == 0:
-                    for mjd in sat_parameters[sat].epochs[param]:
-                        index_fix = [*index_fix, (param, sat, None, 0.0, 99999.0)]
-                ###  estimated
-                if ParamGS[param] == 1:
-                    for mjd in sat_parameters[sat].epochs[param]:
-                        index_est = [*index_est, (param, sat, None, 0.0, 99999.0)]
-                # reduced
-                elif ParamGS[param] == 2:
-                    for mjd in sat_parameters[sat].epochs[param]:
-                        index_red = [*index_red, (param, sat, None, 0.0, 99999.0)]
-
     ## calculate dimensions for new N-matrix = number of estimated global parameters
     index_est, index_red, index_fix = (
         list(set(index_est)),
@@ -1853,9 +1813,6 @@ def check_parameterization_of_global_solution(
     nfix["EOP"] = sum([1 for t in index_fix if t[0] in common.EOP])
     nred["TROTOT"] = sum([1 for t in index_red if t[0] in ["TROTOT"]])
     nred["TGENTOT"] = sum([1 for t in index_red if t[0] in ["TGETOT", "TGNTOT"]])
-    nest["ORB"] = sum([1 for t in index_est if t[0] in common.ORB])
-    nred["ORB"] = sum([1 for t in index_red if t[0] in common.ORB])
-    nfix["ORB"] = sum([1 for t in index_fix if t[0] in common.ORB])
 
     ## fix EOP for VLBI sessions with less than n stations
     if ParamGS["STA_fixEOP_network_size"] != 0:
@@ -2235,7 +2192,6 @@ def print_statistics(nest, nred, nfix):
         "Zenith wet delays",
         "Gradients",
         "EOP",
-        "Orbital elements",
     ]
     dict_indices = [
         "STA",
@@ -2246,7 +2202,6 @@ def print_statistics(nest, nred, nfix):
         "TGENTOT",
         "TROTOT",
         "EOP",
-        "ORB",
     ]
 
     print(

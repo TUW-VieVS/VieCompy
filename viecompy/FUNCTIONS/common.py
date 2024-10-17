@@ -67,12 +67,6 @@ KNOWN_PARAMETERS = {
     "ARSa": "m",  # seasonal harmonic amplitude (radial, sine, annual) [m]
     "AESa": "m",  # seasonal harmonic amplitude (east, sine, annual) [m]
     "ANSa": "m",  # seasonal harmonic amplitude (north, sine, annual) [m]
-    "ORBSMA": "m",  # orbital parameter (semi major axis) [m]
-    "ORBECC": "",  # orbital parameter (eccentricity) []
-    "ORBINC": "mas",  # orbital parameter (inclination) [mas]
-    "ORBRAN": "mas",  # orbital parameter (right ascension of ascending node) [mas]
-    "ORBAOP": "mas",  # orbital parameter (argument of perigee) [mas]
-    "ORBAOL": "mas",  # orbital parameter (argument of latitude) [mas]
 }
 
 EOP = ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]  # Earth Orientation Parameters
@@ -91,7 +85,6 @@ SHA = [
     "AESa",
     "ANSa",
 ]  # seasonal harmonic amplitudes
-ORB = ["ORBSMA", "ORBECC", "ORBINC", "ORBRAN", "ORBAOP", "ORBAOL"]  # orbital parameter
 
 # terrestrial transformation parameters
 TRANSFORMATION_PARAMETERS_TRF = [

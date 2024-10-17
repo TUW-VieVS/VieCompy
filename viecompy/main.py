@@ -306,11 +306,6 @@ def main(arguments, sys_VieCompy):
     check.check_NEQ(GLOB_sessions, ParamGS)
 
     ## analyse parameters to be estimated/ reduced/ fixed
-    optional_args = (
-        {"satellites": GLOB_sessions["all"]["satellites"]}
-        if "satellites" in GLOB_sessions["all"]
-        else {}
-    )
     GLOB_solution = {"estimate": {}, "reduce": {}, "fix": {}}
     (
         GLOB_solution["estimate"]["parameter"],
@@ -323,7 +318,6 @@ def main(arguments, sys_VieCompy):
         GLOB_info,
         GLOB_sessions["all"]["parameters"],
         GLOB_sessions["all"]["sessions"],
-        optional_args,
     )
     del GLOB_sessions["all"]["parameters"]
 
@@ -412,18 +406,13 @@ def main(arguments, sys_VieCompy):
 
     ########################################## scaling of parameters/ NEQ #############################################
     LOG.info("B ... Scaling/transforming of parameters in NEQ")
-    if "ORBECC" in [
-        t[0]
-        for t in GLOB_solution["estimate"]["parameter"]
-        + GLOB_solution["reduce"]["parameter"]
-    ]:
-        LOG.info(" - transforming eccentricity to linear eccentricity ... ")
+    if 0:
         glob_N, glob_b, GLOB_solution["x0"] = adaptNEQ.change_unit_NEQ(
             glob_N,
             glob_b,
             GLOB_solution["x0"],
-            [("ORBECC", "GENESIS", None, 0.0, 99999.0)],
-            1 / 29600000,  # semi major axis [m]
+            [()],
+            factor,
         )
     else:
         LOG.info(" ... nothing to scale ... continuing process")

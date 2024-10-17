@@ -18,13 +18,6 @@ YPO = 0
 UT = 0
 NUT_X = 0
 NUT_Y = 0
-ORB = 0       # if activated, status of all orbital parameters is defined
-ORBSMA = 1
-ORBECC = 1
-ORBINC = 1
-ORBRAN = 1
-ORBAOP = 1
-ORBAOL = 1
 ############################################## soft constraints #######################################################
 cons_TROTOT_rel_cm = 1.5
 cons_TGETOT_rel_cm = 0.05

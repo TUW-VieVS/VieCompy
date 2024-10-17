@@ -234,34 +234,6 @@ def writeGLOBAL(
             file.write("-CRF/VELOCITIES\n")
             file.write(block_separator)
 
-            # 4: ORBITS/PARAMETERIZATION
-            file.write("+ORB/PARAMETERIZATION\n")
-            _writeGLOBAL_ORBPARAM(
-                ParamGS["ORBSMA"],
-                ParamGS["ORBECC"],
-                ParamGS["ORBINC"],
-                ParamGS["ORBRAN"],
-                ParamGS["ORBAOP"],
-                ParamGS["ORBAOL"],
-                file,
-            )
-            file.write("-ORB/PARAMETERIZATION\n")
-            file.write(block_separator)
-
-            # 9: ORBITS
-            file.write("+ORB/CORRECTIONS\n")
-            if len(set(common.ORB) & set(list_of_estimated_parameter)) != 0:
-                file.write(
-                    "* satellite    sma [cm]\t   eps [cm]\t  inc [mas]\t  ran [mas]   aop [mas]\t   aol [mas]\t msma [cm]\t meps [cm]\tminc [mas]\tmran [mas]\tmaop [mas]\tmaol [mas]\n"
-                )
-                _writeGLOBAL_ORB(
-                    DX,
-                    MX,
-                    file,
-                )
-            file.write("-ORB/CORRECTIONS\n")
-            file.write(block_separator)
-
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
@@ -743,98 +715,6 @@ def _writeGLOBAL_CRF(SOUorVEL, DX, MX, source_intervals, source_num_obs, file):
             file.write(line)
 
 
-def _writeGLOBAL_ORBPARAM(sma, ecc, inc, ran, aop, aol, file):
-    sma = _format_value("SMA", common.fix_est_red[sma])
-    ecc = _format_value("ECC", common.fix_est_red[ecc])
-    inc = _format_value("INC", common.fix_est_red[inc])
-    ran = _format_value("RAN", common.fix_est_red[ran])
-    aop = _format_value("AOP", common.fix_est_red[aop])
-    aol = _format_value("AOL", common.fix_est_red[aol])
-
-    file.writelines(
-        [
-            sma,
-            ecc,
-            inc,
-            ran,
-            aop,
-            aol,
-        ]
-    )
-
-
-def _writeGLOBAL_ORB(DX, MX, file):
-    sat = "GENESIS"
-    list_of_indices = [t[0] for t in list(set(DX.index))]
-    line = _format_GLOBAL(
-        "ORB",
-        [
-            sat,
-            (
-                DX.loc["ORBSMA", sat, None, 0.0, 99999.0]
-                if "ORBSMA" in list_of_indices
-                else None
-            ),
-            (
-                DX.loc["ORBECC", sat, None, 0.0, 99999.0]
-                if "ORBECC" in list_of_indices
-                else None
-            ),
-            (
-                DX.loc["ORBINC", sat, None, 0.0, 99999.0]
-                if "ORBINC" in list_of_indices
-                else None
-            ),
-            (
-                DX.loc["ORBRAN", sat, None, 0.0, 99999.0]
-                if "ORBRAN" in list_of_indices
-                else None
-            ),
-            (
-                DX.loc["ORBAOP", sat, None, 0.0, 99999.0]
-                if "ORBAOP" in list_of_indices
-                else None
-            ),
-            (
-                DX.loc["ORBAOL", sat, None, 0.0, 99999.0]
-                if "ORBAOL" in list_of_indices
-                else None
-            ),
-            (
-                MX.loc["ORBSMA", sat, None, 0.0, 99999.0]
-                if "ORBSMA" in list_of_indices
-                else None
-            ),
-            (
-                MX.loc["ORBECC", sat, None, 0.0, 99999.0]
-                if "ORBECC" in list_of_indices
-                else None
-            ),
-            (
-                MX.loc["ORBINC", sat, None, 0.0, 99999.0]
-                if "ORBINC" in list_of_indices
-                else None
-            ),
-            (
-                MX.loc["ORBRAN", sat, None, 0.0, 99999.0]
-                if "ORBRAN" in list_of_indices
-                else None
-            ),
-            (
-                MX.loc["ORBAOP", sat, None, 0.0, 99999.0]
-                if "ORBAOP" in list_of_indices
-                else None
-            ),
-            (
-                MX.loc["ORBAOL", sat, None, 0.0, 99999.0]
-                if "ORBAOL" in list_of_indices
-                else None
-            ),
-        ],
-    )
-    file.write(line)
-
-
 def writeBACKWARD(
     GLOB_sessions,
     glob_x0,
@@ -879,7 +759,6 @@ def writeBACKWARD(
             ["TGETOT"],
             ["TGNTOT"],
             ["TROTOT"],
-            common.ORB,
         ]:
             if len(set(param) & list_of_reduced_parameter_types) != 0:
                 st = time.time()
@@ -889,8 +768,6 @@ def writeBACKWARD(
                         param = "TRF"
                 elif "XPO" in param:
                     param = "EOP"
-                elif "ORBSMA" in param:
-                    param = "ORB"
                 else:
                     continue
                 out_name = "bws_" + param + "_estimates.txt"
@@ -974,21 +851,6 @@ def writeBACKWARD(
                         file.write("-" + param + "/CORRECTIONS\n")
                         file.write(block_separator)
 
-                    # ORB/CORRECTIONS
-                    if param == "ORB":
-                        file.write("+ORB/CORRECTIONS\n")
-                        file.write(
-                            "* [m] for SMA, ECC, [mas] for INC, RAN, AOP, AOL\n* satellite\tparameter\t   dx [m/mas]\t\t\t mx [m/mas]\t\t\t epoch\t session\n"
-                        )
-                        _writeBACKWARD_ORB(
-                            list_of_reduced_parameter_types,
-                            list_of_sessions_sorted,
-                            GLOB_sessions,
-                            file,
-                        )
-
-                        file.write("-ORB/CORRECTIONS\n")
-                        file.write(block_separator)
                 LOG.info(
                     " --- "
                     + param
@@ -1385,67 +1247,6 @@ def _writeBACKWARD_TRO(param, list_of_sessions_sorted, GLOB_sessions, file):
                     file.write(line)
             else:
                 continue
-
-
-def _writeBACKWARD_ORB(
-    list_of_reduced_parameter_types, list_of_sessions_sorted, GLOB_sessions, file
-):
-    """This function is used to write ORB estimates of backward solution to file.
-
-    :param list_of_reduced_parameter_types: reduced parameter types
-    :type list_of_reduced_parameter_types: set
-    :param list_of_sessions_sorted: sorted sessions
-    :type list_of_sessions_sorted: list
-    :param GLOB_sessions: objects of class Session
-    :type GLOB_sessions: dictionary
-    :param file: file
-    :type file: TextIOWrapper
-
-    External calls:
-    Generated by: Lisa Kern, 10-2023
-    Updates:
-    """
-    check4ORB = list(set(common.ORB) & list_of_reduced_parameter_types)
-    check4ORB.sort()
-    for red_ORB in check4ORB:
-        for sess in list_of_sessions_sorted:
-            sess_dx = GLOB_sessions[sess].BWS["dx"]
-            sess_std = GLOB_sessions[sess].BWS["standard_deviation_dx"]
-
-            find_red_ORB = set([t[0] for t in sess_dx.index])
-            if red_ORB in find_red_ORB:
-                for epoch in sess_dx.loc[red_ORB, "GENESIS"].keys():
-                    ref_epoch, start_epoch, end_epoch = (
-                        epoch[0],
-                        epoch[1],
-                        epoch[2],
-                    )
-                    line = _format_BACKWARD(
-                        "ORB",
-                        [
-                            "GENESIS",
-                            red_ORB,
-                            sess_dx.loc[
-                                red_ORB,
-                                "GENESIS",
-                                ref_epoch,
-                                start_epoch,
-                                end_epoch,
-                            ],
-                            sess_std.loc[
-                                red_ORB,
-                                "GENESIS",
-                                ref_epoch,
-                                start_epoch,
-                                end_epoch,
-                            ],
-                            ref_epoch,
-                            sess,
-                        ],
-                    )
-                    file.write(line)
-                else:
-                    continue
 
 
 def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_folder):
@@ -2273,7 +2074,6 @@ def _format_GLOBAL(in_type, columns) -> str:
     format4CRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>10.3f}\t{:>10.3f}\t{:>10.3f}\t{:>5.0f}\n"
     format4EOP = " {:8s}\t{:>+10.4f}\t{:>+10.4f}\t{:>10.3f}\n"
     format4Amplitudes = "\t\t{:>8.4f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+10.3f}\t{:>+5.1f}\t{:>+5.1f}\t{:>+5.1f}\t{:>+5.1f}\t{:>+5.1f}\t{:>+5.1f}\n"
-    format4ORB = " {:8s}\t{:>+11.6f}\t{:>+11.6f}\t{:>+11.6f}\t{:>+11.6f}\t{:>+11.6f}  {:>+11.6f}\t{:>10.4f}\t{:>10.4f}\t{:>10.4f}\t{:>10.4f}\t{:>10.4f}\t{:>10.4f}\n"
 
     if in_type == "TRF":
         line = format4TRF.format(
@@ -2325,22 +2125,6 @@ def _format_GLOBAL(in_type, columns) -> str:
             round(columns[1][10], 1),
             round(columns[1][11], 1),
         )
-    elif in_type == "ORB":
-        line = format4ORB.format(
-            columns[0],
-            round(columns[1] * 100, 6) if columns[1] is not None else 0,  # m -> cm
-            round(columns[2] * 100, 15) if columns[2] is not None else 0,  # m -> cm
-            round(columns[3], 6) if columns[3] is not None else 0,  # mas
-            round(columns[4], 6) if columns[4] is not None else 0,  # mas
-            round(columns[5], 6) if columns[5] is not None else 0,  # mas
-            round(columns[6], 6) if columns[6] is not None else 0,  # mas
-            round(columns[7] * 100, 4) if columns[7] is not None else 0,  # m -> cm
-            round(columns[8] * 100, 4) if columns[8] is not None else 0,  # m -> cm
-            round(columns[9], 4) if columns[9] is not None else 0,  # mas
-            round(columns[10], 4) if columns[10] is not None else 0,  # mas
-            round(columns[11], 4) if columns[11] is not None else 0,  # mas
-            round(columns[12], 4) if columns[12] is not None else 0,  # mas
-        )
 
     else:
         raise RuntimeError("_format_GLOBAL: An error occurred!")
@@ -2365,7 +2149,6 @@ def _format_BACKWARD(in_type, columns) -> str:
     format4CRF = " {:8s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\t{:>10.3f}\t{:>10.3f}\t{:10s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\n"
     format4EOP = " {:8s}\t{:>+10.5f}\t{:>+10.6f}\t{:>10.3f}\t{:10s}\n"
     format4TRO = " {:8s}\t{:8s}\t{:>+10.6f}\t{:>+10.6f}\t{:>10.3f}\t{:10s}\n"
-    format4ORB = " {:8s}\t{:8s}\t{:>+15.10}\t {:>+20.15}\t{:>10.3f}\t{:10s}\n"
 
     if in_type == "TRF":
         line = format4TRF.format(
@@ -2446,15 +2229,6 @@ def _format_BACKWARD(in_type, columns) -> str:
             columns[5],
         )
 
-    elif in_type == "ORB":
-        line = format4ORB.format(
-            columns[0],
-            columns[1],
-            round(columns[2], 10),
-            round(columns[3], 15),
-            round(columns[4], 3) if columns[3] is not None else 0,
-            columns[5],
-        )
     else:
         raise RuntimeError("_format_BACKWARD: An error occurred!")
     return line
