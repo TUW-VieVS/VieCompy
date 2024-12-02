@@ -10,6 +10,10 @@ from . import common
 
 LOG = logging.getLogger(__name__)
 
+c_datum = "#E18922"
+c_reduced = "#007E71"
+c_remaining = "#5485AB"
+
 
 def plot_activity(
     TRForCRF,
@@ -64,15 +68,22 @@ def plot_activity(
         )
 
         # only plot first 50 stations/sources
-        max_num = 50
+        max_num = 40
         num = len(list_of_names)
 
         if num > max_num:
-            activity_mask_sorted = activity_mask_sorted[:50, :]
-            list_of_names_sorted = list_of_names_sorted[:50]
+            activity_mask_sorted = activity_mask_sorted[:max_num, :]
+            list_of_names_sorted = list_of_names_sorted[:max_num]
             num = len(list_of_names_sorted)
 
-        fig, ax = plt.subplots()
+        if TRForCRF == "CRF":
+            sorted_indices = np.argsort(list_of_names_sorted)
+            activity_mask_sorted = np.array(
+                [activity_mask_sorted[i] for i in sorted_indices]
+            )
+            list_of_names_sorted = [list_of_names_sorted[i] for i in sorted_indices]
+
+        fig, ax = plt.subplots(figsize=(8, 4))
         for i, d in enumerate(list_of_dates):
             activity = activity_mask_sorted[:, i]
             active_index = np.where(activity == 1)
@@ -82,7 +93,7 @@ def plot_activity(
                 [d] * len(active_index),
                 active_index,
                 s=5,
-                c="black",
+                c="#5485AB",
                 marker="o",
                 zorder=1,
             )
@@ -111,20 +122,9 @@ def plot_activity(
             ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
 
         # check whether sources or stations
-        if TRForCRF == "TRF":
-            plt.title("Global solution - station activity")
-        else:
-            plt.title("Global solution - source activity")
         ax.set_axisbelow(True)
-        plt.subplots_adjust(bottom=0.05, top=0.95, right=0.95, left=0.13)
-        fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
-    except PermissionError as e:
-        LOG.error(
-            common.ERROR_COLOR[0]
-            + "plot_activity: Source/ station activity plot is open. Close it before restarting "
-            "the process!" + common.ERROR_COLOR[1]
-        )
-        exit()
+        plt.subplots_adjust(bottom=0.04, top=0.98, right=0.97, left=0.08)
+        fig.savefig(os.path.join(os.path.realpath(out_path), out_filename), dpi=300)
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
@@ -161,8 +161,10 @@ def plot_network(
     try:
         import pygmt
 
+        pygmt.config(FONT_LABEL="8p")
+
         if TRForCRF == "TRF":
-            out_filename = "station_network.pdf"
+            out_filename = "station_network.png"
             region = [-180, 180, -90, 90]
             fig = pygmt.Figure()
             fig.coast(
@@ -222,29 +224,29 @@ def plot_network(
                     x=lon_remaining,
                     y=lat_remaining,
                     style="c0.1c",
-                    fill="blue",
-                    pen="blue",
+                    fill=c_remaining,
+                    pen=c_remaining,
                 )
             if len(lon_reduced) != 0:
                 fig.plot(
                     x=lon_reduced,
                     y=lat_reduced,
                     style="c0.1c",
-                    fill="black",
-                    pen="black",
+                    fill=c_reduced,
+                    pen=c_reduced,
                 )
                 labels.append("session-wise reduced stations")
-                colors.append("black")
+                colors.append(c_reduced)
             if len(lon_datum) != 0:
                 fig.plot(
                     x=lon_datum,
                     y=lat_datum,
                     style="c0.1c",
-                    fill="orange",
-                    pen="orange",
+                    fill=c_datum,
+                    pen=c_datum,
                 )
                 labels.append("datum stations")
-                colors.append("orange")
+                colors.append(c_datum)
 
             # export a separate legend figure (since fig.legend() is computationally expensive ...)
             if len(labels) != 0:
@@ -261,13 +263,14 @@ def plot_network(
                     fig_legend.legend([d1, d2], labels, loc="center")
                 plt.savefig(
                     os.path.join(
-                        os.path.realpath(out_path), "station_network_legend.pdf"
-                    )
+                        os.path.realpath(out_path), "station_network_legend.png"
+                    ),
+                    dpi=300,
                 )
-
+            fig.savefig(os.path.join(os.path.realpath(out_path), out_filename), dpi=900)
         else:
             # network plot (mark datum, reduced, ...)
-            out_filename = "source_network.pdf"
+            out_filename = "source_network.png"
             region = [-180, 180, -90, 90]
             fig = pygmt.Figure()
             fig.basemap(
@@ -276,15 +279,6 @@ def plot_network(
                 # frame=["xa30f15g30+lRa[°]", "ya15g15+lDe[°]"],
                 # frame=["x15g30", "ya9015g15"]  # add title:, "WSne+tTitle"],
                 frame=["x15g30+lRa[°]", "ya9015g15+lDe[°]"],
-            )
-
-            ## plot ecliptic plane
-            ecliptic_ra = np.linspace(-180, 180, 100000)
-            ecliptic_de = np.degrees(
-                np.arcsin(np.sin(np.radians(23.5)) * np.sin(np.radians(ecliptic_ra)))
-            )
-            fig.plot(
-                x=ecliptic_ra, y=ecliptic_de, style="c", color="black", pen="4p,-."
             )
 
             ra_all, de_all, num_obs = [], [], []
@@ -325,29 +319,29 @@ def plot_network(
                     x=ra_remaining,
                     y=de_remaining,
                     style="c0.1c",
-                    fill="blue",
-                    pen="blue",
+                    fill=c_remaining,
+                    pen=c_remaining,
                 )
             if len(ra_reduced) != 0:
                 fig.plot(
                     x=ra_reduced,
                     y=de_reduced,
                     style="c0.1c",
-                    fill="black",
-                    pen="black",
+                    fill=c_reduced,
+                    pen=c_reduced,
                 )
                 labels.append("session-wise reduced sources")
-                colors.append("black")
+                colors.append(c_reduced)
             if len(ra_datum) != 0:
                 fig.plot(
                     x=ra_datum,
                     y=de_datum,
                     style="c0.1c",
-                    fill="orange",
-                    pen="orange",
+                    fill=c_datum,
+                    pen=c_datum,
                 )
                 labels.append("defining sources")
-                colors.append("orange")
+                colors.append(c_datum)
 
             ## export a separate legend figure (since fig.legend() is computationally expensive ...)
             if len(labels) != 0:
@@ -364,38 +358,53 @@ def plot_network(
                     fig_legend.legend([d1, d2], labels, loc="center")
                 plt.savefig(
                     os.path.join(
-                        os.path.realpath(out_path), "source_network_legend.pdf"
-                    )
+                        os.path.realpath(out_path), "source_network_legend.png"
+                    ),
+                    dpi=300,
                 )
 
-                # number of observations plot
-                out_filename = "source_network_num_obs.pdf"
-                region = [-180, 180, -90, 90]
-                fig = pygmt.Figure()
-                fig.basemap(
-                    region=region,
-                    projection="W12c",
-                    frame=["x15g30", "ya9015g15"],
-                )
-                fig.plot(
-                    x=ecliptic_ra, y=ecliptic_de, style="c", color="black", pen="4p,-."
-                )
+            ## plot ecliptic plane
+            ecliptic_ra = np.linspace(-180, 180, 100000)
+            ecliptic_de = np.degrees(
+                np.arcsin(np.sin(np.radians(23.5)) * np.sin(np.radians(ecliptic_ra)))
+            )
+            fig.plot(
+                x=ecliptic_ra, y=ecliptic_de, style="c", color="black", pen="5p,-."
+            )
+            fig.savefig(os.path.join(os.path.realpath(out_path), out_filename), dpi=900)
 
-                pygmt.makecpt(cmap="turbo", series=[0, np.array(num_obs).max()])
-                fig.plot(
-                    x=ra_all,
-                    y=de_all,
-                    size=[0.1] * len(num_obs),
-                    fill=num_obs,
-                    cmap=True,
-                    style="cc",
-                    pen=None,
-                )
-                fig.colorbar(
-                    position="JMR+o1c/0c+w7c/0.5c", frame=["x+lnumber of observations"]
-                )
-                fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
-        fig.savefig(os.path.join(os.path.realpath(out_path), out_filename))
+            # number of observations plot
+            out_filename = "source_network_num_obs.png"
+            region = [-180, 180, -90, 90]
+            fig = pygmt.Figure()
+            fig.basemap(
+                region=region,
+                projection="W12c",
+                frame=["x15g30", "ya9015g15"],
+            )
+
+            num_obs_log = np.log10(num_obs)
+            pygmt.makecpt(cmap="turbo", series=[0, 5])
+            fig.plot(
+                x=ra_all,
+                y=de_all,
+                size=[0.1] * len(num_obs_log),
+                fill=num_obs_log,
+                cmap=True,
+                style="cc",
+                pen=None,
+            )
+            fig.colorbar(
+                position="JMR+o1c/0c+w7c/0.5c",
+                frame=["xa1f", "y+lx", "x+lnumber of observations in 10^x"],
+            )
+
+            ## plot ecliptic plane
+            fig.plot(
+                x=ecliptic_ra, y=ecliptic_de, style="c", color="black", pen="5p,-."
+            )
+            fig.savefig(os.path.join(os.path.realpath(out_path), out_filename), dpi=900)
+
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]

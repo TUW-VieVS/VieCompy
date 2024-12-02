@@ -331,8 +331,8 @@ def SINEX2Session(
                 f"--- Reading %s SINEX files took %s seconds (%s s per session)! ---"
                 % (
                     str(len(list_of_sinex_files)),
-                    time.time() - start_time,
-                    (time.time() - start_time) / len(list_of_sinex_files),
+                    round((time.time() - start_time), 2),
+                    round((time.time() - start_time) / len(list_of_sinex_files), 2),
                 )
             )
 
@@ -351,7 +351,21 @@ def SINEX2Session(
             SNX_all = SNX_MASTER
         del SNX_MASTER
 
+        if os.path.exists(
+            common.OUT_PATH / PathGS["path_out"] / "session_parameterization.toml"
+        ):
+            os.remove(
+                common.OUT_PATH / PathGS["path_out"] / "session_parameterization.toml"
+            )
+
         # generate Session objects
+        ## create log file for a priori data
+        log_file = common.OUT_PATH / PathGS["path_out"] / "log_aprDATA.txt"
+        if os.path.exists(log_file):
+            os.remove(log_file)
+        with open(log_file, "w") as file:
+            file.write("")
+
         start_time = time.time()
         (
             sess_removed,
@@ -366,15 +380,30 @@ def SINEX2Session(
             ParamGS["maxRMS"],
             GLOB_info["stations"]["cdp"],
             GLOB_info["stations"]["user_defined_discontinuities"],
+            PathGS["path_out"],
         )
         LOG.info(
             f"--- Processing %s SINEX files took %s seconds (%s s per session)! ---"
             % (
                 str(len(list_of_sinex_files)),
-                time.time() - start_time,
-                (time.time() - start_time) / len(list_of_sinex_files),
+                round(time.time() - start_time, 2),
+                round((time.time() - start_time) / len(list_of_sinex_files), 2),
             )
         )
+
+        # print log summary and delete file
+        with open(log_file, "r") as file:
+            log = file.readlines()
+            log = sorted(set(log))
+        with open(log_file, "w") as file:
+            tmp = [file.write(l) for l in log]
+        LOG.warning(
+            common.WARNING_COLOR[0]
+            + "For some stations/sources, no a priori coordinates were found in the "
+            "corresponding reference frame! Please refer to log_aprDATA.txt for "
+            "more details ... " + common.WARNING_COLOR[1]
+        )
+        del log, tmp
 
         GLOB_sessions["all"]["a priori"]["reference_frames"] = {
             "TRF": {
@@ -846,6 +875,7 @@ def _generate_Session_parallel(
     maxRMS,
     station_codes,
     user_defined_discontinuities,
+    path_out,
 ) -> tuple[list, dict, dict, float, float]:
     with concurrent.futures.ProcessPoolExecutor() as executor:
         result = executor.map(
@@ -858,6 +888,7 @@ def _generate_Session_parallel(
             itertools.repeat(user_defined_discontinuities),
             list(range(1, len(list_of_sinex_files) + 1)),
             itertools.repeat(len(list_of_sinex_files) + 1),
+            itertools.repeat(path_out),
         )
 
     # save result
@@ -897,6 +928,7 @@ def _generate_Session(
     user_defined_discontinuities,
     current_number_of_session,
     max_number_of_sessions,
+    path_out,
 ) -> tuple[str, list, Session, list]:
     """This function is used to generate Session object out of SNX object.
 
@@ -993,6 +1025,7 @@ def _generate_Session(
         aprioriTRF = read.read_a_priori_TRF(
             common.TRF_PATH,
             parameterization_session["TRF"],
+            common.OUT_PATH / path_out,
             STA_names,
             STA_CDPs,
             STA_firstObsMJD,
@@ -1062,6 +1095,7 @@ def _generate_Session(
             aprioriCRF = read.read_a_priori_CRF(
                 common.CRF_PATH,
                 parameterization_session["CRF"],
+                common.OUT_PATH / path_out,
                 SOU_IERS_designator,
                 SOU_ICRF_designator,
             )

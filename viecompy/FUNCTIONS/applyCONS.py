@@ -1528,7 +1528,7 @@ def constraint_matrix_4_reduced_STASOU(TRForCRF, N22, formal_error):
         formal_error = formal_error / 100  # [cm -> m]
     elif TRForCRF == "CRF":
         search_index = ["RS_RA", "RS_DE"]
-        formal_error = transform.deg2rad(
+        formal_error = transform_basic.deg2rad(
             formal_error / 3600 / 1000, 0, 0
         )  # [mas -> rad]
 

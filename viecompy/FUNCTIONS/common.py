@@ -13,7 +13,7 @@ fix_est_red = {0: "fixed", 1: "estimated", 2: "reduced"}
 MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch", "Start_Epoch", "End_Epoch"]
 
 # blocks from SINEX file implemented in VieCompy
-BLOCK_NAMES = [
+SINEX_BLOCK = [
     "FILE/REFERENCE",
     "FILE/COMMENT",
     "NUTATION/DATA",
@@ -28,6 +28,15 @@ BLOCK_NAMES = [
     "SOLUTION/NORMAL_EQUATION_VECTOR",
     "SOLUTION/NORMAL_EQUATION_MATRIX L",
     "SOLUTION/NORMAL_CALIBRATION LOADING_EFFECT",
+]
+
+SINEX_STATISTICS_BLOCK = [
+    "NUMBER OF OBSERVATIONS",
+    "NUMBER OF UNKNOWNS",
+    "NUMBER OF DEGREES OF FREEDOM",
+    "SQUARE SUM OF RESIDUALS (VTPV)",
+    "VARIANCE FACTOR",
+    "WEIGHTED SQUARE SUM OF O-C",
 ]
 
 # default paths

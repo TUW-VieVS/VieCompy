@@ -186,7 +186,7 @@ def dms2d(d, m, s):
     try:
         sign = np.sign(d)
         # convert decimal degrees to degrees, minutes and seconds
-        if not d.is_integer() and m == 0 and s == 0:
+        if type(d) != int and m == 0 and s == 0:
             d = abs(d)
             d_int = int(d)
             m_float = (d - d_int) * 60
@@ -194,7 +194,7 @@ def dms2d(d, m, s):
             s_float = (m_float - m_int) * 60
             return [int(d_int * sign), m_int, s_float]
 
-        elif not d.is_integer() and m != 0 and s != 0:
+        elif type(d) != int and m != 0 and s != 0:
             LOG.error(
                 common.ERROR_COLOR[0]
                 + "dms2d: Wrong input format!"

@@ -10,10 +10,16 @@ import pathlib
 import pickle
 import os
 import shutil
+import warnings
 
 from .adaptNEQ import _change_index_in_multiindex
 from .SINEX2Session import Session
 from . import common
+
+warnings.filterwarnings(
+    action="ignore", category=RuntimeWarning, message=".*unorderable.*"
+)
+warnings.filterwarnings(action="ignore", category=RuntimeWarning, message=".*invalid.*")
 
 LOG = logging.getLogger(__name__)
 
@@ -204,18 +210,27 @@ def solveBWS_parallel(
                 itertools.repeat(len(iter_sessions) + 1),
             )
         result = list(result)
-        BWS_STA_mean = 0
+        BWS_STA_mean, BWS_SOU_mean = 0, 0
         for sess, result_tuple in zip(iter_sessions, result):
             GLOB_sessions[sess] = result_tuple[0]
 
-            ## calculate mean value of reduced station coordinates
+            ## calculate mean value of reduced station/source coordinates
             if len(result_tuple[1]) != 0:
                 if not isinstance(BWS_STA_mean, int):
                     BWS_STA_mean = pd.concat([BWS_STA_mean, result_tuple[1]])
                 else:
                     BWS_STA_mean = result_tuple[1]
+            if len(result_tuple[2]) != 0:
+                if not isinstance(BWS_SOU_mean, int):
+                    BWS_SOU_mean = pd.concat([BWS_SOU_mean, result_tuple[2]])
+                else:
+                    BWS_SOU_mean = result_tuple[2]
         if not isinstance(BWS_STA_mean, int):
             GLOB_sessions["all"]["BWS_STA_mean"] = BWS_STA_mean.groupby(
+                level=[0, 1, 2, 3, 4]
+            ).mean()
+        if not isinstance(BWS_SOU_mean, int):
+            GLOB_sessions["all"]["BWS_SOU_mean"] = BWS_SOU_mean.groupby(
                 level=[0, 1, 2, 3, 4]
             ).mean()
         shutil.rmtree(os.path.join(common.OUT_PATH, PathGS["path_out"], "RED_BWS_DATA"))
@@ -277,11 +292,11 @@ def _backward_solution_per_session(
     dx = minuend.subtract(subtrahend)
 
     # vTPv
-    invN11 = pd.DataFrame(np.linalg.inv(N11.values), N11.columns, N11.index)
-    if b1.size == 0:
-        b2_red = b2
-    else:
-        b2_red = b2.subtract(N21.dot(invN11).dot(b1))
+    # invN11 = pd.DataFrame(np.linalg.inv(N11.values), N11.columns, N11.index)
+    # if b1.size == 0:
+    #    b2_red = b2
+    # else:
+    #    b2_red = b2.subtract(N21.dot(invN11).dot(b1))
 
     # vTPv2_red = lTPl2_red - dx.transpose().dot(b2_red)
 
@@ -292,10 +307,17 @@ def _backward_solution_per_session(
     x0_global = x0_global.loc[index_red_in_x0_global]
     x0 = pd.concat([x0_sess, x0_global])
     x = x0.add(dx).sort_index(level=["Code", "Type"])
+
+    ## collect session-wise station/source positions
     if "STAX" in x.index:
         x_STA = x.loc[x.index.get_level_values("Type").isin(["STAX", "STAY", "STAZ"])]
     else:
         x_STA = pd.DataFrame()
+
+    if "RS_RA" in x.index:
+        x_SOU = x.loc[x.index.get_level_values("Type").isin(["RS_RA", "RS_DE"])]
+    else:
+        x_SOU = pd.DataFrame()
 
     sess_dict.BWS["dx"] = dx.sort_index()
     sess_dict.BWS["x"] = x.sort_index()
@@ -308,7 +330,7 @@ def _backward_solution_per_session(
     else:
         Q22 = invN22.add(invN22.dot(N21).dot(Q_global_filtered).dot(N12).dot(invN22))
     sess_dict.BWS["Q"] = Q22.sort_index()
-    return sess_dict, x_STA
+    return sess_dict, x_STA, x_SOU
 
 
 def solveCOVAR(
@@ -430,9 +452,7 @@ def solveCOVAR(
 
                 # calculate variance factor a posteriori
                 dof_BWS = n_BWS - u_BWS + c_BWS  # degree of freedom
-                sigma0_2_BWS = (
-                    vTPv_BWS / dof_BWS
-                )  # variance of unit weight a posteriori
+                # sigma0_2_BWS = vTPv_BWS / dof_BWS  # variance of unit weight a posteriori
 
                 # derive covariance matrices and extract variances/ standard deviations for session-wise parameters
                 # C_BWS = sigma0_2_BWS * GLOB_sessions[sess].BWS["Q"]

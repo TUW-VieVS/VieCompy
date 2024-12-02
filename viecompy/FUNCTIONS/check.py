@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import warnings
 import logging
 import traceback
 import datetime
@@ -14,6 +15,7 @@ from . import transform_basic
 from . import common
 
 LOG = logging.getLogger(__name__)
+warnings.simplefilter(action="ignore", category=pd.errors.PerformanceWarning)
 
 
 def check_input_parameterization(ParamGS) -> dict:
@@ -246,7 +248,7 @@ def check_input_parameterization(ParamGS) -> dict:
             LOG.warning(
                 common.WARNING_COLOR[0]
                 + f"Reduced sources are constrained with a formal error of "
-                f"{str(ParamGS['path_SOU_reduce_formal_error'])}mas!"
+                f"{str(ParamGS['SOU_reduce_formal_error'])}mas!"
                 + common.WARNING_COLOR[1]
             )
     else:
@@ -1868,42 +1870,26 @@ def check_parameterization_of_global_solution(
 
 
 def check_estredfix_lists(index_est, index_red, index_fix, out_path):
-    tmp = list(set(index_est) & set(index_red))
-    if len(tmp) != 0:
-        LOG.error(
-            common.ERROR_COLOR[0]
-            + f"In the lists of estimated and reduced parameters, there are overlaps in the "
-            f"indices (see error.txt)!" + common.ERROR_COLOR[1]
-        )
-        mode = "a" if os.path.exists(os.path.join(out_path, "error.txt")) else "w"
-        with open(os.path.join(out_path, "error.txt"), mode) as file:
-            file.write("% indices included in estimated and reduced\n")
-            for line in tmp:
-                file.write(str(line) + "\n")
-    tmp = list(set(index_est) & set(index_fix))
-    if len(tmp) != 0:
-        LOG.error(
-            common.ERROR_COLOR[0]
-            + f"In the lists of estimated and fixed parameters, there are overlaps in the "
-            f"indices (see error.txt)!" + common.ERROR_COLOR[1]
-        )
-        mode = "a" if os.path.exists(os.path.join(out_path, "error.txt")) else "w"
-        with open(os.path.join(out_path, "error.txt"), mode) as file:
-            file.write("% indices included in estimated and fixed\n")
-            for line in tmp:
-                file.write(str(line) + "\n")
-    tmp = list(set(index_fix) & set(index_red))
-    if len(tmp) != 0:
-        LOG.error(
-            common.ERROR_COLOR[0]
-            + f"In the lists of reduced and fixed parameters, there are overlaps in the "
-            f"indices (see error.txt)!" + common.ERROR_COLOR[1]
-        )
-        mode = "a" if os.path.exists(os.path.join(out_path, "error.txt")) else "w"
-        with open(os.path.join(out_path, "error.txt"), mode) as file:
-            file.write("% indices included in reduced and fixed\n")
-            for line in tmp:
-                file.write(str(line) + "\n")
+    # check for overlaps in indices between estimated, reduced, and fixed parameters
+    overlap_checks = [
+        (index_est, index_red, "estimated and reduced"),
+        (index_est, index_fix, "estimated and fixed"),
+        (index_fix, index_red, "reduced and fixed"),
+    ]
+
+    for list1, list2, overlap_type in overlap_checks:
+        tmp = list(set(list1) & set(list2))
+        if tmp:
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + f"In the lists of {overlap_type} parameters, there are overlaps in the "
+                f"indices (see error.txt)!" + common.ERROR_COLOR[1]
+            )
+            mode = "a" if os.path.exists(os.path.join(out_path, "error.txt")) else "w"
+            with open(os.path.join(out_path, "error.txt"), mode) as file:
+                file.write(f"% indices included in {overlap_type}\n")
+                for line in tmp:
+                    file.write(str(line) + "\n")
 
 
 def _consider_velties_in_fulfillment_of_criteria(
@@ -2238,11 +2224,7 @@ def print_statistics(nest, nred, nfix):
             param_fix = nfix[dict_indices[i]] if dict_indices[i] in nfix else "-"
             param_est = nest[dict_indices[i]] if dict_indices[i] in nest else "-"
             param_red = nred[dict_indices[i]] if dict_indices[i] in nred else "-"
-        print(
-            "\t| {:35} {:>12} {:>12} {:>12}  |".format(
-                param, param_fix, param_est, param_red
-            )
-        )
+        print(f"\t| {param:35} {param_fix:>12} {param_est:>12} {param_red:>12}  |")
     print(
         "\t-------------------------------------------------------------------------------"
     )
@@ -2283,7 +2265,7 @@ def check_rank_defect(matrix):
         diff[i] = eigenvalues[i + 1] - eigenvalues[i]
 
     rank_defect = (
-        len(np.where(abs(diff) < 1e2)[0]) + 1
+        len(np.where(abs(diff) < 1e-7)[0]) + 1
     )  # eigenvalues are not exactly zero
 
     if rank_defect == 0:
@@ -2433,7 +2415,7 @@ def check_fulfillment_of_datum_constraints(
                         + "check_fulfillment_of_datum_constraints: NNT conditions of station velocities are not fulfilled (>1e-9)!"
                         + common.ERROR_COLOR[1]
                     )
-                    print(datum_cond_fulfillment["TRF_NNT"])
+                    print(datum_cond_fulfillment["TRF_NNTv"])
                 else:
                     LOG.info(
                         "NNT conditions of station velocities are fulfilled (<1e-9)!"

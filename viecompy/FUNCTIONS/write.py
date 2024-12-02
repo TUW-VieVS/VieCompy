@@ -766,6 +766,8 @@ def writeBACKWARD(
                     param = param[0]
                     if param == "STAX":
                         param = "TRF"
+                    if param == "RS_RA":
+                        param = "CRF"
                 elif "XPO" in param:
                     param = "EOP"
                 else:
@@ -819,7 +821,7 @@ def writeBACKWARD(
                         file.write(block_separator)
 
                     # CRF/COORDINATES
-                    if param == "RS_RA":
+                    if param == "CRF":
                         file.write("+CRF/COORDINATES\n")
                         file.writelines(
                             [
@@ -831,6 +833,8 @@ def writeBACKWARD(
                             list_of_reduced_parameter,
                             list_of_sessions_sorted,
                             GLOB_sessions,
+                            glob_x0,
+                            glob_mx0,
                             file,
                         )
                         file.write("-CRF/COORDINATES\n")
@@ -1553,60 +1557,81 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
             out_path = out_folder / "CRF_catalog.txt"
             out_path_vievs = out_folder / "CRF_catalog_VieVS.txt"
             est_velocity = "VELRA" in list(set(X.index.get_level_values("Type")))
+            ivs_catalog, vievs_catalog = [], []
 
-            sources_sorted = sorted(list(GLOB_info["sources"]["all"].keys()))
+            # sorted list of sources
+            sources_sorted = list(GLOB_info["sources"]["all"].keys())
+            global_sources = list(
+                set(GLOB_info["sources"]["all"].keys())
+                - set(GLOB_info["sources"]["reduced"])
+                - set(GLOB_info["sources"]["fixed"])
+            )
+            reduced_sources = GLOB_info["sources"]["reduced"]
             defining_sources = GLOB_info["sources"]["datum"]
 
-            ivs_catalog, vievs_catalog = [], []
+            sources_sorted = sorted(global_sources + reduced_sources)
+
             for sou in sources_sorted:
-                ## extract values
-                ra_est, mra_est = (
-                    transform_basic.dms2d(
-                        np.rad2deg(X.loc["RS_RA", sou].values[0]) / 15, 0, 0
-                    ),
-                    (np.rad2deg(MX.loc["RS_RA", sou].values[0]) / 15) * 3600,
-                )
-                de_est, mde_est = (
-                    transform_basic.dms2d(
-                        np.rad2deg(X.loc["RS_DE", sou].values[0]), 0, 0
-                    ),
-                    np.rad2deg(MX.loc["RS_DE", sou].values[0]) * 3600,
-                )
-                corr_ra_de = CORR.loc[sou]
-                obs_interval = GLOB_info["sources"]["observation_interval"][sou]
-                mean_MJD = np.sum(
-                    GLOB_info["sources"]["number_observations"].loc[sou]
-                    * np.array(GLOB_info["sources"]["number_observations"].columns)
-                ) / np.sum(GLOB_info["sources"]["number_observations"].loc[sou])
+                if sou in global_sources:
+                    ## extract values
+                    ra_est, mra_est = (
+                        transform_basic.dms2d(
+                            np.rad2deg(X.loc["RS_RA", sou].values[0]) / 15, 0, 0
+                        ),
+                        (np.rad2deg(MX.loc["RS_RA", sou].values[0]) / 15) * 3600,
+                    )
+                    de_est, mde_est = (
+                        transform_basic.dms2d(
+                            np.rad2deg(X.loc["RS_DE", sou].values[0]), 0, 0
+                        ),
+                        np.rad2deg(MX.loc["RS_DE", sou].values[0]) * 3600,
+                    )
+                    corr_ra_de = CORR.loc[sou]
+                    obs_interval = GLOB_info["sources"]["observation_interval"][sou]
+                    mean_MJD = np.sum(
+                        GLOB_info["sources"]["number_observations"].loc[sou]
+                        * np.array(GLOB_info["sources"]["number_observations"].columns)
+                    ) / np.sum(GLOB_info["sources"]["number_observations"].loc[sou])
 
-                line = _format_catalog(
-                    "CRF",
-                    [
-                        object_dict[sou]["ICRF_designator"],
-                        sou,
-                        sou in defining_sources,
-                        ra_est,
-                        de_est,
-                        mra_est,
-                        mde_est,
-                        corr_ra_de,
-                        mean_MJD,
-                        obs_interval[0],
-                        obs_interval[1],
-                        GLOB_info["sources"]["session_participation"][sou][0],
-                        np.sum(GLOB_info["sources"]["number_observations"].loc[sou]),
-                    ],
-                )
-
+                    line = _format_catalog(
+                        "CRF",
+                        [
+                            object_dict[sou]["ICRF_designator"],
+                            sou,
+                            sou in defining_sources,
+                            ra_est,
+                            de_est,
+                            mra_est,
+                            mde_est,
+                            corr_ra_de,
+                            mean_MJD,
+                            obs_interval[0],
+                            obs_interval[1],
+                            GLOB_info["sources"]["session_participation"][sou][0],
+                            np.sum(
+                                GLOB_info["sources"]["number_observations"].loc[sou]
+                            ),
+                        ],
+                    )
+                    ivs_catalog.append(line)
+                    comment = "vienna global"
+                else:
+                    comment = "vienna reduced"
+                    ra_est = transform_basic.dms2d(
+                        np.rad2deg(BWS_X.loc["RS_RA", sou].values[0]) / 15, 0, 0
+                    )
+                    de_est = transform_basic.dms2d(
+                        np.rad2deg(BWS_X.loc["RS_DE", sou].values[0]), 0, 0
+                    )
                 line_vievs = _format_catalog(
                     "CRF_vievs",
                     [
                         sou,
                         ra_est,
                         de_est,
+                        comment,
                     ],
                 )
-                ivs_catalog.append(line)
                 vievs_catalog.append(line_vievs)
 
             with open(out_path, "w") as file:
@@ -1633,7 +1658,9 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
 
             # CRF catalog for VieVS
             with open(out_path_vievs, "w") as file_vievs:
-                file_vievs.write("% source\t\tRA [h m s]\t\t\t\t Dec [° ' \"]\n")
+                file_vievs.write(
+                    "% source\t\tRA [h m s]\t\t\t\t Dec [° ' \"]\t\tcomment\n"
+                )
                 file_vievs.writelines(vievs_catalog)
 
     except Exception:
@@ -2183,6 +2210,7 @@ def _format_BACKWARD(in_type, columns) -> str:
             transform_basic.hms2rad([columns[8]]),
             transform_basic.hms2rad([columns[10]]),
         )
+
         de0_dms, mde0_dms = (
             transform_basic.dms2d(np.rad2deg(columns[9]), 0, 0),
             transform_basic.dms2d(np.rad2deg(columns[11]), 0, 0),
@@ -2195,8 +2223,8 @@ def _format_BACKWARD(in_type, columns) -> str:
             de_dms[0],
             de_dms[1],
             round(de_dms[2], 4),
-            round(mra_dms, 4),
-            round(mde_dms, 4),
+            round(mra_dms[2], 4) if mra_dms[0:2] == [0, 0] else 9.9999,
+            round(mde_dms[2], 4) if mde_dms[0:2] == [0, 0] else 9.9999,
             round(columns[5], 3),
             round(columns[6], 3),
             columns[7],
@@ -2206,8 +2234,8 @@ def _format_BACKWARD(in_type, columns) -> str:
             de0_dms[0],
             de0_dms[1],
             round(de0_dms[2], 4),
-            round(mra0_dms[0], 4),
-            round(mde0_dms, 4),
+            round(mra0_dms[2], 4) if mra0_dms[0:2] == [0, 0] else 9.9999,
+            round(mde0_dms[2], 4) if mde0_dms[0:2] == [0, 0] else 9.9999,
         )
 
     elif in_type == "EOP":
@@ -2263,9 +2291,7 @@ def _format_catalog(in_type, columns) -> str:
         "ICRF {:16s}  {:8s}  {:1s}  {:>02.0f} {:>02.0f} {:>011.8f} {:>3s} {:>02.0f} {:>011.8f}  {:>10.8f} {:>10.8f} {"
         ":>6s}  {:>7.1f} {:>7.1f} {:>7.1f} {:>7.0f} {:>7.0f}\n"
     )
-    format4CRF_vievs = (
-        "{:8s}\t\t{:>02.0f} {:>02.0f} {:>011.8f}\t\t{:>3s} {:>02.0f} {:>011.8f}\n"
-    )
+    format4CRF_vievs = "{:8s}\t\t{:>02.0f} {:>02.0f} {:>011.8f}\t\t{:>3s} {:>02.0f} {:>011.8f}\t{:20s}\n"
 
     if in_type == "TRF":
         if columns[10] != []:
@@ -2374,6 +2400,7 @@ def _format_catalog(in_type, columns) -> str:
             de_str,
             columns[2][1],
             round(columns[2][2], 8),
+            columns[3],
         )
     else:
         raise RuntimeError("_format_catalog: An error occurred!")

@@ -609,7 +609,7 @@ def _read_discont_file(filepath) -> dict:
 
 
 def read_a_priori_TRF(
-    TRF_PATH, trf_file, STA_names, STA_CDP, STA_firstObsMJD, additional_breaks
+    TRF_PATH, trf_file, OUT_PATH, STA_names, STA_CDP, STA_firstObsMJD, additional_breaks
 ) -> dict:
     """This function reads TRF files and returns a list with relevant information on selected antennas.
 
@@ -617,6 +617,8 @@ def read_a_priori_TRF(
     :type TRF_PATH: str
     :param trf_file: name of TRF file
     :type trf_file: str
+    :param OUT_PATH: path to output folder
+    :type OUT_PATH: str
     :param STA_names: stations participating in session
     :type STA_names: list
     :param STA_CDP: station CDPs participating in session
@@ -660,6 +662,8 @@ def read_a_priori_TRF(
         with open(path, "r") as file:
             data = file.readlines()
         del file
+
+        log_file = OUT_PATH / "log_aprDATA.txt"
 
         aprioriTRF = {"frame": trf_file.lower()}
         missing_stations = {}
@@ -715,15 +719,6 @@ def read_a_priori_TRF(
                 del selected_soln
 
             if missing_stations:  # if there are missing stations, check vievsTRF
-                LOG.warning(
-                    common.WARNING_COLOR[0]
-                    + "No a priori coordinates ("
-                    + trf_file
-                    + ") found for the following stations (checking vievsTrf_2020.txt ...): "
-                    + ", ".join([t for t in missing_stations])
-                    + common.WARNING_COLOR[1]
-                )
-
                 # open file
                 path = os.path.join(TRF_PATH, "vievsTrf_2020.txt")
                 with open(path, "r") as file:
@@ -742,16 +737,28 @@ def read_a_priori_TRF(
                         station, current_mjd, intervals_apriori_in_trf
                     )
                     found_station = 1
-                    if not selected_soln:
-                        LOG.error(
-                            common.ERROR_COLOR[0]
-                            + "No a priori coordinates for station "
-                            + cdp
-                            + " at epoch "
-                            + str(current_mjd)
-                            + " found! Coordinates and velocities are set to zero!"
-                            + common.ERROR_COLOR[1]
-                        )
+                    if selected_soln:
+                        with open(log_file, "a") as file:
+                            file.write(
+                                "No a priori coordinates for "
+                                + cdp
+                                + " at epoch "
+                                + str(current_mjd)
+                                + " found in "
+                                + trf_file
+                                + ". Coordinates are taken from vievsTrf_2020.txt!\n"
+                            )
+                    else:
+                        with open(log_file, "a") as file:
+                            file.write(
+                                "No a priori coordinates for "
+                                + cdp
+                                + " at epoch "
+                                + str(current_mjd)
+                                + " found in "
+                                + trf_file
+                                + " or vievsTrf_2020.txt! Coordinates and velocities are set to zero!\n"
+                            )
                         found_station = 0
                         selected_soln = _find_epoch(station, current_mjd, {})
 
@@ -785,16 +792,28 @@ def read_a_priori_TRF(
                     station, current_mjd, intervals_apriori_in_trf
                 )
                 found_station = 1
-                if "selected_soln" not in locals():
-                    LOG.error(
-                        common.ERROR_COLOR[0]
-                        + "No a priori coordinates for station "
-                        + cdp
-                        + " at epoch "
-                        + str(current_mjd)
-                        + " found! Coordinates and velocities are set to zero!"
-                        + common.ERROR_COLOR[1]
-                    )
+                if selected_soln:
+                    with open(log_file, "a") as file:
+                        file.write(
+                            "No a priori coordinates for "
+                            + cdp
+                            + " at epoch "
+                            + str(current_mjd)
+                            + " found in "
+                            + trf_file
+                            + ". Coordinates are taken from vievsTrf_2020.txt!\n"
+                        )
+                else:
+                    with open(log_file, "a") as file:
+                        file.write(
+                            "No a priori coordinates for "
+                            + cdp
+                            + " at epoch "
+                            + str(current_mjd)
+                            + " found in "
+                            + trf_file
+                            + " or vievsTrf_2020.txt! Coordinates and velocities are set to zero!\n"
+                        )
                     found_station = 0
                     selected_soln = _find_epoch(station, current_mjd, {})
 
@@ -854,7 +873,11 @@ def read_a_priori_TRF(
 
 
 def read_a_priori_CRF(
-    CRF_PATH, crf_file, SOU_in_SNX_IERS_designator=None, SOU_in_SNX_ICRF_designator=None
+    CRF_PATH,
+    crf_file,
+    OUT_PATH,
+    SOU_in_SNX_IERS_designator=None,
+    SOU_in_SNX_ICRF_designator=None,
 ) -> dict:
     """This function reads CRF files and returns a list with relevant information on selected sources.
 
@@ -862,6 +885,8 @@ def read_a_priori_CRF(
     :type CRF_PATH: str
     :param crf_file: name of TRF file
     :type crf_file: str
+    :param OUT_PATH: path to output folder
+    :type OUT_PATH: str
     :param SOU_in_SNX_IERS_designator: list of IERS designations of sources observed in session
     :type SOU_in_SNX_IERS_designator: list
     :param SOU_in_SNX_ICRF_designator: ICRF designations of sources observed in session
@@ -920,6 +945,8 @@ def read_a_priori_CRF(
 
         data = data[i:]
         del i, line, file
+
+        log_file = OUT_PATH / "log_aprDATA.txt"
 
         aprioriCRF = {"frame": crf_file.lower()}
         missing_sources = []
@@ -1000,15 +1027,6 @@ def read_a_priori_CRF(
                 del selected_soln
 
             if missing_sources:  # if there are missing sources, check vie2022b_sx
-                # LOG.warning(
-                #     common.WARNING_COLOR[0]
-                #     + "No a priori coordinates ("
-                #     + crf_file
-                #     + ") found for the following sources (checking vie2022b_sx.txt ...): "
-                #     + ", ".join([t[0] for t in missing_sources])
-                #     + common.WARNING_COLOR[1]
-                # )
-
                 # open file
                 path = os.path.join(CRF_PATH, "vie2022b_sx.txt")
                 with open(path, "r") as file:
@@ -1045,13 +1063,15 @@ def read_a_priori_CRF(
                         idx_source = SOU_in_CRF_ICRF_designator.index(sou_icrf)
                         line = data[idx_source].split()
                     else:  # if coordinates are missing, set 0
-                        LOG.error(
-                            common.ERROR_COLOR[0]
-                            + "No a priori coordinates for source "
-                            + sou_iers
-                            + " found! Coordinates are set to zero!"
-                            + common.ERROR_COLOR[1]
-                        )
+                        with open(log_file, "a") as file:
+                            file.write(
+                                "No a priori coordinates for "
+                                + sou_iers
+                                + " found in "
+                                + crf_file
+                                + " or vie2022b_sx.txt! Coordinates are set to zero!\n"
+                            )
+
                         selected_soln = {
                             "defining source": 0,
                             "epoch": [0.0, 99999.0],
@@ -1063,6 +1083,14 @@ def read_a_priori_CRF(
                         found_source = 0
 
                     if found_source:
+                        with open(log_file, "a") as file:
+                            file.write(
+                                "No a priori coordinates for "
+                                + sou_iers
+                                + " found in "
+                                + crf_file
+                                + ". Coordinates are taken from vie2022b_sx.txt!\n"
+                            )
                         ### extract estimates
                         if len(line) == 18:  # defining sources have one extra column
                             k = 0
@@ -1161,15 +1189,6 @@ def read_a_priori_CRF(
 
         # check if we need backup CRF
         if missing_sources:
-            LOG.warning(
-                common.WARNING_COLOR[0]
-                + "No "
-                + crf_file
-                + " coordinates found for the following sources (checking IVS_SrcNamesTable.txt ...): "
-                + ", ".join([t[0] for t in missing_sources])
-                + common.WARNING_COLOR[1]
-            )
-
             # open file
             path = os.path.join(CRF_PATH, "IVS_SrcNamesTable.txt")
             with open(path, "r") as file:
@@ -1198,13 +1217,14 @@ def read_a_priori_CRF(
                     line = sources_in_IVSfile[idx_source].split()
 
                 else:
-                    LOG.error(
-                        common.ERROR_COLOR[0]
-                        + "read_a_priori_CRF: No coordinates found for source "
-                        + sou_iers
-                        + "! Coordinates are set to zero!"
-                        + common.ERROR_COLOR[1]
-                    )
+                    with open(log_file, "a") as file:
+                        file.write(
+                            "No a priori coordinates for "
+                            + sou_iers
+                            + " found in "
+                            + crf_file
+                            + " or IVS_SrcNamesTable.txt! Coordinates are set to zero!\n"
+                        )
                     selected_soln = {
                         "defining source": 0,
                         "epoch": [0.0, 99999.0],
@@ -1216,6 +1236,14 @@ def read_a_priori_CRF(
                     found_source = 0
 
                 if found_source == 1:
+                    with open(log_file, "a") as file:
+                        file.write(
+                            "No a priori coordinates for "
+                            + sou_iers
+                            + " found in "
+                            + crf_file
+                            + ". Coordinates are taken from IVS_SrcNamesTable.txt!\n"
+                        )
                     selected_soln = {
                         "epoch": [0.0, 99999.0],
                         "mean_epoch": 55555.0,
@@ -1824,7 +1852,7 @@ def readSNX(
     SNX_blocks = {
         name: value
         for name, value in zip(
-            common.BLOCK_NAMES, _extract_SNX_block(data, common.BLOCK_NAMES)
+            common.SINEX_BLOCK, _extract_SNX_block(data, common.SINEX_BLOCK)
         )
     }
 

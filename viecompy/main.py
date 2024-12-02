@@ -246,14 +246,19 @@ def main(arguments, sys_VieCompy):
 
     ######################################### checking stations and sources ###########################################
     LOG.info("B ... Checking stations and sources")
+    start_time = time.time()
+    ## Stations: get station participation in global adjustment
+    GLOB_sessions, GLOB_info["stations"] = check.check_station_information(
+        GLOB_sessions, GLOB_info["stations"]
+    )
+
     ## Sources: get source participation in global adjustment
     GLOB_sessions, GLOB_info["sources"] = check.check_source_information(
         GLOB_sessions, GLOB_info["sources"]
     )
-
-    ## Stations: get station participation in global adjustment
-    GLOB_sessions, GLOB_info["stations"] = check.check_station_information(
-        GLOB_sessions, GLOB_info["stations"]
+    LOG.info(
+        f" --- The checking of station and source information took %s seconds! ---"
+        % round((time.time() - start_time), 2)
     )
 
     # plotting station + source activity and station network
@@ -267,7 +272,7 @@ def main(arguments, sys_VieCompy):
             list(GLOB_sessions["all"]["sessions"].values()),
             GLOB_info["sources"]["all"],
             os.path.join(common.OUT_PATH, PathGS["path_out"]),
-            "source_activity.pdf",
+            "source_activity.png",
         )
         plot.plot_activity(
             "TRF",
@@ -275,7 +280,7 @@ def main(arguments, sys_VieCompy):
             list(GLOB_sessions["all"]["sessions"].values()),
             list(GLOB_info["stations"]["all"].keys()),
             os.path.join(common.OUT_PATH, PathGS["path_out"]),
-            "station_activity.pdf",
+            "station_activity.png",
         )
         plot.plot_network(
             "CRF",
@@ -306,6 +311,7 @@ def main(arguments, sys_VieCompy):
     check.check_NEQ(GLOB_sessions, ParamGS)
 
     ## analyse parameters to be estimated/ reduced/ fixed
+    start_time = time.time()
     GLOB_solution = {"estimate": {}, "reduce": {}, "fix": {}}
     (
         GLOB_solution["estimate"]["parameter"],
@@ -320,6 +326,10 @@ def main(arguments, sys_VieCompy):
         GLOB_sessions["all"]["sessions"],
     )
     del GLOB_sessions["all"]["parameters"]
+    LOG.info(
+        f" --- The checking of the global parameterization took %s seconds! ---"
+        % round((time.time() - start_time), 2)
+    )
 
     ###################################################################################################################
     #                                       3. PREPARING GLOBAL NEQ                                                   #
@@ -374,6 +384,7 @@ def main(arguments, sys_VieCompy):
             [
                 GLOB_info["stations"]["velcons"] if ParamGS["STA_velcons"] else [],
                 GLOB_info["stations"]["velties"] if ParamGS["STA_velties"] else [],
+                GLOB_info["stations"]["observation_interval"],
             ],
             [
                 GLOB_sessions["all"]["a priori"]["reference_frames"]["TRF"][
@@ -882,7 +893,7 @@ def main(arguments, sys_VieCompy):
                     "TRF",
                     GLOB_info,
                     GLOB_solution["x"],
-                    GLOB_solution["standard_deviation_x"],
+                    GLOB_solution["standard_deviation_dx"],
                     [],
                     GLOB_sessions["all"]["stations"],
                     (
@@ -899,10 +910,14 @@ def main(arguments, sys_VieCompy):
                     "CRF",
                     GLOB_info,
                     GLOB_solution["x"],
-                    GLOB_solution["standard_deviation_x"],
+                    GLOB_solution["standard_deviation_dx"],
                     GLOB_solution["correlation_sources"],
                     GLOB_sessions["all"]["sources"],
-                    [],
+                    (
+                        GLOB_sessions["all"]["BWS_SOU_mean"]
+                        if "BWS_SOU_mean" in GLOB_sessions["all"]
+                        else []
+                    ),
                     GLOB_solution["x0"],
                     GLOB_solution["mx0"],
                     common.OUT_PATH / PathGS["path_out"],

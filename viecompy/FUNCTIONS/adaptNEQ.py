@@ -1,3 +1,4 @@
+import copy
 import glob
 import os
 import numpy as np
@@ -7,6 +8,7 @@ import logging.config
 from .SINEX2Session import Session
 from . import transform_basic
 from . import common
+from . import check
 import pickle
 import concurrent
 import itertools
@@ -210,6 +212,13 @@ def adapt_x0(x0, cdp2name, vties, reference_epochs):
 
     ########################################################################################### check for velocity ties
     # adapt x0
+    observation_intervals = vties[2]
+    name2cdp = {v: k for k, v in cdp2name.items()}
+    observation_intervals_cdp = {
+        name2cdp[key]: observation_intervals[key]
+        for key in observation_intervals
+        if key in name2cdp
+    }
     ## check for velocity ties
     ### constant velocity
     constant_velocities = vties[0]
@@ -246,8 +255,22 @@ def adapt_x0(x0, cdp2name, vties, reference_epochs):
         del vtie, cdp, master_x0
 
     # velocity ties
-    velocity_ties = vties[1]
+    velocity_ties = copy.deepcopy(vties[1])
     for veltie in velocity_ties:
+        slaves = [t[1] for t in veltie[1]]
+        count_occ_slaves = [slaves.count(t[1]) for t in veltie[1]]
+        check_occ_slaves = [True if t > 1 else False for t in count_occ_slaves]
+        affected_slaves = [t for i, t in enumerate(veltie[1]) if check_occ_slaves[i]]
+
+        if len(affected_slaves) != 0:
+            flag_int_most_common = check._find_most_common_interval(
+                affected_slaves[0][1],
+                [t[0] for t in affected_slaves],
+                observation_intervals_cdp,
+            )
+            remove_veltie = affected_slaves[~flag_int_most_common]
+            veltie[1].remove(remove_veltie)
+
         for vtie in veltie[1]:
             ## first entry is "master station", second is "slave"
             master_vtie = [(t, *vtie[0][1:]) for t in ["VELX", "VELY", "VELZ"]]
@@ -1125,7 +1148,7 @@ def _reduction_per_session(
         ## save information for backward solution
         if flag_BWS:
             # reduce lTPl for backward solution
-            invN11 = pd.DataFrame(np.linalg.inv(N11.values), N11.columns, N11.index)
+            # invN11 = pd.DataFrame(np.linalg.inv(N11.values), N11.columns, N11.index)
             lTPl_red_bws = sess_dict.lTPl  # - b1.dot(invN11).dot(b1)
             vTPv = sess_dict.info.vTPv
 
