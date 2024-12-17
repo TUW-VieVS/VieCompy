@@ -9,9 +9,11 @@ import itertools
 import numpy as np
 import pandas as pd
 import traceback
+import sqlite3
 from itertools import chain
 
 from . import transform_basic
+from . import transform_coord
 from . import common
 
 LOG = logging.getLogger(__name__)
@@ -220,7 +222,7 @@ def read_input_files(ParamGS, PathGS) -> dict:
                     else:
                         sta_wo_cdp.append([ivs_code, name, desc])
                     if not domes.startswith("--"):
-                        GLOB_info["stations"]["domes"][domes] = name
+                        GLOB_info["stations"]["domes"][domes] = [name, cdp]
                     if not name.startswith("--"):
                         GLOB_info["stations"]["ivscode"][name] = ivs_code
 
@@ -351,6 +353,119 @@ def read_input_files(ParamGS, PathGS) -> dict:
                 PathGS["path_STA_seasvar"]
             )
 
+        # check whether loading effects should be reversed/ NTSL corrections reapplied
+        if ParamGS["STA_reverseCalibration_loading"] == 1:
+            if ParamGS["STA_reduceExternalNTLcorrections"]:
+                if any(
+                    [
+                        ParamGS["STA_reduceExternalNTLcorrections_ATM"],
+                        ParamGS["STA_reduceExternalNTLcorrections_HYD"],
+                        ParamGS["STA_reduceExternalNTLcorrections_OCN"],
+                    ]
+                ):
+                    applyNTLtype = []
+                    if ParamGS["STA_reduceExternalNTLcorrections_ATM"]:
+                        applyNTLtype.append("ATM")
+                    if ParamGS["STA_reduceExternalNTLcorrections_HYD"]:
+                        applyNTLtype.append("HYD")
+                    if ParamGS["STA_reduceExternalNTLcorrections_OCN"]:
+                        applyNTLtype.append("OCN")
+
+                    path2NTSL = (
+                        common.TRF_PATH
+                        / "NTSL"
+                        / ParamGS["STA_reduceExternalNTLcorrections"]
+                    )
+                    # check if data folder is available
+                    if not os.path.exists(path2NTSL) or len(os.listdir(path2NTSL)) < 2:
+                        LOG.error(
+                            common.ERROR_COLOR[0]
+                            + "No NTSL corrections available from "
+                            + ParamGS["STA_reduceExternalNTLcorrections"]
+                            + "! Process stops ..."
+                            + common.ERROR_COLOR[1]
+                        )
+                        exit()
+
+                    LOG.info("Generating database of NTSL corrections...")
+                    if ParamGS["STA_reduceExternalNTLcorrections"] == "DGFI (GGFC)":
+                        # generate sqlite3 database of NTL corrections provided by DGFI (from GGFC data)
+                        GLOB_info["stations"]["externalNTLcorr_timespan"] = _ntlxyz2db(
+                            path2NTSL, applyNTLtype
+                        )
+                    elif ParamGS["STA_reduceExternalNTLcorrections"] == "GFZ":
+                        # take existing database or
+                        check4db = "ntl_xyz.db" in os.listdir(path2NTSL)
+                        if check4db:
+                            LOG.warning(
+                                common.WARNING_COLOR[0]
+                                + "Warning! The generation of a database from GFZ data "
+                                "takes some extra time, however there is a "
+                                "ntl_xyz_?.db within the ../NTSL/GFZ folder."
+                                + common.WARNING_COLOR[1]
+                            )
+                            user_input = input(
+                                common.WARNING_COLOR[0]
+                                + "Enter 'yes' if you want to use the existing database, else a new database is "
+                                "generated: " + common.WARNING_COLOR[1]
+                            )
+                            if user_input.lower() == "yes":
+                                LOG.info("Existing GFZ/ntl_xyz.db used!")
+                                # get timespan
+                                connection = sqlite3.connect(path2NTSL / "ntl_xyz.db")
+                                values = pd.read_sql(
+                                    "SELECT RefEpoch FROM dataset", connection
+                                )
+                                GLOB_info["stations"]["externalNTLcorr_timespan"] = [
+                                    values.values.min(),
+                                    values.values.max(),
+                                ]
+
+                                # get included correction types
+                                values = pd.read_sql(
+                                    "SELECT * FROM dataset WHERE RefEpoch == '{index}'".format(
+                                        **{"index": values.values.min()}
+                                    ),
+                                    connection,
+                                )
+                                connection.close()
+                                applyNTLtype_tmp = [t + "_X" for t in applyNTLtype]
+                                for t in applyNTLtype_tmp:
+                                    if any(values[t].isna()):
+                                        LOG.error(
+                                            common.ERROR_COLOR[0]
+                                            + "Warning! The existing NTL correction "
+                                            "database does not contain corrections for "
+                                            + t.removesuffix("_X")
+                                            + "! Process stops ..."
+                                            + common.ERROR_COLOR[1]
+                                        )
+                                        exit()
+                            else:
+                                # generate new sqlite3 database of NTL corrections provided by GFZ
+                                GLOB_info["stations"]["externalNTLcorr_timespan"] = (
+                                    _gfzntl2db(path2NTSL, applyNTLtype)
+                                )
+                    else:
+                        LOG.error(
+                            common.ERROR_COLOR[0]
+                            + "No read-in function exists for NTSL corrections provided by "
+                            + ParamGS["STA_reduceExternalNTLcorrections"]
+                            + "! Process stops ..."
+                            + common.ERROR_COLOR[1]
+                        )
+                        exit()
+            else:
+                ParamGS["STA_reduceExternalNTLcorrections_ATM"] = 0
+                ParamGS["STA_reduceExternalNTLcorrections_HYD"] = 0
+                ParamGS["STA_reduceExternalNTLcorrections_OCN"] = 0
+        else:
+            ParamGS["STA_reduceExternalNTLcorrections"] = 0
+            ParamGS["STA_reduceExternalNTLcorrections_ATM"] = 0
+            ParamGS["STA_reduceExternalNTLcorrections_HYD"] = 0
+            ParamGS["STA_reduceExternalNTLcorrections_OCN"] = 0
+
+        ########################################### SOURCE INFORMATION #################################################
         if ParamGS["SOURADE"] == 1:
             # path to file with source names for NNT/NNR condition
             GLOB_info["sources"]["datum"] = []
@@ -608,12 +723,287 @@ def _read_discont_file(filepath) -> dict:
         exit()
 
 
+def _ntlxyz2db(path2data, applyNTLtype) -> list:
+    """This function reads .ntl_xyz files (e.g., provided by the DGFI, based in data from GGFC) containing information on
+    non-tidal loading corrections for VLBI stations and generates a database which is accessed later.
+
+    :param path2data: path to folder with corrections
+    :type path2data: path
+    :param applyNTLtype: list of to-be applied NTL corrections
+    :type applyNTLtype: list
+
+    External calls:
+    Generated by: Lisa Kern, 12-2024
+    Updates:
+    """
+
+    # read input files (*.ntl_xyz)
+    station_files = [f for f in os.listdir(path2data) if f.endswith(".ntl_xyz")]
+
+    ntlxyz = pd.DataFrame(
+        [],
+        columns=[
+            "Code",
+            "RefEpoch",
+            "ATM_X",
+            "ATM_Y",
+            "ATM_Z",
+            "OCN_X",
+            "OCN_Y",
+            "OCN_Z",
+            "HYD_X",
+            "HYD_Y",
+            "HYD_Z",
+            "SUM_X",
+            "SUM_Y",
+            "SUM_Z",
+        ],
+    )
+
+    for i_sta, sta in enumerate(station_files):
+        with open(path2data / sta, "r") as file:
+            data = file.readlines()
+        sta = sta.removesuffix(".ntl_xyz")
+        sta = sta[0:4]
+
+        # remove headlines
+        for i_line, line in enumerate(data):
+            if not line.startswith("#"):
+                headerlines_end = i_line
+                break
+
+        data = data[headerlines_end:]
+        data = [list(map(float, t.split())) for t in data]
+
+        # convert to pandas dataframe
+        data = pd.DataFrame(
+            data,
+            columns=[
+                "RefEpoch",
+                "ATM_X",
+                "ATM_Y",
+                "ATM_Z",
+                "OCN_X",
+                "OCN_Y",
+                "OCN_Z",
+                "HYD_X",
+                "HYD_Y",
+                "HYD_Z",
+                "SUM_X",
+                "SUM_Y",
+                "SUM_Z",
+            ],
+        )
+        data["Code"] = sta
+        ntlxyz = pd.concat([ntlxyz, data])
+
+    first_epoch_mjd = max(ntlxyz["RefEpoch"])
+    first_epoch_str = transform_basic.mjd2datetime(first_epoch_mjd).strftime("%Y%m%d")
+    last_epoch_mjd = max(ntlxyz["RefEpoch"])
+    last_epoch_str = transform_basic.mjd2datetime(last_epoch_mjd).strftime("%Y%m%d")
+
+    ntlxyz.iloc[:, 2:] = ntlxyz.iloc[:, 2:] / 1000  # [mm] to [m]
+
+    ## check which corrections are available - to-be applied
+    flag_missing_corr = 0
+    for t in applyNTLtype:
+        if sum(abs(ntlxyz[t + "_X"])) == 0:
+            flag_missing_corr += 1
+
+    if flag_missing_corr != 0:
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "NTSL corrections are not available for all selected types. Process stops ..."
+            + common.ERROR_COLOR[1]
+        )
+
+    ## save as sqlite3 database
+    # name = "ntl_xyz_" + first_epoch_str + "_" + last_epoch_str + ".db"
+    name = "ntl_xyz.db"
+    connection = sqlite3.connect(path2data / name)
+    ntlxyz.to_sql("dataset", connection, if_exists="replace", index=False)
+    connection.close()
+
+    return [first_epoch_mjd, latest_epoch_mjd]
+
+
+def _gfzntl2db(path2data, applyNTLtype) -> list:
+    """This function reads .txt files (e.g., provided by the GFZ) containing information on
+    non-tidal loading corrections for VLBI stations and generates a database which is accessed later.
+
+    :param path2data: path to folder with corrections
+    :type path2data: path
+    :param applyNTLtype: list of to-be applied NTL corrections
+    :type applyNTLtype: list
+
+    External calls:
+    Generated by: Lisa Kern, 12-2024
+    Updates:
+    """
+    convdict = {"ATM": "NTAL", "HYD": "HYDL", "OCN": "NTOL"}
+    column_names = {
+        "NTAL": [["ATM_V", "ATM_N", "ATM_E"], ["ATM_X", "ATM_Y", "ATM_Z"]],
+        "NTOL": [["OCN_V", "OCN_N", "OCN_E"], ["OCN_X", "OCN_Y", "OCN_Z"]],
+        "HYDL": [["HYD_V", "HYD_N", "HYD_E"], ["HYD_X", "HYD_Y", "HYD_Z"]],
+    }
+
+    ntlxyz = pd.DataFrame(
+        [],
+        columns=[
+            "Code",
+            "RefEpoch",
+            "ATM_X",
+            "ATM_Y",
+            "ATM_Z",
+            "OCN_X",
+            "OCN_Y",
+            "OCN_Z",
+            "HYD_X",
+            "HYD_Y",
+            "HYD_Z",
+        ],
+    )
+
+    # check which folders are available [NTAL, HYDL, NTOL]
+    folders = os.listdir(path2data)
+    if ".gitignore" in folders:
+        folders.remove(".gitignore")
+
+    ## check which corrections should be applied and which are available
+    check = [convdict[t] for t in applyNTLtype if convdict[t] not in folders]
+    if len(check) != 0:
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "Folders with NTSL corrections are not available for all selected types. Process stops ..."
+            + common.ERROR_COLOR[1]
+        )
+        exit()
+
+    # iterate through station files of first folder and get information from others
+    first_ntslcorr = convdict[applyNTLtype[0]]
+    ## check content of folders
+    len_first_ntslcorr = len(os.listdir(path2data / first_ntslcorr))
+    if len(applyNTLtype) > 1:
+        for i, t in enumerate(applyNTLtype):
+            if i == 0:
+                continue
+            else:
+                len_other_ntslcorr = len(
+                    os.listdir(path2data / convdict[applyNTLtype[i]])
+                )
+                if len_other_ntslcorr != len_first_ntslcorr:
+                    LOG.error(
+                        common.ERROR_COLOR[0]
+                        + "The following subfolders with NTSL corrections do not have corrections for the same stations: "
+                        + first_ntslcorr
+                        + " + "
+                        + convdict[applyNTLtype[i]]
+                        + "\nProcess stops ..."
+                        + common.ERROR_COLOR[1]
+                    )
+                    # exit()
+
+    # read input files (*.txt)
+    correction_folders = [convdict[t] for t in applyNTLtype]
+    station_files = [
+        f for f in os.listdir(path2data / first_ntslcorr) if f.endswith(".txt")
+    ]
+    station_files = station_files[:4]
+    checkpoints_per = [0.25, 0.5, 0.75]
+    checkpoints = [int(len(station_files) * t) for t in checkpoints_per]
+
+    for i_sta, sta in enumerate(station_files):
+        if i_sta in checkpoints:
+            if i_sta == checkpoints[0]:
+                print(
+                    "Progress: "
+                    + str(int(checkpoints_per[checkpoints.index(i_sta)] * 100))
+                    + "% - ",
+                    end="",
+                )
+            else:
+                print(
+                    str(int(checkpoints_per[checkpoints.index(i_sta)] * 100)) + "% - ",
+                    end="",
+                )
+        for i_corr, corr in enumerate(correction_folders):
+            with open(path2data / corr / sta, "r") as file:
+                data = file.readlines()
+            stationID = sta.removesuffix(".txt")
+            stationID = stationID[0:4]
+            tmp = data[0].split()
+            lat, lon = float(tmp[4]), float(tmp[7].removesuffix(")"))
+            lat_lon = pd.DataFrame(
+                [[np.deg2rad(lat), np.deg2rad(lon)]],
+                columns=["phi", "lam"],
+                index=[stationID],
+            )
+
+            # remove headlines
+            for i_line, line in enumerate(data):
+                if re.match(
+                    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z,([+-]?\d+\.\d+,){2}[+-]?\d+\.\d+$",
+                    line,
+                ):
+                    headerlines_end = i_line
+                    break
+
+            data = data[headerlines_end:]
+            data = [t.split(",") for t in data]
+
+            # transformation
+            ## date format to MJD
+            data = [
+                [
+                    transform_basic.datetime2mjd(
+                        datetime.datetime.strptime(t[0], "%Y-%m-%dT%H:%M:%SZ")
+                    ),
+                    float(t[1]),
+                    float(t[2]),
+                    float(t[3]),
+                ]
+                for t in data
+            ]
+            data = pd.DataFrame(
+                data,
+                columns=["RefEpoch", *column_names[corr][0]],
+                index=[stationID] * len(data),
+            )
+            ## VNE to XYZ
+            data[column_names[corr][1]] = transform_coord.uen2xyz(
+                data[column_names[corr][0]], lat_lon
+            )
+            data = data.drop(columns=column_names[corr][0])
+            data = data.reset_index(drop=True)
+
+            data["Code"] = stationID
+            if i_corr == 0:
+                ntlxyz = pd.concat([ntlxyz, data])
+            else:
+                ntlxyz[column_names[corr][1]] = data[column_names[corr][1]]
+
+    print("100%\n")
+    first_epoch_mjd = min(ntlxyz["RefEpoch"])
+    first_epoch_str = transform_basic.mjd2datetime(first_epoch_mjd).strftime("%Y%m%d")
+    last_epoch_mjd = max(ntlxyz["RefEpoch"])
+    last_epoch_str = transform_basic.mjd2datetime(last_epoch_mjd).strftime("%Y%m%d")
+
+    ## save as sqlite3 database
+    # name = "ntl_xyz_" + first_epoch_str + "_" + last_epoch_str + ".db"
+    name = "ntl_xyz.db"
+    connection = sqlite3.connect(path2data / name)
+    ntlxyz.to_sql("dataset", connection, if_exists="replace", index=False)
+    connection.close()
+
+    return [first_epoch_mjd, last_epoch_mjd]
+
+
 def read_a_priori_TRF(
     TRF_PATH, trf_file, OUT_PATH, STA_names, STA_CDP, STA_firstObsMJD, additional_breaks
 ) -> dict:
     """This function reads TRF files and returns a list with relevant information on selected antennas.
 
-    :param TRF_PATH: path to TRF file
+    :param TRF_PATH: path to TRF folder
     :type TRF_PATH: str
     :param trf_file: name of TRF file
     :type trf_file: str
@@ -637,15 +1027,19 @@ def read_a_priori_TRF(
     """
 
     try:
-        # check selected reference frame
-        if trf_file.lower() == "itrf2014":
-            trffile = "ITRF2014-IVS-TRF.snx"
+
+        name2file = {
+            "itrf2014": "ITRF2014-IVS-TRF.snx",
+            "itrf2020": "ITRF2020-IVS-TRF.snx",
+            "itrf2020-u2023": "ITRF2020-u2023-IVS-TRF.snx",
+            "dtrf2020": "DTRF2020_VLBI.snx",
+            "vievstrf": "vievsTrf_2020.txt",
+        }
+
+        # check input file (snx/txt format)
+        if trf_file.lower() in ["itrf2014", "itrf2020", "itrf2020-u2023", "dtrf2020"]:
             case = "SNX_format"
-        elif trf_file.lower() == "itrf2020":
-            trffile = "ITRF2020-IVS-TRF.snx"
-            case = "SNX_format"
-        elif trf_file.lower() == "vievstrf":
-            trffile = "vievsTrf_2020.txt"
+        elif trf_file.lower() in ["vievstrf"]:
             case = "VieVS_format"
         else:
             LOG.error(
@@ -656,6 +1050,7 @@ def read_a_priori_TRF(
                 + common.ERROR_COLOR[1]
             )
             exit()
+        trffile = name2file[trf_file.lower()]
 
         # open file
         path = os.path.join(TRF_PATH, trffile)
@@ -1318,6 +1713,59 @@ def read_a_priori_CRF(
             + common.ERROR_COLOR[1]
         )
         exit()
+
+
+def aprioriTRF2db(TRF_PATH, trf_file, OUT_PATH, additional_breaks) -> dict:
+    """This function reads TRF files and returns a list with relevant information on selected antennas.
+
+    :param TRF_PATH: path to TRF folder
+    :type TRF_PATH: str
+    :param trf_file: name of TRF file
+    :type trf_file: str
+    :param OUT_PATH: path to output folder
+    :type OUT_PATH: str
+    :param additional_breaks: additional breaks defined by user
+    :type additional_breaks: dictionary
+
+    :return: dictionary with station information
+    :rtype: dictionary
+
+    External calls: transform_basic.py
+    Generated by: Lisa Kern, 05-2022
+    Updates:
+    """
+
+    name2file = {
+        "itrf2014": "ITRF2014-IVS-TRF.snx",
+        "itrf2020": "ITRF2020-IVS-TRF.snx",
+        "itrf2020-u2023": "ITRF2020-u2023-IVS-TRF.snx",  # TODO
+        "dtrf2020": "DTRF2020_VLBI.snx",  # TODO
+        "vievstrf": "vievsTrf_2020.txt",
+    }
+
+    # check input file (snx/txt format)
+    if trf_file.lower() in ["itrf2014", "itrf2020", "itrf2020-u2023", "dtrf2023"]:
+        case = "SNX_format"
+    elif trf_file.lower() in ["vievstrf"]:
+        case = "VieVS_format"
+    else:
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "read_a_priori_TRF: The selected TRF file "
+            + trf_file
+            + " has not been implemented yet! Please use ITRF2014, ITRF2020 or vievsTRF!"
+            + common.ERROR_COLOR[1]
+        )
+        exit()
+    trffile = name2file[trf_file.lower()]
+
+    # open file
+    path = os.path.join(TRF_PATH, trffile)
+    with open(path, "r") as file:
+        data = file.readlines()
+    del file
+
+    log_file = OUT_PATH / "log_aprDATA.txt"
 
 
 def _add_additional_breaks(intervals_apriori, intervals_add) -> dict:

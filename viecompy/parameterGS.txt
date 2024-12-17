@@ -41,6 +41,11 @@ cons_datum_TRF_scaling_translation = "None"   # ["None", "sqrtN"]
 cons_datum_TRF_scaling_rotation = "RE_const"  # ["RE_const", "RE_calc", "None"]
 cons_datum_CRF_scaling_rotation = "None"
 ############################################# station / source estimation #############################################
+STA_reverseCalibration_loading = 1
+STA_reduceExternalNTLcorrections = "GFZ"      # DGFI (GGFC) or GFZ
+STA_reduceExternalNTLcorrections_ATM = 1   # NTL corrections in atmosphere, hydrology, oceanic
+STA_reduceExternalNTLcorrections_HYD = 1
+STA_reduceExternalNTLcorrections_OCN = 1
 STA_fixEOP_network_size = 0       # fix EOPs for sessions with less than n stations
 STA_criteria_global_est = [0, 0]  # criteria for global estimation of station coordinates (default [15, 5])
 STA_velocity_refepoch = 2015

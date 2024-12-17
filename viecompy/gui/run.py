@@ -82,6 +82,13 @@ def gui_to_parameters(self) -> dict:
             val = 0
         params[param_name] = val
 
+    for param_name, checkbox_field, dropdown_field in GUI_TO_PARAMS[
+        "checkbox_dropdown"
+    ]:
+        field: str = eval(f"self.{dropdown_field}").currentText()
+        if eval(f"self.{checkbox_field}").isChecked():
+            params[param_name] = field
+
     for param_name, dropdown_field, lineedit_field in GUI_TO_PARAMS[
         "dropdown_lineedits"
     ]:

@@ -1116,6 +1116,7 @@ def applySOFT(
             for item in N_indices
             if item
             not in ["STAX", "STAY", "STAZ", "VELX", "VELY", "VELZ", "RS_RA", "RS_DE"]
+            + common.SHA
         ]
         parameters_SNX_possible_cons = set(
             [

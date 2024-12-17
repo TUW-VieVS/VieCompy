@@ -18,6 +18,7 @@ import time
 import warnings
 import sys
 import shutil
+import re
 
 warnings.simplefilter(action="ignore", category=FutureWarning)
 logging.getLogger("matplotlib").setLevel(logging.WARNING)
@@ -154,6 +155,33 @@ def main(arguments, sys_VieCompy):
     )
     # get and check input of input folder
     list_of_sessions_in_folder = check.get_input_folder_content(PathGS["path_in"])
+
+    ## check if external NTL corrections are available for timeframe of selected sessions (roughly!)
+    if any(
+        [
+            ParamGS["STA_reduceExternalNTLcorrections_ATM"],
+            ParamGS["STA_reduceExternalNTLcorrections_HYD"],
+            ParamGS["STA_reduceExternalNTLcorrections_OCN"],
+        ]
+    ):
+        tmp = [
+            int(re.sub(r"\D", "", t[0:4]))
+            for t in list(list_of_sessions_in_folder.keys())
+        ]
+        yr = [t + 2000 if t < 60 else (t + 1900 if 60 < t <= 99 else t) for t in tmp]
+        if (
+            GLOB_info["stations"]["externalNTLcorr_timespan"][0]
+            >= transform_basic.yydoysssss2mjd(str(min(yr))[2:] + ":001:00000")
+        ) and (
+            GLOB_info["stations"]["externalNTLcorr_timespan"][1]
+            <= transform_basic.yydoysssss2mjd(str(max(yr))[2:] + ":365:00000")
+        ):
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + "The timespan of the available NTSL corrections does not cover the while investigation period. Process stops..."
+                + common.ERROR_COLOR[1]
+            )
+            exit()
 
     # check if there is a pickle file within the folder and check its parameterization and content
     save_pickle = 0
@@ -346,13 +374,24 @@ def main(arguments, sys_VieCompy):
     LOG.info(_print_block("3. Preparing NEQs", block_line))
     LOG.info(block_line)
 
-    STA_reverseCalibration_loading = 0
+    correctNTL = [
+        t
+        for t, tt in zip(
+            ["ATM", "HYD", "OCN"],
+            [
+                ParamGS["STA_reduceExternalNTLcorrections_ATM"],
+                ParamGS["STA_reduceExternalNTLcorrections_HYD"],
+                ParamGS["STA_reduceExternalNTLcorrections_OCN"],
+            ],
+        )
+        if tt == 1
+    ]
 
     glob_N, glob_b, glob_b_cal_loading = {}, {}, {}
     for sess in list(GLOB_sessions["all"]["sessions"].keys()):
         glob_N[sess] = GLOB_sessions[sess].N
         glob_b[sess] = GLOB_sessions[sess].b
-        if STA_reverseCalibration_loading:
+        if ParamGS["STA_reverseCalibration_loading"] or len(correctNTL) != 0:
             glob_b_cal_loading[sess] = GLOB_sessions[sess].b_cal_loading
         del (
             GLOB_sessions[sess].N,
@@ -399,22 +438,39 @@ def main(arguments, sys_VieCompy):
         GLOB_sessions["all"]["a priori"]["mx0"],
     )
 
-    ######################################### reverse/apply calibrations ##############################################
-    LOG.info("B ... Reversing calibrations")
-    if STA_reverseCalibration_loading:
+    ######################################### reverse/reduce calibrations ##############################################
+    notes = {"TRF": []}
+    LOG.info("B ... Reversing/Reduce calibrations")
+    if ParamGS["STA_reverseCalibration_loading"] or len(correctNTL) != 0:
+        LOG.info(" - reversing loading effects (using calibration block in SINEX file)")
         glob_b = adaptNEQ.reverseCalibration(glob_b, glob_b_cal_loading)
-        LOG.info(" - reversing loading effects")
 
-        # Apply loading effects
-        # ...
-        LOG.warning(
-            common.WARNING_COLOR[0]
-            + "Attention! Loading effects corrections are reversed and are currently not reapplied..."
-            + common.WARNING_COLOR[1]
-        )
+        if ParamGS["STA_reverseCalibration_loading"]:
+            warning = "Loading effect corrections are reversed and are not reapplied."
+            notes["TRF"].append(warning)
+            LOG.warning(common.WARNING_COLOR[0] + warning + common.WARNING_COLOR[1])
+        elif len(correctNTL) != 0:
+            LOG.info(
+                " - reduce NTL loading effects (provided by "
+                + ParamGS["STA_reduceExternalNTLcorrections"]
+                + ")"
+            )
+            glob_b, GLOB_sessions = adaptNEQ.applyNTLcorrections(
+                glob_N, glob_b, GLOB_sessions, ParamGS
+            )
+
+            warning = (
+                "Loading effect corrections are reversed and reapplied using corrections ("
+                + " + ".join(correctNTL)
+                + ") provided by "
+                + ParamGS["STA_reduceExternalNTLcorrections"]
+                + "."
+            )
+            notes["TRF"].append(warning)
+            LOG.warning(common.WARNING_COLOR[0] + warning + common.WARNING_COLOR[1])
     else:
-        LOG.info(" ... nothing to reverse ... continuing process")
-
+        LOG.info(" ... nothing to reverse/apply ... continuing process")
+    del glob_b_cal_loading
     ########################################## scaling of parameters/ NEQ #############################################
     LOG.info("B ... Scaling/transforming of parameters in NEQ")
     if 0:
@@ -876,6 +932,7 @@ def main(arguments, sys_VieCompy):
             ParamGS,
             GLOB_sessions["all"]["sessions"],
             GLOB_sessions["removed"],
+            notes,
             common.OUT_PATH / PathGS["path_out"],
         )
         LOG.info(

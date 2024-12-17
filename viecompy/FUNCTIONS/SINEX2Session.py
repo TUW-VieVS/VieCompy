@@ -314,6 +314,22 @@ def SINEX2Session(
             len(list_of_sinex_files),
             1,
         )
+
+        if ParamGS["STA_reverseCalibration_loading"] or any(
+            [
+                ParamGS["STA_reduceExternalNTLcorrections_ATM"],
+                ParamGS["STA_reduceExternalNTLcorrections_HYD"],
+                ParamGS["STA_reduceExternalNTLcorrections_OCN"],
+            ]
+        ):  # check for CALIBRATION block in SINEX
+            if SNX_MASTER.NormalCalibrationVector_LoadingEffect.size == 0:
+                LOG.error(
+                    common.ERROR_COLOR[0]
+                    + "Loading effects cannot be reversed as corresponding block within"
+                    " the SINEX files is missing!" + common.ERROR_COLOR[1]
+                )
+                exit()
+
         if len(list_of_sinex_files.keys()) > 0:
             ## read SLAVE sessions
             start_time = time.time()
@@ -365,6 +381,13 @@ def SINEX2Session(
             os.remove(log_file)
         with open(log_file, "w") as file:
             file.write("")
+
+        # a priori TRF/CRF to database TODO
+        # x = read.aprioriTRF2db(
+        #    common.TRF_PATH / "APRIORI",
+        #    PARAMETERIZATION_MASTER["TRF"],
+        #    common.OUT_PATH / PathGS["path_out"],
+        #    GLOB_info["stations"]["user_defined_discontinuities"])
 
         start_time = time.time()
         (
@@ -1023,7 +1046,7 @@ def _generate_Session(
 
         ## collect station information from a priori TRF
         aprioriTRF = read.read_a_priori_TRF(
-            common.TRF_PATH,
+            common.TRF_PATH / "APRIORI",
             parameterization_session["TRF"],
             common.OUT_PATH / path_out,
             STA_names,
@@ -1093,7 +1116,7 @@ def _generate_Session(
         sess_SOU = dict()
         if len(SOU_IERS_designator) != 0:
             aprioriCRF = read.read_a_priori_CRF(
-                common.CRF_PATH,
+                common.CRF_PATH / "APRIORI",
                 parameterization_session["CRF"],
                 common.OUT_PATH / path_out,
                 SOU_IERS_designator,

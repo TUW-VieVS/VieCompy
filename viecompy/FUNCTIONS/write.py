@@ -19,6 +19,7 @@ def writeGLOBAL(
     ParamGS,
     list_of_sessions,
     list_of_removed_sessions,
+    notes,
     out_folder,
 ):
     """This function is used to write corrections to a priori values (results of global solution) to a file.
@@ -39,6 +40,8 @@ def writeGLOBAL(
     :type list_of_sessions: dictionary
     :param list_of_removed_sessions: list of removed sessions due to high RMS/ singularity
     :type list_of_removed_sessions: list
+    :param notes: notes
+    :type notes: dictionary
     :param out_folder: full path of output file
     :type out_folder: str
 
@@ -88,6 +91,7 @@ def writeGLOBAL(
                 GLOB_info["stations"]["fixed"],
                 GLOB_info["stations"]["velcons"],
                 GLOB_info["stations"]["velties"],
+                notes["TRF"],
                 file,
             )
             file.write("-TRF/PARAMETERIZATION\n")
@@ -288,6 +292,7 @@ def _writeGLOBAL_TRFPARAM(
     fixed_stations,
     velcons_stations,
     velties_stations,
+    notes,
     file,
 ):
     if "datum" in info_constraints:
@@ -418,6 +423,7 @@ def _writeGLOBAL_TRFPARAM(
             list_of_velties_stations,
         ]
     )
+    file.writelines([" " + t + "\n" for t in notes])
 
 
 def _writeGLOBAL_TRF(

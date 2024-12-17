@@ -20,6 +20,11 @@ GUI_DEFAULTS = {
         "self.tab_param_general.additional.cb_estimate_AN": False,
         "self.tab_param_general.additional.cb_estimate_STAVEL": False,
         "self.tab_param_general.additional.cb_estimate_SOUVEL": False,
+        "self.tab_param_general.additional.cb_ntsl_reverse": False,
+        "self.tab_param_general.additional.cb_ntsl_apply": False,
+        "self.tab_param_general.additional.cb_ntsl_applyNTAL": False,
+        "self.tab_param_general.additional.cb_ntsl_applyNTOL": False,
+        "self.tab_param_general.additional.cb_ntsl_applyHYDL": False,
         "self.tab_param_general.soft.trop.cb_rel": True,
         "self.tab_param_general.soft.trop.cb_abs": False,
         "self.tab_param_general.soft.grad_e.cb_rel": True,
@@ -57,6 +62,7 @@ GUI_DEFAULTS = {
         "self.tab_param_datum.constraints.trf_scale_rot": "RE_const",
         "self.tab_param_datum.constraints.crf_scale_rot": "None",
         "self.tab_param_datum.constraints.dd_method": "Helmert Rendering",
+        "self.tab_param_general.additional.dd_ntsl_apply": "DGFI (GGFC)",
     },
     "QLineEdit": {
         # General settings
@@ -67,7 +73,6 @@ GUI_DEFAULTS = {
         "self.tab_param_general.additional.le_num_sess": "15",
         "self.tab_param_general.additional.le_obs_period": "5",
         "self.tab_param_general.additional.path_STAVAR.edit": "viecompy/DATA/GLOB/TRF/STSEASON/",
-        "self.tab_param_general.additional.le_estimate_STAVEL": "",
         "self.tab_param_general.soft.trop.le_rel": "1.5",
         "self.tab_param_general.soft.trop.le_abs": "",
         "self.tab_param_general.soft.grad_e.le_rel": "0.05",
@@ -266,6 +271,26 @@ GUI_TO_PARAMS = {
         ("STAAN", "tab_param_general.additional.cb_estimate_AN"),
         ("VELXYZ", "tab_param_general.additional.cb_estimate_STAVEL"),
         ("VELRADE", "tab_param_general.additional.cb_estimate_SOUVEL"),
+        (
+            "STA_reverseCalibration_loading",
+            "tab_param_general.additional.cb_ntsl_reverse",
+        ),
+        (
+            "STA_reduceExternalNTLcorrections",
+            "tab_param_general.additional.cb_ntsl_apply",
+        ),
+        (
+            "STA_reduceExternalNTLcorrections_ATM",
+            "tab_param_general.additional.cb_ntsl_applyNTAL",
+        ),
+        (
+            "STA_reduceExternalNTLcorrections_OCN",
+            "tab_param_general.additional.cb_ntsl_applyNTOL",
+        ),
+        (
+            "STA_reduceExternalNTLcorrections_HYD",
+            "tab_param_general.additional.cb_ntsl_applyHYDL",
+        ),
         ("STA_additional_breaks", "tab_param_datum.trf.cb_additional_breaks"),
         ("STA_reduce", "tab_param_datum.trf.cb_STA_reduce"),
         ("STA_velcons", "tab_param_datum.trf.cb_constant_velocity"),
@@ -326,6 +351,13 @@ GUI_TO_PARAMS = {
             "SOU_reduce_formal_error",
             "tab_param_datum.crf.cb_SOU_reduce_formal_error",
             "tab_param_datum.crf.le_SOU_reduce_formal_error",
+        ),
+    ),
+    "checkbox_dropdown": (
+        (
+            "STA_reduceExternalNTLcorrections",
+            "tab_param_general.additional.cb_ntsl_apply",
+            "tab_param_general.additional.dd_ntsl_apply",
         ),
     ),
     "dropdown_lineedits": (

@@ -1,10 +1,10 @@
 *
+!APRIORI
+!NTSL
 !DATUM
 !DISCONT
 !REDUCE
 !STSEASON
 !VELOC
 !*.txt
-
-!*.snx
 !.gitignore

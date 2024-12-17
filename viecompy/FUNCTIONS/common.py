@@ -6,6 +6,9 @@ VieCompy = {"version": 1.0, "git commit": 1, "SINEX version": 2.02}
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
 
+# TU Wien color concept
+TU_color = {"blue": "#006699", "green": "#007E71", "yellow": "#E18922"}
+
 # flags for fix/estimate/reduce
 fix_est_red = {0: "fixed", 1: "estimated", 2: "reduced"}
 

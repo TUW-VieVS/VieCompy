@@ -159,6 +159,29 @@ def xyz2uen_sigma(xyz_sigma, lam_phi):
     return uen_sigma
 
 
+def uen2xyz(ren, lam_phi):
+    sta_xyz = []
+    for sta in list(lam_phi.index):
+        phi = lam_phi.loc[sta]["phi"]
+        lam = lam_phi.loc[sta]["lam"]
+        sta_uen = ren.loc[sta].values
+
+        R = np.array(
+            [
+                [np.cos(phi) * np.cos(lam), -np.sin(lam), -np.sin(phi) * np.cos(lam)],
+                [np.cos(phi) * np.sin(lam), np.cos(lam), -np.sin(phi) * np.sin(lam)],
+                [np.sin(phi), 0, np.cos(phi)],
+            ]
+        )
+        sta_xyz.append((R.dot(sta_uen.T)).T)
+    xyz = pd.DataFrame(
+        sta_xyz[0],
+        index=list(lam_phi.index) * len(sta_xyz[0]),
+        columns=["dx", "dy", "dz"],
+    )
+    return xyz
+
+
 def helmert_transformation_parameter(L, L0, est_flag):
     """This function is used to compute the Helmert transformation parameters based on two sets of coordinates.
 

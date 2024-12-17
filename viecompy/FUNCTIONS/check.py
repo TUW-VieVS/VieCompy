@@ -89,6 +89,13 @@ def check_input_parameterization(ParamGS) -> dict:
             ParamGS["STA_velocity_refepoch"]
         )
 
+    # check parameterization of calibration effects
+    if ParamGS["STA_reverseCalibration_loading"] == 0:
+        ParamGS["STA_reduceExternalNTLcorrections"] = 0
+        ParamGS["STA_reduceExternalNTLcorrections_ATM"] = 0
+        ParamGS["STA_reduceExternalNTLcorrections_HYD"] = 0
+        ParamGS["STA_reduceExternalNTLcorrections_OCN"] = 0
+
     # check criteria for fixing of EOP
     if (
         ParamGS["STA_fixEOP_network_size"] != 0

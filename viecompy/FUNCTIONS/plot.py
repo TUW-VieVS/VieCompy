@@ -1,4 +1,5 @@
 import os
+import re
 import logging
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
@@ -10,9 +11,9 @@ from . import common
 
 LOG = logging.getLogger(__name__)
 
-c_datum = "#E18922"
-c_reduced = "#007E71"
-c_remaining = "#5485AB"
+c_datum = common.TU_color["yellow"]
+c_reduced = common.TU_color["green"]
+c_remaining = common.TU_color["blue"]
 
 
 def plot_activity(
@@ -170,10 +171,34 @@ def plot_network(
             fig.coast(
                 region=region,
                 projection="N12c",
-                land="gray",
+                land="gray90",
+                borders="1/0.125p,gray60",
+                shorelines="1/0.125p,gray60",
                 water="white",
-                frame="afg",
+                frame=["xa90g90", "ya90g90"],
             )
+
+            # tectonic plate boundaries (optional, if file exists)
+            # "PB2002_boundaries.dig.txt" taken from Bird, P. (2003), An updated digital model of plate boundaries,
+            # Geochem. Geophys. Geosyst., 4, 1027, doi:10.1029/2001GC000252, 3.
+            if os.path.exists(common.TRF_PATH / "PB2002_boundaries.dig.txt"):
+                with open(common.TRF_PATH / "PB2002_boundaries.dig.txt", "r") as file:
+                    plate_bound = file.readlines()
+
+                plate = []
+                for line in plate_bound:
+                    if re.match(r"[A-Z]{2}", line[:5]):
+                        continue
+                    elif line.startswith("***"):
+                        plate = np.array(plate)
+                        fig.plot(
+                            x=plate[:, 0],
+                            y=plate[:, 1],
+                            pen="0.25p,gray40",
+                        )
+                        plate = []
+                    else:
+                        plate.append([float(t) for t in line.split(",")])
 
             lon_datum, lat_datum = [], []
             lon_reduced, lat_reduced = [], []

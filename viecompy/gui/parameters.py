@@ -318,7 +318,6 @@ class AdditionalParameter(QGroupBox):
         self.cb_estimate_STAVEL.toggled.connect(lambda: write_gui_settings())
         self.le_estimate_STAVEL = QLineEdit()
         self.le_estimate_STAVEL.textChanged.connect(lambda: write_gui_settings())
-
         self.le_estimate_STAVEL.setEnabled(False)
 
         self.cb_estimate_STAVEL.stateChanged.connect(
@@ -341,6 +340,60 @@ class AdditionalParameter(QGroupBox):
             self.cb_estimate_AN,
         )
 
+        # NTSL settings
+        self.cb_ntsl_reverse = QCheckBox("Reverse loading effects from NEQ")
+        self.cb_ntsl_reverse.toggled.connect(lambda: write_gui_settings())
+
+        self.cb_ntsl_apply = QCheckBox("Apply NTSL corrections from")
+        self.cb_ntsl_reverse.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_ntsl_reverse.isChecked(),
+                self.cb_ntsl_apply,
+            )
+        )
+        self.cb_ntsl_apply.setEnabled(False)
+
+        self.dd_ntsl_apply = QComboBox()
+        self.dd_ntsl_apply.addItems(
+            (
+                "DGFI (GGFC)",
+                "GFZ",
+            )
+        )
+        self.cb_ntsl_apply.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_ntsl_apply.isChecked(),
+                self.dd_ntsl_apply,
+            )
+        )
+        self.dd_ntsl_apply.setEnabled(False)
+
+        self.cb_ntsl_applyNTAL = QCheckBox("ATM")
+        self.cb_ntsl_applyNTOL = QCheckBox("OCN")
+        self.cb_ntsl_applyHYDL = QCheckBox("HYD")
+        self.cb_ntsl_apply.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_ntsl_apply.isChecked(),
+                self.cb_ntsl_applyNTAL,
+                self.cb_ntsl_applyNTOL,
+                self.cb_ntsl_applyHYDL,
+            )
+        )
+        self.cb_ntsl_applyNTAL.setEnabled(False)
+        self.cb_ntsl_applyNTOL.setEnabled(False)
+        self.cb_ntsl_applyHYDL.setEnabled(False)
+        self.dd_ntsl_apply.activated.connect(write_gui_settings)
+
+        self.cb_ntsl_reverse.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_ntsl_reverse.isChecked(),
+                self.dd_ntsl_apply,
+                self.cb_ntsl_applyNTAL,
+                self.cb_ntsl_applyNTOL,
+                self.cb_ntsl_applyHYDL,
+            )
+        )
+
         # add widgets
         # layout
         grid_layout = QGridLayout()
@@ -351,19 +404,26 @@ class AdditionalParameter(QGroupBox):
         grid_layout.addWidget(self.cb_criteria_for_global_est, 1, 0)
         grid_layout.addWidget(self.label_num_sess, 1, 1)
         grid_layout.addWidget(self.le_num_sess, 1, 2)
-        grid_layout.addWidget(self.label_obs_period, 1, 4)
-        grid_layout.addWidget(self.le_obs_period, 1, 5)
+        grid_layout.addWidget(self.label_obs_period, 1, 5)
+        grid_layout.addWidget(self.le_obs_period, 1, 6)
 
         grid_layout.addWidget(self.cb_estimate_STAVAR, 2, 0)
         grid_layout.addWidget(self.cb_estimate_AR, 2, 1)
         grid_layout.addWidget(self.cb_estimate_AE, 2, 2)
         grid_layout.addWidget(self.cb_estimate_AN, 2, 3)
-        grid_layout.addWidget(self.path_STAVAR, 2, 4, 1, 2)
+        grid_layout.addWidget(self.path_STAVAR, 2, 4, 1, 3)
 
         grid_layout.addWidget(self.cb_estimate_STAVEL, 3, 0)
         grid_layout.addWidget(self.le_estimate_STAVEL, 3, 1)
 
         grid_layout.addWidget(self.cb_estimate_SOUVEL, 4, 0)
+
+        grid_layout.addWidget(self.cb_ntsl_reverse, 5, 0)
+        grid_layout.addWidget(self.cb_ntsl_apply, 5, 1)
+        grid_layout.addWidget(self.dd_ntsl_apply, 5, 2)
+        grid_layout.addWidget(self.cb_ntsl_applyNTAL, 5, 3)
+        grid_layout.addWidget(self.cb_ntsl_applyNTOL, 5, 4)
+        grid_layout.addWidget(self.cb_ntsl_applyHYDL, 5, 5)
 
         self.setLayout(grid_layout)
 
