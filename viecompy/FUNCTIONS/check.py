@@ -63,31 +63,29 @@ def check_input_parameterization(ParamGS) -> dict:
             "velocities will be fixed!" + common.WARNING_COLOR[1]
         )
 
-    # check reference epoch for station velocity estimation
-    if ParamGS["VELXYZ"] == 1:
+    # check reference epoch for station position estimation
+    if ParamGS["STAXYZ"] == 1 and ParamGS["VELXYZ"]:
         if not (
-            isinstance(ParamGS["STA_velocity_refepoch"], float)
-            or isinstance(ParamGS["STA_velocity_refepoch"], int)
+            isinstance(ParamGS["STA_refepoch"], float)
+            or isinstance(ParamGS["STA_refepoch"], int)
         ):
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "Invalid value for the station velocity reference epoch!"
+                + "Invalid value for the station reference epoch!"
                 + common.ERROR_COLOR[1]
             )
             exit()
         if (
-            1975 > ParamGS["STA_velocity_refepoch"]
-            or ParamGS["STA_velocity_refepoch"] > datetime.datetime.now().year + 1
+            1975 > ParamGS["STA_refepoch"]
+            or ParamGS["STA_refepoch"] > datetime.datetime.now().year + 1
         ):
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "Invalid value for the station velocity reference epoch!"
+                + "Invalid value for the station reference epoch!"
                 + common.ERROR_COLOR[1]
             )
             exit()
-        ParamGS["STA_velocity_refepoch"] = transform_basic.year2mjd(
-            ParamGS["STA_velocity_refepoch"]
-        )
+        ParamGS["STA_refepoch"] = transform_basic.year2mjd(ParamGS["STA_refepoch"])
 
     # check parameterization of calibration effects
     if ParamGS["STA_reverseCalibration_loading"] == 0:
@@ -190,7 +188,8 @@ def check_input_parameterization(ParamGS) -> dict:
     else:
         ParamGS["STA_reduce_formal_error"] = 0
 
-    # check if station coordinates are fixed AND seasonal variations are estimated (otherwise variations are fixed)
+    ## seasonal variations in station position
+    # check if reduced -> fix
     if ParamGS["STAAR"] == 2 or ParamGS["STAAE"] == 2 or ParamGS["STAAN"] == 2:
         ParamGS["STAAR"] = 0
         ParamGS["STAAE"] = 0
@@ -201,6 +200,7 @@ def check_input_parameterization(ParamGS) -> dict:
             + common.WARNING_COLOR[1]
         )
 
+    # check if station positions are fixed AND seasonal variations are estimated (otherwise variations are fixed)
     seasonalVAR = ParamGS["STAAR"] or ParamGS["STAAE"] or ParamGS["STAAN"]
     if ParamGS["STAXYZ"] == 0 and seasonalVAR == 1:
         ParamGS["STAAR"] = 0
@@ -210,6 +210,18 @@ def check_input_parameterization(ParamGS) -> dict:
             common.WARNING_COLOR[0]
             + "Seasonal variations of station position cannot be estimated if the station "
             "coordinates are fixed! Seasonal variations will be fixed!"
+            + common.WARNING_COLOR[1]
+        )
+
+    # check if station velocities are fixed AND seasonal variations are estimated (otherwise variations are fixed)
+    if ParamGS["VELXYZ"] == 0 and seasonalVAR == 1:
+        ParamGS["STAAR"] = 0
+        ParamGS["STAAE"] = 0
+        ParamGS["STAAN"] = 0
+        LOG.warning(
+            common.WARNING_COLOR[0]
+            + "Seasonal variations of station position are not estimated if the linear station velocities are "
+            "not estimated! Seasonal variations will be fixed!"
             + common.WARNING_COLOR[1]
         )
 

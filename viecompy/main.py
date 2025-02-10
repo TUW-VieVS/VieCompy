@@ -401,10 +401,10 @@ def main(arguments, sys_VieCompy):
     del sess
 
     # define reference epoch of global solution
-    ## if velocities are estimated, the selected reference epoch for velocity determination is chosen
+    ## if velocities are estimated, the selected reference epoch for station position is chosen
     ## else the individual reference epochs of the a priori values is used
     if ParamGS["VELXYZ"]:
-        GLOB_solution["TRF_reference_epoch"] = ParamGS["STA_velocity_refepoch"]
+        GLOB_solution["TRF_reference_epoch"] = ParamGS["STA_refepoch"]
         LOG.info(
             " ... Station velocities are estimated: the reference epoch of the global solution is "
             + str(GLOB_solution["TRF_reference_epoch"])
@@ -445,24 +445,28 @@ def main(arguments, sys_VieCompy):
         LOG.info(" - reversing loading effects (using calibration block in SINEX file)")
         glob_b = adaptNEQ.reverseCalibration(glob_b, glob_b_cal_loading)
 
-        if ParamGS["STA_reverseCalibration_loading"]:
+        if ParamGS["STA_reverseCalibration_loading"] and len(correctNTL) == 0:
             warning = "Loading effect corrections are reversed and are not reapplied."
             notes["TRF"].append(warning)
             LOG.warning(common.WARNING_COLOR[0] + warning + common.WARNING_COLOR[1])
-        elif len(correctNTL) != 0:
+        elif ParamGS["STA_reverseCalibration_loading"] and len(correctNTL) != 0:
             LOG.info(
                 " - reduce NTL loading effects (provided by "
                 + ParamGS["STA_reduceExternalNTLcorrections"]
                 + ")"
             )
             glob_b, GLOB_sessions = adaptNEQ.applyNTLcorrections(
-                glob_N, glob_b, GLOB_sessions, ParamGS
+                glob_N,
+                glob_b,
+                GLOB_sessions,
+                GLOB_info["stations"]["externalNTLcorr_resolution"],
+                ParamGS,
             )
 
             warning = (
                 "Loading effect corrections are reversed and reapplied using corrections ("
                 + " + ".join(correctNTL)
-                + ") provided by "
+                + "; reduced by offset and trend) provided by "
                 + ParamGS["STA_reduceExternalNTLcorrections"]
                 + "."
             )
@@ -515,7 +519,7 @@ def main(arguments, sys_VieCompy):
                 ),
             )
 
-            # adjust reference epoch in parameter to-be estimated/reduced/fixedF
+            # adjust reference epoch in parameter to-be estimated/reduced/fixed
             if (
                 est_linear_TRF_motion
                 and GLOB_solution["TRF_reference_epoch"]

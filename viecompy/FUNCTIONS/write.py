@@ -1338,6 +1338,12 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                         + ")\n"
                     )
                     file.write(
+                        "Position of a station affected by post-seismic deformations (PSD) has to be computed "
+                        "by applying the ITRF2020 PSD corrections\n"
+                        "(Altamimi et al., 2023). https://itrf.ign.fr/en/solutions/ITRF2020\n"
+                    )
+
+                    file.write(
                         "\nDOMES NB. SITE NAME\t\t   TECH. ID.\t\tX/Vx\t\t  Y/Vy\t\t\tZ/Vz\t Sigmas\t\t\t\t\tDATA_START   DATA_END\n"
                     )
                 else:
@@ -1945,7 +1951,7 @@ def writeEOXY(
             " --- "
             + "EOXY"
             + ": done (generating output took "
-            + str(time.time() - st)
+            + str(round(time.time() - st, 2))
             + "s)"
         )
     except Exception:

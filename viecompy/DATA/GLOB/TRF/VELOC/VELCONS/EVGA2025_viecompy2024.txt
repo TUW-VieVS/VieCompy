@@ -1,0 +1,38 @@
+% stations with breaks, where the estimated velocity should be constant for the given period
+% intervals where the start epoch falls within the given period are tied together 
+% (different intervals with different start and end epochs can be inserted)
+%station Data_start1_ Data_end1___ ...
+% itrf2020 and/or itrf2020-u2023
+CHICHI10
+DSS65
+EFLSBERG
+FD-VLBA
+FORTORDS
+GGAO7108
+GILCREEK
+HART15M
+KP-VLBA
+MIURA
+MIZNAO10
+MOJAVE12
+NRAO85_3
+OV-VLBA
+PRESIDIO
+SESHAN25
+SOURDOGH
+TATEYAMA
+UCHINOUR
+URUMQI
+VERAISGK
+YAKATAGA
+ZELENCHK
+% added
+DSS15    00:000:00000 99:236:57347
+DSS13    09:350:62948 19:268:00000
+KASHIM34 00:000:00000 10:349:62886
+MK-VLBA  06:312:64950 20:324:64745
+PIETOWN
+TIGOCONC 10:077:66678 99:999:99999
+TSUKUB32 00:000:00000 11:067:60992
+VERAMZSW 03:253:07250 11:033:62939 15:237:63030 20:169:6301
+YEBES40M				  	

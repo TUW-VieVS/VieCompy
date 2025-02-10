@@ -1,0 +1,29 @@
+%=SNX 2.02 VIE 24:038:56064 xxx 22:305:00000 22:305:00000 x xxxxx x x
+* -----------------------------------------------------------------------------
++FILE/COMMENT
+ This file can be used to introduce additional breaks to the a priori TRF.
+ The supported input date formats are 'yy:doy:sssss' or MJD.
+ If more breaks at one station need to be considered, accordingly change the
+ SOLN. In the DISCONTINUITY/ESTIMATES block, a priori coordinates for the
+ different SOLN can be defined - if they are known. If no a priori estimates
+ are provided, the coordinates and velocities are set to 0 (at reference epoch
+ 2015.0).
+
+ Lines indicated with '*' in DISCONTINUITY/EPOCHS are not considered.
+-FILE/COMMENT
+*
+* -----------------------------------------------------------------------------
+*
++DISCONTINUITY/EPOCHS
+*CODE PT SOLN T Data_start__ Data_end____ _______________COMMENTS______________
+ 7331  A    1 R 00:000:00000 04:188:00000 ITRF2020-u2023
+ 7331  A    2 R 04:188:00000 16:235:00000 ITRF2020-u2023
+ 7331  A    3 R 16:235:00000 00:000:00000 ITRF2020-u2023
+-DISCONTINUITY/EPOCHS
+*
+* -----------------------------------------------------------------------------
+*
++DISCONTINUITY/ESTIMATES
+*TYPE__ CODE PT SOLN _REF_EPOCH__ UNIT __VALUE______________ _STD_DEV___
+-DISCONTINUITY/ESTIMATES
+%ENDSNX

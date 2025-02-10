@@ -325,7 +325,9 @@ def reverseCalibration(
     return glob_b
 
 
-def applyNTLcorrections(glob_N, glob_b, GLOB_sessions, ParamGS) -> tuple[dict, dict]:
+def applyNTLcorrections(
+    glob_N, glob_b, GLOB_sessions, NTLresolution, ParamGS
+) -> tuple[dict, dict]:
     """This function is used to apply NTL corrections to the right-hand side vector and lTPl value. Corrections are
     available for atmospheric, hydrology and oceanic effects.
 
@@ -335,6 +337,8 @@ def applyNTLcorrections(glob_N, glob_b, GLOB_sessions, ParamGS) -> tuple[dict, d
     :type glob_b: dictionary
     :param GLOB_sessions: objects of class Session
     :type GLOB_sessions: dictionary of objects
+    :param NTLresolution: resolution of NTL corrections
+    :type NTLresolution: dictionary
     :param ParamGS: parameter of global solution
     :type ParamGS: dictionary
 
@@ -361,107 +365,159 @@ def applyNTLcorrections(glob_N, glob_b, GLOB_sessions, ParamGS) -> tuple[dict, d
         / "ntl_xyz.db"
     )
 
-    # start connection with database
+    # connect to NTSL database
     connection = sqlite3.connect(path2ntl)
+    available_epochs = pd.read_sql("SELECT RefEpoch FROM dataset", connection)
+    connection.close()
 
+    start_time = time.time()
+    iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
     sess_epochs = GLOB_sessions["all"]["sessions"]
-    for sess, b in glob_b.items():
+    with concurrent.futures.ProcessPoolExecutor() as executor:
+        result = executor.map(
+            _extractNTLcorrections_per_session,
+            itertools.repeat(path2ntl),
+            itertools.repeat(col),
+            itertools.repeat(available_epochs),
+            [x for x in glob_b.values()],
+            [x for x in sess_epochs.values()],
+            itertools.repeat(NTLresolution),
+            list(range(1, len(iter_sessions) + 1)),
+            itertools.repeat(len(iter_sessions) + 1),
+        )
+    result = list(result)
+    print(time.time() - start_time)
+
+    for sess, result_tuple in zip(iter_sessions, result):
         N = glob_N[sess]
+        b = glob_b[sess]
         lTPl = GLOB_sessions[sess].lTPl
 
-        sess_stations = list(b.loc["STAX"].index.get_level_values("Code"))
-        mid_sess = (
-            sess_epochs[sess][1] + (sess_epochs[sess][2] - sess_epochs[sess][1]) / 2
-        )
-
-        # get 2 epochs before and after mid_sess for Lagrange interpolation
-        available_epochs = pd.read_sql("SELECT RefEpoch FROM dataset", connection)
-        idx = np.argmin(np.abs(available_epochs - mid_sess))
-        if available_epochs.values[idx] - mid_sess > 0:
-            n_before, n_after = 2, 2 - 1
-        elif available_epochs.values[idx] - mid_sess < 0:
-            n_before, n_after = 2 - 1, 2
-        else:
-            n_before, n_after = 2, 2
-
-        startidx = max(0, idx - n_before)
-        endidx = min(len(available_epochs), idx + n_after + 1)
-
-        interp_epochs = available_epochs.values[startidx:endidx]
-
-        # extract corrections
-        query = "SELECT * FROM dataset WHERE RefEpoch IN ('{index1}', '{index2}', '{index3}', '{index4}')".format(
-            **{
-                "index1": interp_epochs[0][0],
-                "index2": interp_epochs[1][0],
-                "index3": interp_epochs[2][0],
-                "index4": interp_epochs[3][0],
-            }
-        )
-        corrections_at_epochs = pd.read_sql(query, connection)
-
-        # calculate Lagrange interpolation
-        corrections_at_refepoch = pd.DataFrame(
-            [], columns=corrections_at_epochs.columns
-        )
-        stations = set(corrections_at_epochs["Code"].values)
-        for s in stations:
-            corrections_at_station = corrections_at_epochs[
-                corrections_at_epochs["Code"] == s
-            ]
-            c = _lagrange_interpolate(corrections_at_station, mid_sess)
-            corrections_at_refepoch = pd.concat([corrections_at_refepoch, c], axis=0)
-
-        # calculate sum of corrections
-        new_index = ["calc_SUM_X", "calc_SUM_Y", "calc_SUM_Z"]
-        for t, ni in zip(["_X", "_Y", "_Z"], new_index):
-            col_xyz = [tt + t for tt in col]
-            corrections_at_refepoch[ni] = corrections_at_refepoch[col_xyz].sum(axis=1)
-
-        dx_NTL = pd.Series(0, index=b.index)
-
-        for sta in sess_stations:
-            if sta in corrections_at_refepoch["Code"].values:
-                dx_NTL.loc["STAX", sta] = corrections_at_refepoch[
-                    corrections_at_refepoch["Code"] == sta
-                ]["calc_SUM_X"].values
-                dx_NTL.loc["STAY", sta] = corrections_at_refepoch[
-                    corrections_at_refepoch["Code"] == sta
-                ]["calc_SUM_Y"].values
-                dx_NTL.loc["STAZ", sta] = corrections_at_refepoch[
-                    corrections_at_refepoch["Code"] == sta
-                ]["calc_SUM_Z"].values
-            else:
-                LOG.warning(
-                    common.WARNING_COLOR[0]
-                    + "No NTSL correction found for station "
-                    + sta
-                    + "!"
-                    + common.WARNING_COLOR[1]
-                )
-        # apply corrections
-        ## b
-        glob_b[sess] = b.subtract(N.dot(dx_NTL))
-        tmp = N.dot(dx_NTL).subtract(2 * b)
-        GLOB_sessions[sess].lTPl = lTPl + dx_NTL.transpose().dot(tmp)
-
-    connection.close()
+        # apply corrections to b
+        glob_b[sess] = b.subtract(N.dot(result_tuple))
+        tmp = N.dot(result_tuple).subtract(2 * b)
+        GLOB_sessions[sess].lTPl = lTPl + result_tuple.transpose().dot(tmp)
 
     return glob_b, GLOB_sessions
 
 
-def _lagrange_interpolate(group, refepoch):
+def _extractNTLcorrections_per_session(
+    path2ntl,
+    col,
+    available_epochs,
+    b,
+    sess_epochs,
+    NTLresolution,
+    current_number_of_session,
+    max_number_of_sessions,
+):
+    # print progress
+    milestones = max_number_of_sessions * np.arange(0, 1.1, 0.1)
+    milestones = list(milestones.astype(int))
+    if current_number_of_session in milestones:
+        LOG.info(
+            f" {milestones.index(current_number_of_session) * 10} % of NTL corrections applied ..."
+        )
+
+    # start connection with database
+    connection = sqlite3.connect(path2ntl)
+
+    sess_stations = list(b.loc["STAX"].index.get_level_values("Code"))
+    mid_sess = sess_epochs[1] + (sess_epochs[2] - sess_epochs[1]) / 2
+
+    # extract values within buffer
+    interpolate_epochs_num = 2  # x epochs before and after (independent of resolution)
+    nearest_epoch = np.argmin(np.abs(available_epochs - mid_sess))
+    buffer = (max(NTLresolution.values()) / min(NTLresolution.values())) * 3
+    start_epoch = max(0, nearest_epoch - int(buffer))  # avoid negative index
+    end_epoch = min(len(available_epochs) - 1, nearest_epoch + int(buffer))
+
+    epochs = available_epochs.values[int(start_epoch) : int(end_epoch) + 1]
+    epochs = [t[0] for t in epochs]
+    epochs_str = ", ".join(map(str, epochs))
+
+    corrections_at_epochs = pd.read_sql(
+        f"SELECT * FROM dataset WHERE RefEpoch IN ({epochs_str})", connection
+    )
+    connection.close()
+
+    # calculate Lagrange interpolation
+    corrections_at_refepoch = pd.DataFrame([], columns=corrections_at_epochs.columns)
+
+    for s in set(corrections_at_epochs["Code"].values):
+        corrections_at_station = corrections_at_epochs[
+            corrections_at_epochs["Code"] == s
+        ]
+        c = _cubic_spline_interpolation(
+            corrections_at_station, mid_sess, interpolate_epochs_num
+        )
+        corrections_at_refepoch = pd.concat([corrections_at_refepoch, c], axis=0)
+
+    # calculate sum of corrections
+    new_index = ["calc_SUM_X", "calc_SUM_Y", "calc_SUM_Z"]
+    for t, ni in zip(["_X", "_Y", "_Z"], new_index):
+        col_xyz = [tt + t for tt in col]
+        corrections_at_refepoch[ni] = corrections_at_refepoch[col_xyz].sum(axis=1)
+
+    dx_NTL = pd.Series(0, index=b.index)
+
+    for sta in sess_stations:
+        if sta in corrections_at_refepoch["Code"].values:
+            dx_NTL.loc["STAX", sta] = corrections_at_refepoch[
+                corrections_at_refepoch["Code"] == sta
+            ]["calc_SUM_X"].values
+            dx_NTL.loc["STAY", sta] = corrections_at_refepoch[
+                corrections_at_refepoch["Code"] == sta
+            ]["calc_SUM_Y"].values
+            dx_NTL.loc["STAZ", sta] = corrections_at_refepoch[
+                corrections_at_refepoch["Code"] == sta
+            ]["calc_SUM_Z"].values
+        else:
+            LOG.warning(
+                common.WARNING_COLOR[0]
+                + "No NTSL correction found for station "
+                + sta
+                + "!"
+                + common.WARNING_COLOR[1]
+            )
+    return dx_NTL
+
+
+def _cubic_spline_interpolation(group, refepoch, buffer4interp):
+    # create result dataframe
     result = pd.DataFrame(np.zeros([1, len(group.columns)]), columns=group.columns)
     result["Code"] = group["Code"].values[0]
     result["RefEpoch"] = refepoch
     group = group.sort_values("RefEpoch")
 
-    epoch_values = group["RefEpoch"].values
     col = list(group.columns.values)
     col.remove("Code")
     col.remove("RefEpoch")
+
+    # perform interpolation per column
     for c in col:
-        lp = sc.interpolate.lagrange(epoch_values, group[c].values)
+        pertype = group[["RefEpoch", c]]
+        pertype = pertype[pertype[c].notna()]
+        pertype.reset_index()
+
+        # find nearest epoch and extract interpolation epochs (buffer)
+        idx = np.argmin(np.abs(pertype["RefEpoch"] - refepoch))
+
+        if pertype["RefEpoch"].iloc[idx] - refepoch > 0:
+            n_before, n_after = buffer4interp, buffer4interp - 1
+        elif pertype["RefEpoch"].iloc[idx] - refepoch < 0:
+            n_before, n_after = buffer4interp - 1, buffer4interp
+        else:
+            n_before, n_after = buffer4interp, buffer4interp
+
+        startidx = idx - n_before
+        endidx = idx + n_after + 1
+        pertype_selected = pertype.iloc[startidx:endidx]
+
+        # perform interpolation
+        lp = sc.interpolate.CubicSpline(
+            pertype_selected["RefEpoch"].values, pertype_selected[c].values
+        )
         result[c] = lp(refepoch)
 
     return result
@@ -1105,9 +1161,16 @@ def reduce_stackNEQ(
     with open(
         common.OUT_PATH / PathGS["path_out"] / "lTPl_reduced.txt", "w"
     ) as new_file:
-        lTPl_red = [t[0] for t in result]
-        for i, lTPl in enumerate(lTPl_red):
-            new_file.write(iter_sessions[i] + "\t" + str(lTPl) + "\n")
+        lTPl_red = [abs(t[0]) for t in result]
+
+        sorted_pairs = sorted(
+            zip(lTPl_red, iter_sessions), key=lambda x: x[0], reverse=True
+        )
+        sorted_lTPl_red, sorted_iter_sessions = zip(*sorted_pairs)
+        sorted_lTPl_red = list(sorted_lTPl_red)
+        sorted_iter_sessions = list(sorted_iter_sessions)
+        for i, lTPl in enumerate(sorted_lTPl_red):
+            new_file.write(sorted_iter_sessions[i] + "\t" + str(lTPl) + "\n")
 
     # Stacking
     ## stack lTPl, number of reduced and fixed parameters

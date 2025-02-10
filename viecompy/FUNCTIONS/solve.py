@@ -581,7 +581,7 @@ def solve4addParam(dx_global, std_dx_global, std_x_global):
                 new_type_phi = "phi" + type_cosine[1:2] + type_cosine[3:]
                 x_AC = dx_global.loc[type_cosine]
                 # per station
-                for cdp in x_AC.index.get_level_values("Code"):
+                for cdp in list(set(x_AC.index.get_level_values("Code"))):
                     cdp_AC = dx_global.loc[type_cosine, cdp]
                     for startepoch in cdp_AC.index.get_level_values(
                         "Start_Epoch"

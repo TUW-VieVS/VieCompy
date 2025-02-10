@@ -330,7 +330,7 @@ GUI_TO_PARAMS = {
             "tab_param_general.additional.le_fix_ERP",
         ),
         (
-            "STA_velocity_refepoch",
+            "STA_refepoch",
             "tab_param_general.additional.cb_estimate_STAVEL",
             "tab_param_general.additional.le_estimate_STAVEL",
         ),
