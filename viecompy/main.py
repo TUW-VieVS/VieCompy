@@ -476,7 +476,7 @@ def main(arguments, sys_VieCompy):
         LOG.info(" ... nothing to reverse/apply ... continuing process")
     del glob_b_cal_loading
     ########################################## scaling of parameters/ NEQ #############################################
-    LOG.info("B ... Scaling/transforming of parameters in NEQ")
+    LOG.info("C ... Scaling/transforming of parameters in NEQ")
     if 0:
         glob_N, glob_b, GLOB_solution["x0"] = adaptNEQ.change_unit_NEQ(
             glob_N,
@@ -489,7 +489,7 @@ def main(arguments, sys_VieCompy):
         LOG.info(" ... nothing to scale ... continuing process")
 
     ################################### expansion of normal equation system ###########################################
-    LOG.info("C ... Expansion of NEQs")
+    LOG.info("D ... Expansion of NEQs")
     est_linear_TRF_motion = ParamGS["VELXYZ"]
     est_harmonic_TRF_motion = ParamGS["STAAR"] or ParamGS["STAAE"] or ParamGS["STAAN"]
     est_linear_CRF_motion = ParamGS["VELRADE"]
@@ -580,7 +580,7 @@ def main(arguments, sys_VieCompy):
     del est_linear_TRF_motion, est_harmonic_TRF_motion, est_linear_CRF_motion
 
     ############################## applying parameter constraints (absolute + relative) ###############################
-    LOG.info("D ... Applying soft constraints")
+    LOG.info("E ... Applying soft constraints")
     GLOB_solution["constraints"] = {}
     GLOB_solution["constraints"]["soft"] = {}
     start_time = time.time()
@@ -602,7 +602,7 @@ def main(arguments, sys_VieCompy):
     del start_time
 
     ############################# reduction and stacking of normal equation systems ###################################
-    LOG.info("E ... Session-wise reduction and stacking of NEQs")
+    LOG.info("F ... Session-wise reduction and stacking of NEQs")
     start_time = time.time()
     (
         GLOB_solution["N"],
@@ -656,7 +656,7 @@ def main(arguments, sys_VieCompy):
         }
 
     ######################################## check for velocity ties ##################################################
-    LOG.info("F ... Check for velocity ties")
+    LOG.info("G ... Check for velocity ties")
     if ParamGS["VELXYZ"] and (ParamGS["STA_velcons"] or ParamGS["STA_velties"]):
         # update dict
         GLOB_solution["constraints"]["velocity"] = {}
@@ -684,7 +684,7 @@ def main(arguments, sys_VieCompy):
         LOG.debug(" ... no velocity ties are considered ... continuing process")
 
     ##################################### applying datum conditions ###################################################
-    LOG.info("G ... Applying datum constraints")
+    LOG.info("H ... Applying datum constraints")
     if (
         sum([ParamGS[k] for k in common.DAT]) != 0
         and GLOB_solution["estimate"]["total_number_of_parameters"] != 0
@@ -762,6 +762,7 @@ def main(arguments, sys_VieCompy):
             GLOB_solution["constraints"]["datum"]["TRF"][
                 "selected_covariance4datum_constraints"
             ],
+            PathGS["path_out"],
         )
         del GLOB_solution["constraints"]["datum"]["B"]
         ## apply velocity constraints (ties/constant velocity)
@@ -809,7 +810,7 @@ def main(arguments, sys_VieCompy):
         del GLOB_solution["N"], start_time
 
         # check NNT/ NNR condition
-        if ParamGS["STAXYZ"] == 1 or ParamGS["SOURADE"] == 1:
+        if "datum" in GLOB_solution["constraints"]:
             GLOB_solution["constraints"]["datum"]["fulfillment_of_constraints"] = (
                 check.check_fulfillment_of_datum_constraints(
                     GLOB_solution["dx"],

@@ -9,6 +9,7 @@ import pandas as pd
 from scipy.linalg import block_diag
 import warnings
 import traceback
+import pickle
 
 from .adaptNEQ import _change_index_in_multiindex
 from . import transform_basic
@@ -275,6 +276,7 @@ def applyDATUM(
     apply_datum_cond: dict,
     method_datum: str,
     formal_error_datum,
+    out_path,
 ) -> tuple[pd.DataFrame, pd.Series]:
     """This function is used to apply the datum. Different application methods
     ("Helmert rendering", constraints with covariances "CWC", ...) are available for application.
@@ -296,6 +298,8 @@ def applyDATUM(
     :type method_datum: str
     :param formal_error_datum: covariance for datum conditions in case of method CWC_H or BTPB
     :type formal_error_datum: float [mm]
+    :param out_path: output folder name
+    :type out_path: str
 
     :return: normal equation matrix and right hand side vector with datum constraints
     :rtype: MultiIndex DataFrames
@@ -366,9 +370,11 @@ def applyDATUM(
         else:
             ## check frame stability (datum sensitivity in the solution, presence of perturbation (error) in selection
             ## of minimum constraints) [Kotsakis 2012]
-            stability_matrix = np.linalg.inv(B.transpose().dot(B))
+            stability_matrix = pd.DataFrame(
+                np.linalg.inv(B.transpose().dot(B)), index=B.columns, columns=B.columns
+            )
 
-            ### if stability matrix ~ diagonal matrix with low magnitudes + low trace
+            ### if stability matrix is diagonal matrix with low magnitudes + low trace
             ### (uniform stability and zero aliasing on parameter under a potential error)
             trace_stability_matrix = np.trace(stability_matrix)
             off_diag_magnitudes_stability_matrix = round(
@@ -393,13 +399,13 @@ def applyDATUM(
             if method_datum == "Helmert Rendering":
                 N_datum, b_datum = _apply_datum_using_conditions(N_free, b_free, B)
 
-            ### NNT/NNR using constraints with covariances (form Moore-Penrose Pseudo inverse and perform matrix addition)
+            ### datum constraints with covariances (form Moore-Penrose Pseudo inverse and perform matrix addition)
             elif method_datum == "Constraints with Covariances (H)":
                 N_datum, b_datum = _apply_datum_using_constraints_and_covariances(
                     N_free, b_free, B, formal_error_datum, "H"
                 )
 
-            ### form BTPB and perform matrix addition (see Angermann et al. 2004)
+            ### datum constraints with covariances (form BTPB and perform matrix addition [Angermann et al. 2004])
             elif method_datum == "Constraints with Covariances (B)":
                 N_datum, b_datum = _apply_datum_using_constraints_and_covariances(
                     N_free, b_free, B, formal_error_datum, "B"
@@ -514,7 +520,13 @@ def _fill_constraint_matrix_4_DATUM(ref_coord, TRFOrCRF) -> np.array:
     """
     if TRFOrCRF == "TRF":
         B_entry = np.zeros([len(ref_coord), 14])
-        x0, y0, z0 = ref_coord[0], ref_coord[1], ref_coord[2]
+        if not isinstance(
+            ref_coord[0], float
+        ):  # error-handling: sometimes there is a bug leading to a list of series items being inputted not float values
+            x0, y0, z0 = ref_coord[0].values, ref_coord[1].values, ref_coord[2].values
+            x0, y0, z0 = x0[0], y0[0], z0[0]
+        else:
+            x0, y0, z0 = ref_coord[0], ref_coord[1], ref_coord[2]
         B_entry[0] = np.array(  # x-coordinate
             [
                 1,  # Tx

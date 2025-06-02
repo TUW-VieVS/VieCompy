@@ -11,6 +11,7 @@ import copy
 import re
 import concurrent
 import itertools
+import matplotlib.pyplot as plt
 from . import transform_basic
 from . import common
 
@@ -378,6 +379,13 @@ def get_input_folder_content(path2InputFolder) -> dict:
     list_of_sessions_in_folder_files = [
         os.path.basename(file).split()[-1] for file in list_of_sessions_in_folder_paths
     ]
+    if len(list_of_sessions_in_folder_files) == 0:
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + f"The input folder {path2InputFolder} cannot be accessed or is empty!"
+            + common.ERROR_COLOR[1]
+        )
+        exit()
 
     # check SINEX suffix
     sinex_name_format = [
@@ -779,7 +787,11 @@ def check_station_information(GLOB_sessions, GLOB_info_stations) -> tuple[dict, 
                 set(GLOB_info_stations["seasonal_variations"]["stations"])
                 & set(stations_in_global_adjustment)
             )
-            GLOB_info_stations["seasonal_variations"]["stations"] = check4sta
+            GLOB_info_stations["seasonal_variations"]["stations"] = [
+                key
+                for key, value in GLOB_info_stations["cdp"].items()
+                if value in check4sta
+            ]
 
             if len(check4sta) == 0:
                 GLOB_info_stations["seasonal_variations"] = {}
@@ -2277,19 +2289,44 @@ def check_rank_defect(matrix):
     else:
         raise TypeError("check_rank_defect: wrong input type!")
 
-    # detect jump
     eigenvalues = np.sort(eigenvalues)
-    diff = np.zeros(len(eigenvalues) - 1)
-    for i, j in enumerate(diff):
-        diff[i] = eigenvalues[i + 1] - eigenvalues[i]
 
-    rank_defect = (
-        len(np.where(abs(diff) < 1e-7)[0]) + 1
-    )  # eigenvalues are not exactly zero
+    # remove negative eigenvalues
+    pos_eigenvalues = eigenvalues.real[eigenvalues.real > 0]
+
+    diff = np.zeros(len(pos_eigenvalues) - 1)
+    for i, j in enumerate(diff):
+        diff[i] = pos_eigenvalues[i + 1] - pos_eigenvalues[i]
+
+    rank_defect = np.argmax(abs(diff) > 1e-3) + 1
+
+    # plot
+    plt.figure(figsize=(4.5, 3))
+    plt.scatter(np.arange(0, len(pos_eigenvalues)), pos_eigenvalues, color="blue")
+    plt.xlabel("Index", fontsize=11, fontname="Times New Roman")
+    plt.ylabel("Eigenvalue", fontsize=11, fontname="Times New Roman")
+    plt.yscale("log")
+    plt.xlim([-0.5, 20.5])
+    plt.ylim(
+        [
+            pos_eigenvalues[0],
+            pos_eigenvalues[20] + (pos_eigenvalues[20] - pos_eigenvalues[0]) / 10,
+        ]
+    )
+    plt.xticks(
+        np.arange(0, 21, 5),
+        [str(t) for t in np.arange(0, 21, 5)],
+        fontsize=11,
+        fontname="Times New Roman",
+    )
+    plt.yticks(fontsize=11, fontname="Times New Roman")
+    plt.subplots_adjust(top=0.95, right=0.95, left=0.15, bottom=0.15)
+    plt.savefig(os.path.join(common.OUT_PATH, "N_eigenvalues.png"), dpi=600)
+    plt.show()
 
     if rank_defect == 0:
         LOG.error("... stacked N-matrix is regular (no rank defect) - check NEQ!")
-        exit()
+        # exit()
     else:
         LOG.info(
             "... stacked N-matrix has a calculated rank defect of "

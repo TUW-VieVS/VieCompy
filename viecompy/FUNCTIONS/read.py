@@ -950,7 +950,7 @@ def _esmgfzntl2db(path2data, applyNTLtype) -> tuple[list, dict]:
         resolution[NTLtype] = (valid_times.values[1] - valid_times.values[0]) * 24
 
     ## save as sqlite3 database
-    name = "ntl_xyz_detrended.db"
+    name = "ntl_xyz.db"
     connection = sqlite3.connect(path2data / name)
     ntlxyz.to_sql("dataset", connection, if_exists="replace", index=False)
     connection.close()
@@ -1193,7 +1193,7 @@ def read_a_priori_TRF(
 
             if missing_stations:  # if there are missing stations, check vievsTRF
                 # open file
-                path = os.path.join(TRF_PATH, "vievsTrf.txt")
+                path = os.path.join(TRF_PATH, name2file["vievstrf"])
                 with open(path, "r") as file:
                     data_vievsTrf = file.readlines()[1:]  # skip header line
 
@@ -1921,7 +1921,7 @@ def _add_additional_breaks(intervals_apriori, intervals_add) -> dict:
                         flag_current_epoch = mean_epoch_apriori_add.index(mean_epoch)
                         if flag_current_epoch == 0 or flag_current_epoch == len(
                             mean_epoch_apriori
-                        ):  # extrapolate values for new interval
+                        ):  # get a priori values
                             if flag_current_epoch == 0:  # ... from next interval
                                 next_sol = cdp_intervals_apriori[
                                     mean_epoch_apriori.index(

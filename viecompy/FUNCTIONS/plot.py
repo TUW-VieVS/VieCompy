@@ -3,6 +3,8 @@ import re
 import logging
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
+import matplotlib.colors as mcolors
+import matplotlib.cm as cm
 import numpy as np
 
 from .transform_coord import xyz2ell
@@ -11,9 +13,20 @@ from . import common
 
 LOG = logging.getLogger(__name__)
 
+# color concept for plots
 c_datum = common.TU_color["yellow"]
 c_reduced = common.TU_color["green"]
 c_remaining = common.TU_color["blue"]
+
+c_datumd = mcolors.to_hex(tuple(0.8 * t for t in mcolors.to_rgb(c_datum)))
+c_reducedd = mcolors.to_hex(tuple(0.8 * t for t in mcolors.to_rgb(c_reduced)))
+c_remainingd = mcolors.to_hex(tuple(0.8 * t for t in mcolors.to_rgb(c_remaining)))
+
+fontsize = 11
+fonttype = "Times New Roman"
+
+plt.rcParams["font.size"] = fontsize
+plt.rcParams["font.family"] = fonttype
 
 
 def plot_activity(
@@ -84,7 +97,7 @@ def plot_activity(
             )
             list_of_names_sorted = [list_of_names_sorted[i] for i in sorted_indices]
 
-        fig, ax = plt.subplots(figsize=(8, 4))
+        fig, ax = plt.subplots(figsize=(8, 5))
         for i, d in enumerate(list_of_dates):
             activity = activity_mask_sorted[:, i]
             active_index = np.where(activity == 1)
@@ -125,7 +138,7 @@ def plot_activity(
         # check whether sources or stations
         ax.set_axisbelow(True)
         plt.subplots_adjust(bottom=0.04, top=0.98, right=0.97, left=0.08)
-        fig.savefig(os.path.join(os.path.realpath(out_path), out_filename), dpi=300)
+        fig.savefig(os.path.join(os.path.realpath(out_path), out_filename), dpi=600)
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
@@ -200,7 +213,7 @@ def plot_network(
                     else:
                         plate.append([float(t) for t in line.split(",")])
 
-            lon_datum, lat_datum = [], []
+            lon_datum, lat_datum, nam_datum = [], [], []
             lon_reduced, lat_reduced = [], []
             lon_remaining, lat_remaining = [], []
 
@@ -224,6 +237,8 @@ def plot_network(
                 if GLOB_sessions["all"]["stations"][cdp]["name"] in datum:
                     lon_datum.append(lon)
                     lat_datum.append(lat)
+                    nam_datum.append(GLOB_sessions["all"]["stations"][cdp]["name"])
+
                 elif GLOB_sessions["all"]["stations"][cdp]["name"] in reduced:
                     lon_reduced.append(lon)
                     lat_reduced.append(lat)
@@ -231,26 +246,14 @@ def plot_network(
                     lon_remaining.append(lon)
                     lat_remaining.append(lat)
 
-                fig.text(
-                    text=(
-                        GLOB_sessions["all"]["stations"][cdp]["name"][0]
-                        if isinstance(
-                            GLOB_sessions["all"]["stations"][cdp]["name"], list
-                        )
-                        else GLOB_sessions["all"]["stations"][cdp]["name"]
-                    ),
-                    x=lon + 10 + (7 / 90 * abs(lat)),
-                    y=lat,
-                    font="3p",
-                )
-            labels, colors = [], []
+            labels, colors, colorsd = [], [], []
             if len(lon_remaining) != 0:
                 fig.plot(
                     x=lon_remaining,
                     y=lat_remaining,
                     style="c0.1c",
                     fill=c_remaining,
-                    pen=c_remaining,
+                    pen=c_remainingd,
                 )
             if len(lon_reduced) != 0:
                 fig.plot(
@@ -258,39 +261,48 @@ def plot_network(
                     y=lat_reduced,
                     style="c0.1c",
                     fill=c_reduced,
-                    pen=c_reduced,
+                    pen=c_reducedd,
                 )
                 labels.append("session-wise reduced stations")
                 colors.append(c_reduced)
+                colorsd.append(c_reducedd)
             if len(lon_datum) != 0:
                 fig.plot(
                     x=lon_datum,
                     y=lat_datum,
                     style="c0.1c",
                     fill=c_datum,
-                    pen=c_datum,
+                    pen=c_datumd,
                 )
                 labels.append("datum stations")
                 colors.append(c_datum)
+                colorsd.append(c_datumd)
 
             # export a separate legend figure (since fig.legend() is computationally expensive ...)
             if len(labels) != 0:
                 fig_tmp = plt.figure()
-                fig_legend = plt.figure(figsize=(3, 1.25))
+                fig_legend = plt.figure(figsize=(4.5, 0.5))
                 ax = fig_tmp.add_subplot(111)
                 if len(labels) == 1:
-                    d = ax.scatter(range(2), range(2), c=colors)
+                    d = ax.scatter(range(2), range(2), c=colors, edgecolors=colorsd)
                     fig_legend.legend([d], labels, loc="center")
                 elif len(labels) == 2:
-                    d1, d2 = ax.scatter(range(2), range(2), c=colors[0]), ax.scatter(
-                        range(2), range(2), c=colors[1]
+                    d1, d2 = ax.scatter(
+                        range(2), range(2), c=colors[0], edgecolors=colorsd[0]
+                    ), ax.scatter(
+                        range(2),
+                        range(2),
+                        c=colors[1],
+                        edgecolors=colorsd[1],
                     )
-                    fig_legend.legend([d1, d2], labels, loc="center")
+                    fig_legend.legend([d1, d2], labels, ncol=2, loc="center")
+
+                fig_legend.subplots_adjust(right=0.4, top=0.97, bottom=0.03)
                 plt.savefig(
                     os.path.join(
                         os.path.realpath(out_path), "station_network_legend.png"
                     ),
-                    dpi=300,
+                    dpi=900,
                 )
             fig.savefig(os.path.join(os.path.realpath(out_path), out_filename), dpi=900)
         else:
@@ -303,7 +315,8 @@ def plot_network(
                 projection="W12c",
                 # frame=["xa30f15g30+lRa[°]", "ya15g15+lDe[°]"],
                 # frame=["x15g30", "ya9015g15"]  # add title:, "WSne+tTitle"],
-                frame=["x15g30+lRa[°]", "ya9015g15+lDe[°]"],
+                # frame=["x15g30+lRa[°]", "ya9015g15+lDe[°]"],
+                frame=["xg30", "yg15"],
             )
 
             ra_all, de_all, num_obs = [], [], []
@@ -375,17 +388,17 @@ def plot_network(
                 ax = fig_tmp.add_subplot(111)
                 if len(labels) == 1:
                     d = ax.scatter(range(2), range(2), c=colors)
-                    fig_legend.legend([d], labels, loc="center")
+                    fig_legend.legend([d], labels, loc="center", fontsize=7)
                 elif len(labels) == 2:
                     d1, d2 = ax.scatter(range(2), range(2), c=colors[0]), ax.scatter(
                         range(2), range(2), c=colors[1]
                     )
-                    fig_legend.legend([d1, d2], labels, loc="center")
+                    fig_legend.legend([d1, d2], labels, loc="center", fontsize=7)
                 plt.savefig(
                     os.path.join(
                         os.path.realpath(out_path), "source_network_legend.png"
                     ),
-                    dpi=300,
+                    dpi=600,
                 )
 
             ## plot ecliptic plane
@@ -394,7 +407,7 @@ def plot_network(
                 np.arcsin(np.sin(np.radians(23.5)) * np.sin(np.radians(ecliptic_ra)))
             )
             fig.plot(
-                x=ecliptic_ra, y=ecliptic_de, style="c", color="black", pen="5p,-."
+                x=ecliptic_ra, y=ecliptic_de, style="c", color="black", pen="6p,-."
             )
             fig.savefig(os.path.join(os.path.realpath(out_path), out_filename), dpi=900)
 
@@ -405,7 +418,7 @@ def plot_network(
             fig.basemap(
                 region=region,
                 projection="W12c",
-                frame=["x15g30", "ya9015g15"],
+                frame=["xg30", "yg15"],
             )
 
             num_obs_log = np.log10(num_obs)
@@ -419,17 +432,38 @@ def plot_network(
                 style="cc",
                 pen=None,
             )
-            fig.colorbar(
-                position="JMR+o1c/0c+w7c/0.5c",
-                frame=["xa1f", "y+lx", "x+lnumber of observations in 10^x"],
-            )
 
             ## plot ecliptic plane
             fig.plot(
-                x=ecliptic_ra, y=ecliptic_de, style="c", color="black", pen="5p,-."
+                x=ecliptic_ra, y=ecliptic_de, style="c", color="black", pen="16p,-."
             )
             fig.savefig(os.path.join(os.path.realpath(out_path), out_filename), dpi=900)
 
+            # make additional plot for colorbar
+            cmap = cm.get_cmap("turbo", 256)
+            norm = mcolors.Normalize(vmin=0, vmax=5)
+
+            fig, ax = plt.subplots(figsize=(4, 0.7))
+            fig.subplots_adjust(right=0.97, left=0.03, top=0.95, bottom=0.7)
+
+            cb = plt.colorbar(
+                cm.ScalarMappable(norm=norm, cmap=cmap),
+                cax=ax,
+                orientation="horizontal",
+                label="number of observations",
+            )
+
+            ticks = np.arange(0, 6, 1)
+            cb.set_ticks(ticks)
+            cb.set_ticklabels([f"$10^{{{int(t)}}}$" for t in ticks])
+
+            for label in cb.ax.get_xticklabels() + cb.ax.get_yticklabels():
+                label.set_fontname(fonttype)
+
+            legend_filename = "source_network_num_obs_legend.png"
+            plt.savefig(
+                os.path.join(os.path.realpath(out_path), legend_filename), dpi=600
+            )
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]

@@ -6,5 +6,6 @@
 !REDUCE
 !STSEASON
 !VELOC
-!*.txt
+!ns-codes.txt
+!PB2002_boundaries.dig.txt
 !.gitignore

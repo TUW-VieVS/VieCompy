@@ -428,7 +428,7 @@ def _extractNTLcorrections_per_session(
     # extract values within buffer
     interpolate_epochs_num = 2  # x epochs before and after (independent of resolution)
     nearest_epoch = np.argmin(np.abs(available_epochs - mid_sess))
-    buffer = (max(NTLresolution.values()) / min(NTLresolution.values())) * 3
+    buffer = 20
     start_epoch = max(0, nearest_epoch - int(buffer))  # avoid negative index
     end_epoch = min(len(available_epochs) - 1, nearest_epoch + int(buffer))
 
@@ -936,7 +936,13 @@ def _harmonic_motion_transformation_matrix_per_session(
     P_a = harmonic_variations["period_sol"][1]
 
     u = len(N)  # number of unknowns
-    u_add = len(N.loc[(search_index[0])]) * len(
+    u_add = N.loc[
+        (
+            "STAX",
+            N.index.get_level_values("Code").isin(harmonic_variations["stations"]),
+        ),
+        :,
+    ].shape[0] * len(
         add_index
     )  # number of to be added parameters
 
@@ -954,7 +960,9 @@ def _harmonic_motion_transformation_matrix_per_session(
     )  # delta time (t0 = reference epoch selected by user, ti = midnight of beginning of session day)
 
     for line in N.index:
-        if line[0] == search_index[0]:
+        if (line[0] == search_index[0]) and (
+            line[1] in harmonic_variations["stations"]
+        ):
             Si_indices = [
                 line,
                 _change_index_in_multiindex(line, "Type", search_index[1]),

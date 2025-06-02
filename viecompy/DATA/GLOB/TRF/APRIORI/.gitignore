@@ -1,4 +1,4 @@
 *
-!*.txt
-!*.snx
+!.txt
+!.snx
 !.gitignore
