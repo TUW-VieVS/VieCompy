@@ -1,6 +1,6 @@
 import pathlib
 
-VieCompy = {"version": 1.0, "git commit": 1, "SINEX version": 2.02}
+VieCompy = {"version": 2.0, "git commit": 1, "SINEX version": 2.02}
 
 # defines output color for warnings/ errors
 ERROR_COLOR = ["\33[91m", "\33[0m"]
@@ -15,22 +15,34 @@ fix_est_red = {0: "fixed", 1: "estimated", 2: "reduced"}
 # multiindex levels for pandas dataframes
 MULTIINDEX_LEVELS = ["Type", "Code", "Ref_Epoch", "Start_Epoch", "End_Epoch"]
 
-# blocks from SINEX file implemented in VieCompy
+# potential blocks from SINEX file implemented in VieCompy
 SINEX_BLOCK = [
     "FILE/REFERENCE",
     "FILE/COMMENT",
     "NUTATION/DATA",
     "PRECESSION/DATA",
     "SOURCE/ID",
+    "SATELLITE/ID",
     "SITE/ID",
     "SITE/ECCENTRICITY",
     "SOLUTION/EPOCHS",
     "SOLUTION/STATISTICS",
-    "SOLUTION/ESTIMATES",
+    "SOLUTION/ESTIMATE",
     "SOLUTION/APRIORI",
     "SOLUTION/NORMAL_EQUATION_VECTOR",
     "SOLUTION/NORMAL_EQUATION_MATRIX L",
     "SOLUTION/NORMAL_CALIBRATION LOADING_EFFECT",
+    "SOLUTION/MATRIX_ESTIMATE U COVA",
+    "SOLUTION/MATRIX_APRIORI U INFO",
+]
+
+SINEX_REFERENCE_BLOCK = [
+    "DESCRIPTION",
+    "CONTACT",
+    "SOFTWARE",
+    "HARDWARE",
+    "INPUT",
+    "OUTPUT",
 ]
 
 SINEX_STATISTICS_BLOCK = [
@@ -42,10 +54,17 @@ SINEX_STATISTICS_BLOCK = [
     "WEIGHTED SQUARE SUM OF O-C",
 ]
 
+SINEX_NEQ_storing = {
+    "A": ["SOLUTION/MATRIX_APRIORI", "SOLUTION/MATRIX_ESTIMATE", "SOLUTION/STATISTICS"],
+    "B": ["SOLUTION/MATRIX_APRIORI", "SOLUTION/NORMAL_EQUATION_MATRIX", "SOLUTION/NORMAL_EQUATION_VECTOR", "SOLUTION/STATISTICS"],  # not implemented
+    "C": ["SOLUTION/NORMAL_EQUATION_MATRIX", "SOLUTION/NORMAL_EQUATION_VECTOR", "SOLUTION/STATISTICS"]
+}
+
 # default paths
 OUT_PATH = pathlib.Path("viecompy/DATA/OUT")
 TRF_PATH = pathlib.Path("viecompy/DATA/GLOB/TRF")
 CRF_PATH = pathlib.Path("viecompy/DATA/GLOB/CRF")
+EOP_PATH = pathlib.Path("viecompy/DATA/GLOB/EOP")
 
 # parameters and units implemented in VieCompy
 KNOWN_PARAMETERS = {
@@ -82,6 +101,7 @@ KNOWN_PARAMETERS = {
 }
 
 EOP = ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]  # Earth Orientation Parameters
+EOP_SINEX = ["XPO", "XPOR", "YPO", "YPOR", "UT", "LOD", "NUT_X", "NUTR_X", "NUT_Y", "NUTR_Y"]  # Earth Orientation Parameters
 ATM = ["TROTOT", "TGETOT", "TGNTOT"]  # atmospheric parameter
 SHA = [
     "ARCsa",

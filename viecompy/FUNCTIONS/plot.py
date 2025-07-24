@@ -1,15 +1,15 @@
+import logging
+import matplotlib.dates as mdates
+import matplotlib.cm as cm
+import matplotlib.colors as mcolors
+import matplotlib.pyplot as plt
+import numpy as np
 import os
 import re
-import logging
-import matplotlib.pyplot as plt
-import matplotlib.dates as mdates
-import matplotlib.colors as mcolors
-import matplotlib.cm as cm
-import numpy as np
 
+from . import common
 from .transform_coord import xyz2ell
 from .transform_basic import mjd2datetime
-from . import common
 
 LOG = logging.getLogger(__name__)
 
@@ -37,7 +37,7 @@ def plot_activity(
     out_path,
     out_filename,
 ):
-    """This function generates a figure with the activity of the antennas or sources in the global solution.
+    """This function generates a figure with the activity of the antennas or sources in the solution.
 
     :param TRForCRF: indicates if TRF or CRF
     :type TRForCRF: str
@@ -149,14 +149,14 @@ def plot_activity(
 
 
 def plot_network(
-    TRForCRF, GLOB_sessions, x0, datum, reduced, number_of_obs_sess, out_path
+    TRForCRF, COMB_sessions, x0, datum, reduced, number_of_obs_sess, out_path
 ):
-    """This function plots the network of the antennas in the global solution.
+    """This function plots the network of the antennas in the solution.
 
     :param TRForCRF: indicates if TRF or CRF
     :type TRForCRF: str
-    :param GLOB_sessions: objects of class Session
-    :type GLOB_sessions: dictionary of objects
+    :param COMB_sessions: objects of class Session
+    :type COMB_sessions: dictionary of objects
     :param x0: a priori vector
     :type x0: pandas Series
     :param datum: datum stations
@@ -178,7 +178,7 @@ def plot_network(
         pygmt.config(FONT_LABEL="8p")
 
         if TRForCRF == "TRF":
-            out_filename = "station_network.png"
+            out_filename = "VLBI_station_network.png"
             region = [-180, 180, -90, 90]
             fig = pygmt.Figure()
             fig.coast(
@@ -226,20 +226,20 @@ def plot_network(
                 )
             )
             x0 = x0.sort_index()
-            for cdp in object_list:
-                x = x0.loc[("STAX", cdp)].values[0]
-                y = x0.loc[("STAY", cdp)].values[0]
-                z = x0.loc[("STAZ", cdp)].values[0]
+            for code in object_list:
+                x = x0.loc[("STAX", code)].values[0]
+                y = x0.loc[("STAY", code)].values[0]
+                z = x0.loc[("STAZ", code)].values[0]
 
                 ell = xyz2ell([x, y, z])
                 lat, lon = float(np.degrees(ell[0])), float(np.degrees(ell[1]))
 
-                if GLOB_sessions["all"]["stations"][cdp]["name"] in datum:
+                if COMB_sessions["all"]["stations"][code]["name"] in datum:
                     lon_datum.append(lon)
                     lat_datum.append(lat)
-                    nam_datum.append(GLOB_sessions["all"]["stations"][cdp]["name"])
+                    nam_datum.append(COMB_sessions["all"]["stations"][code]["name"])
 
-                elif GLOB_sessions["all"]["stations"][cdp]["name"] in reduced:
+                elif COMB_sessions["all"]["stations"][code]["name"] in reduced:
                     lon_reduced.append(lon)
                     lat_reduced.append(lat)
                 else:
@@ -307,7 +307,7 @@ def plot_network(
             fig.savefig(os.path.join(os.path.realpath(out_path), out_filename), dpi=900)
         else:
             # network plot (mark datum, reduced, ...)
-            out_filename = "source_network.png"
+            out_filename = "VLBI_source_network.png"
             region = [-180, 180, -90, 90]
             fig = pygmt.Figure()
             fig.basemap(
@@ -341,10 +341,10 @@ def plot_network(
                 de_all.append(de)
                 num_obs.append(sum(number_of_obs_sess.loc[sou]))
 
-                if GLOB_sessions["all"]["sources"][sou]["name"] in datum:
+                if COMB_sessions["all"]["sources"][sou]["name"] in datum:
                     ra_datum.append(ra)
                     de_datum.append(de)
-                elif GLOB_sessions["all"]["sources"][sou]["name"] in reduced:
+                elif COMB_sessions["all"]["sources"][sou]["name"] in reduced:
                     ra_reduced.append(ra)
                     de_reduced.append(de)
                 else:
@@ -412,7 +412,7 @@ def plot_network(
             fig.savefig(os.path.join(os.path.realpath(out_path), out_filename), dpi=900)
 
             # number of observations plot
-            out_filename = "source_network_num_obs.png"
+            out_filename = "VLBI_source_network_num_obs.png"
             region = [-180, 180, -90, 90]
             fig = pygmt.Figure()
             fig.basemap(

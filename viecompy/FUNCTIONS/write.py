@@ -1,11 +1,12 @@
-import numpy as np
 import datetime
 import logging
-from . import transform_basic
-from . import common
+import numpy as np
+import os
 import time
 import traceback
-import os
+
+from . import common
+from . import transform_basic
 
 LOG = logging.getLogger(__name__)
 
@@ -15,7 +16,7 @@ def writeGLOBAL(
     MX,
     info_constraints,
     variance_factor_a_posteriori,
-    GLOB_info,
+    COMB_info,
     ParamGS,
     list_of_sessions,
     list_of_removed_sessions,
@@ -32,8 +33,8 @@ def writeGLOBAL(
     :type info_constraints: dictionary
     :param variance_factor_a_posteriori: variance factor a posteriori
     :type variance_factor_a_posteriori: float
-    :param GLOB_info: information on global solution regarding stations and sources
-    :type GLOB_info: dictionary
+    :param COMB_info: information on global solution regarding stations and sources
+    :type COMB_info: dictionary
     :param ParamGS: parameter of global solution
     :type ParamGS: dictionary
     :param list_of_sessions: sessions in global solution with reference epochs
@@ -86,11 +87,11 @@ def writeGLOBAL(
                 ParamGS["cons_datum_TRF_formal_error"],
                 ParamGS["cons_datum_method"],
                 ParamGS["STA_reduce_formal_error"],
-                GLOB_info["stations"]["datum"],
-                GLOB_info["stations"]["reduced"],
-                GLOB_info["stations"]["fixed"],
-                GLOB_info["stations"]["velcons"],
-                GLOB_info["stations"]["velties"],
+                COMB_info["VLBI"]["stations"]["datum"],
+                COMB_info["VLBI"]["stations"]["reduced"],
+                COMB_info["VLBI"]["stations"]["fixed"],
+                COMB_info["VLBI"]["stations"]["velcons"],
+                COMB_info["VLBI"]["stations"]["velties"],
                 notes["TRF"],
                 file,
             )
@@ -108,9 +109,9 @@ def writeGLOBAL(
                     "STA",
                     DX,
                     MX,
-                    GLOB_info["stations"]["cdp"],
-                    GLOB_info["stations"]["all"],
-                    GLOB_info["stations"]["session_participation"],
+                    COMB_info["VLBI"]["stations"]["code"],
+                    COMB_info["VLBI"]["stations"]["all"],
+                    COMB_info["VLBI"]["stations"]["session_participation"],
                     file,
                 )
             file.write("-TRF/COORDINATES\n")
@@ -126,9 +127,9 @@ def writeGLOBAL(
                     "VEL",
                     DX,
                     MX,
-                    GLOB_info["stations"]["cdp"],
-                    GLOB_info["stations"]["all"],
-                    GLOB_info["stations"]["session_participation"],
+                    COMB_info["VLBI"]["stations"]["code"],
+                    COMB_info["VLBI"]["stations"]["all"],
+                    COMB_info["VLBI"]["stations"]["session_participation"],
                     file,
                 )
             file.write("-TRF/VELOCITIES\n")
@@ -158,10 +159,10 @@ def writeGLOBAL(
                 _writeGLOBAL_SEASA(
                     DX,
                     MX,
-                    GLOB_info["stations"]["cdp"],
+                    COMB_info["VLBI"]["stations"]["code"],
                     check4amplitudes,
                     indices_per_amplitude,
-                    GLOB_info["stations"]["seasonal_variations"]["period_sol"],
+                    COMB_info["VLBI"]["stations"]["seasonal_variations"]["period_sol"],
                     file,
                 )
             file.write("-TRF/SEASONAL_VARIATION\n")
@@ -196,9 +197,9 @@ def writeGLOBAL(
             _writeGLOBAL_CRFPARAM(
                 info_constraints,
                 ParamGS["SOU_reduce_formal_error"],
-                GLOB_info["sources"]["datum"],
-                GLOB_info["sources"]["reduced"],
-                GLOB_info["sources"]["fixed"],
+                COMB_info["VLBI"]["sources"]["datum"],
+                COMB_info["VLBI"]["sources"]["reduced"],
+                COMB_info["VLBI"]["sources"]["fixed"],
                 file,
             )
             file.write("-CRF/PARAMETERIZATION\n")
@@ -214,8 +215,8 @@ def writeGLOBAL(
                     "SOU",
                     DX,
                     MX,
-                    GLOB_info["sources"]["all"],
-                    GLOB_info["sources"]["number_observations"],
+                    COMB_info["VLBI"]["sources"]["all"],
+                    COMB_info["VLBI"]["sources"]["number_observations"],
                     file,
                 )
             file.write("-CRF/COORDINATES\n")
@@ -231,8 +232,8 @@ def writeGLOBAL(
                     "VEL",
                     DX,
                     MX,
-                    GLOB_info["sources"]["all"],
-                    GLOB_info["sources"]["number_observations"],
+                    COMB_info["VLBI"]["sources"]["all"],
+                    COMB_info["VLBI"]["sources"]["number_observations"],
                     file,
                 )
             file.write("-CRF/VELOCITIES\n")
@@ -722,23 +723,23 @@ def _writeGLOBAL_CRF(SOUorVEL, DX, MX, source_intervals, source_num_obs, file):
 
 
 def writeBACKWARD(
-    GLOB_sessions,
-    glob_x0,
-    glob_mx0,
-    GLOB_info,
+    COMB_sessions,
+    COMB_x0,
+    COMB_mx0,
+    COMB_info,
     list_of_reduced_parameter,
     out_folder,
 ):
     """This function is used to write corrections to a priori values (results of global solution) to a file.
 
-    :param GLOB_sessions: objects of class Session
-    :type GLOB_sessions: dictionary of objects
-    :param glob_x0: values of a priori values
-    :type glob_x0: pandas Series
-    :param glob_mx0: uncertainties of a priori values
-    :type glob_mx0: pandas Series
-    :param GLOB_info: information on global solution regarding stations and sources
-    :type GLOB_info: dictionary
+    :param COMB_sessions: objects of class Session
+    :type COMB_sessions: dictionary of objects
+    :param COMB_x0: values of a priori values
+    :type COMB_x0: pandas Series
+    :param COMB_mx0: uncertainties of a priori values
+    :type COMB_mx0: pandas Series
+    :param COMB_info: information on global solution regarding stations and sources
+    :type COMB_info: dictionary
     :param list_of_reduced_parameter: list of reduced parameters [type, code]
     :type list_of_reduced_parameter: list of tuples
     :param out_folder: full path of output file
@@ -750,8 +751,8 @@ def writeBACKWARD(
     """
 
     try:
-        list_of_sessions = list(GLOB_sessions["all"]["sessions"].keys())
-        list_of_epochs = list(GLOB_sessions["all"]["sessions"].values())
+        list_of_sessions = list(COMB_sessions["all"]["sessions"].keys())
+        list_of_epochs = list(COMB_sessions["all"]["sessions"].values())
         sort_index = sorted(range(len(list_of_epochs)), key=lambda k: list_of_epochs[k])
         list_of_sessions_sorted = [list_of_sessions[i] for i in sort_index]
 
@@ -802,10 +803,10 @@ def writeBACKWARD(
                         _writeBACKWARD_TRF(
                             list_of_reduced_parameter,
                             list_of_sessions_sorted,
-                            GLOB_sessions,
-                            GLOB_info["stations"]["cdp"],
-                            glob_x0,
-                            glob_mx0,
+                            COMB_sessions,
+                            COMB_info["VLBI"]["stations"]["code"],
+                            COMB_x0,
+                            COMB_mx0,
                             file,
                         )
                         file.write("-TRF/COORDINATES\n")
@@ -820,7 +821,7 @@ def writeBACKWARD(
                         _writeBACKWARD_EOP(
                             list_of_reduced_parameter_types,
                             list_of_sessions_sorted,
-                            GLOB_sessions,
+                            COMB_sessions,
                             file,
                         )
                         file.write("-EOP/CORRECTIONS\n")
@@ -838,9 +839,9 @@ def writeBACKWARD(
                         _writeBACKWARD_CRF(
                             list_of_reduced_parameter,
                             list_of_sessions_sorted,
-                            GLOB_sessions,
-                            glob_x0,
-                            glob_mx0,
+                            COMB_sessions,
+                            COMB_x0,
+                            COMB_mx0,
                             file,
                         )
                         file.write("-CRF/COORDINATES\n")
@@ -855,7 +856,7 @@ def writeBACKWARD(
                         _writeBACKWARD_TRO(
                             param,
                             list_of_sessions_sorted,
-                            GLOB_sessions,
+                            COMB_sessions,
                             file,
                         )
                         file.write("-" + param + "/CORRECTIONS\n")
@@ -881,10 +882,10 @@ def writeBACKWARD(
 def _writeBACKWARD_TRF(
     list_of_reduced_parameter,
     list_of_sessions_sorted,
-    GLOB_sessions,
+    COMB_sessions,
     station_codes,
-    glob_x0,
-    glob_mx0,
+    COMB_x0,
+    COMB_mx0,
     file,
 ):
     """This function is used to write TRF estimates of backward solution to file.
@@ -893,12 +894,12 @@ def _writeBACKWARD_TRF(
     :type list_of_reduced_parameter: list
     :param list_of_sessions_sorted: sorted sessions
     :type list_of_sessions_sorted: list
-    :param GLOB_sessions: objects of class Session
-    :type GLOB_sessions: dictionary
-    :param glob_x0: values of a priori values
-    :type glob_x0: pandas Series
-    :param glob_mx0: uncertainties of a priori values
-    :type glob_mx0: pandas Series
+    :param COMB_sessions: objects of class Session
+    :type COMB_sessions: dictionary
+    :param COMB_x0: values of a priori values
+    :type COMB_x0: pandas Series
+    :param COMB_mx0: uncertainties of a priori values
+    :type COMB_mx0: pandas Series
     :param file: file
     :type file: TextIOWrapper
 
@@ -913,8 +914,8 @@ def _writeBACKWARD_TRF(
 
     for red_sta in stations_sorted:
         for sess in list_of_sessions_sorted:
-            sess_x = GLOB_sessions[sess].BWS["x"]
-            sess_std = GLOB_sessions[sess].BWS["standard_deviation_dx"]
+            sess_x = COMB_sessions[sess].BWS["x"]
+            sess_std = COMB_sessions[sess].BWS["standard_deviation_dx"]
             cdp = list(station_codes.keys())[
                 list(station_codes.values()).index(red_sta)
             ]
@@ -974,44 +975,44 @@ def _writeBACKWARD_TRF(
                                 end_epoch,
                             ],
                             ref_epoch,
-                            GLOB_sessions["all"]["sessions"][sess][0],
+                            COMB_sessions["all"]["sessions"][sess][0],
                             sess,
-                            glob_x0.loc[
+                            COMB_x0.loc[
                                 "STAX",
                                 cdp,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            glob_x0.loc[
+                            COMB_x0.loc[
                                 "STAY",
                                 cdp,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            glob_x0.loc[
+                            COMB_x0.loc[
                                 "STAZ",
                                 cdp,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            glob_mx0.loc[
+                            COMB_mx0.loc[
                                 "STAX",
                                 cdp,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            glob_mx0.loc[
+                            COMB_mx0.loc[
                                 "STAY",
                                 cdp,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            glob_mx0.loc[
+                            COMB_mx0.loc[
                                 "STAZ",
                                 cdp,
                                 ref_epoch,
@@ -1028,9 +1029,9 @@ def _writeBACKWARD_TRF(
 def _writeBACKWARD_CRF(
     list_of_reduced_parameter,
     list_of_sessions_sorted,
-    GLOB_sessions,
-    glob_x0,
-    glob_mx0,
+    COMB_sessions,
+    COMB_x0,
+    COMB_mx0,
     file,
 ):
     """This function is used to write CRF estimates of backward solution to file.
@@ -1039,12 +1040,12 @@ def _writeBACKWARD_CRF(
     :type list_of_reduced_parameter: set
     :param list_of_sessions_sorted: sorted sessions
     :type list_of_sessions_sorted: list
-    :param GLOB_sessions: objects of class Session
-    :type GLOB_sessions: dictionary
-    :param glob_x0: values of a priori values
-    :type glob_x0: pandas Series
-    :param glob_mx0: uncertainties of a priori values
-    :type glob_mx0: pandas Series
+    :param COMB_sessions: objects of class Session
+    :type COMB_sessions: dictionary
+    :param COMB_x0: values of a priori values
+    :type COMB_x0: pandas Series
+    :param COMB_mx0: uncertainties of a priori values
+    :type COMB_mx0: pandas Series
     :param file: file
     :type file: TextIOWrapper
 
@@ -1058,8 +1059,8 @@ def _writeBACKWARD_CRF(
 
     for name_red_sou in list_of_reduced_SOU:
         for sess in list_of_sessions_sorted:
-            sess_x = GLOB_sessions[sess].BWS["x"]
-            sess_std = GLOB_sessions[sess].BWS["standard_deviation_dx"]
+            sess_x = COMB_sessions[sess].BWS["x"]
+            sess_std = COMB_sessions[sess].BWS["standard_deviation_dx"]
 
             find_red_sou = set([t[1] for t in sess_x.index])
             if name_red_sou in find_red_sou:
@@ -1102,30 +1103,30 @@ def _writeBACKWARD_CRF(
                                 end_epoch,
                             ],
                             ref_epoch,
-                            GLOB_sessions["all"]["sessions"][sess][0],
+                            COMB_sessions["all"]["sessions"][sess][0],
                             sess,
-                            glob_x0.loc[
+                            COMB_x0.loc[
                                 "RS_RA",
                                 name_red_sou,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            glob_x0.loc[
+                            COMB_x0.loc[
                                 "RS_DE",
                                 name_red_sou,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            glob_mx0.loc[
+                            COMB_mx0.loc[
                                 "RS_RA",
                                 name_red_sou,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            glob_mx0.loc[
+                            COMB_mx0.loc[
                                 "RS_DE",
                                 name_red_sou,
                                 ref_epoch,
@@ -1140,7 +1141,7 @@ def _writeBACKWARD_CRF(
 
 
 def _writeBACKWARD_EOP(
-    list_of_reduced_parameter_types, list_of_sessions_sorted, GLOB_sessions, file
+    list_of_reduced_parameter_types, list_of_sessions_sorted, COMB_sessions, file
 ):
     """This function is used to write EOP estimates of backward solution to file.
 
@@ -1148,8 +1149,8 @@ def _writeBACKWARD_EOP(
     :type list_of_reduced_parameter_types: set
     :param list_of_sessions_sorted: sorted sessions
     :type list_of_sessions_sorted: list
-    :param GLOB_sessions: objects of class Session
-    :type GLOB_sessions: dictionary
+    :param COMB_sessions: objects of class Session
+    :type COMB_sessions: dictionary
     :param file: file
     :type file: TextIOWrapper
 
@@ -1161,8 +1162,8 @@ def _writeBACKWARD_EOP(
     check4EOP.sort()
     for red_eop in check4EOP:
         for sess in list_of_sessions_sorted:
-            sess_dx = GLOB_sessions[sess].BWS["dx"]
-            sess_std = GLOB_sessions[sess].BWS["standard_deviation_dx"]
+            sess_dx = COMB_sessions[sess].BWS["dx"]
+            sess_std = COMB_sessions[sess].BWS["standard_deviation_dx"]
 
             find_red_eop = set([t[0] for t in sess_dx.index])
             if red_eop in find_red_eop:
@@ -1199,15 +1200,15 @@ def _writeBACKWARD_EOP(
                     continue
 
 
-def _writeBACKWARD_TRO(param, list_of_sessions_sorted, GLOB_sessions, file):
+def _writeBACKWARD_TRO(param, list_of_sessions_sorted, COMB_sessions, file):
     """This function is used to write tropospheric estimates of backward solution to file.
 
     :param param: reduced parameter type
     :type param: str
     :param list_of_sessions_sorted: sorted sessions
     :type list_of_sessions_sorted: list
-    :param GLOB_sessions: objects of class Session
-    :type GLOB_sessions: dictionary
+    :param COMB_sessions: objects of class Session
+    :type COMB_sessions: dictionary
     :param file: file
     :type file: TextIOWrapper
 
@@ -1216,8 +1217,8 @@ def _writeBACKWARD_TRO(param, list_of_sessions_sorted, GLOB_sessions, file):
     Updates:
     """
     for sess in list_of_sessions_sorted:
-        sess_dx = GLOB_sessions[sess].BWS["dx"]
-        sess_std = GLOB_sessions[sess].BWS["standard_deviation_dx"]
+        sess_dx = COMB_sessions[sess].BWS["dx"]
+        sess_std = COMB_sessions[sess].BWS["standard_deviation_dx"]
 
         find_red_tro = set([t[0] for t in sess_dx.index])
         if param in find_red_tro:
@@ -1233,7 +1234,7 @@ def _writeBACKWARD_TRO(param, list_of_sessions_sorted, GLOB_sessions, file):
                         "TRO",
                         [
                             param,
-                            GLOB_sessions["all"]["stations"][cdp]["name"],
+                            COMB_sessions["all"]["stations"][cdp]["name"],
                             sess_dx.loc[
                                 param,
                                 cdp,
@@ -1259,13 +1260,13 @@ def _writeBACKWARD_TRO(param, list_of_sessions_sorted, GLOB_sessions, file):
                 continue
 
 
-def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_folder):
+def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_folder):
     """This function is used to write results of global solution to a file.
 
     :param case: TRF or CRF
     :type case: str
-    :param GLOB_info: information on global solution regarding stations and sources
-    :type GLOB_info: dictionary
+    :param COMB_info: information on global solution regarding stations and sources
+    :type COMB_info: dictionary
     :param X: estimated coordinates
     :type X: MultiIndex DataFrame
     :param MX: standard deviation of estimates
@@ -1304,7 +1305,7 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
             global_stations = list(
                 set(
                     [
-                        (GLOB_info["stations"]["cdp"][t[0]], t[1], t[2], t[3])
+                        (COMB_info["VLBI"]["stations"]["code"][t[0]], t[1], t[2], t[3])
                         for t in X.loc["STAX"].index
                     ]
                 )
@@ -1315,7 +1316,7 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                 reduced_stations = list(
                     set(
                         [
-                            (GLOB_info["stations"]["cdp"][t[0]], t[1], t[2], t[3])
+                            (COMB_info["VLBI"]["stations"]["code"][t[0]], t[1], t[2], t[3])
                             for t in BWS_X.loc["STAX"].index
                         ]
                     )
@@ -1368,8 +1369,8 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                 )
                 for sta in stations_sorted:
                     ## extract values
-                    code = list(GLOB_info["stations"]["cdp"].keys())[
-                        list(GLOB_info["stations"]["cdp"].values()).index(sta[0])
+                    code = list(COMB_info["VLBI"]["stations"]["code"].keys())[
+                        list(COMB_info["VLBI"]["stations"]["code"].values()).index(sta[0])
                     ]
                     re, se, ee = (
                         sta[1],
@@ -1392,7 +1393,7 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                         x0.loc["VELZ", code, re, se, ee],
                         mx0.loc["VELZ", code, re, se, ee],
                     )
-                    flag_datum = int(sta[0] in GLOB_info["stations"]["datum"])
+                    flag_datum = int(sta[0] in COMB_info["VLBI"]["stations"]["datum"])
 
                     ## globally estimated coordinates
                     if sta in global_stations:
@@ -1572,14 +1573,14 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
             ivs_catalog, vievs_catalog = [], []
 
             # sorted list of sources
-            sources_sorted = list(GLOB_info["sources"]["all"].keys())
+            sources_sorted = list(COMB_info["VLBI"]["sources"]["all"].keys())
             global_sources = list(
-                set(GLOB_info["sources"]["all"].keys())
-                - set(GLOB_info["sources"]["reduced"])
-                - set(GLOB_info["sources"]["fixed"])
+                set(COMB_info["VLBI"]["sources"]["all"].keys())
+                - set(COMB_info["VLBI"]["sources"]["reduced"])
+                - set(COMB_info["VLBI"]["sources"]["fixed"])
             )
-            reduced_sources = GLOB_info["sources"]["reduced"]
-            defining_sources = GLOB_info["sources"]["datum"]
+            reduced_sources = COMB_info["VLBI"]["sources"]["reduced"]
+            defining_sources = COMB_info["VLBI"]["sources"]["datum"]
 
             sources_sorted = sorted(global_sources + reduced_sources)
 
@@ -1599,11 +1600,11 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                         np.rad2deg(MX.loc["RS_DE", sou].values[0]) * 3600,
                     )
                     corr_ra_de = CORR.loc[sou]
-                    obs_interval = GLOB_info["sources"]["observation_interval"][sou]
+                    obs_interval = COMB_info["VLBI"]["sources"]["observation_interval"][sou]
                     mean_MJD = np.sum(
-                        GLOB_info["sources"]["number_observations"].loc[sou]
-                        * np.array(GLOB_info["sources"]["number_observations"].columns)
-                    ) / np.sum(GLOB_info["sources"]["number_observations"].loc[sou])
+                        COMB_info["VLBI"]["sources"]["number_observations"].loc[sou]
+                        * np.array(COMB_info["VLBI"]["sources"]["number_observations"].columns)
+                    ) / np.sum(COMB_info["VLBI"]["sources"]["number_observations"].loc[sou])
 
                     line = _format_catalog(
                         "CRF",
@@ -1619,9 +1620,9 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                             mean_MJD,
                             obs_interval[0],
                             obs_interval[1],
-                            GLOB_info["sources"]["session_participation"][sou][0],
+                            COMB_info["VLBI"]["sources"]["session_participation"][sou][0],
                             np.sum(
-                                GLOB_info["sources"]["number_observations"].loc[sou]
+                                COMB_info["VLBI"]["sources"]["number_observations"].loc[sou]
                             ),
                         ],
                     )
@@ -1685,21 +1686,21 @@ def writeCatalog(case, GLOB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
 
 
 def writeEOXY(
-    GLOB_sessions,
+    COMB_sessions,
     station_activity,
-    station_ivscode,
+    station_codes,
     soft_constraints,
     list_of_reduced_parameter,
     out_folder,
 ):
     """This function is used print an eoxy file.
 
-    :param GLOB_sessions: objects of class Session
-    :type GLOB_sessions: dictionary of objects
+    :param COMB_sessions: objects of class Session
+    :type COMB_sessions: dictionary of objects
     :param station_activity: information on stations activity during sessions
     :type station_activity: list
-    :param station_ivscode: IVS code of stations
-    :type station_ivscode: dict
+    :param station_codes: IVS code of stations
+    :type station_codes: dict
     :param soft_constraints: information on soft constraints
     :type soft_constraints: dict
     :param list_of_reduced_parameter: list of reduced parameters [type, code]
@@ -1720,8 +1721,8 @@ def writeEOXY(
         )
 
         # get epochs
-        list_of_sessions = list(GLOB_sessions["all"]["sessions"].keys())
-        list_of_epochs = list(GLOB_sessions["all"]["sessions"].values())
+        list_of_sessions = list(COMB_sessions["all"]["sessions"].keys())
+        list_of_epochs = list(COMB_sessions["all"]["sessions"].values())
         list_of_start_epochs = [t[0] for t in list_of_epochs]
         sort_index = sorted(
             range(len(list_of_start_epochs)), key=lambda k: list_of_epochs[k]
@@ -1779,23 +1780,23 @@ def writeEOXY(
                 "TECHNIQUE\t\t\t" + "VLBI\n",
                 (
                     "NUTATION_TYPE\t\tCIO-BASED\n"
-                    if GLOB_sessions["all"]["a priori"]["parameterization"][
+                    if COMB_sessions["all"]["a priori"]["parameterization"][
                         "NutationModel"
                     ]
                     == "IAU2006/2000a"
                     else "NUTATION_TYPE\t\t?\n" "ROTATION_TYPE\t\t" + "UT1-UTC_LOD\n"
                 ),
                 "TRF_APRIORI\t\t\t"
-                + GLOB_sessions["all"]["a priori"]["reference_frames"]["TRF"]["frame"]
+                + COMB_sessions["all"]["a priori"]["reference_frames"]["TRF"]["frame"]
                 + "\n",
                 "CRF_APRIORI\t\t\t"
-                + GLOB_sessions["all"]["a priori"]["reference_frames"]["CRF"]["frame"]
+                + COMB_sessions["all"]["a priori"]["reference_frames"]["CRF"]["frame"]
                 + "\n",
                 "EOP_SUBDAILY\t\t"
-                + GLOB_sessions["all"]["a priori"]["parameterization"]["OceanTides"]
+                + COMB_sessions["all"]["a priori"]["parameterization"]["OceanTides"]
                 + "\n",
                 "EOP_APRIORI\t\t\t"
-                + GLOB_sessions["all"]["a priori"]["parameterization"]["EOP"]
+                + COMB_sessions["all"]["a priori"]["parameterization"]["EOP"]
                 + "\n",
             ]
             file.writelines(line)
@@ -1828,10 +1829,8 @@ def writeEOXY(
             )
 
             filler = "NA"
-            station_ivscode = [
-                station_ivscode[t] for t in list(station_activity[0].keys())
-            ]
-            station_ivscode = np.array(station_ivscode)
+            station_codes = [station_codes[t]["IVSCODE"] for t in list(station_activity[0].keys())]
+            station_codes = np.array(station_codes)
             eoxy_parameter_order = {"XPO": 1, "YPO": 2, "UT": 3, "NUT_X": 4, "NUT_Y": 5}
 
             format_line = (
@@ -1843,8 +1842,8 @@ def writeEOXY(
             data = []
             for i_sess, sess in enumerate(list_of_sessions_sorted):
                 # estimates and standard deviations
-                sess_x = GLOB_sessions[sess].BWS["x"]
-                sess_std = GLOB_sessions[sess].BWS["standard_deviation_dx"]
+                sess_x = COMB_sessions[sess].BWS["x"]
+                sess_std = COMB_sessions[sess].BWS["standard_deviation_dx"]
                 sess_x_eop = sess_x[
                     sess_x.index.get_level_values("Type").isin(common.EOP)
                 ]
@@ -1917,7 +1916,7 @@ def writeEOXY(
                                 )
 
                     # line[11] = 0  # weighted RMS [ps]
-                    line[16] = GLOB_sessions[
+                    line[16] = COMB_sessions[
                         sess
                     ].info.number_of_observations  # number of observations
                     line[17] = "------"  # IVS session code
@@ -1934,7 +1933,7 @@ def writeEOXY(
                     # network
                     mask = station_activity[1][:, i_sess]
                     mask = mask.astype(bool)
-                    network = list(station_ivscode[mask])
+                    network = list(station_codes[mask])
                     line[29] = "-".join([s for s in network])
                     line[30] = ""
 

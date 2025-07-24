@@ -1,15 +1,14 @@
 import concurrent
 import itertools
-import math
-
-import numpy as np
-import pandas as pd
 import logging
-import traceback
-import pathlib
-import pickle
+import math
+import numpy as np
 import os
+import pathlib
+import pandas as pd
+import pickle
 import shutil
+import traceback
 import warnings
 
 from .adaptNEQ import _change_index_in_multiindex
@@ -119,8 +118,8 @@ def _estimate_total_values(
             if isinstance(global_ref_epoch, dict):
                 # compare reference epoch of NEQ entries and a priori values
                 for x0_STAX_sta in x0_STAX.index:
-                    cdp, ref_epoch_in_N = x0_STAX_sta[1], x0_STAX_sta[2]
-                    if ref_epoch_in_N != global_ref_epoch[cdp]:
+                    code, ref_epoch_in_N = x0_STAX_sta[1], x0_STAX_sta[2]
+                    if ref_epoch_in_N != global_ref_epoch[code]:
                         x0_STAX_wrong_ref_epoch.append(x0_STAX_sta)
             elif isinstance(global_ref_epoch, float):
                 # compare reference epoch of NEQ entries and global reference epoch
@@ -149,13 +148,13 @@ def _estimate_total_values(
 
 
 def solveBWS_parallel(
-    GLOB_sessions, list_red_STA, dx_global, Q_global, x0_global, PathGS
+    COMB_sessions, list_red_STA, dx_global, Q_global, x0_global, PathGS
 ) -> dict:
     """This function is used to calculate the estimates of the session-wise reduced parameters and the cofactor matrix
     per session.
 
-    :param GLOB_sessions: objects of class Session
-    :type GLOB_sessions: dictionary of objects
+    :param COMB_sessions: objects of class Session
+    :type COMB_sessions: dictionary of objects
     :param list_red_STA: list of reduced stations
     :type list_red_STA: list
     :param dx_global: estimates of global parameters
@@ -167,7 +166,7 @@ def solveBWS_parallel(
     :param PathGS: paths of global solution
     :type PathGS: dictionary
 
-    :return: updated GLOB_sessions (results of backward solution added)
+    :return: updated COMB_sessions (results of backward solution added)
     :rtype: dictionary of objects
 
     External calls:
@@ -194,14 +193,14 @@ def solveBWS_parallel(
             .drop(common.VELOCITY_TIES, errors="ignore")
         )
 
-        iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
+        iter_sessions = list(COMB_sessions["all"]["sessions"].keys())
 
         ## session-wise determination of reduced parameters
         with concurrent.futures.ProcessPoolExecutor() as executor:
             result = executor.map(
                 _backward_solution_per_session,
                 [x for x in iter_sessions],
-                [GLOB_sessions[x] for x in iter_sessions],
+                [COMB_sessions[x] for x in iter_sessions],
                 itertools.repeat(dx_global),
                 itertools.repeat(Q_global),
                 itertools.repeat(x0_global),
@@ -212,7 +211,7 @@ def solveBWS_parallel(
         result = list(result)
         BWS_STA_mean, BWS_SOU_mean = 0, 0
         for sess, result_tuple in zip(iter_sessions, result):
-            GLOB_sessions[sess] = result_tuple[0]
+            COMB_sessions[sess] = result_tuple[0]
 
             ## calculate mean value of reduced station/source coordinates
             if len(result_tuple[1]) != 0:
@@ -226,15 +225,15 @@ def solveBWS_parallel(
                 else:
                     BWS_SOU_mean = result_tuple[2]
         if not isinstance(BWS_STA_mean, int):
-            GLOB_sessions["all"]["BWS_STA_mean"] = BWS_STA_mean.groupby(
+            COMB_sessions["all"]["BWS_STA_mean"] = BWS_STA_mean.groupby(
                 level=[0, 1, 2, 3, 4]
             ).mean()
         if not isinstance(BWS_SOU_mean, int):
-            GLOB_sessions["all"]["BWS_SOU_mean"] = BWS_SOU_mean.groupby(
+            COMB_sessions["all"]["BWS_SOU_mean"] = BWS_SOU_mean.groupby(
                 level=[0, 1, 2, 3, 4]
             ).mean()
         shutil.rmtree(os.path.join(common.OUT_PATH, PathGS["path_out"], "RED_BWS_DATA"))
-        return GLOB_sessions
+        return COMB_sessions
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
@@ -338,7 +337,7 @@ def solveCOVAR(
     dx_global,
     Q_global,
     lTPl_global,
-    GLOB_sessions,
+    COMB_sessions,
     num_unk_glob,
     num_cons_soft,
     num_cons_vel,
@@ -360,8 +359,8 @@ def solveCOVAR(
     :type Q_global: MultiIndex DataFrame
     :param lTPl_global: global lTPl value
     :type lTPl_global: float
-    :param GLOB_sessions: objects of class Session
-    :type GLOB_sessions: dictionary of objects
+    :param COMB_sessions: objects of class Session
+    :type COMB_sessions: dictionary of objects
     :param num_unk_glob: number of unknowns
     :type num_unk_glob: integer
     :param num_cons_soft: number of applied parameter conditions per session
@@ -377,7 +376,7 @@ def solveCOVAR(
     :param mx0: a priori standard deviations for coordinates
     :type mx0: MultiIndex DataFrame
 
-    :return: standard deviation of estimates of global solution and updated GLOB_session (results added)
+    :return: standard deviation of estimates of global solution and updated COMB_session (results added)
     :rtype: MultiIndex DataFrame
 
     External calls:
@@ -394,13 +393,13 @@ def solveCOVAR(
             sum(num_cons_soft.values()) + num_cons_datum + num_cons_vel,
         )
 
-        iter_sessions = list(GLOB_sessions["all"]["sessions"].keys())
+        iter_sessions = list(COMB_sessions["all"]["sessions"].keys())
 
         num_of_prev_cons_sess_4BWS = {}
         for sess in iter_sessions:
-            dof_sess = GLOB_sessions[sess].info.number_of_degrees_of_freedom
-            num_obs_sess = GLOB_sessions[sess].info.number_of_observations
-            num_unk_sess = GLOB_sessions[sess].info.number_of_unknowns
+            dof_sess = COMB_sessions[sess].info.number_of_degrees_of_freedom
+            num_obs_sess = COMB_sessions[sess].info.number_of_observations
+            num_unk_sess = COMB_sessions[sess].info.number_of_unknowns
             num_of_prev_cons_sess = (
                 dof_sess - num_obs_sess + num_unk_sess
             )  # number of previously applied constraints
@@ -408,7 +407,7 @@ def solveCOVAR(
 
             num_of_prev_red_sess = (
                 num_unk_sess
-                - GLOB_sessions[sess].info.number_of_prev_estimated_parameters
+                - COMB_sessions[sess].info.number_of_prev_estimated_parameters
             )
 
             num_obs_all += num_obs_sess
@@ -438,12 +437,12 @@ def solveCOVAR(
             corr_dx_sou = _derive_correlation(C_global)
 
         # calculate covariance matrix / standard deviation of session-wise parameters
-        if "Q" in GLOB_sessions[iter_sessions[0]].BWS:
+        if "Q" in COMB_sessions[iter_sessions[0]].BWS:
             for sess in iter_sessions:
-                vTPv_BWS = GLOB_sessions[sess].BWS["vTPv"]
+                vTPv_BWS = COMB_sessions[sess].BWS["vTPv"]
 
-                n_BWS = GLOB_sessions[sess].info.number_of_observations
-                u_BWS = GLOB_sessions[sess].info.number_of_unknowns
+                n_BWS = COMB_sessions[sess].info.number_of_observations
+                u_BWS = COMB_sessions[sess].info.number_of_unknowns
                 c_BWS = (
                     num_of_prev_cons_sess_4BWS[sess] + num_cons_soft[sess]
                     if sess in num_cons_soft
@@ -455,13 +454,13 @@ def solveCOVAR(
                 # sigma0_2_BWS = vTPv_BWS / dof_BWS  # variance of unit weight a posteriori
 
                 # derive covariance matrices and extract variances/ standard deviations for session-wise parameters
-                # C_BWS = sigma0_2_BWS * GLOB_sessions[sess].BWS["Q"]
-                C_BWS = GLOB_sessions[sess].BWS["Q"]
+                # C_BWS = sigma0_2_BWS * COMB_sessions[sess].BWS["Q"]
+                C_BWS = COMB_sessions[sess].BWS["Q"]
                 std_BWS = _extract_standard_deviation(C_BWS)
-                GLOB_sessions[sess].BWS["standard_deviation_dx"] = std_BWS
+                COMB_sessions[sess].BWS["standard_deviation_dx"] = std_BWS
 
         return (
-            GLOB_sessions,
+            COMB_sessions,
             num_obs_all,
             num_unk_all,
             num_cons_all,
@@ -581,29 +580,29 @@ def solve4addParam(dx_global, std_dx_global, std_x_global):
                 new_type_phi = "phi" + type_cosine[1:2] + type_cosine[3:]
                 x_AC = dx_global.loc[type_cosine]
                 # per station
-                for cdp in list(set(x_AC.index.get_level_values("Code"))):
-                    cdp_AC = dx_global.loc[type_cosine, cdp]
-                    for startepoch in cdp_AC.index.get_level_values(
+                for code in list(set(x_AC.index.get_level_values("Code"))):
+                    code_AC = dx_global.loc[type_cosine, code]
+                    for startepoch in code_AC.index.get_level_values(
                         "Start_Epoch"
                     ):  # per interval
-                        ep_AC = cdp_AC[
-                            cdp_AC.index.get_level_values("Start_Epoch") == startepoch
+                        ep_AC = code_AC[
+                            code_AC.index.get_level_values("Start_Epoch") == startepoch
                         ]
                         refepoch = ep_AC.index.get_level_values("Ref_Epoch").values[0]
                         endepoch = ep_AC.index.get_level_values("End_Epoch").values[0]
 
                         ## extract values (cosine and sine)
                         AC = dx_global.loc[
-                            type_cosine, cdp, refepoch, startepoch, endepoch
+                            type_cosine, code, refepoch, startepoch, endepoch
                         ]
                         AS = dx_global.loc[
-                            possible_types_SINE[i], cdp, refepoch, startepoch, endepoch
+                            possible_types_SINE[i], code, refepoch, startepoch, endepoch
                         ]
                         mAC = std_dx_global.loc[
-                            type_cosine, cdp, refepoch, startepoch, endepoch
+                            type_cosine, code, refepoch, startepoch, endepoch
                         ]
                         mAS = std_dx_global.loc[
-                            possible_types_SINE[i], cdp, refepoch, startepoch, endepoch
+                            possible_types_SINE[i], code, refepoch, startepoch, endepoch
                         ]
 
                         # calculate estimates amplitude and phase
@@ -627,8 +626,8 @@ def solve4addParam(dx_global, std_dx_global, std_x_global):
                         mx_seasonal_A_phi.extend([mA, mphi])
                         indices.extend(
                             [
-                                (new_type_A, cdp, refepoch, startepoch, endepoch),
-                                (new_type_phi, cdp, refepoch, startepoch, endepoch),
+                                (new_type_A, code, refepoch, startepoch, endepoch),
+                                (new_type_phi, code, refepoch, startepoch, endepoch),
                             ]
                         )
 

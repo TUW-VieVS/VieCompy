@@ -3,17 +3,16 @@ import copy
 import itertools
 import logging
 import math
-import re
 import numpy as np
 import pandas as pd
+import re
 from scipy.linalg import block_diag
-import warnings
 import traceback
-import pickle
+import warnings
 
 from .adaptNEQ import _change_index_in_multiindex
-from . import transform_basic
 from . import common
+from . import transform_basic
 
 warnings.simplefilter("error", np.VisibleDeprecationWarning)
 
@@ -25,7 +24,7 @@ REGEX_REL_CONSTRAINT = re.compile(r"cons_.*_rel_.*")
 
 
 def generate_matrix_for_datum_constraints(
-    cdp2name: dict,
+    code2name: dict,
     datum_TRF: list,
     method_scaling_TRF: list,
     datum_CRF: list,
@@ -38,8 +37,8 @@ def generate_matrix_for_datum_constraints(
     no-net-rotation (NNR), no-net-scale (NNS) conditions on station coordinates and velocities and NNR, translation in
     declination d_z conditions on source coordinates.
 
-    :param cdp2name: CDPs and station names
-    :type cdp2name: dictionary
+    :param code2name: codes and station names
+    :type code2name: dictionary
     :param datum_TRF: datum stations
     :type datum_TRF: list
     :param method_scaling_TRF: scaling method [{"sqrtN" OR "None"} AND {"RE_const" OR "RE_calc" OR "None"}]
@@ -87,7 +86,7 @@ def generate_matrix_for_datum_constraints(
         ### fill condition matrix and a priori coordinate vector
         for line in STAX:
             code, refep = line[1], line[2]
-            sta = cdp2name[code]
+            sta = code2name[code]
             if (
                 sta in datum_TRF
             ):  # check if current station is a datum station (partial-trace-minimum)
@@ -824,7 +823,7 @@ def generate_matrix_for_velocity_constraints(
     N_free: pd.DataFrame,
     velcons_to_be_considered: dict,
     velties_to_be_considered: list,
-    cdp2name: dict,
+    code2name: dict,
     sta_obs_interval: dict,
 ) -> tuple[pd.DataFrame, int, dict, list]:
     """This function is used to generate the constraint matrix for velocity ties (constant velocity over certain
@@ -836,8 +835,8 @@ def generate_matrix_for_velocity_constraints(
     :type velcons_to_be_considered: dict
     :param velties_to_be_considered: list of stations with equal velocities
     :type velties_to_be_considered: list
-    :param cdp2name: CDPs and station names
-    :type cdp2name: dictionary
+    :param code2name: codes and station names
+    :type code2name: dictionary
     :param sta_obs_interval: station observation interval
     :type sta_obs_interval: dictionary
 
@@ -859,21 +858,21 @@ def generate_matrix_for_velocity_constraints(
         B_veltie = pd.DataFrame([], columns=N_vel.columns)
         veltie_index, veltie_index_i = [], 0
 
-        # get breaks within global adjustment
-        cdp_intervals = {}
+        # get breaks within adjustment
+        code_intervals = {}
         for t in list(N_vel.index):
-            if t[1] in cdp_intervals:
-                if [t[3], t[4]] not in cdp_intervals[t[1]]:
-                    cdp_intervals[t[1]].append([t[3], t[4]])
+            if t[1] in code_intervals:
+                if [t[3], t[4]] not in code_intervals[t[1]]:
+                    code_intervals[t[1]].append([t[3], t[4]])
             else:
-                cdp_intervals[t[1]] = [[t[3], t[4]]]
+                code_intervals[t[1]] = [[t[3], t[4]]]
         del vel_types, t
 
         # velocity ties between epochs of one station
         velcons_to_be_considered_filtered = copy.deepcopy(velcons_to_be_considered)
         for velcons in velcons_to_be_considered:
-            cdp = [key for key, value in cdp2name.items() if value == velcons][0]
-            if cdp in sta_in_N:
+            code = [key for key, value in code2name.items() if value == velcons][0]
+            if code in sta_in_N:
                 for period in velcons_to_be_considered[velcons]:
                     ## generate all possible combinations of intervals within period
                     combinations_intervals = list(
@@ -882,7 +881,7 @@ def generate_matrix_for_velocity_constraints(
                     intervals_in_GS = list(
                         B_veltie.loc[
                             :,
-                            ("VELX", B_veltie.columns.get_level_values("Code") == cdp),
+                            ("VELX", B_veltie.columns.get_level_values("Code") == code),
                         ].columns
                     )
                     intervals_in_GS = sorted(intervals_in_GS, key=lambda x: x[3])
@@ -912,8 +911,8 @@ def generate_matrix_for_velocity_constraints(
                             )
                             exit()
 
-                        veltie_index_cdp1 = intervals_in_GS[flag_interval1[0]][1:]
-                        veltie_index_cdp2 = intervals_in_GS[flag_interval2[0]][1:]
+                        veltie_index_code1 = intervals_in_GS[flag_interval1[0]][1:]
+                        veltie_index_code2 = intervals_in_GS[flag_interval2[0]][1:]
 
                         ## add to B_veltie
                         for new_type in ["VCON_X", "VCON_Y", "VCON_Z"]:
@@ -921,7 +920,7 @@ def generate_matrix_for_velocity_constraints(
                                 [
                                     (
                                         new_type,
-                                        cdp,
+                                        code,
                                         0.0,
                                         str(start_epoch1) + "-" + str(start_epoch2),
                                         str(end_epoch1) + "-" + str(end_epoch2),
@@ -931,8 +930,8 @@ def generate_matrix_for_velocity_constraints(
                         B_veltie = _set_velocity_constraint(
                             B_veltie,
                             veltie_index_i,
-                            veltie_index_cdp1,
-                            veltie_index_cdp2,
+                            veltie_index_code1,
+                            veltie_index_code2,
                         )
                         veltie_index_i = veltie_index_i + 3
                     del (
@@ -942,12 +941,12 @@ def generate_matrix_for_velocity_constraints(
                         end_epoch2,
                         flag_interval1,
                         flag_interval2,
-                        veltie_index_cdp1,
-                        veltie_index_cdp2,
+                        veltie_index_code1,
+                        veltie_index_code2,
                     )
                 del (
                     velcons,
-                    cdp,
+                    code,
                     period,
                     combinations_intervals,
                     combination,
@@ -960,25 +959,25 @@ def generate_matrix_for_velocity_constraints(
         velties_to_be_considered_filtered = copy.deepcopy(velties_to_be_considered)
         for i_veltie, veltie in enumerate(velties_to_be_considered):
             for vtie in veltie[1]:
-                start_epoch1, end_epoch1, cdp1 = (
+                start_epoch1, end_epoch1, code1 = (
                     vtie[0][3],
                     vtie[0][4],
                     vtie[0][1],
                 )
-                start_epoch2, end_epoch2, cdp2 = (
+                start_epoch2, end_epoch2, code2 = (
                     vtie[1][3],
                     vtie[1][4],
                     vtie[1][1],
                 )
 
-                if cdp1 in sta_in_N and cdp2 in sta_in_N:
+                if code1 in sta_in_N and code2 in sta_in_N:
                     ### add to B_veltie
                     for new_type in ["VTIE_X", "VTIE_Y", "VTIE_Z"]:
                         veltie_index.extend(
                             [
                                 (
                                     new_type,
-                                    "-".join([cdp1, cdp2]),
+                                    "-".join([code1, code2]),
                                     0.0,
                                     str(start_epoch1) + "-" + str(start_epoch2),
                                     str(end_epoch1) + "-" + str(end_epoch2),
@@ -995,10 +994,10 @@ def generate_matrix_for_velocity_constraints(
                     del (
                         start_epoch1,
                         end_epoch1,
-                        cdp1,
+                        code1,
                         start_epoch2,
                         end_epoch2,
-                        cdp2,
+                        code2,
                     )
                 else:
                     velties_to_be_considered_filtered[i_veltie][1].remove(vtie)
@@ -1090,15 +1089,15 @@ def applyVELCONS(
 
 
 def applySOFT(
-    glob_N, glob_b, ParamGS
+    COMB_N, COMB_b, ParamGS
 ) -> tuple[dict[str, pd.DataFrame], dict[str, pd.DataFrame], dict, dict]:
     """This function is used to apply relative and absolute constraints.
 
-    :param glob_N: normal equation matrices per session
-    :type glob_N: dictionary
-    :param glob_b: right hand side vectors per session
-    :type glob_b: dictionary
-    :param ParamGS: parameters of global solution
+    :param COMB_N: normal equation matrices per session
+    :type COMB_N: dictionary
+    :param COMB_b: right hand side vectors per session
+    :type COMB_b: dictionary
+    :param ParamGS: parameters of combined solution
     :type ParamGS: dictionary
 
     :return: constrained normal equation matrices and right hand side vectors
@@ -1111,7 +1110,7 @@ def applySOFT(
     applied_cons = {}
 
     # check if parameters are valid
-    for N in glob_N.values():
+    for N in COMB_N.values():
         parameters = set([line[0] for line in N.index])
         if any(
             parameter not in list(common.KNOWN_PARAMETERS.keys())
@@ -1121,7 +1120,7 @@ def applySOFT(
 
     rel_constraints = [c for c in ParamGS.keys() if re.match(REGEX_REL_CONSTRAINT, c)]
     abs_constraints = [c for c in ParamGS.keys() if re.match(REGEX_ABS_CONSTRAINT, c)]
-    for N in glob_N.values():
+    for N in COMB_N.values():
         N_indices = list(set([line[0] for line in N.index]))
         parameters_SNX_possible_cons = [
             item
@@ -1174,22 +1173,22 @@ def applySOFT(
         with concurrent.futures.ProcessPoolExecutor() as executor:
             result = executor.map(
                 _constraint_matrix_per_session,
-                [x for x in glob_N.values()],
-                [x for x in glob_b.values()],
+                [x for x in COMB_N.values()],
+                [x for x in COMB_b.values()],
                 itertools.repeat(ParamGS),
                 itertools.repeat(parameters_SNX_possible_cons),
             )
         result = list(result)
-        glob_Nc = {sess: result_tuple[0] for sess, result_tuple in zip(glob_N, result)}
-        glob_bc = {sess: result_tuple[1] for sess, result_tuple in zip(glob_N, result)}
+        COMB_Nc = {sess: result_tuple[0] for sess, result_tuple in zip(COMB_N, result)}
+        COMB_bc = {sess: result_tuple[1] for sess, result_tuple in zip(COMB_N, result)}
         # num_cons_soft = np.sum((result_tuple[2] for result_tuple in result))
         num_cons_soft = {
-            sess: result_tuple[2] for sess, result_tuple in zip(glob_N, result)
+            sess: result_tuple[2] for sess, result_tuple in zip(COMB_N, result)
         }
 
-        return glob_Nc, glob_bc, applied_cons, num_cons_soft
+        return COMB_Nc, COMB_bc, applied_cons, num_cons_soft
     else:
-        return glob_N, glob_b, {}, {}
+        return COMB_N, COMB_b, {}, {}
 
 
 def _constraint_matrix_per_session(

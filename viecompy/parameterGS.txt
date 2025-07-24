@@ -1,13 +1,16 @@
 #######################################################################################################################
-#                                        Parameterization for Global Solution                                         #
+#                                          Parameterization for Combination                                           #
 #######################################################################################################################
+################################################# geodetic techniques #################################################
+VLBI = 1
+SLR = 0
 #################################### fixed/ estimated/ reduced parameters (0/ 1/ 2) ###################################
 TROTOT = 2
 TGNTOT = 2
 TGETOT = 2
 STAXYZ = 1
 VELXYZ = 0
-SOURADE = 0
+SOURADE = 1
 VELRADE = 0
 STAAR = 0
 STAAE = 0
@@ -33,7 +36,7 @@ cons_NUT_Y_rel_mas = 0.0001
 cons_datum_TRF_NNT = 1
 cons_datum_TRF_NNR = 1
 cons_datum_TRF_NNS = 0
-cons_datum_CRF_NNR = 0
+cons_datum_CRF_NNR = 1
 cons_datum_CRF_dz = 0
 cons_datum_method = "Helmert Rendering"       # ["Helmert Rendering", "Constraints with Covariances (H)", "Constraints with Covariances (B)"]
 cons_datum_TRF_formal_error = 1               # [mm] only used when selecting "Constraints with Covariances (H)" or "Constraints with Covariances (B)"
@@ -50,19 +53,20 @@ STA_fixEOP_network_size = 0                   # fix EOPs for sessions with less 
 STA_criteria_global_est = [0, 0]              # criteria for global estimation of station coordinates (default [15, 5])
 STA_refepoch = 2015
 STA_additional_breaks = 0
-STA_velcons = 0
-STA_velties = 0
+STA_velcons = 1
+STA_velties = 1
 STA_reduce = 0
 STA_reduce_formal_error = 0                   # [cm]
-SOU_fix = 0
+STA_fix = 0
 SOU_reduce = 0
 SOU_reduce_formal_error = 2                   # [mas]
+SOU_fix = 0
 ############################################# backward solution / output ##############################################
 maxRMS = 9e99
 est_bws = 1
 out_bws_trf = 1
 out_bws_eop = 1
-out_bws_tropo = 0
+out_bws_tropo = 1
 out_catalog = 1
 out_eoxy = 1
 out_plot = 0
