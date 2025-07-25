@@ -23,19 +23,19 @@ warnings.filterwarnings(action="ignore", category=RuntimeWarning, message=".*inv
 LOG = logging.getLogger(__name__)
 
 
-def solveGLOBS(
-    N_global, b_global, TRF_reference_epoch, x0_global
+def solveCOMB(
+    N_comb, b_comb, TRF_reference_epoch, x0_comb
 ) -> tuple[pd.Series, pd.Series, pd.DataFrame]:
     """This function is used to calculate the estimates of the global parameters and the cofactor-matrix.
 
-    :param N_global: stacked/ global and constrained normal equation matrix
-    :type N_global: MultiIndex DataFrame
-    :param b_global: stacked/ global and constrained right hand side vector
-    :type b_global: MultiIndex DataFrame
+    :param N_comb: stacked/ global and constrained normal equation matrix
+    :type N_comb: MultiIndex DataFrame
+    :param b_comb: stacked/ global and constrained right hand side vector
+    :type b_comb: MultiIndex DataFrame
     :param TRF_reference_epoch: reference epoch of global solution
     :type TRF_reference_epoch: float/ dict
-    :param x0_global: a priori values of global solution
-    :type x0_global: MultiIndex DataFrame
+    :param x0_comb: a priori values of global solution
+    :type x0_comb: MultiIndex DataFrame
 
     :return: estimates and total estimates of global parameters, cofactor matrix
     :rtype: MultiIndex DataFrame
@@ -46,21 +46,21 @@ def solveGLOBS(
 
     try:
         # calculate cofactor matrix Q
-        Q_global = pd.DataFrame(
-            np.linalg.inv(N_global.values), N_global.columns, N_global.index
+        Q_comb = pd.DataFrame(
+            np.linalg.inv(N_comb.values), N_comb.columns, N_comb.index
         ).sort_index(level=["Code", "Type"])
 
         # calculate estimates
-        dx_global = Q_global.dot(b_global).sort_index(level=["Code", "Type"])
+        dx_comb = Q_comb.dot(b_comb).sort_index(level=["Code", "Type"])
 
         # calculate total estimates
-        x_global, x0_global = _estimate_total_values(
-            dx_global, x0_global, TRF_reference_epoch
+        x_comb, x0_comb = _estimate_total_values(
+            dx_comb, x0_comb, TRF_reference_epoch
         )
 
         # check condition number of N
-        if len(dx_global) != 0:
-            cond_N = np.linalg.cond(N_global)
+        if len(dx_comb) != 0:
+            cond_N = np.linalg.cond(N_comb)
             if cond_N > 1e5:
                 out = (
                     "N is badly scaled! The condition number of the normal equation matrix is: "
@@ -69,35 +69,35 @@ def solveGLOBS(
                 )
                 LOG.warning(common.WARNING_COLOR[0] + out + common.WARNING_COLOR[1])
 
-        return dx_global.sort_index(), x_global.sort_index(), Q_global
+        return dx_comb.sort_index(), x_comb.sort_index(), Q_comb
 
     except np.linalg.LinAlgError as e:
         if "Singular matrix" in str(e):
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "solveGLOBS: N-matrix is singular!"
+                + "solveCOMB: N-matrix is singular!"
                 + common.ERROR_COLOR[1]
             )
             exit()
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "solveGLOBS: an error occurred!"
+            + "solveCOMB: an error occurred!"
             + common.ERROR_COLOR[1]
         )
         exit()
 
 
 def _estimate_total_values(
-    dx_global: pd.Series, x0_global: pd.Series, global_ref_epoch
+    dx_comb: pd.Series, x0_comb: pd.Series, global_ref_epoch
 ) -> tuple[pd.Series, pd.Series]:
     """This function is used to calculate the estimates of the session-wise reduced parameters and the cofactor matrix
     per session.
 
-    :param dx_global: estimates of global parameters
-    :type dx_global: MultiIndex Series
-    :param x0_global: a priori values
-    :type x0_global: MultiIndex Series
+    :param dx_comb: estimates of global parameters
+    :type dx_comb: MultiIndex Series
+    :param x0_comb: a priori values
+    :type x0_comb: MultiIndex Series
     :param global_ref_epoch: reference epoch of global solution
     :type global_ref_epoch: int/float
 
@@ -110,8 +110,8 @@ def _estimate_total_values(
 
     try:
         # TRF
-        if "STAX" in dx_global.index.get_level_values("Type"):
-            x0_STAX = x0_global[x0_global.index.get_level_values("Type") == "STAX"]
+        if "STAX" in dx_comb.index.get_level_values("Type"):
+            x0_STAX = x0_comb[x0_comb.index.get_level_values("Type") == "STAX"]
 
             # check reference epoch
             x0_STAX_wrong_ref_epoch = []
@@ -134,10 +134,10 @@ def _estimate_total_values(
 
         # calculate total estimates
         x = (
-            x0_global.add(dx_global).dropna().sort_index(level=["Code", "Type"])
+            x0_comb.add(dx_comb).dropna().sort_index(level=["Code", "Type"])
         )  # drop non global parameters
 
-        return x, x0_global
+        return x, x0_comb
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
@@ -148,7 +148,7 @@ def _estimate_total_values(
 
 
 def solveBWS_parallel(
-    COMB_sessions, list_red_STA, dx_global, Q_global, x0_global, PathGS
+    COMB_sessions, list_red_STA, dx_comb, Q_comb, x0_comb, PathGS
 ) -> dict:
     """This function is used to calculate the estimates of the session-wise reduced parameters and the cofactor matrix
     per session.
@@ -157,12 +157,12 @@ def solveBWS_parallel(
     :type COMB_sessions: dictionary of objects
     :param list_red_STA: list of reduced stations
     :type list_red_STA: list
-    :param dx_global: estimates of global parameters
-    :type dx_global: MultiIndex DataFrame
-    :param Q_global: cofactor matrix
-    :type Q_global: MultiIndex DataFrame
-    :param x0_global: a priori values of global solution
-    :type x0_global: MultiIndex DataFrame
+    :param dx_comb: estimates of global parameters
+    :type dx_comb: MultiIndex DataFrame
+    :param Q_comb: cofactor matrix
+    :type Q_comb: MultiIndex DataFrame
+    :param x0_comb: a priori values of global solution
+    :type x0_comb: MultiIndex DataFrame
     :param PathGS: paths of global solution
     :type PathGS: dictionary
 
@@ -176,8 +176,8 @@ def solveBWS_parallel(
     try:
         # calculate estimates of session-wise reduced parameters and cofactor matrix per session
         ## drop transformation parameters, velocity ties from global parameters dx and Q
-        Q_global = (
-            Q_global.sort_index(axis=0)
+        Q_comb = (
+            Q_comb.sort_index(axis=0)
             .drop(common.TRANSFORMATION_PARAMETERS_TRF, axis=0, errors="ignore")
             .sort_index(axis=1)
             .drop(common.TRANSFORMATION_PARAMETERS_TRF, axis=1, errors="ignore")
@@ -186,8 +186,8 @@ def solveBWS_parallel(
             .sort_index(axis=1)
             .drop(common.VELOCITY_TIES, axis=1, errors="ignore")
         )
-        dx_global = (
-            dx_global.sort_index()
+        dx_comb = (
+            dx_comb.sort_index()
             .drop(common.TRANSFORMATION_PARAMETERS_TRF, errors="ignore")
             .sort_index()
             .drop(common.VELOCITY_TIES, errors="ignore")
@@ -201,9 +201,9 @@ def solveBWS_parallel(
                 _backward_solution_per_session,
                 [x for x in iter_sessions],
                 [COMB_sessions[x] for x in iter_sessions],
-                itertools.repeat(dx_global),
-                itertools.repeat(Q_global),
-                itertools.repeat(x0_global),
+                itertools.repeat(dx_comb),
+                itertools.repeat(Q_comb),
+                itertools.repeat(x0_comb),
                 itertools.repeat(PathGS["path_out"]),
                 list(range(1, len(iter_sessions) + 1)),
                 itertools.repeat(len(iter_sessions) + 1),
@@ -247,9 +247,9 @@ def solveBWS_parallel(
 def _backward_solution_per_session(
     sess: str,
     sess_dict: Session,
-    dx_global: pd.Series,
-    Q_global: pd.DataFrame,
-    x0_global: pd.Series,
+    dx_comb: pd.Series,
+    Q_comb: pd.DataFrame,
+    x0_comb: pd.Series,
     out_path: str,
     current_number_of_session: int,
     max_number_of_sessions: int,
@@ -281,13 +281,13 @@ def _backward_solution_per_session(
     # filter global solution
     index_reduced = N12.columns
     index_estimated = N12.index
-    dx_global_filtered = dx_global.loc[index_estimated]
-    Q_global_filtered = Q_global.loc[index_estimated, index_estimated]
+    dx_comb_filtered = dx_comb.loc[index_estimated]
+    Q_comb_filtered = Q_comb.loc[index_estimated, index_estimated]
 
     # session-wise reduced estimates
     minuend = invN22.dot(b2)
     N21 = N12.transpose()
-    subtrahend = invN22.dot(N21).dot(dx_global_filtered)
+    subtrahend = invN22.dot(N21).dot(dx_comb_filtered)
     dx = minuend.subtract(subtrahend)
 
     # vTPv
@@ -302,9 +302,9 @@ def _backward_solution_per_session(
     # total values (x0 + dx)
     index_red_in_x0 = x0.index.intersection(index_reduced)
     x0_sess = x0.loc[index_red_in_x0]
-    index_red_in_x0_global = x0_global.index.intersection(index_reduced)
-    x0_global = x0_global.loc[index_red_in_x0_global]
-    x0 = pd.concat([x0_sess, x0_global])
+    index_red_in_x0_comb = x0_comb.index.intersection(index_reduced)
+    x0_comb = x0_comb.loc[index_red_in_x0_comb]
+    x0 = pd.concat([x0_sess, x0_comb])
     x = x0.add(dx).sort_index(level=["Code", "Type"])
 
     ## collect session-wise station/source positions
@@ -324,19 +324,19 @@ def _backward_solution_per_session(
     sess_dict.BWS["vTPv"] = vTPv  # vTPv2_red
 
     # cofactor-matrix Q
-    if len(Q_global_filtered) == 0:  # N11 is empty
+    if len(Q_comb_filtered) == 0:  # N11 is empty
         Q22 = invN22
     else:
-        Q22 = invN22.add(invN22.dot(N21).dot(Q_global_filtered).dot(N12).dot(invN22))
+        Q22 = invN22.add(invN22.dot(N21).dot(Q_comb_filtered).dot(N12).dot(invN22))
     sess_dict.BWS["Q"] = Q22.sort_index()
     return sess_dict, x_STA, x_SOU
 
 
 def solveCOVAR(
-    b_global,
-    dx_global,
-    Q_global,
-    lTPl_global,
+    b_comb,
+    dx_comb,
+    Q_comb,
+    lTPl_comb,
     COMB_sessions,
     num_unk_glob,
     num_cons_soft,
@@ -351,14 +351,14 @@ def solveCOVAR(
     """This function is used to determine the covariance information of the global estimates and session-wise
     reduced estimates.
 
-    :param b_global: stacked/ global and constrained right hand side vector
-    :type b_global: MultiIndex DataFrame
-    :param dx_global: estimates for global parameters
-    :type dx_global: MultiIndex DataFrame
-    :param Q_global: cofactor matrix
-    :type Q_global: MultiIndex DataFrame
-    :param lTPl_global: global lTPl value
-    :type lTPl_global: float
+    :param b_comb: stacked/ global and constrained right hand side vector
+    :type b_comb: MultiIndex DataFrame
+    :param dx_comb: estimates for global parameters
+    :type dx_comb: MultiIndex DataFrame
+    :param Q_comb: cofactor matrix
+    :type Q_comb: MultiIndex DataFrame
+    :param lTPl_comb: global lTPl value
+    :type lTPl_comb: float
     :param COMB_sessions: objects of class Session
     :type COMB_sessions: dictionary of objects
     :param num_unk_glob: number of unknowns
@@ -384,7 +384,7 @@ def solveCOVAR(
     Updates:"""
 
     try:
-        dxGbr = dx_global.transpose().dot(b_global)  # for lTPl calculation
+        dxGbr = dx_comb.transpose().dot(b_comb)  # for lTPl calculation
 
         # get total number of observations, unknowns and constraints to calculate variance factor a posteriori
         num_obs_all, num_unk_all, num_cons_all = (
@@ -416,25 +416,25 @@ def solveCOVAR(
 
         # calculate covariance matrix / standard deviation of global parameters
         ## calculate variance factor a posteriori
-        dof_global = num_obs_all - num_unk_all + num_cons_all  # degree of freedom
-        vTPv_global = lTPl_global - dxGbr  # vTPv of global solution
-        sigma0_2_global = (
-            vTPv_global / dof_global
+        dof_comb = num_obs_all - num_unk_all + num_cons_all  # degree of freedom
+        vTPv_comb = lTPl_comb - dxGbr  # vTPv of global solution
+        sigma0_2_comb = (
+            vTPv_comb / dof_comb
         )  # variance of unit weight a posteriori
 
         ## derive covariance matrices and extract variances/ standard deviations for global parameters
-        C_global = sigma0_2_global * Q_global
-        std_dx_global = _extract_standard_deviation(C_global)
-        std_dx_global = std_dx_global.sort_index()
-        if len(std_dx_global) != 0:
-            std_x_global = _error_propagation_estimates(std_dx_global, mx0)
+        C_comb = sigma0_2_comb * Q_comb
+        std_dx_comb = _extract_standard_deviation(C_comb)
+        std_dx_comb = std_dx_comb.sort_index()
+        if len(std_dx_comb) != 0:
+            std_x_comb = _error_propagation_estimates(std_dx_comb, mx0)
         else:
-            std_x_global = std_dx_global
+            std_x_comb = std_dx_comb
 
         ## derive correlations
         corr_dx_sou = pd.Series()
-        if "RS_RA" in dx_global:
-            corr_dx_sou = _derive_correlation(C_global)
+        if "RS_RA" in dx_comb:
+            corr_dx_sou = _derive_correlation(C_comb)
 
         # calculate covariance matrix / standard deviation of session-wise parameters
         if "Q" in COMB_sessions[iter_sessions[0]].BWS:
@@ -464,11 +464,11 @@ def solveCOVAR(
             num_obs_all,
             num_unk_all,
             num_cons_all,
-            vTPv_global,
-            sigma0_2_global,
-            C_global,
-            std_dx_global,
-            std_x_global,
+            vTPv_comb,
+            sigma0_2_comb,
+            C_comb,
+            std_dx_comb,
+            std_x_comb,
             corr_dx_sou,
         )
 
@@ -546,17 +546,17 @@ def _derive_correlation(Covar) -> pd.Series:
     return corr
 
 
-def solve4addParam(dx_global, std_dx_global, std_x_global):
+def solve4addParam(dx_comb, std_dx_comb, std_x_comb):
     """This function is used to replace the cosine and sine estimates with amplitude and phase.
 
-    :param dx_global: estimates of global parameters
-    :type dx_global: MultiIndex DataFrame
-    :param std_dx_global: standard deviations of global parameters
-    :type std_dx_global: MultiIndex DataFrame
-    :param std_x_global: standard deviations of global parameters
-    :type std_x_global: MultiIndex DataFrame
+    :param dx_comb: estimates of global parameters
+    :type dx_comb: MultiIndex DataFrame
+    :param std_dx_comb: standard deviations of global parameters
+    :type std_dx_comb: MultiIndex DataFrame
+    :param std_x_comb: standard deviations of global parameters
+    :type std_x_comb: MultiIndex DataFrame
 
-    :return: updated dx_global, std_global
+    :return: updated dx_comb, std_comb
     :rtype: MultiIndex DataFrames
 
     External calls:
@@ -569,19 +569,19 @@ def solve4addParam(dx_global, std_dx_global, std_x_global):
 
     ## check for existence
     check4types = list(
-        set(dx_global.index.get_level_values("Type")) & set(possible_types_COSINE)
+        set(dx_comb.index.get_level_values("Type")) & set(possible_types_COSINE)
     )
     if len(check4types) != 0:
         dx_seasonal_A_phi, mx_seasonal_A_phi, indices = [], [], []
         for i, type_cosine in enumerate(possible_types_COSINE):  # per cosine type
-            if type_cosine in dx_global.index.get_level_values("Type"):
+            if type_cosine in dx_comb.index.get_level_values("Type"):
                 # generate new indices (remove cosine/sine digit)
                 new_type_A = "A" + type_cosine[1:2] + type_cosine[3:]  #
                 new_type_phi = "phi" + type_cosine[1:2] + type_cosine[3:]
-                x_AC = dx_global.loc[type_cosine]
+                x_AC = dx_comb.loc[type_cosine]
                 # per station
                 for code in list(set(x_AC.index.get_level_values("Code"))):
-                    code_AC = dx_global.loc[type_cosine, code]
+                    code_AC = dx_comb.loc[type_cosine, code]
                     for startepoch in code_AC.index.get_level_values(
                         "Start_Epoch"
                     ):  # per interval
@@ -592,16 +592,16 @@ def solve4addParam(dx_global, std_dx_global, std_x_global):
                         endepoch = ep_AC.index.get_level_values("End_Epoch").values[0]
 
                         ## extract values (cosine and sine)
-                        AC = dx_global.loc[
+                        AC = dx_comb.loc[
                             type_cosine, code, refepoch, startepoch, endepoch
                         ]
-                        AS = dx_global.loc[
+                        AS = dx_comb.loc[
                             possible_types_SINE[i], code, refepoch, startepoch, endepoch
                         ]
-                        mAC = std_dx_global.loc[
+                        mAC = std_dx_comb.loc[
                             type_cosine, code, refepoch, startepoch, endepoch
                         ]
-                        mAS = std_dx_global.loc[
+                        mAS = std_dx_comb.loc[
                             possible_types_SINE[i], code, refepoch, startepoch, endepoch
                         ]
 
@@ -633,18 +633,18 @@ def solve4addParam(dx_global, std_dx_global, std_x_global):
 
         if len(indices) != 0:
             # remove cosine and sine terms from series
-            dx_global = dx_global[
-                ~dx_global.index.get_level_values("Type").isin(
+            dx_comb = dx_comb[
+                ~dx_comb.index.get_level_values("Type").isin(
                     possible_types_COSINE + possible_types_SINE
                 )
             ]
-            std_dx_global = std_dx_global[
-                ~std_dx_global.index.get_level_values("Type").isin(
+            std_dx_comb = std_dx_comb[
+                ~std_dx_comb.index.get_level_values("Type").isin(
                     possible_types_COSINE + possible_types_SINE
                 )
             ]
-            std_x_global = std_x_global[
-                ~std_x_global.index.get_level_values("Type").isin(
+            std_x_comb = std_x_comb[
+                ~std_x_comb.index.get_level_values("Type").isin(
                     possible_types_COSINE + possible_types_SINE
                 )
             ]
@@ -664,12 +664,12 @@ def solve4addParam(dx_global, std_dx_global, std_x_global):
             )
 
             # combine
-            dx_global = pd.concat([dx_global, dx_seasonal])
-            std_dx_global = pd.concat([std_dx_global, std_seasonal])
-            std_x_global = pd.concat([std_x_global, std_seasonal])
+            dx_comb = pd.concat([dx_comb, dx_seasonal])
+            std_dx_comb = pd.concat([std_dx_comb, std_seasonal])
+            std_x_comb = pd.concat([std_x_comb, std_seasonal])
 
     return (
-        dx_global.sort_index(),
-        std_dx_global.fillna(999.999).sort_index(),
-        std_x_global.fillna(999.999).sort_index(),
+        dx_comb.sort_index(),
+        std_dx_comb.fillna(999.999).sort_index(),
+        std_x_comb.fillna(999.999).sort_index(),
     )

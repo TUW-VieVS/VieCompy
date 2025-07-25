@@ -30,21 +30,17 @@ try:
     from PROCESSING import initialize
     from PROCESSING import process_sinex
     from PROCESSING import prepare_neq
+    from PROCESSING import assemble_solution
+    from PROCESSING import compute_solution
+    from PROCESSING import generate_output
     from FUNCTIONS import common
-    from FUNCTIONS import adaptNEQ
-    from FUNCTIONS import applyCONS
-    from FUNCTIONS import check
-    from FUNCTIONS import plot
-    from FUNCTIONS import read
-    from FUNCTIONS import SINEX2Session
-    from FUNCTIONS import solve
-    from FUNCTIONS import transform_basic
-    from FUNCTIONS import transform_coord
-    from FUNCTIONS import write
 except ModuleNotFoundError:
     from viecompy.PROCESSING import initialize
     from viecompy.PROCESSING import process_sinex
     from viecompy.PROCESSING import prepare_neq
+    from viecompy.PROCESSING import assemble_solution
+    from viecompy.PROCESSING import compute_solution
+    from viecompy.PROCESSING import generate_output
     from viecompy.FUNCTIONS import common
 
 LOG = logging.getLogger(__name__)
@@ -97,7 +93,7 @@ def main(arguments, sys_VieCompy):
     COMB_solution = COMB_solution["VLBI"]
 
     ###################################################################################################################
-    #                                       3. PREPARING GLOBAL NEQ                                                   #
+    #                                     3. PREPARING/COMBINE NEQs                                                   #
     ###################################################################################################################
     # adapt a priori values
     # scaling of NEQ
@@ -108,324 +104,25 @@ def main(arguments, sys_VieCompy):
     # check for velocity ties
     # applying datum conditions
     LOG.info(block_line)
-    LOG.info(_print_block("3. Preparing NEQs", block_line))
+    LOG.info(_print_block("3. Preparing and combine NEQs", block_line))
     LOG.info(block_line)
 
     COMB_N, COMB_b, COMB_solution, COMB_sessions, notes = prepare_neq.prepare_neq(ParamCS, COMB_info, COMB_sessions, COMB_solution)
 
-    ############################# reduction and stacking of normal equation systems ###################################
-    LOG.info("F ... Session-wise reduction and stacking of NEQs")
-    start_time = time.time()
-    (
-        COMB_solution["N"],
-        COMB_solution["b"],
-        COMB_solution["lTPl"],
-        COMB_sessions,
-        COMB_solution["estimate"]["total_number_of_parameters"],
-        COMB_solution["reduce"]["total_number_of_parameters"],
-        COMB_solution["fix"]["total_number_of_parameters"],
-        COMB_sessions["removed"]["singularityN22"],
-    ) = adaptNEQ.reduce_stackNEQ(
-        COMB_N,
-        COMB_b,
-        COMB_sessions,
-        COMB_solution["estimate"]["parameter"],
-        COMB_solution["reduce"]["parameter"],
-        COMB_solution["fix"]["parameter"],
-        ParamCS,
-        PathCS,
-    )
-
-    LOG.info(
-        f"--- The reduction and stacking took %s seconds (%s s per session)! ---"
-        % (
-            round(time.time() - start_time, 2),
-            round(
-                (time.time() - start_time) / len(COMB_sessions["all"]["sessions"]), 2
-            ),
-        )
-    )
-
-    LOG.info(
-        f"The size of stacked N is approximately {sys.getsizeof(COMB_solution['N']) / 1000000} megabytes with {len(COMB_solution['N'])} columns and rows."
-    )
-    del (
-        COMB_N,
-        COMB_b,
-        start_time,
-        COMB_solution["estimate"]["parameter"],
-        COMB_solution["fix"]["parameter"],
-    )
-
-    ### check if sessions are removed and remove corresponding number of soft constraints
-    if COMB_solution["constraints"]["soft"]["total_number_of_constraints"]:
-        COMB_solution["constraints"]["soft"]["total_number_of_constraints"] = {
-            key: value
-            for key, value in COMB_solution["constraints"]["soft"][
-                "total_number_of_constraints"
-            ].items()
-            if key not in COMB_sessions["removed"]["singularityN22"]
-        }
-
-    ######################################## check for velocity ties ##################################################
-    LOG.info("G ... Check for velocity ties")
-    if ParamCS["VELXYZ"] and (ParamCS["STA_velcons"] or ParamCS["STA_velties"]):
-        # update dict
-        COMB_solution["constraints"]["velocity"] = {}
-        COMB_solution["constraints"]["velocity"]["velcons"] = (
-            COMB_info["VLBI"]["stations"]["velcons"] if ParamCS["STA_velcons"] else []
-        )
-        COMB_solution["constraints"]["velocity"]["velties"] = (
-            COMB_info["VLBI"]["stations"]["velties"] if ParamCS["STA_velties"] else []
-        )
-
-        # form constraint matrix
-        (
-            COMB_solution["constraints"]["velocity"]["B"],
-            COMB_solution["constraints"]["velocity"]["total_number_of_constraints"],
-            COMB_solution["constraints"]["velocity"]["velcons"],
-            COMB_solution["constraints"]["velocity"]["velties"],
-        ) = applyCONS.generate_matrix_for_velocity_constraints(
-            COMB_solution["N"],
-            COMB_solution["constraints"]["velocity"]["velcons"],
-            COMB_solution["constraints"]["velocity"]["velties"],
-            COMB_info["VLBI"]["stations"]["code"],
-            COMB_info["VLBI"]["stations"]["observation_interval"],
-        )
-    else:
-        LOG.debug(" ... no velocity ties are considered ... continuing process")
-
-    ##################################### applying datum conditions ###################################################
-    LOG.info("H ... Applying datum constraints")
-    if (
-            sum([ParamCS[k] for k in common.DAT]) != 0
-            and COMB_solution["estimate"]["total_number_of_parameters"] != 0
-    ):
-        COMB_solution["constraints"]["datum"] = {}
-        COMB_solution["constraints"]["datum"]["method"] = ParamCS["cons_datum_method"]
-
-        ## check rank defect
-        # check.check_rank_defect(COMB_solution["N"])
-
-        ## check datum constraints
-        apply_datum_cond = check.check_datum_constraints(ParamCS)
-
-        ## update dictionary
-        COMB_solution["constraints"]["datum"]["TRF"] = {}
-        COMB_solution["constraints"]["datum"]["TRF"].update(
-            {
-                "scaling_translation": ParamCS["cons_datum_TRF_scaling_translation"],
-                "scaling_rotation": ParamCS["cons_datum_TRF_scaling_rotation"],
-                "apply_conditions": apply_datum_cond["TRF"],
-                "estimate_velocities": 1 if ParamCS["VELXYZ"] == 1 else 0,
-                "selected_covariance4datum_constraints": (
-                    ParamCS["cons_datum_TRF_formal_error"]
-                    if ParamCS["cons_datum_method"]
-                       in [
-                           "Constraints with Covariances (H)",
-                           "Constraints with Covariances (B)",
-                       ]
-                    else []
-                ),
-            }
-        )
-
-        COMB_solution["constraints"]["datum"]["CRF"] = {}
-        COMB_solution["constraints"]["datum"]["CRF"].update(
-            {
-                "scaling_rotation": ParamCS["cons_datum_CRF_scaling_rotation"],
-                "apply_conditions": apply_datum_cond["CRF"],
-            }
-        )
-        ## generate datum matrix
-        (
-            COMB_solution["constraints"]["datum"]["B"],
-            COMB_solution["reference_coordinates"],
-            COMB_solution["constraints"]["datum"]["total_number_of_constraints"],
-        ) = applyCONS.generate_matrix_for_datum_constraints(
-            COMB_info["VLBI"]["stations"]["code"],
-            COMB_info["VLBI"]["stations"]["datum"],
-            [
-                COMB_solution["constraints"]["datum"]["TRF"]["scaling_translation"],
-                COMB_solution["constraints"]["datum"]["TRF"]["scaling_rotation"],
-            ],
-            COMB_info["VLBI"]["sources"]["datum"],
-            COMB_solution["constraints"]["datum"]["CRF"]["scaling_rotation"],
-            COMB_solution["N"],
-            COMB_solution["x0"],
-            apply_datum_cond,
-        )
-
-        ## apply datum conditions
-        (
-            COMB_solution["N"],
-            COMB_solution["b"],
-        ) = applyCONS.applyDATUM(
-            COMB_solution["constraints"]["datum"]["B"],
-            [
-                COMB_solution["constraints"]["datum"]["TRF"]["scaling_translation"],
-                COMB_solution["constraints"]["datum"]["TRF"]["scaling_rotation"],
-            ],
-            COMB_solution["constraints"]["datum"]["CRF"]["scaling_rotation"],
-            COMB_solution["N"],
-            COMB_solution["b"],
-            apply_datum_cond,
-            COMB_solution["constraints"]["datum"]["method"],
-            COMB_solution["constraints"]["datum"]["TRF"][
-                "selected_covariance4datum_constraints"
-            ],
-            PathCS["path_out"],
-        )
-        del COMB_solution["constraints"]["datum"]["B"]
-        ## apply velocity constraints (ties/constant velocity)
-        if (
-                "velocity" in COMB_solution["constraints"]
-                and COMB_solution["constraints"]["velocity"]["B"] is not None
-        ):
-            (
-                COMB_solution["N"],
-                COMB_solution["b"],
-            ) = applyCONS.applyVELCONS(
-                COMB_solution["constraints"]["velocity"]["B"],
-                COMB_solution["N"],
-                COMB_solution["b"],
-            )
-            del COMB_solution["constraints"]["velocity"]["B"]
-
+    COMB_solution, COMB_sessions, apply_datum_cond = assemble_solution.assemble_solution(ParamCS, PathCS, COMB_solution, COMB_sessions, COMB_N, COMB_b, COMB_info)
+    del COMB_N, COMB_b
     ###################################################################################################################
-    #                                             4. COMBINATION                                                      #
+    #                                                4. SOLVE                                                         #
     ###################################################################################################################
-    # combination (final inversion) - estimate global parameter
+    # solution (final inversion) - estimate global parameter
     # check NNT/ NNR condition
     # backward solution - estimate session-wise reduced parameter
     # derivation of covariance information for global and session-wise parameter
     LOG.info(block_line)
-    LOG.info(_print_block("4. Global/ backward solution ", block_line))
+    LOG.info(_print_block("4. Solve final/backward solution ", block_line))
     LOG.info(block_line)
 
-    ################################# combination - estimate global parameter #########################################
-    LOG.info("A ... Combination: Estimating global parameters")
-
-    start_time = time.time()
-    COMB_solution["dx"], COMB_solution["x"], COMB_solution["Q"] = solve.solveGLOBS(
-        COMB_solution["N"],
-        COMB_solution["b"],
-        COMB_solution["TRF_reference_epoch"],
-        COMB_solution["x0"],
-    )
-
-    if COMB_solution["estimate"]["total_number_of_parameters"] != 0:
-        LOG.info(
-            f" --- The estimation of global parameters took %s seconds! ---"
-            % round((time.time() - start_time), 2)
-        )
-        del COMB_solution["N"], start_time
-
-        # check NNT/ NNR condition
-        if "datum" in COMB_solution["constraints"]:
-            COMB_solution["constraints"]["datum"]["fulfillment_of_constraints"] = (
-                check.check_fulfillment_of_datum_constraints(
-                    COMB_solution["dx"],
-                    COMB_solution["reference_coordinates"],
-                    apply_datum_cond,
-                )
-            )
-            del apply_datum_cond, COMB_solution["reference_coordinates"]
-    else:
-        LOG.info(
-            " --- No parameters are globally estimated! Continuing with backward solution ... ---"
-        )
-
-    ######################## backward solution - estimate session-wise reduced parameter ##############################
-    LOG.info("B ... Backward solution: Estimating session-wise reduced parameters")
-    if ParamCS["est_bws"] == 1 and any(
-            os.scandir(common.OUT_PATH / PathCS["path_out"] / "RED_BWS_DATA")
-    ):
-        start_time = time.time()
-        COMB_sessions = solve.solveBWS_parallel(
-            COMB_sessions,
-            [
-                t
-                for t in COMB_solution["reduce"]["parameter"]
-                if t[0] in ["STAX", "STAY", "STAZ"]
-            ],
-            COMB_solution["dx"],
-            COMB_solution["Q"],
-            COMB_solution["x0"],
-            PathCS,
-        )
-        LOG.info(
-            f" --- The estimation of backward solution took %s seconds (%s s per session)! ---"
-            % (
-                round(time.time() - start_time, 2),
-                round(
-                    (time.time() - start_time) / len(COMB_sessions["all"]["sessions"]),
-                    2,
-                ),
-            )
-        )
-        del start_time
-
-    ################## derivation of covariance information for global and session-wise parameter #####################
-    LOG.info("C ... Derivation of covariance information")
-    start_time = time.time()
-    (
-        COMB_sessions,
-        COMB_solution["number_of_observations"],
-        COMB_solution["number_of_unknowns"],
-        COMB_solution["number_of_constraints"],
-        COMB_solution["vTPv"],
-        COMB_solution["variance_factor_a_posteriori"],
-        COMB_solution["C"],
-        COMB_solution["standard_deviation_dx"],
-        COMB_solution["standard_deviation_x"],
-        COMB_solution["correlation_sources"],
-    ) = solve.solveCOVAR(
-        COMB_solution["b"],
-        COMB_solution["dx"],
-        COMB_solution["Q"],
-        COMB_solution["lTPl"],
-        COMB_sessions,
-        COMB_solution["estimate"]["total_number_of_parameters"],
-        COMB_solution["constraints"]["soft"]["total_number_of_constraints"],
-        (
-            COMB_solution["constraints"]["velocity"]["total_number_of_constraints"]
-            if "velocity" in COMB_solution["constraints"]
-            else 0
-        ),
-        (
-            COMB_solution["constraints"]["datum"]["total_number_of_constraints"]
-            if "datum" in COMB_solution["constraints"]
-            else 0
-        ),
-        COMB_solution["reduce"]["total_number_of_parameters"],
-        COMB_solution["fix"]["total_number_of_parameters"],
-        COMB_solution["mx0"],
-    )
-    LOG.info(
-        f"--- The estimation of covariance information took %s seconds! ---"
-        % round((time.time() - start_time), 2)
-    )
-    del COMB_solution["b"], COMB_solution["Q"], start_time
-
-    #################################### derive additional parameter and variances ####################################
-    if ParamCS["STAAR"] or ParamCS["STAAE"] or ParamCS["STAAN"]:
-        start_time = time.time()
-        LOG.info("D ... Derivation of additional parameter and variances")
-        (
-            COMB_solution["dx"],
-            COMB_solution["standard_deviation_dx"],
-            COMB_solution["standard_deviation_x"],
-        ) = solve.solve4addParam(
-            COMB_solution["dx"],
-            COMB_solution["standard_deviation_dx"],
-            COMB_solution["standard_deviation_x"],
-        )
-        LOG.info(
-            f"--- The derivation of additional parameters took %s seconds! ---"
-            % round((time.time() - start_time), 2)
-        )
-        del start_time
+    COMB_solution, COMB_sessions = compute_solution.compute_solution(ParamCS, PathCS, COMB_solution, COMB_sessions, apply_datum_cond)
 
     ###################################################################################################################
     #                                              5. GENERATE OUTPUT                                                 #
@@ -435,138 +132,7 @@ def main(arguments, sys_VieCompy):
     LOG.info(_print_block("5. Generate output ", block_line))
     LOG.info(block_line)
 
-    ######################################### generate output #########################################################
-    LOG.info("A ... Print estimates of combination")
-    # write estimates and standard deviations of global parameters to file
-    if COMB_solution["estimate"]["total_number_of_parameters"] != 0:
-        start_time = time.time()
-        write.writeGLOBAL(
-            COMB_solution["dx"],
-            COMB_solution["standard_deviation_dx"],
-            COMB_solution["constraints"],
-            COMB_solution["variance_factor_a_posteriori"],
-            COMB_info,
-            ParamCS,
-            COMB_sessions["all"]["sessions"],
-            COMB_sessions["removed"],
-            notes,
-            common.OUT_PATH / PathCS["path_out"],
-        )
-        LOG.info(
-            f"--- The generation of output (combination) took %s seconds! ---"
-            % round((time.time() - start_time), 2)
-        )
-        del start_time
-
-        # print catalog
-        if ParamCS["out_catalog"]:
-            LOG.info("B ... Print catalogs")
-            start_time = time.time()
-            if ParamCS["STAXYZ"]:
-                write.writeCatalog(
-                    "TRF",
-                    COMB_info,
-                    COMB_solution["x"],
-                    COMB_solution["standard_deviation_dx"],
-                    [],
-                    COMB_sessions["all"]["stations"],
-                    (
-                        COMB_sessions["all"]["BWS_STA_mean"]
-                        if "BWS_STA_mean" in COMB_sessions["all"]
-                        else []
-                    ),
-                    COMB_solution["x0"],
-                    COMB_solution["mx0"],
-                    common.OUT_PATH / PathCS["path_out"],
-                )
-            if ParamCS["SOURADE"]:
-                write.writeCatalog(
-                    "CRF",
-                    COMB_info,
-                    COMB_solution["x"],
-                    COMB_solution["standard_deviation_dx"],
-                    COMB_solution["correlation_sources"],
-                    COMB_sessions["all"]["sources"],
-                    (
-                        COMB_sessions["all"]["BWS_SOU_mean"]
-                        if "BWS_SOU_mean" in COMB_sessions["all"]
-                        else []
-                    ),
-                    COMB_solution["x0"],
-                    COMB_solution["mx0"],
-                    common.OUT_PATH / PathCS["path_out"],
-                )
-            LOG.info(
-                f"--- The generation of coordinate catalogs took %s seconds! ---"
-                % round((time.time() - start_time), 2)
-            )
-            del start_time
-
-    # write estimates and standard deviations of reduced parameters to file
-    if ParamCS["est_bws"] == 1 and len(COMB_solution["reduce"]["parameter"]) != 0:
-        LOG.info("C ... Print estimates of backward solution")
-        start_time = time.time()
-        list_of_reduced_parameter = list(
-            set([(t[0], t[1]) for t in COMB_solution["reduce"]["parameter"]])
-        )
-        if ParamCS["out_bws_trf"] == 0:
-            list_of_reduced_parameter = [
-                param
-                for param in list_of_reduced_parameter
-                if param[0] not in ["STAX", "STAY", "STAZ"]
-            ]
-        if ParamCS["out_bws_eop"] == 0:
-            list_of_reduced_parameter = [
-                param
-                for param in list_of_reduced_parameter
-                if param[0] not in common.EOP
-            ]
-        if ParamCS["out_bws_tropo"] == 0:
-            list_of_reduced_parameter = [
-                param
-                for param in list_of_reduced_parameter
-                if param[0] not in common.ATM
-            ]
-
-        write.writeBACKWARD(
-            COMB_sessions,
-            COMB_solution["x0"],
-            COMB_solution["mx0"],
-            COMB_info,
-            list_of_reduced_parameter,
-            common.OUT_PATH / PathCS["path_out"],
-        )
-
-        ## eoxy file
-        if (
-                ParamCS["out_bws_eop"]
-                and ParamCS["out_eoxy"]
-                and len(set([t[0] for t in list_of_reduced_parameter]) & set(common.EOP))
-                != 0
-        ):
-            write.writeEOXY(
-                COMB_sessions,
-                [
-                    COMB_info["VLBI"]["stations"]["session_participation"],
-                    COMB_info["VLBI"]["stations"]["activity"],
-                ],
-                COMB_info["VLBI"]["stations"]["ID"].by_name,
-                COMB_solution["constraints"]["soft"]["parameter"],
-                list_of_reduced_parameter,
-                common.OUT_PATH / PathCS["path_out"],
-            )
-
-        LOG.info(
-            f"--- The generation of output (backward solution) took %s seconds (%s s per session)! ---"
-            % (
-                round(time.time() - start_time, 2),
-                round(
-                    (time.time() - start_time) / len(COMB_sessions["all"]["sessions"]),
-                    2,
-                ),
-            )
-        )
-        del start_time
+    generate_output.generate_output(ParamCS, PathCS, COMB_solution, COMB_sessions, COMB_info, notes)
 
     LOG.info(
         f"--- The processing of %s sessions with VieCompy took in total %s minutes (%s s per session)! ---"
