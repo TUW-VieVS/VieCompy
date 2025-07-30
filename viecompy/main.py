@@ -74,8 +74,7 @@ def main(arguments, sys_VieCompy):
     LOG.info(block_line)
 
     ParamCS, PathCS, COMB_info, sinex_files = initialize.initialize(
-        arguments.parameter_file,
-        arguments.paths_file
+        arguments.parameter_file, arguments.paths_file
     )
     ###################################################################################################################
     #                                       2. Processing of SINEX files                                              #
@@ -88,7 +87,9 @@ def main(arguments, sys_VieCompy):
     LOG.info(_print_block("2. Processing of SINEX files ", block_line))
     LOG.info(block_line)
 
-    COMB_sessions, COMB_solution = process_sinex.process_sinex(ParamCS, PathCS, COMB_info, sinex_files)
+    COMB_sessions, COMB_solution = process_sinex.process_sinex(
+        ParamCS, PathCS, COMB_info, sinex_files
+    )
     COMB_sessions = COMB_sessions["VLBI"]
     COMB_solution = COMB_solution["VLBI"]
 
@@ -107,10 +108,19 @@ def main(arguments, sys_VieCompy):
     LOG.info(_print_block("3. Preparing and combine NEQs", block_line))
     LOG.info(block_line)
 
-    COMB_N, COMB_b, COMB_solution, COMB_sessions, notes = prepare_neq.prepare_neq(ParamCS, COMB_info, COMB_sessions, COMB_solution)
+    COMB_solution, COMB_sessions, notes = prepare_neq.prepare_neq(
+        ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution
+    )
+    COMB_solution, COMB_sessions, apply_datum_cond = (
+        assemble_solution.assemble_solution(
+            ParamCS,
+            PathCS,
+            COMB_info,
+            COMB_sessions,
+            COMB_solution,
+        )
+    )
 
-    COMB_solution, COMB_sessions, apply_datum_cond = assemble_solution.assemble_solution(ParamCS, PathCS, COMB_solution, COMB_sessions, COMB_N, COMB_b, COMB_info)
-    del COMB_N, COMB_b
     ###################################################################################################################
     #                                                4. SOLVE                                                         #
     ###################################################################################################################
@@ -122,7 +132,9 @@ def main(arguments, sys_VieCompy):
     LOG.info(_print_block("4. Solve final/backward solution ", block_line))
     LOG.info(block_line)
 
-    COMB_solution, COMB_sessions = compute_solution.compute_solution(ParamCS, PathCS, COMB_solution, COMB_sessions, apply_datum_cond)
+    COMB_solution, COMB_sessions = compute_solution.compute_solution(
+        ParamCS, PathCS, COMB_sessions, COMB_solution, apply_datum_cond
+    )
 
     ###################################################################################################################
     #                                              5. GENERATE OUTPUT                                                 #
@@ -132,7 +144,9 @@ def main(arguments, sys_VieCompy):
     LOG.info(_print_block("5. Generate output ", block_line))
     LOG.info(block_line)
 
-    generate_output.generate_output(ParamCS, PathCS, COMB_solution, COMB_sessions, COMB_info, notes)
+    generate_output.generate_output(
+        ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, notes
+    )
 
     LOG.info(
         f"--- The processing of %s sessions with VieCompy took in total %s minutes (%s s per session)! ---"
@@ -181,13 +195,13 @@ def get_parser():
         "--parameter_file",
         type=file_path,
         help="Parameter file",
-        default="viecompy/parameterGS.txt",
+        default="viecompy/parameter.txt",
     )
     pars.add_argument(
         "--paths_file",
         type=file_path,
         help="Path parameter file",
-        default="viecompy/pathGS.txt",
+        default="viecompy/path.txt",
     )
     return pars
 

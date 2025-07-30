@@ -56,8 +56,17 @@ SINEX_STATISTICS_BLOCK = [
 
 SINEX_NEQ_storing = {
     "A": ["SOLUTION/MATRIX_APRIORI", "SOLUTION/MATRIX_ESTIMATE", "SOLUTION/STATISTICS"],
-    "B": ["SOLUTION/MATRIX_APRIORI", "SOLUTION/NORMAL_EQUATION_MATRIX", "SOLUTION/NORMAL_EQUATION_VECTOR", "SOLUTION/STATISTICS"],  # not implemented
-    "C": ["SOLUTION/NORMAL_EQUATION_MATRIX", "SOLUTION/NORMAL_EQUATION_VECTOR", "SOLUTION/STATISTICS"]
+    "B": [
+        "SOLUTION/MATRIX_APRIORI",
+        "SOLUTION/NORMAL_EQUATION_MATRIX",
+        "SOLUTION/NORMAL_EQUATION_VECTOR",
+        "SOLUTION/STATISTICS",
+    ],  # not implemented
+    "C": [
+        "SOLUTION/NORMAL_EQUATION_MATRIX",
+        "SOLUTION/NORMAL_EQUATION_VECTOR",
+        "SOLUTION/STATISTICS",
+    ],
 }
 
 # default paths
@@ -101,7 +110,18 @@ KNOWN_PARAMETERS = {
 }
 
 EOP = ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]  # Earth Orientation Parameters
-EOP_SINEX = ["XPO", "XPOR", "YPO", "YPOR", "UT", "LOD", "NUT_X", "NUTR_X", "NUT_Y", "NUTR_Y"]  # Earth Orientation Parameters
+EOP_SINEX = [
+    "XPO",
+    "XPOR",
+    "YPO",
+    "YPOR",
+    "UT",
+    "LOD",
+    "NUT_X",
+    "NUTR_X",
+    "NUT_Y",
+    "NUTR_Y",
+]  # Earth Orientation Parameters
 ATM = ["TROTOT", "TGETOT", "TGNTOT"]  # atmospheric parameter
 SHA = [
     "ARCsa",

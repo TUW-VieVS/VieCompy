@@ -99,8 +99,12 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
         ParamCS["STA_reduceExternalNTLcorrections_HYD"] = 0
         ParamCS["STA_reduceExternalNTLcorrections_OCN"] = 0
         if ParamCS["SLR"]:
-            LOG.error(common.ERROR_COLOR[0] + "check_input_parameterization: Please reduce NTL corrections to be able"
-                                              " to perform a combination with SLR! Process stops ..." + common.ERROR_COLOR[1])
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + "check_input_parameterization: Please reduce NTL corrections to be able"
+                " to perform a combination with SLR! Process stops ..."
+                + common.ERROR_COLOR[1]
+            )
 
     # check criteria for fixing of EOP
     if (
@@ -355,31 +359,115 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
 
     # check if paths exits TODO
     setting_path = [
-        ("VLBI_path_in", ParamCS["VLBI"], not os.path.exists(PathCS["VLBI_path_in"]), [PathCS["VLBI_path_in"]]),
-        ("SLR_path_in", ParamCS["SLR"], not os.path.exists(PathCS["SLR_path_in"]), [PathCS["SLR_path_in"]]),
-        ("VLBI_path_STA_datum", ParamCS["cons_datum_TRF_NNT"] or ParamCS["cons_datum_TRF_NNR"] or ParamCS["cons_datum_TRF_NNS"], not os.path.exists(PathCS["VLBI_path_STA_datum"]), [PathCS["VLBI_path_STA_datum"]]),
-        ("VLBI_path_STA_reduce", ParamCS["STA_reduce"], not os.path.exists(PathCS["VLBI_path_STA_reduce"]), [PathCS["VLBI_path_STA_reduce"]]),
-        ("VLBI_path_STA_additional_breaks", ParamCS["STA_additional_breaks"], not os.path.exists(PathCS["VLBI_path_STA_additional_breaks"]), [PathCS["VLBI_path_STA_additional_breaks"]]),
-        ("VLBI_path_STA_velcons", ParamCS["STA_velcons"], not os.path.exists(PathCS["VLBI_path_STA_velcons"]), [PathCS["VLBI_path_STA_velcons"]]),
-        ("VLBI_path_STA_velties", ParamCS["STA_velties"], not os.path.exists(PathCS["VLBI_path_STA_velties"]), [PathCS["VLBI_path_STA_velties"]]),
-        ("VLBI_path_STA_seasvar", ParamCS["STAAR"] or ParamCS["STAAE"] or ParamCS["STAAN"], not os.path.exists(PathCS["VLBI_path_STA_seasvar"]), [PathCS["VLBI_path_STA_seasvar"]]),
-        ("None", ParamCS["STA_reduceExternalNTLcorrections"], not os.path.exists(os.path.join(common.TRF_PATH, "NTSL/" + str(ParamCS["STA_reduceExternalNTLcorrections"]))), [os.path.join(common.TRF_PATH, "NTSL/" + str(ParamCS["STA_reduceExternalNTLcorrections"]))]),
-        ("None", ParamCS["STA_reduceExternalNTLcorrections"], not os.path.exists(os.path.join(common.TRF_PATH, "NTSL/" + str(ParamCS["STA_reduceExternalNTLcorrections"]) + "/ntl_xyz.db")), [os.path.join(common.TRF_PATH, "NTSL/" + str(ParamCS["STA_reduceExternalNTLcorrections"]) + "/ntl_xyz.db")]),
-        ("VLBI_path_SOU_datum", ParamCS["cons_datum_CRF_NNR"] or ParamCS["cons_datum_CRF_dz"], not os.path.exists(PathCS["VLBI_path_SOU_datum"]), [PathCS["VLBI_path_SOU_datum"]]),
-        ("VLBI_path_SOU_fix", ParamCS["SOU_fix"], not os.path.exists(PathCS["VLBI_path_SOU_fix"]), [PathCS["VLBI_path_SOU_fix"]]),
-        ("VLBI_path_SOU_reduce", ParamCS["SOU_reduce"], not os.path.exists(PathCS["VLBI_path_SOU_reduce"]), [PathCS["VLBI_path_SOU_reduce"]]),
-        ("SLR_path_STA_codes", ParamCS["SLR"], not os.path.exists(PathCS["SLR_path_STA_codes"]), [PathCS["SLR_path_STA_codes"]]),
-        ("SLR_path_STA_datum", ParamCS["cons_datum_TRF_NNT"] or ParamCS["cons_datum_TRF_NNR"] or ParamCS["cons_datum_TRF_NNS"], not os.path.exists(PathCS["SLR_path_STA_datum"]), [PathCS["SLR_path_STA_datum"]]),
-        ("SLR_path_STA_reduce", ParamCS["STA_reduce"], not os.path.exists(PathCS["SLR_path_STA_reduce"]), [PathCS["SLR_path_STA_reduce"]]),
-        ("SLR_path_STA_additional_breaks", ParamCS["STA_additional_breaks"], not os.path.exists(PathCS["SLR_path_STA_additional_breaks"]), [PathCS["SLR_path_STA_additional_breaks"]]),
-
+        (
+            "VLBI_path_in",
+            ParamCS["VLBI"],
+            not os.path.exists(PathCS["VLBI_path_in"]),
+            [PathCS["VLBI_path_in"]],
+        ),
+        (
+            "SLR_path_in",
+            ParamCS["SLR"],
+            not os.path.exists(PathCS["SLR_path_in"]),
+            [PathCS["SLR_path_in"]],
+        ),
+        (
+            "VLBI_path_STA_datum",
+            ParamCS["cons_datum_TRF_NNT"]
+            or ParamCS["cons_datum_TRF_NNR"]
+            or ParamCS["cons_datum_TRF_NNS"],
+            not os.path.exists(PathCS["VLBI_path_STA_datum"]),
+            [PathCS["VLBI_path_STA_datum"]],
+        ),
+        (
+            "VLBI_path_STA_reduce",
+            ParamCS["STA_reduce"],
+            not os.path.exists(PathCS["VLBI_path_STA_reduce"]),
+            [PathCS["VLBI_path_STA_reduce"]],
+        ),
+        (
+            "VLBI_path_STA_additional_breaks",
+            ParamCS["STA_additional_breaks"],
+            not os.path.exists(PathCS["VLBI_path_STA_additional_breaks"]),
+            [PathCS["VLBI_path_STA_additional_breaks"]],
+        ),
+        (
+            "VLBI_path_STA_velcons",
+            ParamCS["STA_velcons"],
+            not os.path.exists(PathCS["VLBI_path_STA_velcons"]),
+            [PathCS["VLBI_path_STA_velcons"]],
+        ),
+        (
+            "VLBI_path_STA_velties",
+            ParamCS["STA_velties"],
+            not os.path.exists(PathCS["VLBI_path_STA_velties"]),
+            [PathCS["VLBI_path_STA_velties"]],
+        ),
+        (
+            "VLBI_path_STA_seasvar",
+            ParamCS["STAAR"] or ParamCS["STAAE"] or ParamCS["STAAN"],
+            not os.path.exists(PathCS["VLBI_path_STA_seasvar"]),
+            [PathCS["VLBI_path_STA_seasvar"]],
+        ),
+        (
+            "None",
+            ParamCS["STA_reduceExternalNTLcorrections"],
+            not os.path.exists(
+                os.path.join(
+                    common.TRF_PATH,
+                    "NTSL/" + str(ParamCS["STA_reduceExternalNTLcorrections"]),
+                )
+            ),
+            [
+                os.path.join(
+                    common.TRF_PATH,
+                    "NTSL/" + str(ParamCS["STA_reduceExternalNTLcorrections"]),
+                )
+            ],
+        ),
+        (
+            "None",
+            ParamCS["STA_reduceExternalNTLcorrections"],
+            not os.path.exists(
+                os.path.join(
+                    common.TRF_PATH,
+                    "NTSL/"
+                    + str(ParamCS["STA_reduceExternalNTLcorrections"])
+                    + "/ntl_xyz.db",
+                )
+            ),
+            [
+                os.path.join(
+                    common.TRF_PATH,
+                    "NTSL/"
+                    + str(ParamCS["STA_reduceExternalNTLcorrections"])
+                    + "/ntl_xyz.db",
+                )
+            ],
+        ),
+        (
+            "VLBI_path_SOU_datum",
+            ParamCS["cons_datum_CRF_NNR"] or ParamCS["cons_datum_CRF_dz"],
+            not os.path.exists(PathCS["VLBI_path_SOU_datum"]),
+            [PathCS["VLBI_path_SOU_datum"]],
+        ),
+        (
+            "VLBI_path_SOU_fix",
+            ParamCS["SOU_fix"],
+            not os.path.exists(PathCS["VLBI_path_SOU_fix"]),
+            [PathCS["VLBI_path_SOU_fix"]],
+        ),
+        (
+            "VLBI_path_SOU_reduce",
+            ParamCS["SOU_reduce"],
+            not os.path.exists(PathCS["VLBI_path_SOU_reduce"]),
+            [PathCS["VLBI_path_SOU_reduce"]],
+        ),
+        # ("SLR_path_STA_codes", ParamCS["SLR"], not os.path.exists(PathCS["SLR_path_STA_codes"]), [PathCS["SLR_path_STA_codes"]]),
+        # ("SLR_path_STA_datum", ParamCS["cons_datum_TRF_NNT"] or ParamCS["cons_datum_TRF_NNR"] or ParamCS["cons_datum_TRF_NNS"], not os.path.exists(PathCS["SLR_path_STA_datum"]), [PathCS["SLR_path_STA_datum"]]),
+        # ("SLR_path_STA_reduce", ParamCS["STA_reduce"], not os.path.exists(PathCS["SLR_path_STA_reduce"]), [PathCS["SLR_path_STA_reduce"]]),
+        # ("SLR_path_STA_additional_breaks", ParamCS["STA_additional_breaks"], not os.path.exists(PathCS["SLR_path_STA_additional_breaks"]), [PathCS["SLR_path_STA_additional_breaks"]]),
     ]
-
-    #for param, path in check_param_path:
-    #    if ParamCS[param] and not os.path.exists(PathCS[path]):
-    #        _printmissingfile([PathCS[path]])
-    #    elif not ParamCS[param]:
-    #        PathCS[path] = ""
 
     for value, set1, set2, err in setting_path:
         if set1 and set2:
@@ -444,9 +532,7 @@ def get_input_folder_content(path2InputFolder, technique) -> dict:
             or re.match(sinex_name_format[1], line.lower())
         ]
     elif technique == "SLR":
-        sinex_name_format = [
-            r"[a-z]{3}.[0-9]{6}.[a-z]{2}.snx"
-        ]
+        sinex_name_format = [r"[a-z]{3}.[0-9]{6}.[a-z]{2}.snx"]
         check_format = [
             True
             for line in list_of_sessions_in_folder_files
@@ -460,9 +546,12 @@ def get_input_folder_content(path2InputFolder, technique) -> dict:
             ]
             prefixes = ["None"]
         elif technique == "SLR":
-            affixes = [[t.split(".")[0], t.split(".")[2]] for t in list_of_sessions_in_folder_files]
+            affixes = [
+                [t.split(".")[0], t.split(".")[2]]
+                for t in list_of_sessions_in_folder_files
+            ]
             prefixes, suffixes = zip(*affixes)
-        suffixes = ["None"]  #list(filter(lambda x: x != "", suffixes))
+        suffixes = ["None"]  # list(filter(lambda x: x != "", suffixes))
         prefixes = list(filter(lambda x: x != "", prefixes))
         check_suffix = set(suffixes)
         check_prefix = set(prefixes)
@@ -670,9 +759,9 @@ def check_station_information(TECH_sessions, TECH_info_stations) -> tuple[dict, 
                     ):
                         TECH_info_stations["code"][code].extend(sta)
 
-                    TECH_info_stations["activity"][
-                        stations_in_adjustment.index(sta)
-                    ][i] = 1
+                    TECH_info_stations["activity"][stations_in_adjustment.index(sta)][
+                        i
+                    ] = 1
                     if refepoch not in list(
                         TECH_info_stations["all"][sta]
                     ):  # check if reference epoch is already in dict
@@ -777,8 +866,7 @@ def check_station_information(TECH_sessions, TECH_info_stations) -> tuple[dict, 
         # check list of stations (reduced, ties, ...)
         ## reduced stations
         check4sta = list(
-            set(TECH_info_stations["reduced"]["a priori"])
-            & set(stations_in_adjustment)
+            set(TECH_info_stations["reduced"]["a priori"]) & set(stations_in_adjustment)
         )
         if len(check4sta) > 0:
             for line in check4sta:
@@ -794,15 +882,11 @@ def check_station_information(TECH_sessions, TECH_info_stations) -> tuple[dict, 
             LOG.warning(
                 "Some stations are reduced AND selected as datum station! They will be reduced ..."
             )
-        check4sta = list(
-            set(TECH_info_stations["datum"]) & set(stations_in_adjustment)
-        )
+        check4sta = list(set(TECH_info_stations["datum"]) & set(stations_in_adjustment))
         TECH_info_stations["datum"] = check4sta
 
         ## fixed stations
-        check4sta = list(
-            set(TECH_info_stations["fixed"]) & set(stations_in_adjustment)
-        )
+        check4sta = list(set(TECH_info_stations["fixed"]) & set(stations_in_adjustment))
         TECH_info_stations["fixed"] = check4sta
 
         ## colocated stations
@@ -905,9 +989,9 @@ def check_station_velocity_ties_between_intervals(
     # get related intervals
     for sta, intervals in velcons_stations.items():
         ## check intervals listed in velcons file and station breaks
-        code = [k for k, v in TECH_info_stations["code"].items() if v == sta or sta in v][
-            0
-        ]
+        code = [
+            k for k, v in TECH_info_stations["code"].items() if v == sta or sta in v
+        ][0]
 
         start_epochs_gs = sorted(
             list(
@@ -1425,73 +1509,6 @@ def check_source_information(TECH_sessions, TECH_info_sources) -> tuple[dict, di
         exit()
 
 
-def check_NEQ(TECH_sessions, ParamCS):
-    """This function checks if parameters are in the Normal Equation matrix and prints warnings/ errors if they are
-    missing.
-
-    :param TECH_sessions: objects of class Session
-    :type TECH_sessions: dictionary of objects
-    :param ParamCS: user parameterization
-    :type ParamCS: dictionary
-
-    External calls:
-    Generated by: Lisa Kern, 07-2023
-    Updates:
-    """
-    red_param_missing_in_N = []
-    list_of_sessions = list(TECH_sessions["all"]["sessions"].keys())
-    for sess in list_of_sessions:
-        N_type = list(
-            set([idx[0] for idx in list(TECH_sessions[sess].N.index)])
-        )  # unique list of estimated parameters in N
-        param_list = [
-            x
-            for x in list(ParamCS.keys())
-            if not (
-                x.startswith(
-                    (
-                        "cons_",
-                        "STA_",
-                        "SOU_",
-                        "maxRMS",
-                        "est_",
-                        "out_",
-                        "EOP",
-                    )
-                )
-            )
-        ]
-
-        # check if to be estimated/ reduced parameters are in N
-        est_param_missing_in_N = []
-        for param in param_list:
-            if ParamCS[param] == 1 and param not in N_type:
-                if param == "STAXYZ" and "STAX" in N_type:
-                    continue
-                elif param == "SOURADE" and "RS_RA" in N_type:
-                    continue
-                elif param in ["VLBI", "SLR", "VELXYZ", "VELRADE", "STAAR", "STAAE", "STAAN"]:
-                    continue
-                else:
-                    est_param_missing_in_N.append(param)
-            elif ParamCS[param] == 2 and param not in N_type:
-                red_param_missing_in_N.append(param)
-
-        if est_param_missing_in_N:
-            raise RuntimeError(
-                f"The following to-be estimated parameters are not included in the "
-                f"N-matrix of session {sess}: {', '.join(est_param_missing_in_N)}"
-            )
-    red_param_missing_in_N = set(red_param_missing_in_N)
-    if red_param_missing_in_N:
-        LOG.warning(
-            common.WARNING_COLOR[0]
-            + f"The following to-be session-wise reduced parameters are not included "
-            f"in some/all NEQs: {', '.join(red_param_missing_in_N)}"
-            + common.WARNING_COLOR[1],
-        )
-
-
 def check_parameterization_of_combined_solution(
     ParamCS, out_path, TECH_info, global_parameters, dict_of_sessions
 ) -> tuple[list, list, list, dict]:
@@ -1967,7 +1984,9 @@ def _printmissingfile(files):
         for file in files:
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "check_input_parameterization: file/folder " + file + " does not exist!"
+                + "check_input_parameterization: file/folder "
+                + file
+                + " does not exist!"
                 + common.ERROR_COLOR[1]
             )
         exit()

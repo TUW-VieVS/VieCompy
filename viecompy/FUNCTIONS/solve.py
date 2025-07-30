@@ -12,6 +12,7 @@ import traceback
 import warnings
 
 from .adaptNEQ import _change_index_in_multiindex
+from .adaptNEQ import BACKWARDSol
 from .SINEX2Session import Session
 from . import common
 
@@ -54,9 +55,7 @@ def solveCOMB(
         dx_comb = Q_comb.dot(b_comb).sort_index(level=["Code", "Type"])
 
         # calculate total estimates
-        x_comb, x0_comb = _estimate_total_values(
-            dx_comb, x0_comb, TRF_reference_epoch
-        )
+        x_comb, x0_comb = _estimate_total_values(dx_comb, x0_comb, TRF_reference_epoch)
 
         # check condition number of N
         if len(dx_comb) != 0:
@@ -200,7 +199,6 @@ def solveBWS_parallel(
             result = executor.map(
                 _backward_solution_per_session,
                 [x for x in iter_sessions],
-                [COMB_sessions[x] for x in iter_sessions],
                 itertools.repeat(dx_comb),
                 itertools.repeat(Q_comb),
                 itertools.repeat(x0_comb),
@@ -211,19 +209,17 @@ def solveBWS_parallel(
         result = list(result)
         BWS_STA_mean, BWS_SOU_mean = 0, 0
         for sess, result_tuple in zip(iter_sessions, result):
-            COMB_sessions[sess] = result_tuple[0]
-
             ## calculate mean value of reduced station/source coordinates
-            if len(result_tuple[1]) != 0:
+            if len(result_tuple[0]) != 0:
                 if not isinstance(BWS_STA_mean, int):
-                    BWS_STA_mean = pd.concat([BWS_STA_mean, result_tuple[1]])
+                    BWS_STA_mean = pd.concat([BWS_STA_mean, result_tuple[0]])
                 else:
-                    BWS_STA_mean = result_tuple[1]
-            if len(result_tuple[2]) != 0:
+                    BWS_STA_mean = result_tuple[0]
+            if len(result_tuple[1]) != 0:
                 if not isinstance(BWS_SOU_mean, int):
-                    BWS_SOU_mean = pd.concat([BWS_SOU_mean, result_tuple[2]])
+                    BWS_SOU_mean = pd.concat([BWS_SOU_mean, result_tuple[1]])
                 else:
-                    BWS_SOU_mean = result_tuple[2]
+                    BWS_SOU_mean = result_tuple[1]
         if not isinstance(BWS_STA_mean, int):
             COMB_sessions["all"]["BWS_STA_mean"] = BWS_STA_mean.groupby(
                 level=[0, 1, 2, 3, 4]
@@ -232,7 +228,6 @@ def solveBWS_parallel(
             COMB_sessions["all"]["BWS_SOU_mean"] = BWS_SOU_mean.groupby(
                 level=[0, 1, 2, 3, 4]
             ).mean()
-        shutil.rmtree(os.path.join(common.OUT_PATH, PathGS["path_out"], "RED_BWS_DATA"))
         return COMB_sessions
     except Exception:
         LOG.error(
@@ -246,7 +241,6 @@ def solveBWS_parallel(
 
 def _backward_solution_per_session(
     sess: str,
-    sess_dict: Session,
     dx_comb: pd.Series,
     Q_comb: pd.DataFrame,
     x0_comb: pd.Series,
@@ -263,9 +257,9 @@ def _backward_solution_per_session(
             f" {milestones.index(current_number_of_session) * 10} % of backward solutions performed ..."
         )
 
-    pickle_name = sess + ".pickle"
-    with open(common.OUT_PATH / out_path / "RED_BWS_DATA" / pickle_name, "rb") as file:
+    with open(common.OUT_PATH / out_path / "CACHE_bred" / sess, "rb") as file:
         bws_sol = pickle.load(file)
+    os.remove(common.OUT_PATH / out_path / "CACHE_bred" / sess)
 
     N11, invN22, N12, b1, b2, x0, lTPl2_red, vTPv = (
         bws_sol.N11,
@@ -318,18 +312,20 @@ def _backward_solution_per_session(
     else:
         x_SOU = pd.DataFrame()
 
-    sess_dict.BWS["dx"] = dx.sort_index()
-    sess_dict.BWS["x"] = x.sort_index()
-    sess_dict.BWS["lTPl"] = lTPl2_red
-    sess_dict.BWS["vTPv"] = vTPv  # vTPv2_red
+        # cofactor-matrix Q
+        if len(Q_comb_filtered) == 0:  # N11 is empty
+            Q22 = invN22
+        else:
+            Q22 = invN22.add(invN22.dot(N21).dot(Q_comb_filtered).dot(N12).dot(invN22))
 
-    # cofactor-matrix Q
-    if len(Q_comb_filtered) == 0:  # N11 is empty
-        Q22 = invN22
-    else:
-        Q22 = invN22.add(invN22.dot(N21).dot(Q_comb_filtered).dot(N12).dot(invN22))
-    sess_dict.BWS["Q"] = Q22.sort_index()
-    return sess_dict, x_STA, x_SOU
+    bws = BACKWARDSol(
+        dx.sort_index(), x.sort_index(), lTPl2_red, vTPv, Q22.sort_index()
+    )
+
+    with open(common.OUT_PATH / out_path / "CACHE_bred" / sess, "wb") as file:
+        pickle.dump(bws, file)
+
+    return x_STA, x_SOU
 
 
 def solveCOVAR(
@@ -345,6 +341,8 @@ def solveCOVAR(
     num_red_param,
     num_fix_param,
     mx0,
+    est_bws,
+    out_path,
 ) -> tuple[
     dict, int, int, int, float, float, pd.DataFrame, pd.Series, pd.Series, pd.Series
 ]:
@@ -375,6 +373,10 @@ def solveCOVAR(
     :type num_fix_param: integer
     :param mx0: a priori standard deviations for coordinates
     :type mx0: MultiIndex DataFrame
+    :param est_bws: flag if backward solution
+    :type est_bws: 0 or 1
+    :param out_path: output path
+    :type out_path: str
 
     :return: standard deviation of estimates of global solution and updated COMB_session (results added)
     :rtype: MultiIndex DataFrame
@@ -418,9 +420,7 @@ def solveCOVAR(
         ## calculate variance factor a posteriori
         dof_comb = num_obs_all - num_unk_all + num_cons_all  # degree of freedom
         vTPv_comb = lTPl_comb - dxGbr  # vTPv of global solution
-        sigma0_2_comb = (
-            vTPv_comb / dof_comb
-        )  # variance of unit weight a posteriori
+        sigma0_2_comb = vTPv_comb / dof_comb  # variance of unit weight a posteriori
 
         ## derive covariance matrices and extract variances/ standard deviations for global parameters
         C_comb = sigma0_2_comb * Q_comb
@@ -437,9 +437,12 @@ def solveCOVAR(
             corr_dx_sou = _derive_correlation(C_comb)
 
         # calculate covariance matrix / standard deviation of session-wise parameters
-        if "Q" in COMB_sessions[iter_sessions[0]].BWS:
+        if est_bws:
+            path = common.OUT_PATH / out_path / "CACHE_bred"
             for sess in iter_sessions:
-                vTPv_BWS = COMB_sessions[sess].BWS["vTPv"]
+                with open(path / sess, "rb") as file:
+                    csess = pickle.load(file)
+                vTPv_BWS = csess.vTPv
 
                 n_BWS = COMB_sessions[sess].info.number_of_observations
                 u_BWS = COMB_sessions[sess].info.number_of_unknowns
@@ -455,9 +458,13 @@ def solveCOVAR(
 
                 # derive covariance matrices and extract variances/ standard deviations for session-wise parameters
                 # C_BWS = sigma0_2_BWS * COMB_sessions[sess].BWS["Q"]
-                C_BWS = COMB_sessions[sess].BWS["Q"]
+                C_BWS = csess.Q
                 std_BWS = _extract_standard_deviation(C_BWS)
+                COMB_sessions[sess].BWS["x"] = csess.x
+                COMB_sessions[sess].BWS["dx"] = csess.dx
                 COMB_sessions[sess].BWS["standard_deviation_dx"] = std_BWS
+
+            shutil.rmtree(path)
 
         return (
             COMB_sessions,

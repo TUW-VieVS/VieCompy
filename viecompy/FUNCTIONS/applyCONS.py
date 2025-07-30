@@ -4,7 +4,9 @@ import itertools
 import logging
 import math
 import numpy as np
+import os
 import pandas as pd
+import pickle
 import re
 from scipy.linalg import block_diag
 import traceback
@@ -337,7 +339,7 @@ def applyDATUM(
             LOG.info(
                 f" - method for scaling constraint matrix (NNT/NNR): "
                 + method_scaling_TRF[0]
-                + "/ "
+                + "/"
                 + method_scaling_TRF[1]
             )
         elif "NNT" in apply_datum_cond["TRF"]:
@@ -362,7 +364,9 @@ def applyDATUM(
                     "Celestial reference frame: applying constraints for source coordinates "
                     "(" + apply_datum_cond["CRF"] + ")"
                 )
-            LOG.info(f" - method for scaling constraint matrix: " + method_scaling_CRF)
+            LOG.info(
+                f" - method for scaling constraint matrix (NNR): " + method_scaling_CRF
+            )
 
         if len(B.columns) == 0:
             N_datum, b_datum = N_free, b_free
@@ -393,7 +397,7 @@ def applyDATUM(
                     + common.WARNING_COLOR[1]
                 )
 
-            ## Apply datum
+            ## apply datum
             ### Helmert rendering using conditions with infinite weight (expand N matrix by rows and columns of B)
             if method_datum == "Helmert Rendering":
                 N_datum, b_datum = _apply_datum_using_conditions(N_free, b_free, B)
@@ -450,7 +454,7 @@ def _check_selected_method(TRF_datum_method, CRF_datum_method, TRF_datum_scaling
 
     ## CRF
     if CRF_datum_method != "":
-        if CRF_datum_method not in ["NNR", "NNR + dz"]:
+        if CRF_datum_method not in ["NNR", "NNR + dz", "NNR + rates"]:
             raise NotImplementedError(
                 f"Only NNR conditions and conditions on translation in declination (dz) can be applied for sources."
             )
@@ -1088,17 +1092,13 @@ def applyVELCONS(
     return N_extended, b_extended
 
 
-def applySOFT(
-    COMB_N, COMB_b, ParamGS
-) -> tuple[dict[str, pd.DataFrame], dict[str, pd.DataFrame], dict, dict]:
+def applySOFT(ParamGS, PathCS) -> tuple[dict, dict]:
     """This function is used to apply relative and absolute constraints.
 
-    :param COMB_N: normal equation matrices per session
-    :type COMB_N: dictionary
-    :param COMB_b: right hand side vectors per session
-    :type COMB_b: dictionary
     :param ParamGS: parameters of combined solution
     :type ParamGS: dictionary
+    :param PathCS: input paths of combination
+    :type PathCS: dict
 
     :return: constrained normal equation matrices and right hand side vectors
     :rtype: dictionary
@@ -1109,95 +1109,106 @@ def applySOFT(
     """
     applied_cons = {}
 
-    # check if parameters are valid
-    for N in COMB_N.values():
-        parameters = set([line[0] for line in N.index])
-        if any(
-            parameter not in list(common.KNOWN_PARAMETERS.keys())
-            for parameter in parameters
-        ):
-            raise RuntimeError(f"Unknown parameter in {parameters} in SINEX file!")
-
     rel_constraints = [c for c in ParamGS.keys() if re.match(REGEX_REL_CONSTRAINT, c)]
     abs_constraints = [c for c in ParamGS.keys() if re.match(REGEX_ABS_CONSTRAINT, c)]
-    for N in COMB_N.values():
-        N_indices = list(set([line[0] for line in N.index]))
-        parameters_SNX_possible_cons = [
-            item
-            for item in N_indices
-            if item
-            not in ["STAX", "STAY", "STAZ", "VELX", "VELY", "VELZ", "RS_RA", "RS_DE"]
-            + common.SHA
+
+    path = common.OUT_PATH / PathCS["path_out"] / "CACHE"
+    sessions = os.listdir(path)
+
+    # check which constraints will be applied according to first session
+    with open(path / sessions[0], "rb") as file:
+        csess = pickle.load(file)
+    N = csess.N
+
+    N_indices = list(set([line[0] for line in N.index]))
+    parameters_SNX_possible_cons = [
+        item
+        for item in N_indices
+        if item
+        not in [
+            "STAX",
+            "STAY",
+            "STAZ",
+            "VELX",
+            "VELY",
+            "VELZ",
+            "RS_RA",
+            "RS_DE",
+            "RS_RAR",
+            "RS_DER",
         ]
-        parameters_SNX_possible_cons = set(
-            [
-                line if ParamGS[line] in [1, 2] else None
-                for line in parameters_SNX_possible_cons
-            ]
-        )
-        parameters_SNX_possible_cons.discard(None)
+        + common.SHA
+    ]
+    parameters_SNX_possible_cons = set(
+        [
+            line if ParamGS[line] in [1, 2] else None
+            for line in parameters_SNX_possible_cons
+        ]
+    )
+    parameters_SNX_possible_cons.discard(None)
 
-        for param in parameters_SNX_possible_cons:
-            rel_constraint_of_cur_param = [
-                c for c in rel_constraints if c.startswith(f"cons_{param}_rel")
-            ]
-            abs_constraint_of_cur_param = [
-                c for c in abs_constraints if c.startswith(f"cons_{param}_abs")
-            ]
-            if rel_constraint_of_cur_param or abs_constraint_of_cur_param:
-                assert (
-                    len(rel_constraint_of_cur_param) <= 1
-                ), f"Multiple rel. constraints found for {param}"
-                assert (
-                    len(abs_constraint_of_cur_param) <= 1
-                ), f"Multiple abs. constraints found for {param}"
-                applied_cons[param] = {}
-            if rel_constraint_of_cur_param:
-                constr: str = rel_constraint_of_cur_param[0]
-                unit = rel_constraint_of_cur_param[0].split("_")[-1]
-                LOG.info(
-                    f" - applying rel. constraint on {param}: {ParamGS[constr]} {unit}"
-                )
-                applied_cons[param]["rel"] = f"{ParamGS[constr]} {unit}"
-            if abs_constraint_of_cur_param:
-                constr: str = abs_constraint_of_cur_param[0]
-                unit = constr.split("_")[-1]
-                LOG.info(
-                    f" - applying abs. constraint on {param}: {ParamGS[constr]} {unit}"
-                )
-                applied_cons[param]["abs"] = f"{ParamGS[constr]} {unit}"
+    for param in parameters_SNX_possible_cons:
+        rel_constraint_of_cur_param = [
+            c for c in rel_constraints if c.startswith(f"cons_{param}_rel")
+        ]
+        abs_constraint_of_cur_param = [
+            c for c in abs_constraints if c.startswith(f"cons_{param}_abs")
+        ]
+        if rel_constraint_of_cur_param or abs_constraint_of_cur_param:
+            assert (
+                len(rel_constraint_of_cur_param) <= 1
+            ), f"Multiple rel. constraints found for {param}"
+            assert (
+                len(abs_constraint_of_cur_param) <= 1
+            ), f"Multiple abs. constraints found for {param}"
+            applied_cons[param] = {}
+        if rel_constraint_of_cur_param:
+            constr: str = rel_constraint_of_cur_param[0]
+            unit = rel_constraint_of_cur_param[0].split("_")[-1]
+            LOG.info(
+                f" - applying rel. constraint on {param}: {ParamGS[constr]} {unit}"
+            )
+            applied_cons[param]["rel"] = f"{ParamGS[constr]} {unit}"
+        if abs_constraint_of_cur_param:
+            constr: str = abs_constraint_of_cur_param[0]
+            unit = constr.split("_")[-1]
+            LOG.info(
+                f" - applying abs. constraint on {param}: {ParamGS[constr]} {unit}"
+            )
+            applied_cons[param]["abs"] = f"{ParamGS[constr]} {unit}"
 
-        break  # we only want first
-
+    # apply constraints per sessions
     if applied_cons:
         with concurrent.futures.ProcessPoolExecutor() as executor:
             result = executor.map(
                 _constraint_matrix_per_session,
-                [x for x in COMB_N.values()],
-                [x for x in COMB_b.values()],
+                [x for x in sessions],
                 itertools.repeat(ParamGS),
+                itertools.repeat(PathCS["path_out"]),
                 itertools.repeat(parameters_SNX_possible_cons),
             )
         result = list(result)
-        COMB_Nc = {sess: result_tuple[0] for sess, result_tuple in zip(COMB_N, result)}
-        COMB_bc = {sess: result_tuple[1] for sess, result_tuple in zip(COMB_N, result)}
-        # num_cons_soft = np.sum((result_tuple[2] for result_tuple in result))
-        num_cons_soft = {
-            sess: result_tuple[2] for sess, result_tuple in zip(COMB_N, result)
-        }
+        num_cons_soft = {result_tuple[0]: result_tuple[1] for result_tuple in result}
 
-        return COMB_Nc, COMB_bc, applied_cons, num_cons_soft
+        return applied_cons, num_cons_soft
     else:
-        return COMB_N, COMB_b, {}, {}
+        return {}, {}
 
 
 def _constraint_matrix_per_session(
-    N: pd.DataFrame,
-    b: pd.DataFrame,
+    sess: str,
     ParamGS: dict,
+    out_path: str,
     parameters_SNX_possible_cons: set,
 ) -> tuple[pd.DataFrame, pd.DataFrame, int]:
     """Create constraints matrix (and vector) for single session"""
+
+    # read pickle file
+    with open(common.OUT_PATH / out_path / "CACHE" / sess, "rb") as file:
+        csess = pickle.load(file)
+    N = csess.N
+    b = csess.b
+
     # generate H and Ph matrix
     Hi = []
     Phi = []
@@ -1231,11 +1242,16 @@ def _constraint_matrix_per_session(
         Nc = Ht.dot(Ph).dot(H)
         bc = Ht.dot(Ph).dot(h).squeeze()
 
-        Ntotal = N.add(Nc, fill_value=0)
-        btotal = b.add(bc, fill_value=0)
-        return Ntotal, btotal, H.shape[0]
+        csess.N = N.add(Nc, fill_value=0)
+        csess.b = b.add(bc, fill_value=0)
+
+        # save session file
+        with open(common.OUT_PATH / out_path / "CACHE" / sess, "wb") as file:
+            pickle.dump(csess, file)
+
+        return sess, H.shape[0]
     else:
-        return N, b, 0
+        return sess, 0
 
 
 def _get_constraint_matrices_per_parameter(

@@ -12,10 +12,6 @@
 :type COMB_solution: dict
 :param COMB_sessions: session information
 :type COMB_sessions: dict
-:param COMB_N: normal matrices
-:type COMB_N: dict
-:param COMB_b: normal vectors
-:type COMB_b: dict
 :param COMB_info: information on stations and sources/satellites
 :type COMB_info: dict
 :param notes: notes
@@ -35,8 +31,9 @@ from viecompy.FUNCTIONS import common
 LOG = logging.getLogger(__name__)
 
 
-def assemble_solution(ParamCS, PathCS, COMB_solution, COMB_sessions, COMB_N, COMB_b, COMB_info):
-
+def assemble_solution(
+    ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution
+) -> tuple[dict, dict, dict]:
     ############################# reduction and stacking of normal equation systems ###################################
     LOG.info("F ... Session-wise reduction and stacking of NEQs")
     start_time = time.time()
@@ -50,8 +47,6 @@ def assemble_solution(ParamCS, PathCS, COMB_solution, COMB_sessions, COMB_N, COM
         COMB_solution["fix"]["total_number_of_parameters"],
         COMB_sessions["removed"]["singularityN22"],
     ) = adaptNEQ.reduce_stackNEQ(
-        COMB_N,
-        COMB_b,
         COMB_sessions,
         COMB_solution["estimate"]["parameter"],
         COMB_solution["reduce"]["parameter"],
@@ -74,8 +69,6 @@ def assemble_solution(ParamCS, PathCS, COMB_solution, COMB_sessions, COMB_N, COM
         f"The size of stacked N is approximately {sys.getsizeof(COMB_solution['N']) / 1000000} megabytes with {len(COMB_solution['N'])} columns and rows."
     )
     del (
-        COMB_N,
-        COMB_b,
         start_time,
         COMB_solution["estimate"]["parameter"],
         COMB_solution["fix"]["parameter"],
@@ -122,8 +115,8 @@ def assemble_solution(ParamCS, PathCS, COMB_solution, COMB_sessions, COMB_N, COM
     ##################################### applying datum conditions ###################################################
     LOG.info("H ... Applying datum constraints")
     if (
-            sum([ParamCS[k] for k in common.DAT]) != 0
-            and COMB_solution["estimate"]["total_number_of_parameters"] != 0
+        sum([ParamCS[k] for k in common.DAT]) != 0
+        and COMB_solution["estimate"]["total_number_of_parameters"] != 0
     ):
         COMB_solution["constraints"]["datum"] = {}
         COMB_solution["constraints"]["datum"]["method"] = ParamCS["cons_datum_method"]
@@ -145,10 +138,10 @@ def assemble_solution(ParamCS, PathCS, COMB_solution, COMB_sessions, COMB_N, COM
                 "selected_covariance4datum_constraints": (
                     ParamCS["cons_datum_TRF_formal_error"]
                     if ParamCS["cons_datum_method"]
-                       in [
-                           "Constraints with Covariances (H)",
-                           "Constraints with Covariances (B)",
-                       ]
+                    in [
+                        "Constraints with Covariances (H)",
+                        "Constraints with Covariances (B)",
+                    ]
                     else []
                 ),
             }
@@ -201,10 +194,11 @@ def assemble_solution(ParamCS, PathCS, COMB_solution, COMB_sessions, COMB_N, COM
             PathCS["path_out"],
         )
         del COMB_solution["constraints"]["datum"]["B"]
+
         ## apply velocity constraints (ties/constant velocity)
         if (
-                "velocity" in COMB_solution["constraints"]
-                and COMB_solution["constraints"]["velocity"]["B"] is not None
+            "velocity" in COMB_solution["constraints"]
+            and COMB_solution["constraints"]["velocity"]["B"] is not None
         ):
             (
                 COMB_solution["N"],

@@ -33,7 +33,7 @@ def initialize(parameter_file, paths_file) -> tuple[dict, dict, dict, dict]:
     ## check parameterization for combination
     ParamCS, PathCS = check.check_input_parameterization(ParamCS, PathCS)
 
-    ## save final parameterization of combination
+    ## check output folder
     if os.path.exists(common.OUT_PATH / PathCS["path_out"]):
         remove_dir = [
             "global_parameterization.toml",
@@ -50,9 +50,12 @@ def initialize(parameter_file, paths_file) -> tuple[dict, dict, dict, dict]:
         ]
         del remove_dir, _
     os.makedirs(common.OUT_PATH / PathCS["path_out"], exist_ok=True)
+
+    ## save final parameterization of combination
     out_file_params = (
-            common.OUT_PATH / PathCS["path_out"] / "global_parameterization.toml"
+        common.OUT_PATH / PathCS["path_out"] / "global_parameterization.toml"
     )
+
     with open(out_file_params, "w") as file:
         toml.dump(ParamCS, file)
         toml.dump(PathCS, file)
@@ -60,13 +63,19 @@ def initialize(parameter_file, paths_file) -> tuple[dict, dict, dict, dict]:
         f"Parameters and Paths used in the combination are saved in global_parameterization.toml!"
     )
 
-    path_2_red = common.OUT_PATH / PathCS["path_out"] / "RED_COMB_DATA"
+    ## generate folder CACHE (for storing intermediate results)
+    path = common.OUT_PATH / PathCS["path_out"] / "CACHE"
+    if path.exists():
+        shutil.rmtree(path)
+    os.makedirs(path)
+
+    path_2_red = common.OUT_PATH / PathCS["path_out"] / "CACHE_cred"
     if path_2_red.exists():
         shutil.rmtree(path_2_red)
     os.makedirs(path_2_red)
 
     if ParamCS["est_bws"]:
-        path_2_bws = common.OUT_PATH / PathCS["path_out"] / "RED_BWS_DATA"
+        path_2_bws = common.OUT_PATH / PathCS["path_out"] / "CACHE_bred"
         if path_2_bws.exists():
             shutil.rmtree(path_2_bws)
         os.makedirs(path_2_bws)

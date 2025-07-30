@@ -1316,7 +1316,12 @@ def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                 reduced_stations = list(
                     set(
                         [
-                            (COMB_info["VLBI"]["stations"]["code"][t[0]], t[1], t[2], t[3])
+                            (
+                                COMB_info["VLBI"]["stations"]["code"][t[0]],
+                                t[1],
+                                t[2],
+                                t[3],
+                            )
                             for t in BWS_X.loc["STAX"].index
                         ]
                     )
@@ -1370,7 +1375,9 @@ def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                 for sta in stations_sorted:
                     ## extract values
                     code = list(COMB_info["VLBI"]["stations"]["code"].keys())[
-                        list(COMB_info["VLBI"]["stations"]["code"].values()).index(sta[0])
+                        list(COMB_info["VLBI"]["stations"]["code"].values()).index(
+                            sta[0]
+                        )
                     ]
                     re, se, ee = (
                         sta[1],
@@ -1600,11 +1607,17 @@ def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                         np.rad2deg(MX.loc["RS_DE", sou].values[0]) * 3600,
                     )
                     corr_ra_de = CORR.loc[sou]
-                    obs_interval = COMB_info["VLBI"]["sources"]["observation_interval"][sou]
+                    obs_interval = COMB_info["VLBI"]["sources"]["observation_interval"][
+                        sou
+                    ]
                     mean_MJD = np.sum(
                         COMB_info["VLBI"]["sources"]["number_observations"].loc[sou]
-                        * np.array(COMB_info["VLBI"]["sources"]["number_observations"].columns)
-                    ) / np.sum(COMB_info["VLBI"]["sources"]["number_observations"].loc[sou])
+                        * np.array(
+                            COMB_info["VLBI"]["sources"]["number_observations"].columns
+                        )
+                    ) / np.sum(
+                        COMB_info["VLBI"]["sources"]["number_observations"].loc[sou]
+                    )
 
                     line = _format_catalog(
                         "CRF",
@@ -1620,9 +1633,13 @@ def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                             mean_MJD,
                             obs_interval[0],
                             obs_interval[1],
-                            COMB_info["VLBI"]["sources"]["session_participation"][sou][0],
+                            COMB_info["VLBI"]["sources"]["session_participation"][sou][
+                                0
+                            ],
                             np.sum(
-                                COMB_info["VLBI"]["sources"]["number_observations"].loc[sou]
+                                COMB_info["VLBI"]["sources"]["number_observations"].loc[
+                                    sou
+                                ]
                             ),
                         ],
                     )
@@ -1829,7 +1846,9 @@ def writeEOXY(
             )
 
             filler = "NA"
-            station_codes = [station_codes[t]["IVSCODE"] for t in list(station_activity[0].keys())]
+            station_codes = [
+                station_codes[t]["IVSCODE"] for t in list(station_activity[0].keys())
+            ]
             station_codes = np.array(station_codes)
             eoxy_parameter_order = {"XPO": 1, "YPO": 2, "UT": 3, "NUT_X": 4, "NUT_Y": 5}
 

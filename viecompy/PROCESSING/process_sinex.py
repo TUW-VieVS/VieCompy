@@ -27,7 +27,7 @@ from viecompy.FUNCTIONS import plot
 LOG = logging.getLogger(__name__)
 
 
-def process_sinex(ParamCS, PathCS, COMB_info, sinex_files):
+def process_sinex(ParamCS, PathCS, COMB_info, sinex_files) -> tuple[dict, dict]:
 
     COMB_sessions = dict()
     COMB_solution = dict()
@@ -36,18 +36,28 @@ def process_sinex(ParamCS, PathCS, COMB_info, sinex_files):
     for i_technique, technique in enumerate(sinex_files.keys()):
         LOG.info("%i of %i - %s", i_technique + 1, len(sinex_files), technique)
         if technique == "VLBI":
-            COMB_sessions["VLBI"], COMB_solution["VLBI"] = process_SINEX_VLBI(sinex_files[technique], ParamCS, PathCS, COMB_info[technique])
+            COMB_sessions["VLBI"], COMB_solution["VLBI"] = process_SINEX_VLBI(
+                sinex_files[technique], ParamCS, PathCS, COMB_info[technique]
+            )
         elif technique == "SLR":
-            COMB_sessions["SLR"], COMB_solution["SLR"] = process_SINEX_SLR(sinex_files[technique], ParamCS, PathCS, COMB_info[technique])
+            COMB_sessions["SLR"], COMB_solution["SLR"] = process_SINEX_SLR(
+                sinex_files[technique], ParamCS, PathCS, COMB_info[technique]
+            )
         else:
-            LOG.error(common.ERROR_COLOR[0] + "process_SINEX: Unknown technique. Process stops ... " + common.ERROR_COLOR[1])
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + "process_SINEX: Unknown technique. Process stops ... "
+                + common.ERROR_COLOR[1]
+            )
             exit()
     return COMB_sessions, COMB_solution
-            
+
 
 def process_SINEX_VLBI(sinex_files, ParamCS, PathCS, TECH_info) -> tuple[dict, dict]:
     ##################### reading SINEX files and extracting information for combination ##########################
-    LOG.info("A ... Reading session-wise SINEX files and checking a priori parameterization")
+    LOG.info(
+        "A ... Reading session-wise SINEX files and checking a priori parameterization"
+    )
     TECH_sessions = SINEX2Session.SINEX2Session(
         sinex_files, ParamCS, PathCS, TECH_info, "VLBI"
     )
@@ -72,9 +82,7 @@ def process_SINEX_VLBI(sinex_files, ParamCS, PathCS, TECH_info) -> tuple[dict, d
 
     ############################## plotting station + source activity and station network #############################
     if ParamCS["out_plot"]:
-        LOG.info(
-            "Plotting source and station activity and network ..."
-        )
+        LOG.info("Plotting source and station activity and network ...")
         plot.plot_activity(
             "CRF",
             TECH_info["sources"]["activity"],
@@ -116,9 +124,6 @@ def process_SINEX_VLBI(sinex_files, ParamCS, PathCS, TECH_info) -> tuple[dict, d
 
     ########################################### analyse parameters ####################################################
     LOG.info("C ... Analyse parameters")
-    ## check if parameters are in N-matrices
-    check.check_NEQ(TECH_sessions, ParamCS)
-
     ## analyse parameters to be estimated/ reduced/ fixed
     start_time = time.time()
     TECH_solution = {"estimate": {}, "reduce": {}, "fix": {}}
@@ -145,8 +150,12 @@ def process_SINEX_VLBI(sinex_files, ParamCS, PathCS, TECH_info) -> tuple[dict, d
 
 def process_SINEX_SLR(sinex_files, ParamCS, PathCS, TECH_info):
     ##################### reading SINEX files and extracting information for combination ##########################
-    LOG.info("A ... Reading session-wise SINEX files and checking a priori parameterization")
-    TECH_sessions = SINEX2Session.SINEX2Session(sinex_files, ParamCS, PathCS, TECH_info, "SLR")
+    LOG.info(
+        "A ... Reading session-wise SINEX files and checking a priori parameterization"
+    )
+    TECH_sessions = SINEX2Session.SINEX2Session(
+        sinex_files, ParamCS, PathCS, TECH_info, "SLR"
+    )
     del sinex_files
 
     ######################################### checking stations and sources ###########################################
@@ -164,9 +173,7 @@ def process_SINEX_SLR(sinex_files, ParamCS, PathCS, TECH_info):
 
     ################################# plotting station activity and station network ###################################
     if ParamCS["out_plot"]:
-        LOG.info(
-            "Plotting station activity and network ..."
-        )
+        LOG.info("Plotting station activity and network ...")
         plot.plot_activity(
             "TRF",
             TECH_info["stations"]["activity"],
