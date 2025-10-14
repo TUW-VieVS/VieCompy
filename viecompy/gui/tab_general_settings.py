@@ -44,11 +44,38 @@ class Main(QWidget):
 
 class InputOutputFiles(QGroupBox):
     def __init__(self, write_gui_settings: Callable):
-        super().__init__("Input/ Output folder")
+        super().__init__("Input/Output folder")
 
         # input
-        self.label_path_in = QLabel("Input folder (path to folder with SINEX files):")
-        self.path_in = FileSelect(write_gui_settings, get_function=get_folder)
+        self.label_path_in = QLabel(
+            "Input techniques and respective folders (path to folder with SINEX files):"
+        )
+
+        ## VLBI
+        self.cb_VLBI = QCheckBox("VLBI")
+        self.cb_VLBI.toggled.connect(lambda: write_gui_settings())
+
+        self.path_VLBI = FileSelect(write_gui_settings, get_function=get_folder)
+        self.cb_VLBI.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_VLBI.isChecked(),
+                self.path_VLBI.edit,
+                self.path_VLBI.load,
+            )
+        )
+
+        ## SLR
+        self.cb_SLR = QCheckBox("SLR")
+        self.cb_SLR.toggled.connect(lambda: write_gui_settings())
+
+        self.path_SLR = FileSelect(write_gui_settings, get_function=get_folder)
+        self.cb_SLR.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_SLR.isChecked(),
+                self.path_SLR.edit,
+                self.path_SLR.load,
+            )
+        )
 
         # output
         self.label_path_out = QLabel("Output folder:")
@@ -59,20 +86,28 @@ class InputOutputFiles(QGroupBox):
         # layout
         grid_layout = QGridLayout()
         grid_layout.addWidget(self.label_path_in, 0, 0)
-        grid_layout.addWidget(self.path_in, 0, 1)
 
-        grid_layout.addWidget(self.label_path_out, 1, 0)
-        grid_layout.addWidget(self.path_out, 1, 1)
+        grid_layout.addWidget(self.cb_VLBI, 0, 1)
+        grid_layout.addWidget(self.path_VLBI, 0, 2)
+        grid_layout.addWidget(self.cb_SLR, 1, 1)
+        grid_layout.addWidget(self.path_SLR, 1, 2)
+
+        grid_layout.addWidget(self.label_path_out, 2, 0)
+        grid_layout.addWidget(self.path_out, 2, 2, 1, 1)
 
         self.setLayout(grid_layout)
 
     def check(self) -> List[str]:
         errors = []
-        if os.path.isdir(self.path_in.edit.text()):
-            if len(glob.glob(self.path_in.edit.text() + "/*.snx")) == 0:
-                errors.append("Input path includes no SINEX files!")
-        else:
-            errors.append("Input path is not a directory")
+        for input_path, cb in zip(
+            [self.path_VLBI, self.path_SLR], [self.cb_VLBI, self.cb_SLR]
+        ):
+            if cb.isChecked():
+                if os.path.isdir(input_path.edit.text()):
+                    if len(glob.glob(input_path.edit.text() + "/*.snx")) == 0:
+                        errors.append("Input path includes no SINEX files!")
+                else:
+                    errors.append("Input path is not a directory")
         if self.path_out.text() == "":
             errors.append("Output folder is not defined")
 
@@ -82,6 +117,29 @@ class InputOutputFiles(QGroupBox):
 class Others(QGroupBox):
     def __init__(self, write_gui_settings: Callable):
         super().__init__("Others")
+
+        # inter-technique ties
+        self.label_ties = QLabel(
+            "Introduce ties to perform inter-technique combination:"
+        )
+
+        ## local ties
+        self.cb_local_ties = QCheckBox("local ties")
+        self.cb_local_ties.toggled.connect(lambda: write_gui_settings())
+
+        self.path_local_ties = FileSelect(write_gui_settings, get_function=get_folder)
+        self.cb_local_ties.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_local_ties.isChecked(),
+                self.path_local_ties.edit,
+                self.path_local_ties.load,
+            )
+        )
+
+        ## global ties
+        self.cb_global_ties = QCheckBox(
+            "global ties ... Not available yet - coming soon!"
+        )
 
         # max a posteriori variance
         self.cb_max_variance = QCheckBox(
@@ -150,23 +208,29 @@ class Others(QGroupBox):
 
         # layout
         grid_layout = QGridLayout()
-        grid_layout.addWidget(self.cb_max_variance, 0, 0)
-        grid_layout.addWidget(self.max_variance, 0, 1)
-        grid_layout.addWidget(self.max_variance_warning, 0, 2, 1, 3)
 
-        grid_layout.addWidget(self.cb_bws, 1, 0)
-        grid_layout.addWidget(self.label_bws_out, 1, 1)
-        grid_layout.addWidget(self.cb_out_bws_trf, 1, 2)
-        grid_layout.addWidget(self.cb_out_bws_tropo, 1, 3)
-        grid_layout.addWidget(self.cb_out_bws_eop, 1, 4)
-        grid_layout.addWidget(self.cb_eoxy, 1, 5)
+        grid_layout.addWidget(self.label_ties, 0, 0)
+        grid_layout.addWidget(self.cb_local_ties, 0, 1)
+        grid_layout.addWidget(self.path_local_ties, 0, 2, 1, 4)
+        grid_layout.addWidget(self.cb_global_ties, 1, 1)
 
-        grid_layout.addWidget(self.cb_catalog, 2, 0)
+        grid_layout.addWidget(self.cb_max_variance, 2, 0)
+        grid_layout.addWidget(self.max_variance, 2, 1)
+        grid_layout.addWidget(self.max_variance_warning, 2, 2, 1, 3)
 
-        grid_layout.addWidget(self.cb_plot, 3, 0)
+        grid_layout.addWidget(self.cb_bws, 3, 0)
+        grid_layout.addWidget(self.label_bws_out, 3, 1)
+        grid_layout.addWidget(self.cb_out_bws_trf, 3, 2)
+        grid_layout.addWidget(self.cb_out_bws_tropo, 3, 3)
+        grid_layout.addWidget(self.cb_out_bws_eop, 3, 4)
+        grid_layout.addWidget(self.cb_eoxy, 3, 5)
+
+        grid_layout.addWidget(self.cb_catalog, 4, 0)
+
+        grid_layout.addWidget(self.cb_plot, 5, 0)
 
         grid_layout.setColumnStretch(0, 1)
-        grid_layout.setColumnStretch(1, 0)
+        grid_layout.setColumnStretch(1, 1)
         grid_layout.setColumnStretch(2, 1)
         grid_layout.setColumnStretch(3, 1)
         grid_layout.setColumnStretch(4, 1)

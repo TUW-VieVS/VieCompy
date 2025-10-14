@@ -45,7 +45,7 @@ def compute_solution(
 
     if COMB_solution["estimate"]["total_number_of_parameters"] != 0:
         LOG.info(
-            f" --- The estimation of global parameters took %s seconds! ---"
+            f"--- The estimation of global parameters took %s seconds! ---"
             % round((time.time() - start_time), 2)
         )
         del COMB_solution["N"], start_time
@@ -84,11 +84,12 @@ def compute_solution(
             PathCS,
         )
         LOG.info(
-            f" --- The estimation of backward solution took %s seconds (%s s per session)! ---"
+            f"--- The estimation of backward solution took %s seconds (%s s per session)! ---"
             % (
                 round(time.time() - start_time, 2),
                 round(
-                    (time.time() - start_time) / len(COMB_sessions["all"]["sessions"]),
+                    (time.time() - start_time)
+                    / len(COMB_sessions["VLBI"]["all"]["sessions"]),
                     2,
                 ),
             )
@@ -99,7 +100,7 @@ def compute_solution(
     LOG.info("C ... Derivation of covariance information")
     start_time = time.time()
     (
-        COMB_sessions,
+        COMB_sessions["VLBI"],
         COMB_solution["number_of_observations"],
         COMB_solution["number_of_unknowns"],
         COMB_solution["number_of_constraints"],
@@ -114,7 +115,7 @@ def compute_solution(
         COMB_solution["dx"],
         COMB_solution["Q"],
         COMB_solution["lTPl"],
-        COMB_sessions,
+        COMB_sessions["VLBI"],
         COMB_solution["estimate"]["total_number_of_parameters"],
         COMB_solution["constraints"]["soft"]["total_number_of_constraints"],
         (

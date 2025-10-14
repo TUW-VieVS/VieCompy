@@ -13,9 +13,9 @@ import sys
 import gui.configs.gui
 import gui.configs.logs
 from gui import common
-from gui import start
-from gui import general
-from gui import parameters
+from gui import tab_start
+from gui import tab_general_settings
+from gui import tab_parameterization
 from gui import run
 import main
 from FUNCTIONS import common as com
@@ -67,10 +67,10 @@ if __name__ == "__main__":
 
             # generate tabs
             self.current_gui_settings = copy.deepcopy(gui.configs.gui.GUI_DEFAULTS)
-            self.tab_start = start.Main()
-            self.tab_general = general.Main(self.write_gui_settings)
-            self.tab_param_general = parameters.Main(self.write_gui_settings)
-            self.tab_param_datum = parameters.Datum(self.write_gui_settings)
+            self.tab_start = tab_start.Main()
+            self.tab_general = tab_general_settings.Main(self.write_gui_settings)
+            self.tab_param_general = tab_parameterization.Main(self.write_gui_settings)
+            self.tab_param_datum = tab_parameterization.Datum(self.write_gui_settings)
 
             self.tabs = QTabWidget()
             self.tabs.addTab(self.tab_start, "Start")
@@ -79,6 +79,33 @@ if __name__ == "__main__":
             self.tabs.addTab(self.tab_param_datum, "Parameterization/Datum")
 
             ## connect input of tabs
+            ### check if more than one technique selected to enable introduction of ties
+            self.tab_general.input.cb_VLBI.toggled.connect(
+                lambda: common.disable_on_2buttons_checked_AND(
+                    self.tab_general.input.cb_VLBI.isChecked(),
+                    self.tab_general.input.cb_SLR.isChecked(),
+                    self.tab_general.others.cb_local_ties,
+                    self.tab_general.others.path_local_ties,
+                    # self.tab_general.others.cb_global_ties,
+                )
+            )
+            self.tab_general.others.cb_local_ties.setEnabled(False)
+            self.tab_general.others.path_local_ties.setEnabled(False)
+            self.tab_general.others.cb_global_ties.setEnabled(False)
+
+            self.tab_general.input.cb_SLR.toggled.connect(
+                lambda: common.disable_on_2buttons_checked_AND(
+                    self.tab_general.input.cb_VLBI.isChecked(),
+                    self.tab_general.input.cb_SLR.isChecked(),
+                    self.tab_general.others.cb_local_ties,
+                    self.tab_general.others.path_local_ties,
+                    # self.tab_general.others.cb_global_ties,
+                )
+            )
+            self.tab_general.others.cb_local_ties.setEnabled(False)
+            self.tab_general.others.path_local_ties.setEnabled(False)
+            self.tab_general.others.cb_global_ties.setEnabled(False)
+
             ### check if station coordinates are estimated + estimate velocities
             self.tab_param_general.general.rb_ant_coords_est.toggled.connect(
                 lambda: common.disable_on_button_checked(
@@ -131,7 +158,7 @@ if __name__ == "__main__":
                 )
             )
 
-            ### check if source coordinates are estimated -> activate TRF parameterization
+            ### check if source coordinates are estimated -> activate CRF parameterization
             self.tab_param_general.general.rb_source_coords_est.toggled.connect(
                 lambda: common.disable_on_button_checked(
                     self.tab_param_general.general.rb_source_coords_est.isChecked(),
@@ -241,7 +268,7 @@ if __name__ == "__main__":
 
             paths: dict = run.gui_to_paths(self)
             autosave_paths_file = os.path.join(
-                gui.configs.gui.AUTOSAVE_FOLDER, run.filename_autosave("pathsGS")
+                gui.configs.gui.AUTOSAVE_FOLDER, run.filename_autosave("path")
             )
             common.write_to_toml(autosave_paths_file, paths)
             LOGGER.info(f"Auto-saved '{autosave_paths_file}'")

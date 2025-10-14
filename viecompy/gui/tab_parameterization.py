@@ -28,6 +28,7 @@ from .common import group_together
 from .common import FileSelect
 from .common import SingleSoftConstraint
 from .common import toggle_label_le_visibility
+from .common import get_folder
 
 
 class Main(QWidget):
@@ -353,21 +354,6 @@ class AdditionalParameter(QGroupBox):
         )
         self.cb_ntsl_apply.setEnabled(False)
 
-        self.dd_ntsl_apply = QComboBox()
-        self.dd_ntsl_apply.addItems(
-            (
-                "DGFI (GGFC)",
-                "GFZ",
-            )
-        )
-        self.cb_ntsl_apply.stateChanged.connect(
-            lambda: disable_on_button_checked(
-                self.cb_ntsl_apply.isChecked(),
-                self.dd_ntsl_apply,
-            )
-        )
-        self.dd_ntsl_apply.setEnabled(False)
-
         self.cb_ntsl_applyNTAL = QCheckBox("ATM")
         self.cb_ntsl_applyNTOL = QCheckBox("OCN")
         self.cb_ntsl_applyHYDL = QCheckBox("HYD")
@@ -379,20 +365,20 @@ class AdditionalParameter(QGroupBox):
                 self.cb_ntsl_applyHYDL,
             )
         )
+
+        self.path_ntsl_apply = FileSelect(write_gui_settings, get_function=get_folder)
+
+        self.cb_ntsl_reverse.toggled.connect(self.update_reverse_reapply_NTSL)
+        self.cb_ntsl_apply.toggled.connect(self.update_reverse_reapply_NTSL)
+        self.cb_ntsl_applyNTAL.toggled.connect(self.update_reverse_reapply_NTSL)
+        self.cb_ntsl_applyNTOL.toggled.connect(self.update_reverse_reapply_NTSL)
+        self.cb_ntsl_applyHYDL.toggled.connect(self.update_reverse_reapply_NTSL)
+
+        self.cb_ntsl_apply.setEnabled(False)
         self.cb_ntsl_applyNTAL.setEnabled(False)
         self.cb_ntsl_applyNTOL.setEnabled(False)
         self.cb_ntsl_applyHYDL.setEnabled(False)
-        self.dd_ntsl_apply.activated.connect(write_gui_settings)
-
-        self.cb_ntsl_reverse.stateChanged.connect(
-            lambda: disable_on_button_checked(
-                self.cb_ntsl_reverse.isChecked(),
-                self.dd_ntsl_apply,
-                self.cb_ntsl_applyNTAL,
-                self.cb_ntsl_applyNTOL,
-                self.cb_ntsl_applyHYDL,
-            )
-        )
+        self.path_ntsl_apply.setEnabled(False)
 
         # add widgets
         # layout
@@ -418,12 +404,12 @@ class AdditionalParameter(QGroupBox):
 
         grid_layout.addWidget(self.cb_estimate_SOUVEL, 4, 0)
 
-        grid_layout.addWidget(self.cb_ntsl_reverse, 5, 0)
-        grid_layout.addWidget(self.cb_ntsl_apply, 5, 1)
-        grid_layout.addWidget(self.dd_ntsl_apply, 5, 2)
-        grid_layout.addWidget(self.cb_ntsl_applyNTAL, 5, 3)
-        grid_layout.addWidget(self.cb_ntsl_applyNTOL, 5, 4)
-        grid_layout.addWidget(self.cb_ntsl_applyHYDL, 5, 5)
+        grid_layout.addWidget(self.cb_ntsl_reverse, 6, 0)
+        grid_layout.addWidget(self.cb_ntsl_apply, 7, 0)
+        grid_layout.addWidget(self.cb_ntsl_applyNTAL, 7, 1)
+        grid_layout.addWidget(self.cb_ntsl_applyNTOL, 7, 2)
+        grid_layout.addWidget(self.cb_ntsl_applyHYDL, 7, 3)
+        grid_layout.addWidget(self.path_ntsl_apply, 7, 4, 1, 3)
 
         self.setLayout(grid_layout)
 
@@ -440,6 +426,27 @@ class AdditionalParameter(QGroupBox):
             except:
                 errors.append("Invalid value for station velocity epoch")
         return errors
+
+    def update_reverse_reapply_NTSL(self):
+        reverse_enabled = self.cb_ntsl_reverse.isChecked()
+        apply_enabled = self.cb_ntsl_apply.isChecked()
+
+        self.cb_ntsl_apply.setEnabled(reverse_enabled)
+        apply_options_enabled = reverse_enabled and apply_enabled
+
+        for a in [
+            self.cb_ntsl_applyNTAL,
+            self.cb_ntsl_applyHYDL,
+            self.cb_ntsl_applyNTOL,
+        ]:
+            a.setEnabled(apply_options_enabled)
+
+        apply_options = (
+            self.cb_ntsl_applyNTAL.isChecked()
+            or self.cb_ntsl_applyHYDL.isChecked()
+            or self.cb_ntsl_applyNTOL.isChecked()
+        )
+        self.path_ntsl_apply.setEnabled(apply_options)
 
 
 class SoftConstraints(QGroupBox):

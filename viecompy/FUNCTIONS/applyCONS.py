@@ -9,6 +9,7 @@ import pandas as pd
 import pickle
 import re
 from scipy.linalg import block_diag
+import sys
 import traceback
 import warnings
 
@@ -244,7 +245,7 @@ def generate_matrix_for_datum_constraints(
             if method_scaling_CRF != "None":
                 LOG.error(
                     common.ERROR_COLOR[0]
-                    + "applyDATUM: Scaling of constraint matrix for CRF datum definition has not been implemented yet!"
+                    + "\tapplyDATUM: Scaling of constraint matrix for CRF datum definition has not been implemented yet!"
                     + common.ERROR_COLOR[1]
                 )
 
@@ -261,7 +262,7 @@ def generate_matrix_for_datum_constraints(
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "generate_matrix_for_datum_constraints.py: an error occurred!"
+            + f"\tgenerate_matrix_for_datum_constraints.py: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -312,7 +313,7 @@ def applyDATUM(
 
     try:
         # check selected method
-        LOG.info("Method for geodetic datum application: " + method_datum)
+        LOG.info("\tMethod for geodetic datum application: " + method_datum)
         _check_selected_method(
             apply_datum_cond["TRF"], apply_datum_cond["CRF"], method_scaling_TRF
         )
@@ -327,24 +328,24 @@ def applyDATUM(
 
         if est_VX:
             LOG.info(
-                "Terrestrial reference frame: applying constraints for station coordinates and velocities "
+                "\tTerrestrial reference frame: applying constraints for station coordinates and velocities "
                 "(" + apply_datum_cond["TRF"] + ")"
             )
         else:
             LOG.info(
-                "Terrestrial reference frame: applying constraints for station coordinates "
+                "\tTerrestrial reference frame: applying constraints for station coordinates "
                 "(" + apply_datum_cond["TRF"] + ")"
             )
         if "NNT" in apply_datum_cond["TRF"] and "NNR" in apply_datum_cond["TRF"]:
             LOG.info(
-                f" - method for scaling constraint matrix (NNT/NNR): "
+                f"\t - method for scaling constraint matrix (NNT/NNR): "
                 + method_scaling_TRF[0]
                 + "/"
                 + method_scaling_TRF[1]
             )
         elif "NNT" in apply_datum_cond["TRF"]:
             LOG.info(
-                f" - method for scaling constraint matrix (NNT): "
+                f"\t - method for scaling constraint matrix (NNT): "
                 + method_scaling_TRF[0]
             )
 
@@ -356,16 +357,17 @@ def applyDATUM(
         if apply_datum_cond["CRF"] != "":
             if est_VRA:
                 LOG.info(
-                    "Celestial reference frame: applying constraints for source coordinates and velocities "
+                    "\tCelestial reference frame: applying constraints for source coordinates and velocities "
                     "(" + apply_datum_cond["CRF"] + ")"
                 )
             else:
                 LOG.info(
-                    "Celestial reference frame: applying constraints for source coordinates "
+                    "\tCelestial reference frame: applying constraints for source coordinates "
                     "(" + apply_datum_cond["CRF"] + ")"
                 )
             LOG.info(
-                f" - method for scaling constraint matrix (NNR): " + method_scaling_CRF
+                f"\t - method for scaling constraint matrix (NNR): "
+                + method_scaling_CRF
             )
 
         if len(B.columns) == 0:
@@ -392,7 +394,7 @@ def applyDATUM(
             ):
                 LOG.warning(
                     common.WARNING_COLOR[0]
-                    + "Attention! The frame stability seems to be not optimal. Consider "
+                    + "\tThe frame stability seems to be not optimal. Consider "
                     "changing/improving the datum definition..."
                     + common.WARNING_COLOR[1]
                 )
@@ -423,7 +425,7 @@ def applyDATUM(
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "applyDATUM.py: an error occurred!"
+            + f"\tapplyDATUM.py: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -558,13 +560,13 @@ def _fill_constraint_matrix_4_DATUM(ref_coord, TRFOrCRF) -> np.array:
         if len(ref_coord) == 6:  # coordinates and velocities
             vx0, vy0, vz0 = ref_coord[3], ref_coord[4], ref_coord[5]
             B_entry[3] = np.array(  # x-velocity
-                [0, 0, 0, vx0, 0, vz0, -vy0, 1, 0, 0, x0, 0, z0, -y0]
+                [0, 0, 0, vx0, 0, -vz0, vy0, 1, 0, 0, x0, 0, z0, -y0]
             )
             B_entry[4] = np.array(  # y-velocity
-                [0, 0, 0, vy0, -vz0, 0, vx0, 0, 1, 0, y0, -z0, 0, x0]
+                [0, 0, 0, vy0, vz0, 0, -vx0, 0, 1, 0, y0, -z0, 0, x0]
             )
             B_entry[5] = np.array(  # z-velocity
-                [0, 0, 0, vz0, vy0, -vx0, 0, 0, 0, 1, z0, y0, -x0, 0]
+                [0, 0, 0, vz0, -vy0, vx0, 0, 0, 0, 1, z0, y0, -x0, 0]
             )
 
     elif TRFOrCRF == "CRF":  # for more details see C.S. Jacobs et al. 2010
@@ -796,7 +798,9 @@ def _apply_datum_using_constraints_and_covariances(
     # calculate weight
     weight_datum = 1 / (pow(formal_error_datum / 1000, 2))  # w = 1/(sigma^2)
     LOG.info(
-        f"Selected covariances for datum conditions: " + str(formal_error_datum) + " mm"
+        f"\tSelected covariances for datum conditions: "
+        + str(formal_error_datum)
+        + " mm"
     )
 
     # weight matrix
@@ -816,6 +820,21 @@ def _apply_datum_using_constraints_and_covariances(
         BPBT = B.dot(P).dot(B.transpose())
         N_datum = N_free.add(BPBT)
 
+        # Note: approach identical to introduction of populated weight-matrix P in Helmert rendering approach!
+        # null = pd.DataFrame(
+        #    np.zeros([len(B.columns), len(B.columns)]),
+        #    index=B.columns,
+        #    columns=B.columns,
+        # )
+        # Pinv = pd.DataFrame(np.linalg.inv(P), index=P.index, columns=P.columns)
+        # N_datum = pd.concat(
+        #    [
+        #        pd.concat([N_free, B], axis=1),
+        #        pd.concat([-B.transpose(), Pinv], axis=1),
+        #    ],
+        #    axis=0,
+        # )
+        # b_datum = pd.concat([b_free, null[null.index[0]]])
     else:
         raise RuntimeError
 
@@ -909,7 +928,7 @@ def generate_matrix_for_velocity_constraints(
                         if flag_interval1 == [] or flag_interval2 == []:
                             LOG.error(
                                 common.ERROR_COLOR[0]
-                                + "generate_matrix_for_velocity_constraints.py: intervals of constant"
+                                + "\tgenerate_matrix_for_velocity_constraints.py: intervals of constant"
                                 " velocities were not found in NEQ!"
                                 + common.ERROR_COLOR[1]
                             )
@@ -1029,7 +1048,7 @@ def generate_matrix_for_velocity_constraints(
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "generate_matrix_for_velocity_constraints.py: an error occurred! "
+            + f"\tgenerate_matrix_for_velocity_constraints.py: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}! "
             + common.ERROR_COLOR[1]
         )
 
@@ -1166,14 +1185,14 @@ def applySOFT(ParamGS, PathCS) -> tuple[dict, dict]:
             constr: str = rel_constraint_of_cur_param[0]
             unit = rel_constraint_of_cur_param[0].split("_")[-1]
             LOG.info(
-                f" - applying rel. constraint on {param}: {ParamGS[constr]} {unit}"
+                f"\t - applying rel. constraint on {param}: {ParamGS[constr]} {unit}"
             )
             applied_cons[param]["rel"] = f"{ParamGS[constr]} {unit}"
         if abs_constraint_of_cur_param:
             constr: str = abs_constraint_of_cur_param[0]
             unit = constr.split("_")[-1]
             LOG.info(
-                f" - applying abs. constraint on {param}: {ParamGS[constr]} {unit}"
+                f"\t - applying abs. constraint on {param}: {ParamGS[constr]} {unit}"
             )
             applied_cons[param]["abs"] = f"{ParamGS[constr]} {unit}"
 
@@ -1401,13 +1420,13 @@ def _form_constraint_matrix_4_SOFT(
     except NameError:
         LOG.error(
             common.ERROR_COLOR[0]
-            + '_form_constraint_matrix_4_SOFT: Define type of constraint as "rel" or "abs"!'
+            + '\t_form_constraint_matrix_4_SOFT: Define type of constraint as "rel" or "abs"!'
             + common.ERROR_COLOR[1]
         )
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "_form_constraint_matrix_4_SOFT: an error occurred!"
+            + f"\t_form_constraint_matrix_4_SOFT: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -1445,7 +1464,7 @@ def _check_constraint_unit_4_SOFT(
         else:
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "_check_constraint_unit_4_SOFT: Constraints for station coordinates and atmospheric parameters need to be specified in [cm] or [m]!"
+                + "\t_check_constraint_unit_4_SOFT: Constraints for station coordinates and atmospheric parameters need to be specified in [cm] or [m]!"
                 + common.ERROR_COLOR[1]
             )
 
@@ -1460,7 +1479,7 @@ def _check_constraint_unit_4_SOFT(
         else:
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "_check_constraint_unit_4_SOFT: Constraints for UT need to be specified in [mas] or [ms]!"
+                + "\t_check_constraint_unit_4_SOFT: Constraints for UT need to be specified in [mas] or [ms]!"
                 + common.ERROR_COLOR[1]
             )
 
@@ -1475,7 +1494,7 @@ def _check_constraint_unit_4_SOFT(
         else:
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "_check_constraint_unit_4_SOFT: Constraints for source coordinates need to be specified in [mas] or [rad]!"
+                + "\t_check_constraint_unit_4_SOFT: Constraints for source coordinates need to be specified in [mas] or [rad]!"
                 + common.ERROR_COLOR[1]
             )
 
@@ -1486,7 +1505,7 @@ def _check_constraint_unit_4_SOFT(
         else:
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "_check_constraint_unit_4_SOFT: Constraints for polar motion and nutation need to be specified in [mas]!"
+                + "\t_check_constraint_unit_4_SOFT: Constraints for polar motion and nutation need to be specified in [mas]!"
                 + common.ERROR_COLOR[1]
             )
 

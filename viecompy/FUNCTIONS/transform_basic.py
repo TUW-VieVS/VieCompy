@@ -4,6 +4,8 @@ import logging
 import math
 import numpy as np
 import pandas as pd
+import sys
+import traceback
 
 from . import common
 
@@ -46,14 +48,14 @@ def datetime2mjd(dt) -> float:
     except AttributeError:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "datetime2mjd: requires datetime object as input!"
+            + "\tdatetime2mjd: requires datetime object as input!"
             + common.ERROR_COLOR[1]
         )
         exit()
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "datetime2mjd: an error occurred!"
+            + f"\tdatetime2mjd: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -113,14 +115,14 @@ def mjd2datetime(mjd) -> datetime:
     except AttributeError:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "mjd2datetime: requires float value as input!"
+            + "\tmjd2datetime: requires float value as input!"
             + common.ERROR_COLOR[1]
         )
         exit()
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "mjd2datetime: an error occurred!"
+            + f"\tmjd2datetime: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -153,14 +155,14 @@ def deg2rad(d, m, s) -> float:
     except AttributeError:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "hms2rad: requires integer or float input values!"
+            + "\thms2rad: requires integer or float input values!"
             + common.ERROR_COLOR[1]
         )
         exit()
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "hms2rad: an error occurred!"
+            + f"\thms2rad: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -198,7 +200,7 @@ def dms2d(d, m, s):
         elif type(d) != int and m != 0 and s != 0:
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "dms2d: Wrong input format!"
+                + "\tdms2d: Wrong input format!"
                 + common.ERROR_COLOR[1]
             )
 
@@ -209,7 +211,9 @@ def dms2d(d, m, s):
 
     except Exception:
         LOG.error(
-            common.ERROR_COLOR[0] + "dms2d: an error occurred!" + common.ERROR_COLOR[1]
+            common.ERROR_COLOR[0]
+            + f"\tdms2d: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
+            + common.ERROR_COLOR[1]
         )
         exit()
 
@@ -238,14 +242,14 @@ def hms2days(h, m, s) -> float:
     except AttributeError:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "hms2days: requires integer of float values as input!"
+            + "\thms2days: requires integer of float values as input!"
             + common.ERROR_COLOR[1]
         )
         exit()
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "hms2days: an error occurred!"
+            + f"\thms2days: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -278,7 +282,7 @@ def hms2rad(input_value) -> float:
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "hms2rad: an error occurred!"
+            + f"\thms2rad: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -312,14 +316,14 @@ def yydoysssss2datetime(yydoysssss) -> datetime:
     except AttributeError:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "yydoysssss2datetime: requires input with the following format: yy:doy:sssss!"
+            + "\tyydoysssss2datetime: requires input with the following format: yy:doy:sssss!"
             + common.ERROR_COLOR[1]
         )
         exit()
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "yydoysssss2datetime: an error occurred!"
+            + f"\tyydoysssss2datetime: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -355,7 +359,7 @@ def datetime2yydoysssss(dt) -> str:
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "datetime2yydoysssss: an error occurred!"
+            + f"\tdatetime2yydoysssss: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -411,6 +415,6 @@ def year2mjd(year):
     else:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "Reference epoch must be integer!"
+            + "\tReference epoch must be integer!"
             + common.ERROR_COLOR[1]
         )

@@ -82,13 +82,6 @@ def gui_to_parameters(self) -> dict:
             val = 0
         params[param_name] = val
 
-    for param_name, checkbox_field, dropdown_field in GUI_TO_PARAMS[
-        "checkbox_dropdown"
-    ]:
-        field: str = eval(f"self.{dropdown_field}").currentText()
-        if eval(f"self.{checkbox_field}").isChecked():
-            params[param_name] = field
-
     for param_name, dropdown_field, lineedit_field in GUI_TO_PARAMS[
         "dropdown_lineedits"
     ]:
@@ -102,7 +95,7 @@ def gui_to_parameters(self) -> dict:
 
 
 def gui_to_paths(self) -> dict:
-    """Returns path information to be written to pathGS file."""
+    """Returns path information to be written to path file."""
     paths = {}
     for param_name, value in GUI_TO_PATHS["constants"]:
         paths[param_name] = value
@@ -112,7 +105,6 @@ def gui_to_paths(self) -> dict:
     return paths
 
 
-def filename_autosave(subname="parameterGS") -> str:
-    """Return filename for autosave parameterGS.txt file."""
-    now = datetime.now()
-    return f"autosave_{subname}_{now.strftime('%Y%m%d%H%M%S')}.toml"
+def filename_autosave(subname="parameter") -> str:
+    """Return filename for autosave parameter.txt file."""
+    return f"autosave_{subname}.toml"

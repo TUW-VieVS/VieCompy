@@ -2,6 +2,7 @@ import datetime
 import logging
 import numpy as np
 import os
+import sys
 import time
 import traceback
 
@@ -188,7 +189,7 @@ def writeGLOBAL(
             check4EOP.sort()
             if len(check4EOP) != 0:
                 file.write("* parameter dx [mas/ms] mx [mas/ms]\t\tepoch\n")
-                _writeGLOBAL_EOP(DX, check4EOP, file)
+                _writeGLOBAL_EOP(DX, MX, check4EOP, file)
             file.write("-EOP/CORRECTIONS\n")
             file.write(block_separator)
 
@@ -242,7 +243,7 @@ def writeGLOBAL(
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "writeGLOBAL: an error occurred!"
+            + f"\twriteGLOBAL: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -612,7 +613,7 @@ def _writeGLOBAL_EOPPARAM(xpo, ypo, ut, nutdx, nutdy, fixERP_network_size, file)
         )
 
 
-def _writeGLOBAL_EOP(DX, check4EOP, file):
+def _writeGLOBAL_EOP(DX, MX, check4EOP, file):
     for est_eop in check4EOP:
         for epoch in DX.loc[est_eop, "----"].keys():
             ref_epoch, start_epoch, end_epoch = epoch[0], epoch[1], epoch[2]
@@ -627,7 +628,13 @@ def _writeGLOBAL_EOP(DX, check4EOP, file):
                         start_epoch,
                         end_epoch,
                     ],
-                    0,
+                    MX.loc[
+                        est_eop,
+                        "----",
+                        ref_epoch,
+                        start_epoch,
+                        end_epoch,
+                    ],
                     ref_epoch,
                 ],
             )
@@ -798,7 +805,7 @@ def writeBACKWARD(
                     if param == "TRF":
                         file.write("+TRF/COORDINATES\n")
                         file.write(
-                            "* station\t\t   x [m]\t\t   y [m]\t\t   z [m]\t mx [m]\t\t my [m]\t\t mz [m]\t\tepoch  session epoch session\t\t  x0 [m]\t\t  y0 [m]\t\t  z0 [m]\t\t mx0 [m]\t my0 [m]\t mz0 [m]\n"
+                            "* station\t\t   x [m]\t\t   y [m]\t\t   z [m]\t mx [m]\t\t my [m]\t\t mz [m]\t\t\tepoch  session epoch session\t\t\t\t\t  x0 [m]\t\t  y0 [m]\t\t  z0 [m]\t\t mx0 [m]\t my0 [m]\t mz0 [m]\n"
                         )
                         _writeBACKWARD_TRF(
                             list_of_reduced_parameter,
@@ -863,7 +870,7 @@ def writeBACKWARD(
                         file.write(block_separator)
 
                 LOG.info(
-                    " --- "
+                    "\t --- "
                     + param
                     + ": done (generating output took "
                     + str(round(time.time() - st, 2))
@@ -872,10 +879,9 @@ def writeBACKWARD(
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "writeBACKWARD: an error occurred!"
+            + f"\twriteBACKWARD: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
-        print(traceback.format_exc())
         exit()
 
 
@@ -916,13 +922,13 @@ def _writeBACKWARD_TRF(
         for sess in list_of_sessions_sorted:
             sess_x = COMB_sessions[sess].BWS["x"]
             sess_std = COMB_sessions[sess].BWS["standard_deviation_dx"]
-            cdp = list(station_codes.keys())[
+            code = list(station_codes.keys())[
                 list(station_codes.values()).index(red_sta)
             ]
 
             find_red_sta = set([t[1] for t in sess_x.index if t[0] == "STAX"])
-            if cdp in find_red_sta:
-                for epoch in sess_x.loc["STAX", cdp].keys():
+            if code in find_red_sta:
+                for epoch in sess_x.loc["STAX", code].keys():
                     ref_epoch, start_epoch, end_epoch = (
                         epoch[0],
                         epoch[1],
@@ -934,42 +940,42 @@ def _writeBACKWARD_TRF(
                             red_sta,
                             sess_x.loc[
                                 "STAX",
-                                cdp,
+                                code,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             sess_x.loc[
                                 "STAY",
-                                cdp,
+                                code,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             sess_x.loc[
                                 "STAZ",
-                                cdp,
+                                code,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             sess_std.loc[
                                 "STAX",
-                                cdp,
+                                code,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             sess_std.loc[
                                 "STAY",
-                                cdp,
+                                code,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             sess_std.loc[
                                 "STAZ",
-                                cdp,
+                                code,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
@@ -979,42 +985,42 @@ def _writeBACKWARD_TRF(
                             sess,
                             COMB_x0.loc[
                                 "STAX",
-                                cdp,
+                                code,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             COMB_x0.loc[
                                 "STAY",
-                                cdp,
+                                code,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             COMB_x0.loc[
                                 "STAZ",
-                                cdp,
+                                code,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             COMB_mx0.loc[
                                 "STAX",
-                                cdp,
+                                code,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             COMB_mx0.loc[
                                 "STAY",
-                                cdp,
+                                code,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
                             COMB_mx0.loc[
                                 "STAZ",
-                                cdp,
+                                code,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
@@ -1223,8 +1229,8 @@ def _writeBACKWARD_TRO(param, list_of_sessions_sorted, COMB_sessions, file):
         find_red_tro = set([t[0] for t in sess_dx.index])
         if param in find_red_tro:
             stations = set([t[0] for t in sess_dx.loc[param].keys()])
-            for cdp in stations:
-                for epoch in sess_dx.loc[param, cdp].keys():
+            for code in stations:
+                for epoch in sess_dx.loc[param, code].keys():
                     ref_epoch, start_epoch, end_epoch = (
                         epoch[0],
                         epoch[1],
@@ -1234,10 +1240,10 @@ def _writeBACKWARD_TRO(param, list_of_sessions_sorted, COMB_sessions, file):
                         "TRO",
                         [
                             param,
-                            COMB_sessions["all"]["stations"][cdp]["name"],
+                            COMB_sessions["all"]["stations"][code]["name"],
                             sess_dx.loc[
                                 param,
-                                cdp,
+                                code,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
@@ -1245,7 +1251,7 @@ def _writeBACKWARD_TRO(param, list_of_sessions_sorted, COMB_sessions, file):
                             * 100,  # m -> cm
                             sess_std.loc[
                                 param,
-                                cdp,
+                                code,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
@@ -1434,7 +1440,7 @@ def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                             line = _format_catalog(
                                 "TRF",
                                 [
-                                    object_dict[code]["DOMES"],
+                                    code,
                                     object_dict[code]["name"],
                                     "VLBI",
                                     code,
@@ -1460,7 +1466,7 @@ def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                             line_vievs = _format_catalog(
                                 "TRF_vievs",
                                 [
-                                    object_dict[code]["DOMES"],
+                                    code,
                                     object_dict[code]["name"],
                                     "VLBI",
                                     code,
@@ -1487,10 +1493,10 @@ def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                             line = _format_catalog(
                                 "TRF",
                                 [
-                                    object_dict[code]["DOMES"],
+                                    code,
                                     object_dict[code]["name"],
                                     "VLBI",
-                                    code,
+                                    object_dict[code]["CDP"],
                                     x_est,
                                     y_est,
                                     z_est,
@@ -1513,10 +1519,10 @@ def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                             line_vievs = _format_catalog(
                                 "TRF_vievs",
                                 [
-                                    object_dict[code]["DOMES"],
+                                    code,
                                     object_dict[code]["name"],
                                     "VLBI",
-                                    code,
+                                    object_dict[code]["CDP"],
                                     x_est,
                                     y_est,
                                     z_est,
@@ -1543,10 +1549,10 @@ def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                         line_vievs = _format_catalog(
                             "TRF_vievs",
                             [
-                                object_dict[code]["DOMES"],
+                                code,
                                 object_dict[code]["name"],
                                 "VLBI",
-                                code,
+                                object_dict[code]["CDP"],
                                 BWS_X.loc["STAX", code, re, se, ee],
                                 BWS_X.loc["STAY", code, re, se, ee],
                                 BWS_X.loc["STAZ", code, re, se, ee],
@@ -1668,7 +1674,7 @@ def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                 # 0: Headline
                 separator = "-" * 150 + "\n"
                 if est_velocity:
-                    LOG.error("Not implemented yet!")
+                    LOG.error("\tNot implemented yet!")
                     exit()
                 else:
                     file.write(
@@ -1696,7 +1702,7 @@ def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "writeCatalog: an error occurred!"
+            + f"\twriteCatalog: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -1966,7 +1972,7 @@ def writeEOXY(
             file.write("%IVS-EOP 3.0 END\n")
 
         LOG.info(
-            " --- "
+            "\t --- "
             + "EOXY"
             + ": done (generating output took "
             + str(round(time.time() - st, 2))
@@ -1975,10 +1981,9 @@ def writeEOXY(
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "writeEOXY: an error occurred!"
+            + f"\twriteEOXY: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
-        print(traceback.format_exc())
         exit()
 
 
@@ -2184,7 +2189,11 @@ def _format_GLOBAL(in_type, columns) -> str:
         )
 
     else:
-        raise RuntimeError("_format_GLOBAL: An error occurred!")
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + f"\t_format_GLOBAL: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
+            + common.ERROR_COLOR[1]
+        )
     return line
 
 
@@ -2288,7 +2297,11 @@ def _format_BACKWARD(in_type, columns) -> str:
         )
 
     else:
-        raise RuntimeError("_format_BACKWARD: An error occurred!")
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + f"\t_format_BACKWARD: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
+            + common.ERROR_COLOR[1]
+        )
     return line
 
 
@@ -2433,5 +2446,9 @@ def _format_catalog(in_type, columns) -> str:
             columns[3],
         )
     else:
-        raise RuntimeError("_format_catalog: An error occurred!")
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + f"\t_format_catalog: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
+            + common.ERROR_COLOR[1]
+        )
     return line

@@ -32,9 +32,9 @@ LOG = logging.getLogger(__name__)
 def generate_output(ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, notes):
 
     ######################################### generate output #########################################################
-    LOG.info("A ... Print estimates of combination")
     # write estimates and standard deviations of global parameters to file
     if COMB_solution["estimate"]["total_number_of_parameters"] != 0:
+        LOG.info("A ... Print estimates of combination")
         start_time = time.time()
         write.writeGLOBAL(
             COMB_solution["dx"],

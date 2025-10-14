@@ -6,6 +6,8 @@ VLBI_path_in="D:/Data4VieCompy/SINEX/VLBI_SLR_2024/VLBI"
 SLR_path_in="D:/Data4VieCompy/SINEX/VLBI_SLR_2024/SLR"
 path_out="VLBI_SLR_VLBI"
 ############################################# additional files ########################################################
+path_STA_ntlcorr="viecompy/DATA/GLOB/TRF/NTSL/DGFI (GGFC)"
+path_STA_localties="viecompy/DATA/GLOB/TRF/LOCALTIE/ITRF2020-TIE-SNX"
 ## VLBI
 VLBI_path_STA_codes="viecompy/DATA/GLOB/TRF/ns-codes.txt"
 VLBI_path_STA_datum="viecompy/DATA/GLOB/TRF/DATUM/VLBI_TRF_datum_vie2020.txt"

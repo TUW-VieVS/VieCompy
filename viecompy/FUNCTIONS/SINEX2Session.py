@@ -7,6 +7,7 @@ import os.path
 import pandas as pd
 import pickle
 import time
+import sys
 import traceback
 
 from . import common
@@ -75,8 +76,8 @@ class Station:
 
     :param name: station name
     :type name: str
-    :param DOMES: DOMES code
-    :type DOMES: str
+    :param CDP: CDP code
+    :type CDP: str
     :param ecc_type: eccentricity type ('XYZ' or 'UEN')
     :type ecc_type: str
     :param ecc_ux: eccentricity in Up or X
@@ -94,7 +95,7 @@ class Station:
     def __init__(
         self,
         name,
-        DOMES,
+        CDP,
         ecc_type,
         ecc_ux,
         ecc_ny,
@@ -102,7 +103,7 @@ class Station:
         aprioriTRF,
     ):
         self.name = name  # station name
-        self.DOMES = DOMES  # DOMES
+        self.CDP = CDP  # CDP
         self.eccentricity = [
             [ecc_type],
             [ecc_ux, ecc_ny, ecc_ez],
@@ -387,23 +388,19 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> Session
         if os.path.exists(
             os.path.join(common.OUT_PATH, PathCS["path_out"], "remove_sessions.txt")
         ):
-            LOG.info("Perform a priori transformation ... not implemented yet")
+            LOG.info("\tPerform a priori transformation ... not implemented yet")
         else:
             LOG.info(
-                "A priori parameterization is consistent over all input SINEX files! Continuing process ..."
+                "\tA priori parameterization is consistent over all input SINEX files! Continuing process ..."
             )
 
         # generate Session objects
         ## create log file for a priori data
         log_file = common.OUT_PATH / PathCS["path_out"] / "log_aprDATA.txt"
-        if os.path.exists(log_file):
-            os.remove(log_file)
         with open(log_file, "w") as file:
             file.write("")
 
-        session_files = os.listdir(
-            os.path.join(common.OUT_PATH, PathCS["path_out"]) + "/CACHE"
-        )
+        session_files = os.listdir(common.OUT_PATH / PathCS["path_out"] / "CACHE")
 
         start_time = time.time()
         (
@@ -438,7 +435,7 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> Session
             tmp = [file.write(l) for l in log]
         LOG.warning(
             common.WARNING_COLOR[0]
-            + "For some "
+            + "\tFor some "
             + technique
             + " stations/sources, no a priori coordinates were found in the "
             "corresponding reference frame! Please refer to log_aprDATA.txt for "
@@ -511,18 +508,18 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> Session
         if len(TECH_sessions["removed"]["RMS"]) != 0:
             LOG.warning(
                 common.WARNING_COLOR[0]
-                + "\nThe following sessions are removed from the combined solution due to a high RMS:"
+                + "\tThe following sessions are removed from the combined solution due to a high RMS:"
                 + common.WARNING_COLOR[1]
             )
             for item in TECH_sessions["removed"]["RMS"]:
-                LOG.warning(" - " + item)
-        LOG.info("Finished processing " + technique + " SINEX files!")
+                LOG.warning("\t - " + item)
+        LOG.info("\tFinished processing " + technique + " SINEX files!")
         return TECH_sessions
 
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "SINEX2Session: an error occurred!"
+            + f"\tSINEX2Session: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -531,7 +528,7 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> Session
 
 def _get_station_information(
     list_of_codes, dict_code2name, SNX_sites_dict
-) -> tuple[list, list, list, list, dict]:
+) -> tuple[list, list, list, list, list, dict]:
     """This function is used to get station related information (names of stations and first and last observation MJD).
 
     :param list_of_codes: list of codes
@@ -541,7 +538,7 @@ def _get_station_information(
     :param SNX_sites_dict: station dictionary from object SNX
     :type SNX_sites_dict: dictionary
 
-    :return: lists of station names, codes, first and last observation MJD
+    :return: lists of station names, codes, domes, first and last observation MJD
     :rtype: lists
 
     External calls:
@@ -550,6 +547,7 @@ def _get_station_information(
     """
 
     list_of_names = []
+    list_of_domes = []
     list_of_firstObsMJD = []
     list_of_lastObsMJD = []
     new_SNX_sites_dict = copy.deepcopy(SNX_sites_dict)
@@ -578,7 +576,7 @@ def _get_station_information(
         if find_code == 0:  # no code found
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "There is a problem with code - station name! (code"
+                + "\tThere is a problem with code - station name! (code"
                 + code
                 + ")"
                 + common.ERROR_COLOR[1]
@@ -588,6 +586,10 @@ def _get_station_information(
             list_of_names.append(
                 find_code[0]["SITE"]
             )  # list with station names of session
+            list_of_domes.append(
+                find_code[0]["DOMES"]
+            )  # list with station names of session
+
         else:
             for sta in find_code:
                 if (
@@ -595,6 +597,7 @@ def _get_station_information(
                     in sta["DESCRIPTION"].strip()
                 ):
                     list_of_names.append(sta["SITE"])
+                    list_of_domes.append(sta["DOMES"])
                     break
         list_of_firstObsMJD.append(
             new_SNX_sites_dict[code]["first_obs"]
@@ -609,6 +612,7 @@ def _get_station_information(
         list_of_firstObsMJD,
         list_of_lastObsMJD,
         list_of_codes,
+        list_of_domes,
         new_SNX_sites_dict,
     )
 
@@ -634,7 +638,7 @@ def _filter_dataframe(DF, index, value) -> pd.DataFrame:
         if not isinstance(value, list) and len(index) == len(value):
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "_filter_dataframe: Please provide lists of indices and values which are of equal length!"
+                + "\t_filter_dataframe: Please provide lists of indices and values which are of equal length!"
                 + common.ERROR_COLOR[1]
             )
             exit()
@@ -706,8 +710,8 @@ def _generate_multiindex_4_NEQ(
                 col_code[idx] = SNX_sources[item][0]
 
             if flag_eop[idx]:
-                col_startepoch[idx] = session_epochs[0]
-                col_endepoch[idx] = session_epochs[1]
+                col_startepoch[idx] = 0.0
+                col_endepoch[idx] = 0.0
 
     elif case == "NEQ":
         col_startepoch = [None] * len(col_refepoch)
@@ -731,8 +735,8 @@ def _generate_multiindex_4_NEQ(
                 col_endepoch[idx] = aprioriCRF[col_code[idx]]["end_epoch"]
 
             if flag_eop[idx]:
-                col_startepoch[idx] = session_epochs[0]
-                col_endepoch[idx] = session_epochs[1]
+                col_startepoch[idx] = 0.0
+                col_endepoch[idx] = 0.0
 
         col_refepoch, col_startepoch, col_endepoch = (
             np.array(col_refepoch),
@@ -836,7 +840,7 @@ def _collect_combined_information(
                             "epoch": session_dict[identifier1].epochs_RF[
                                 0
                             ],  # reference epoch
-                            "DOMES": session_dict[identifier1].DOMES,
+                            "CDP": session_dict[identifier1].CDP,
                         }
                     )
                 elif case == "SOU":
@@ -851,28 +855,11 @@ def _collect_combined_information(
                         }
                     )
             else:
-                if identifier1 in [
-                    "7203",
-                    "7214",
-                    "7547",
-                ]:  # stations with one code but more than one name
-                    if isinstance(combined_dict[identifier2]["name"], list):
-                        if (
-                            session_dict[identifier1].name
-                            not in combined_dict[identifier2]["name"]
-                        ):
-                            combined_dict[identifier2]["name"].append(
-                                session_dict[identifier1].name
-                            )
-                    else:
-                        if (
-                            session_dict[identifier1].name
-                            != combined_dict[identifier2]["name"]
-                        ):
-                            combined_dict[identifier2]["name"] = [
-                                combined_dict[identifier2]["name"],
-                                session_dict[identifier1].name,
-                            ]
+                if session_dict[identifier1].name != combined_dict[identifier2]["name"]:
+                    combined_dict[identifier2]["name"] = [
+                        combined_dict[identifier2]["name"],
+                        session_dict[identifier1].name,
+                    ]
 
     elif case == "PAR":
         for identifier in session_dict.keys():
@@ -1024,7 +1011,7 @@ def _generate_Session(
         milestones = list(milestones.astype(int))
         if current_number_of_session in milestones:
             LOG.info(
-                f" {milestones.index(current_number_of_session) * 10} % of sessions processed ..."
+                f"\t{milestones.index(current_number_of_session) * 10} % of sessions processed ..."
             )
 
         path_pickle = common.OUT_PATH / path_out / "CACHE" / current_snx
@@ -1064,6 +1051,7 @@ def _generate_Session(
             STA_firstObsMJD,
             STA_lastObsMJD,
             STA_codes,
+            STA_domes,
             SNX.sites,
         ) = _get_station_information(list(SNX.sites.keys()), station_codes, SNX.sites)
 
@@ -1074,6 +1062,7 @@ def _generate_Session(
             common.OUT_PATH / path_out,
             STA_names,
             STA_codes,
+            STA_domes,
             STA_firstObsMJD,
             user_defined_discontinuities,
         )
@@ -1081,6 +1070,7 @@ def _generate_Session(
         sess_STA = _generate_Station(
             STA_names,
             STA_codes,
+            STA_domes,
             aprioriTRF,
             SNX,
         )
@@ -1104,7 +1094,7 @@ def _generate_Session(
         else:
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "_generate_Session: Source object of technique is not defined. Process stops ..."
+                + "\t_generate_Session: Source object of technique is not defined. Process stops ..."
                 + common.ERROR_COLOR[1]
             )
 
@@ -1196,7 +1186,7 @@ def _generate_Session(
             x0_SINEX = pd.Series([])
             LOG.warning(
                 common.WARNING_COLOR[0]
-                + "_generate_Session: A priori transformation not implemented for x0 yet!"
+                + "\t_generate_Session: A priori transformation not implemented for x0 yet!"
                 + common.WARNING_COLOR[1]
             )
         else:
@@ -1255,20 +1245,22 @@ def _generate_Session(
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "_generate_Session: an error occurred!"
+            + f"\t_generate_Session: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         print(traceback.format_exc())
         exit()
 
 
-def _generate_Station(STA_names, STA_codes, aprioriTRF, SNX) -> dict:
+def _generate_Station(STA_names, STA_codes, STA_domes, aprioriTRF, SNX) -> dict:
     """This function is used to generate a dictionary with Station objects.
 
     :param STA_names: station names
     :type STA_names: list
     :param STA_codes: station codes
     :type STA_codes: list
+    :param STA_domes: station DOMES
+    :type STA_domes: list
     :param aprioriTRF: a priori reference frame
     :type aprioriTRF: dict
     :param SNX: SINEX
@@ -1281,48 +1273,45 @@ def _generate_Station(STA_names, STA_codes, aprioriTRF, SNX) -> dict:
 
     sess_STA = dict()
     for i, code in enumerate(STA_codes):
+        domes = STA_domes[i]
         ## collect station information from SINEX
-        entries_with_code_in_SNX = _filter_dataframe(SNX.apriori, "Code", code)
+        entries_with_code_in_SNX = _filter_dataframe(SNX.apriori, "Code", domes)
         ## station is not found in SNX APRIORI - code changed?
         if len(entries_with_code_in_SNX) == 0:
             entries_with_code_in_SNX = _filter_dataframe(SNX.apriori, "Code", "0000")
             if len(_filter_dataframe(entries_with_code_in_SNX, "Type", "STAX")) > 1:
                 LOG.error(
                     common.ERROR_COLOR[0]
-                    + "There are more stations with code 0 in SINEX file!"
+                    + "\tThere are more stations with code 0 in SINEX file!"
                     + common.ERROR_COLOR[1]
                 )
                 exit()
             elif len(_filter_dataframe(entries_with_code_in_SNX, "Type", "STAX")) == 1:
                 ## replace placeholder code 0 with real code
-                SNX.apriori["Code"] = SNX.apriori["Code"].replace("0000", code)
+                SNX.apriori["Code"] = SNX.apriori["Code"].replace("0000", domes)
                 SNX.NormalEquationVector["Code"] = SNX.NormalEquationVector[
                     "Code"
-                ].replace("0000", code)
+                ].replace("0000", domes)
                 if estimates_in_sinex:
-                    SNX.estimates["Code"] = SNX.estimates["Code"].replace("0000", code)
+                    SNX.estimates["Code"] = SNX.estimates["Code"].replace("0000", domes)
             else:
                 LOG.error(
                     common.ERROR_COLOR[0]
-                    + f"SINEX2Session: No entries for station "
-                    + code
-                    + " were found in the SINEX file of session "
-                    + current_snx
-                    + "!"
+                    + f"\t_generate_Station: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
                     + common.ERROR_COLOR[1]
                 )
-                # exit()
+                exit()
         del entries_with_code_in_SNX
 
         ### generate new object
-        sess_STA[code] = Station(
+        sess_STA[domes] = Station(
             STA_names[i],
-            SNX.sites[code]["DOMES"],
+            code,
             SNX.sites[code]["ecc_type"],
             SNX.sites[code]["ecc_U/X"],
             SNX.sites[code]["ecc_N/Y"],
             SNX.sites[code]["ecc_E/Z"],
-            aprioriTRF[code],
+            aprioriTRF[domes],
         )
     return sess_STA
 
@@ -1391,6 +1380,7 @@ def _generate_Parameter(SNX):
     ):  # extract epochs of estimation per atmospheric parameter per station
         param_dict = dict()
         for code in list(SNX.sites.keys()):
+            code = SNX.sites[code]["DOMES"]
             # Parameter object per parameter and station
             param_epochs_code = SNX.NormalEquationVector.loc[
                 SNX.NormalEquationVector["Type"] == param

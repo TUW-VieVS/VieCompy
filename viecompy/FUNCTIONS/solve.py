@@ -8,6 +8,7 @@ import pathlib
 import pandas as pd
 import pickle
 import shutil
+import sys
 import traceback
 import warnings
 
@@ -62,7 +63,7 @@ def solveCOMB(
             cond_N = np.linalg.cond(N_comb)
             if cond_N > 1e5:
                 out = (
-                    "N is badly scaled! The condition number of the normal equation matrix is: "
+                    "\tN is badly scaled! The condition number of the normal equation matrix is: "
                     + str(cond_N)
                     + "!"
                 )
@@ -74,14 +75,14 @@ def solveCOMB(
         if "Singular matrix" in str(e):
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "solveCOMB: N-matrix is singular!"
+                + "\tsolveCOMB: N-matrix is singular!"
                 + common.ERROR_COLOR[1]
             )
             exit()
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "solveCOMB: an error occurred!"
+            + f"\tsolveCOMB: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -128,7 +129,7 @@ def _estimate_total_values(
 
             if len(x0_STAX_wrong_ref_epoch) > 0:
                 LOG.warning(
-                    "The reference epoch of some a priori values needs to be adjusted ..."
+                    "\tThe reference epoch of some a priori values needs to be adjusted ..."
                 )
 
         # calculate total estimates
@@ -140,7 +141,7 @@ def _estimate_total_values(
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "_estimate_total_values: an error occurred!"
+            + f"\t_estimate_total_values: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -192,7 +193,7 @@ def solveBWS_parallel(
             .drop(common.VELOCITY_TIES, errors="ignore")
         )
 
-        iter_sessions = list(COMB_sessions["all"]["sessions"].keys())
+        iter_sessions = list(COMB_sessions["VLBI"]["all"]["sessions"].keys())
 
         ## session-wise determination of reduced parameters
         with concurrent.futures.ProcessPoolExecutor() as executor:
@@ -221,18 +222,18 @@ def solveBWS_parallel(
                 else:
                     BWS_SOU_mean = result_tuple[1]
         if not isinstance(BWS_STA_mean, int):
-            COMB_sessions["all"]["BWS_STA_mean"] = BWS_STA_mean.groupby(
+            COMB_sessions["VLBI"]["all"]["BWS_STA_mean"] = BWS_STA_mean.groupby(
                 level=[0, 1, 2, 3, 4]
             ).mean()
         if not isinstance(BWS_SOU_mean, int):
-            COMB_sessions["all"]["BWS_SOU_mean"] = BWS_SOU_mean.groupby(
+            COMB_sessions["VLBI"]["all"]["BWS_SOU_mean"] = BWS_SOU_mean.groupby(
                 level=[0, 1, 2, 3, 4]
             ).mean()
         return COMB_sessions
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "solveBWS: an error occurred!"
+            + f"\tsolveBWS: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -254,7 +255,7 @@ def _backward_solution_per_session(
     milestones = list(milestones.astype(int))
     if current_number_of_session in milestones:
         LOG.info(
-            f" {milestones.index(current_number_of_session) * 10} % of backward solutions performed ..."
+            f"\t{milestones.index(current_number_of_session) * 10} % of backward solutions performed ..."
         )
 
     with open(common.OUT_PATH / out_path / "CACHE_bred" / sess, "rb") as file:
@@ -437,32 +438,33 @@ def solveCOVAR(
             corr_dx_sou = _derive_correlation(C_comb)
 
         # calculate covariance matrix / standard deviation of session-wise parameters
+        path = common.OUT_PATH / out_path / "CACHE_bred"
         if est_bws:
-            path = common.OUT_PATH / out_path / "CACHE_bred"
             for sess in iter_sessions:
-                with open(path / sess, "rb") as file:
-                    csess = pickle.load(file)
-                vTPv_BWS = csess.vTPv
+                if os.path.exists(path / sess):
+                    with open(path / sess, "rb") as file:
+                        csess = pickle.load(file)
+                    vTPv_BWS = csess.vTPv
 
-                n_BWS = COMB_sessions[sess].info.number_of_observations
-                u_BWS = COMB_sessions[sess].info.number_of_unknowns
-                c_BWS = (
-                    num_of_prev_cons_sess_4BWS[sess] + num_cons_soft[sess]
-                    if sess in num_cons_soft
-                    else num_of_prev_cons_sess_4BWS[sess]
-                )
+                    n_BWS = COMB_sessions[sess].info.number_of_observations
+                    u_BWS = COMB_sessions[sess].info.number_of_unknowns
+                    c_BWS = (
+                        num_of_prev_cons_sess_4BWS[sess] + num_cons_soft[sess]
+                        if sess in num_cons_soft
+                        else num_of_prev_cons_sess_4BWS[sess]
+                    )
 
-                # calculate variance factor a posteriori
-                dof_BWS = n_BWS - u_BWS + c_BWS  # degree of freedom
-                # sigma0_2_BWS = vTPv_BWS / dof_BWS  # variance of unit weight a posteriori
+                    # calculate variance factor a posteriori
+                    dof_BWS = n_BWS - u_BWS + c_BWS  # degree of freedom
+                    # sigma0_2_BWS = vTPv_BWS / dof_BWS  # variance of unit weight a posteriori
 
-                # derive covariance matrices and extract variances/ standard deviations for session-wise parameters
-                # C_BWS = sigma0_2_BWS * COMB_sessions[sess].BWS["Q"]
-                C_BWS = csess.Q
-                std_BWS = _extract_standard_deviation(C_BWS)
-                COMB_sessions[sess].BWS["x"] = csess.x
-                COMB_sessions[sess].BWS["dx"] = csess.dx
-                COMB_sessions[sess].BWS["standard_deviation_dx"] = std_BWS
+                    # derive covariance matrices and extract variances/ standard deviations for session-wise parameters
+                    # C_BWS = sigma0_2_BWS * COMB_sessions[sess].BWS["Q"]
+                    C_BWS = csess.Q
+                    std_BWS = _extract_standard_deviation(C_BWS)
+                    COMB_sessions[sess].BWS["x"] = csess.x
+                    COMB_sessions[sess].BWS["dx"] = csess.dx
+                    COMB_sessions[sess].BWS["standard_deviation_dx"] = std_BWS
 
             shutil.rmtree(path)
 
@@ -482,7 +484,7 @@ def solveCOVAR(
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "solveCOVAR: an error occurred!"
+            + f"\tsolveCOVAR: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -513,7 +515,7 @@ def _extract_standard_deviation(Covar) -> pd.Series:
     if not all(var.values > 0):
         LOG.warning(
             common.WARNING_COLOR[0]
-            + "The covariance matrix contains large/ negative variances due to possible numerical issues - the "
+            + "\tThe covariance matrix contains large/ negative variances due to possible numerical issues - the "
             "solution may not be reasonable!" + common.WARNING_COLOR[1]
         )
     return std

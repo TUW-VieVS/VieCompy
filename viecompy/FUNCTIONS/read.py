@@ -1,3 +1,4 @@
+from collections import Counter
 import concurrent.futures
 import copy
 import datetime
@@ -11,6 +12,7 @@ import pickle
 import re
 import scipy as sc
 import sqlite3
+import sys
 import toml
 import traceback
 from collections import defaultdict, Counter
@@ -43,6 +45,8 @@ SINEX_vec_col = [
 ]
 
 known_SINEX_NEQ_store_format = ["VIE_C", "DGF_A"]
+
+SINEX_parameter_CDP2DOMES = ["STAX", "STAY", "STAZ", "TROTOT", "TGNTOT", "TGETOT"]
 
 
 class StationID:
@@ -172,14 +176,14 @@ def get_parameter_for_CS(filepath) -> dict:
     except FileNotFoundError:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "get_parameter_for_GS: File with parameters for combined solution not found!"
+            + "\tget_parameter_for_GS: File with parameters for combined solution not found!"
             + common.ERROR_COLOR[1]
         )
         exit()
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "get_parameter_for_GS: an error occurred!"
+            + "\tget_parameter_for_GS: an error occurred!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -203,21 +207,21 @@ def get_path_for_CS(filepath) -> dict:
     except FileNotFoundError:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "get_path_for_GS: File with paths for combined solution not found!"
+            + "\tget_path_for_GS: File with paths for combined solution not found!"
             + common.ERROR_COLOR[1]
         )
         exit()
     except toml.decoder.TomlDecodeError:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "get_path_for_GS: PathCS.txt/.toml contains \ which can not be decoded!"
+            + "\tget_path_for_GS: PathCS.txt/.toml contains \ which can not be decoded!"
             + common.ERROR_COLOR[1]
         )
         exit()
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "get_path_for_GS: an error occurred!"
+            + f"\tget_path_for_GS: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -242,11 +246,21 @@ def read_input_files(ParamCS, PathCS) -> dict:
 
     try:
         COMB_info = dict()
+
+        ###############################################################################################################
+        #                                               techniques                                                    #
+        ###############################################################################################################
+        selected_techniques = [t for t in common.KNOWN_TECHNIQUES if ParamCS[t]]
+        if ParamCS["VLBI"]:
+            COMB_info["VLBI"] = _read_input_files_vlbi(ParamCS, PathCS)
+
+        if ParamCS["SLR"]:
+            COMB_info["SLR"] = _read_input_files_slr(ParamCS, PathCS)
+
         ###############################################################################################################
         #                                                  common                                                     #
         ###############################################################################################################
-        COMB_info["common"] = dict()
-        COMB_info["common"]["stations"] = dict()
+        COMB_info["common"] = {"stations": dict()}
 
         # seasonal variations in station position
         COMB_info["common"]["stations"]["seasonal_variations"] = {
@@ -262,516 +276,463 @@ def read_input_files(ParamCS, PathCS) -> dict:
             / sol2sid
         )  # periods solar day
 
-        ###############################################################################################################
-        #                                                    VLBI                                                     #
-        ###############################################################################################################
-        if ParamCS["VLBI"]:
-            COMB_info["VLBI"] = dict()
-            COMB_info["VLBI"]["stations"], COMB_info["VLBI"]["sources"] = dict(), dict()
+        # co-located inter-technique stations
+        if ParamCS["local_ties"] and len(selected_techniques) > 1:
+            ## check content of folder
+            local_ties_files = os.listdir(PathCS["path_STA_localties"])
 
-            ########################################### STATION INFORMATION ###############################################
-            # code and DOMES of stations ('ns-codes.txt')
-            staID = []
-            sta_wo_code = []
-            if os.path.exists(PathCS["VLBI_path_STA_codes"]):  # check if file exists
-                with open(PathCS["VLBI_path_STA_codes"], "r") as file:
-                    data = file.readlines()
-                del file
-                for line in data:
-                    if not line.startswith("*"):
-                        ivs_code, name, domes, code, desc = (
-                            line[1:3],
-                            line[4:12].replace(" ", ""),
-                            line[13:22],
-                            line[23:27],
-                            line[28:].replace("\n", ""),
+            ## get common co-located
+            filter_coloc = []
+            for tech in selected_techniques:
+                filter_coloc.extend(COMB_info[tech]["stations"]["colocated"].keys())
+            filter_coloc = [t for t, a in Counter(filter_coloc).items() if a > 1]
+            filter_coloc_dict = {}
+            for c in filter_coloc:
+                filter_coloc_dict[c] = []
+                for tech in selected_techniques:
+                    if c in COMB_info[tech]["stations"]["colocated"]:
+                        filter_coloc_dict[c].extend(
+                            [t[1] for t in COMB_info[tech]["stations"]["colocated"][c]]
                         )
-                        if name == "--------":
-                            name = ivs_code
-                        if code.startswith("--"):
-                            sta_wo_code.append([ivs_code, name, desc])
-                        staID.append(
-                            {
-                                "DOMES": domes,
-                                "SITE": name,
-                                "CODE": code,
-                                "IVSCODE": ivs_code,
-                                "DESCRIPTION": desc,
-                            }
-                        )
-            else:
-                LOG.error(
-                    common.ERROR_COLOR[0]
-                    + f"read_input_files: File {PathCS['STA_ns_codes']} could not be found!"
-                    + common.ERROR_COLOR[1]
-                )
-                exit()
-            del code, domes, desc, name
-            COMB_info["VLBI"]["stations"]["ID"] = StationID(staID)
 
-            ## for stations with no code
-            no_code = {}
-            for line in sta_wo_code:
-                no_code[line[0]] = [line[1], line[2]]
-            # COMB_info["VLBI"]["stations"]["CODE"]["----"] = no_code
+            ## find and read respective files
+            missing_coloc_info = []
+            coloc_index = []
+            for coloc in filter_coloc:
+                file_names = [t for t in local_ties_files if t.startswith(coloc)]
+                for file_name in file_names:
+                    ## extract blocks of information
+                    with open(
+                        os.path.join(PathCS["path_STA_localties"], file_name),
+                        encoding="utf-8",
+                        errors="replace",
+                    ) as file:
+                        data = file.readlines()
+                    LTIE = _extract_SNX_block(data, ["SITE/ID", "SOLUTION/ESTIMATE"])
+                    del file, data
 
-            # identify colocated stations
-            COMB_info["VLBI"]["stations"]["colocated_stations"] = dict()
-            for domes in COMB_info["VLBI"]["stations"]["ID"].by_domes:
-                identifier = domes[0:5]
-                name_code = [
-                    COMB_info["VLBI"]["stations"]["ID"].by_domes[domes]["SITE"],
-                    COMB_info["VLBI"]["stations"]["ID"].by_domes[domes]["CODE"],
-                ]
-                if (
-                    identifier
-                    not in COMB_info["VLBI"]["stations"]["colocated_stations"]
-                ):
-                    COMB_info["VLBI"]["stations"]["colocated_stations"][identifier] = [
-                        name_code
-                    ]
+                    ## check DOMES
+                    inc_sites = [[t.split()[0], t.split()[2]] for t in LTIE["SITE/ID"]]
+
+                    x = 0
+
                 else:
-                    COMB_info["VLBI"]["stations"]["colocated_stations"][
-                        identifier
-                    ].append(name_code)
+                    missing_coloc_info.append(coloc)
+                    continue
 
-            COMB_info["VLBI"]["stations"]["colocated_stations"] = {
-                key: value
-                for key, value in COMB_info["VLBI"]["stations"][
-                    "colocated_stations"
-                ].items()
-                if len(value) > 1
-            }
+                del data
 
-            # additional position discontinuities/breaks
-            if (
-                ParamCS["STA_additional_breaks"]
-                and PathCS["VLBI_path_STA_additional_breaks"]
-            ):
-                COMB_info["VLBI"]["stations"]["user_defined_discontinuities"] = (
-                    _read_discont_file(PathCS["VLBI_path_STA_additional_breaks"])
-                )
-            else:
-                COMB_info["VLBI"]["stations"]["user_defined_discontinuities"] = dict()
-
-            # datum, session-wise reduced and fixed stations
-            (
-                COMB_info["VLBI"]["stations"]["datum"],
-                COMB_info["VLBI"]["stations"]["reduced"],
-                COMB_info["VLBI"]["stations"]["fixed"],
-            ) = ([], {"a priori": [], "criteriaNotFulfilled": []}, [])
-            if ParamCS["STAXYZ"] == 1:
-                # path to file with station names for NNT/NNR condition
-                COMB_info["VLBI"]["stations"]["datum"] = _read_files(
-                    PathCS["VLBI_path_STA_datum"]
-                )
-
-                # session-wise reduced stations
-                if ParamCS["STA_reduce"] and PathCS["VLBI_path_STA_reduce"]:
-                    COMB_info["VLBI"]["stations"]["reduced"]["a priori"] = _read_files(
-                        PathCS["VLBI_path_STA_reduce"]
-                    )
-
-                # fixed stations
-                if ParamCS["STA_fix"] and PathCS["VLBI_path_STA_fix"]:
-                    COMB_info["VLBI"]["stations"]["fixed"] = _read_files(
-                        PathCS["VLBI_path_STA_fix"]
-                    )
-
-            # constant velocities and velocity ties
-            (
-                COMB_info["VLBI"]["stations"]["velcons"],
-                COMB_info["VLBI"]["stations"]["velties"],
-            ) = (
-                {},
-                [],
-            )  # dictionary with station names and intervals
-            if ParamCS["VELXYZ"] == 1:  # if station velocities are estimated ...
-                # ... check for which stations constant velocities should be estimated
-                if ParamCS["STA_velcons"] and PathCS["VLBI_path_STA_velcons"]:
-                    stations_velcons = _read_files(PathCS["VLBI_path_STA_velcons"])
-                    for line in stations_velcons:
-                        if isinstance(line, list):
-                            station = line[0]
-                            epoch = []
-                            for i, entry in enumerate(line[1:]):
-                                if not i % 2:
-                                    epoch.append(
-                                        [
-                                            (
-                                                transform_basic.yydoysssss2mjd(
-                                                    line[i + 1]
-                                                )
-                                                if line[i + 1] != "00:000:00000"
-                                                else 0.0
-                                            ),
-                                            (
-                                                transform_basic.yydoysssss2mjd(
-                                                    line[i + 2]
-                                                )
-                                                if line[i + 2] != "99:999:99999"
-                                                else 99999.0
-                                            ),
-                                        ]
-                                    )
-                        else:
-                            station = line
-                            epoch = []
-                        COMB_info["VLBI"]["stations"]["velcons"][station] = epoch
-
-                # ... check for which stations velocity ties exist (velocity should be equal)
-                if ParamCS["STA_velties"] and PathCS["VLBI_path_STA_velties"]:
-                    COMB_info["VLBI"]["stations"]["velties"] = _read_files(
-                        PathCS["VLBI_path_STA_velties"]
-                    )
-
-            # stations where seasonal harmonics of station positions need to be estimated
-            if (
-                ParamCS["STAAR"] == 1 or ParamCS["STAAE"] == 1 or ParamCS["STAAN"] == 1
-            ) and PathCS["VLBI_path_STA_seasvar"]:
-                COMB_info["VLBI"]["stations"]["seasonal_variations"] = _read_files(
-                    PathCS["VLBI_path_STA_seasvar"]
-                )
-            else:
-                COMB_info["VLBI"]["stations"]["seasonal_variations"] = []
-
-            # check whether loading effects should be reversed/ NTSL corrections reapplied
-            if ParamCS["STA_reverseCalibration_loading"] == 1:
-                if ParamCS["STA_reduceExternalNTLcorrections"]:
-                    if any(
-                        [
-                            ParamCS["STA_reduceExternalNTLcorrections_ATM"],
-                            ParamCS["STA_reduceExternalNTLcorrections_HYD"],
-                            ParamCS["STA_reduceExternalNTLcorrections_OCN"],
-                        ]
-                    ):
-                        applyNTLtype = []
-                        if ParamCS["STA_reduceExternalNTLcorrections_ATM"]:
-                            applyNTLtype.append("ATM")
-                        if ParamCS["STA_reduceExternalNTLcorrections_HYD"]:
-                            applyNTLtype.append("HYD")
-                        if ParamCS["STA_reduceExternalNTLcorrections_OCN"]:
-                            applyNTLtype.append("OCN")
-
-                        path2NTSL = (
-                            common.TRF_PATH
-                            / "NTSL"
-                            / ParamCS["STA_reduceExternalNTLcorrections"]
-                        )
-                        # check if data folder is available
-                        if (
-                            not os.path.exists(path2NTSL)
-                            or len(os.listdir(path2NTSL)) < 2
-                        ):
-                            LOG.error(
-                                common.ERROR_COLOR[0]
-                                + "No NTSL corrections available from "
-                                + ParamCS["STA_reduceExternalNTLcorrections"]
-                                + "! Process stops ..."
-                                + common.ERROR_COLOR[1]
-                            )
-                            exit()
-
-                        LOG.info("Generating database of NTSL corrections...")
-                        if ParamCS["STA_reduceExternalNTLcorrections"] == "DGFI (GGFC)":
-                            # generate sqlite3 database of NTL corrections provided by DGFI (from GGFC data)
-                            (
-                                COMB_info["VLBI"]["stations"][
-                                    "externalNTLcorr_timespan"
-                                ],
-                                COMB_info["VLBI"]["stations"][
-                                    "externalNTLcorr_resolution"
-                                ],
-                            ) = _ntlxyz2db(path2NTSL, applyNTLtype)
-                        elif ParamCS["STA_reduceExternalNTLcorrections"] == "ESMGFZ":
-                            # take existing database or
-                            check4db = "ntl_xyz.db" in os.listdir(path2NTSL)
-                            if check4db:
-                                LOG.warning(
-                                    common.WARNING_COLOR[0]
-                                    + "Warning! The generation of a database from ESMGFZ data "
-                                    "takes some extra time (~3min), however there "
-                                    "is a ntl_xyz.db within the ../NTSL/ESMGFZ "
-                                    "folder." + common.WARNING_COLOR[1]
-                                )
-                                user_input = input(
-                                    common.WARNING_COLOR[0]
-                                    + "Enter 'yes' if you want to use the existing database, else a new database is "
-                                    "generated: " + common.WARNING_COLOR[1]
-                                )
-                                if user_input.lower() == "yes":
-                                    LOG.info("Existing ESMGFZ/ntl_xyz.db used!")
-                                    # get timespan
-                                    connection = sqlite3.connect(
-                                        path2NTSL / "ntl_xyz.db"
-                                    )
-                                    epochs = pd.read_sql(
-                                        "SELECT RefEpoch FROM dataset", connection
-                                    )
-                                    COMB_info["VLBI"]["stations"][
-                                        "externalNTLcorr_timespan"
-                                    ] = [
-                                        epochs.values.min(),
-                                        epochs.values.max(),
-                                    ]
-
-                                    # get included correction types
-                                    tmp = pd.read_sql(
-                                        "SELECT * FROM dataset WHERE RefEpoch == '{index}'".format(
-                                            **{"index": epochs.values.min()}
-                                        ),
-                                        connection,
-                                    )
-
-                                    applyNTLtype_tmp = [t + "_X" for t in applyNTLtype]
-                                    for NTLtype in applyNTLtype_tmp:
-                                        if NTLtype not in list(tmp.columns):
-                                            LOG.error(
-                                                common.ERROR_COLOR[0]
-                                                + "Warning! The existing NTL correction "
-                                                "database does not contain corrections for "
-                                                + NTLtype.removesuffix("_X")
-                                                + "! Process stops ..."
-                                                + common.ERROR_COLOR[1]
-                                            )
-                                            exit()
-
-                                    # get resolution
-                                    COMB_info["VLBI"]["stations"][
-                                        "externalNTLcorr_resolution"
-                                    ] = {}
-                                    for NTLtype in applyNTLtype_tmp:
-                                        values = pd.read_sql(
-                                            "SELECT {index} FROM dataset".format(
-                                                **{"index": NTLtype}
-                                            ),
-                                            connection,
-                                        )
-                                        valid_times = epochs.values[values.notna()]
-                                        COMB_info["VLBI"]["stations"][
-                                            "externalNTLcorr_resolution"
-                                        ][NTLtype] = (
-                                            valid_times[1] - valid_times[0]
-                                        ) * 24
-
-                                    connection.close()
-                                else:
-                                    # generate new sqlite3 database of NTL corrections provided by GFZ
-                                    (
-                                        COMB_info["VLBI"]["stations"][
-                                            "externalNTLcorr_timespan"
-                                        ],
-                                        COMB_info["VLBI"]["stations"][
-                                            "externalNTLcorr_resolution"
-                                        ],
-                                    ) = _esmgfzntl2db(path2NTSL, applyNTLtype)
-                            else:
-                                # generate new sqlite3 database of NTL corrections provided by GFZ
-                                (
-                                    COMB_info["VLBI"]["stations"][
-                                        "externalNTLcorr_timespan"
-                                    ],
-                                    COMB_info["VLBI"]["stations"][
-                                        "externalNTLcorr_resolution"
-                                    ],
-                                ) = _esmgfzntl2db(path2NTSL, applyNTLtype)
-                        else:
-                            LOG.error(
-                                common.ERROR_COLOR[0]
-                                + "No read-in function exists for NTSL corrections provided by "
-                                + ParamCS["STA_reduceExternalNTLcorrections"]
-                                + "! Process stops ..."
-                                + common.ERROR_COLOR[1]
-                            )
-                            exit()
-                else:
-                    ParamCS["STA_reduceExternalNTLcorrections_ATM"] = 0
-                    ParamCS["STA_reduceExternalNTLcorrections_HYD"] = 0
-                    ParamCS["STA_reduceExternalNTLcorrections_OCN"] = 0
-            else:
-                ParamCS["STA_reduceExternalNTLcorrections"] = 0
-                ParamCS["STA_reduceExternalNTLcorrections_ATM"] = 0
-                ParamCS["STA_reduceExternalNTLcorrections_HYD"] = 0
-                ParamCS["STA_reduceExternalNTLcorrections_OCN"] = 0
-
-            ########################################### SOURCE INFORMATION #################################################
-            if ParamCS["SOURADE"] == 1:
-                # path to file with source names for NNT/NNR condition
-                COMB_info["VLBI"]["sources"]["datum"] = _read_files(
-                    PathCS["VLBI_path_SOU_datum"]
-                )
-
-                # path to file with sources that will be fixed to apriori values
-                if ParamCS["SOU_fix"] and PathCS["VLBI_path_SOU_fix"]:
-                    COMB_info["VLBI"]["sources"]["fixed"] = _read_files(
-                        PathCS["VLBI_path_SOU_fix"]
-                    )
-                else:
-                    COMB_info["VLBI"]["sources"]["fixed"] = []
-
-                # path to file with sources that will be session-wise reduced
-                if ParamCS["SOU_reduce"] and PathCS["VLBI_path_SOU_reduce"]:
-                    COMB_info["VLBI"]["sources"]["reduced"] = _read_files(
-                        PathCS["VLBI_path_SOU_reduce"]
-                    )
-                else:
-                    COMB_info["VLBI"]["sources"]["reduced"] = []
-            else:
-                (
-                    COMB_info["VLBI"]["sources"]["datum"],
-                    COMB_info["VLBI"]["sources"]["reduced"],
-                    COMB_info["VLBI"]["sources"]["fixed"],
-                ) = (
-                    [],
-                    [],
-                    [],
-                )
-
-        ###############################################################################################################
-        #                                                    SLR                                                      #
-        ###############################################################################################################
-        if ParamCS["SLR"]:
-            COMB_info["SLR"] = dict()
-            COMB_info["SLR"]["stations"], COMB_info["SLR"]["sources"] = dict(), dict()
-
-            ######################################## STATION INFORMATION ##############################################
-            # get identifier of stations (taken from current ILRS ITRF solution)
-            data = _read_station_catalog(PathCS["SLR_path_STA_codes"])
-            data = data.drop_duplicates(subset="DOMES")
-            COMB_info["SLR"]["stations"]["ID"] = StationID(
-                data[["DOMES", "SITE", "CODE"]].to_dict(orient="records")
-            )
-
-            # identify colocated stations
-            COMB_info["SLR"]["stations"]["colocated_stations"] = dict()
-            for domes in COMB_info["SLR"]["stations"]["ID"].by_domes:
-                identifier = domes[0:5]
-                name_code = [
-                    COMB_info["SLR"]["stations"]["ID"].by_domes[domes]["SITE"],
-                    COMB_info["SLR"]["stations"]["ID"].by_domes[domes]["CODE"],
-                ]
-                if identifier not in COMB_info["SLR"]["stations"]["colocated_stations"]:
-                    COMB_info["SLR"]["stations"]["colocated_stations"][identifier] = [
-                        name_code
-                    ]
-                else:
-                    COMB_info["SLR"]["stations"]["colocated_stations"][
-                        identifier
-                    ].append(name_code)
-
-            COMB_info["SLR"]["stations"]["colocated_stations"] = {
-                key: value
-                for key, value in COMB_info["SLR"]["stations"][
-                    "colocated_stations"
-                ].items()
-                if len(value) > 1
-            }
-
-            # additional position discontinuities/breaks
-            if (
-                ParamCS["STA_additional_breaks"]
-                and PathCS["SLR_path_STA_additional_breaks"]
-            ):
-                COMB_info["SLR"]["stations"]["user_defined_discontinuities"] = (
-                    _read_discont_file(PathCS["SLR_path_STA_additional_breaks"])
-                )
-            else:
-                COMB_info["SLR"]["stations"]["user_defined_discontinuities"] = dict()
-
-            # datum, session-wise reduced and fixed stations
-            (
-                COMB_info["SLR"]["stations"]["datum"],
-                COMB_info["SLR"]["stations"]["reduced"],
-                COMB_info["SLR"]["stations"]["fixed"],
-            ) = ([], {"a priori": [], "criteriaNotFulfilled": []}, [])
-            if ParamCS["STAXYZ"] == 1:
-                # path to file with station names for NNT/NNR conditions
-                COMB_info["SLR"]["stations"]["datum"] = _read_files(
-                    PathCS["SLR_path_STA_datum"]
-                )
-                COMB_info["SLR"]["stations"]["datum"] = [
-                    " ".join(item) if isinstance(item, list) else item
-                    for item in COMB_info["SLR"]["stations"]["datum"]
-                ]
-
-                # session-wise reduced stations
-                if ParamCS["STA_reduce"] and PathCS["SLR_path_STA_reduce"]:
-                    COMB_info["SLR"]["stations"]["reduced"]["a priori"] = _read_files(
-                        PathCS["SLR_path_STA_reduce"]
-                    )
-
-                # fixed stations
-                if ParamCS["STA_fix"] and PathCS["SLR_path_STA_fix"]:
-                    COMB_info["SLR"]["stations"]["fixed"] = _read_files(
-                        PathCS["SLR_path_STA_fix"]
-                    )
-
-            # constant velocities and velocity ties
-            (
-                COMB_info["SLR"]["stations"]["velcons"],
-                COMB_info["SLR"]["stations"]["velties"],
-            ) = (
-                {},
-                [],
-            )  # dictionary with station names and intervals
-            if ParamCS["VELXYZ"] == 1:  # if station velocities are estimated ...
-                # ... check for which stations constant velocities should be estimated
-                if ParamCS["STA_velcons"] and PathCS["SLR_path_STA_velcons"]:
-                    stations_velcons = _read_files(PathCS["SLR_path_STA_velcons"])
-                    for line in stations_velcons:
-                        if isinstance(line, list):
-                            station = line[0]
-                            epoch = []
-                            for i, entry in enumerate(line[1:]):
-                                if not i % 2:
-                                    epoch.append(
-                                        [
-                                            (
-                                                transform_basic.yydoysssss2mjd(
-                                                    line[i + 1]
-                                                )
-                                                if line[i + 1] != "00:000:00000"
-                                                else 0.0
-                                            ),
-                                            (
-                                                transform_basic.yydoysssss2mjd(
-                                                    line[i + 2]
-                                                )
-                                                if line[i + 2] != "99:999:99999"
-                                                else 99999.0
-                                            ),
-                                        ]
-                                    )
-                        else:
-                            station = line
-                            epoch = []
-                        COMB_info["SLR"]["stations"]["velcons"][station] = epoch
-
-            # ... check for which stations velocity ties exist (velocity should be equal)
-            if ParamCS["STA_velties"] and PathCS["SLR_path_STA_velties"]:
-                COMB_info["SLR"]["stations"]["velties"] = _read_files(
-                    PathCS["SLR_path_STA_velties"]
-                )
-
-            # stations where seasonal harmonics of station positions need to be estimated
-            if (
-                ParamCS["STAAR"] == 1 or ParamCS["STAAE"] == 1 or ParamCS["STAAN"] == 1
-            ) and PathCS["SLR_path_STA_seasvar"]:
-                ## seasonal variations in station position
-                COMB_info["SLR"]["stations"]["seasonal_variations"] = _read_files(
-                    PathCS["SLR_path_STA_seasvar"]
-                )
-            else:
-                COMB_info["SLR"]["stations"]["seasonal_variations"] = []
+        x = 0
 
         return COMB_info
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "read_input_files: an error occurred!"
+            + f"\tread_input_files: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
+
+
+def _read_input_files_vlbi(ParamCS, PathCS):
+    info = {"stations": dict(), "sources": dict()}
+
+    ############################################# STATION INFORMATION #################################################
+    # code and DOMES of stations ('ns-codes.txt')
+    staID = []
+    sta_wo_code = []
+
+    with open(PathCS["VLBI_path_STA_codes"], "r") as file:
+        data = file.readlines()
+    del file
+    for line in data:
+        if not line.startswith("*"):
+            ivs_code, name, domes, code, desc = (
+                line[1:3],
+                line[4:12].replace(" ", ""),
+                line[13:22],
+                line[23:27],
+                line[28:].replace("\n", ""),
+            )
+            if name == "--------":
+                name = ivs_code
+            if code.startswith("--"):
+                sta_wo_code.append([ivs_code, name, desc])
+            staID.append(
+                {
+                    "DOMES": domes,
+                    "SITE": name,
+                    "CODE": code,
+                    "IVSCODE": ivs_code,
+                    "DESCRIPTION": desc,
+                }
+            )
+    del code, domes, desc, name
+    info["stations"]["ID"] = StationID(staID)
+
+    ## for stations with no code
+    no_code = {}
+    for line in sta_wo_code:
+        no_code[line[0]] = [line[1], line[2]]
+    # info["stations"]["CODE"]["----"] = no_code
+
+    # identify colocated stations
+    info["stations"]["colocated"] = dict()
+    for domes in info["stations"]["ID"].by_domes:
+        identifier = domes[0:5]
+        name_code = [
+            domes,
+            info["stations"]["ID"].by_domes[domes]["SITE"],
+            info["stations"]["ID"].by_domes[domes]["CODE"],
+        ]
+        if identifier not in info["stations"]["colocated"]:
+            info["stations"]["colocated"][identifier] = [name_code]
+        else:
+            info["stations"]["colocated"][identifier].append(name_code)
+
+    info["stations"]["colocated"] = {
+        key: value
+        for key, value in info["stations"]["colocated"].items()
+        if len(value) > 1
+    }
+
+    # additional position discontinuities/breaks
+    if ParamCS["STA_additional_breaks"] and PathCS["VLBI_path_STA_additional_breaks"]:
+        info["stations"]["user_defined_discontinuities"] = _read_discont_file(
+            PathCS["VLBI_path_STA_additional_breaks"]
+        )
+    else:
+        info["stations"]["user_defined_discontinuities"] = dict()
+
+    # datum, session-wise reduced and fixed stations
+    (
+        info["stations"]["datum"],
+        info["stations"]["reduced"],
+        info["stations"]["fixed"],
+    ) = ([], {"a priori": [], "criteriaNotFulfilled": []}, [])
+    if ParamCS["STAXYZ"] == 1:
+        # path to file with station names for NNT/NNR condition
+        info["stations"]["datum"] = _read_files(PathCS["VLBI_path_STA_datum"])
+
+        # session-wise reduced stations
+        if ParamCS["STA_reduce"] and PathCS["VLBI_path_STA_reduce"]:
+            info["stations"]["reduced"]["a priori"] = _read_files(
+                PathCS["VLBI_path_STA_reduce"]
+            )
+
+        # fixed stations
+        # if ParamCS["STA_fix"] and PathCS["VLBI_path_STA_fix"]:
+        #    info["stations"]["fixed"] = _read_files(PathCS["VLBI_path_STA_fix"])
+
+    # constant velocities and velocity ties
+    (
+        info["stations"]["velcons"],
+        info["stations"]["velties"],
+    ) = (
+        {},
+        [],
+    )  # dictionary with station names and intervals
+    if ParamCS["VELXYZ"] == 1:  # if station velocities are estimated ...
+        # ... check for which stations constant velocities should be estimated
+        if ParamCS["STA_velcons"] and PathCS["VLBI_path_STA_velcons"]:
+            stations_velcons = _read_files(PathCS["VLBI_path_STA_velcons"])
+            for line in stations_velcons:
+                if isinstance(line, list):
+                    station = line[0]
+                    epoch = []
+                    for i, entry in enumerate(line[1:]):
+                        if not i % 2:
+                            epoch.append(
+                                [
+                                    (
+                                        transform_basic.yydoysssss2mjd(line[i + 1])
+                                        if line[i + 1] != "00:000:00000"
+                                        else 0.0
+                                    ),
+                                    (
+                                        transform_basic.yydoysssss2mjd(line[i + 2])
+                                        if line[i + 2] != "99:999:99999"
+                                        else 99999.0
+                                    ),
+                                ]
+                            )
+                else:
+                    station = line
+                    epoch = []
+                info["stations"]["velcons"][station] = epoch
+
+        # ... check for which stations velocity ties exist (velocity should be equal)
+        if ParamCS["STA_velties"] and PathCS["VLBI_path_STA_velties"]:
+            info["stations"]["velties"] = _read_files(PathCS["VLBI_path_STA_velties"])
+
+    # stations where seasonal harmonics of station positions need to be estimated
+    if (
+        ParamCS["STAAR"] == 1 or ParamCS["STAAE"] == 1 or ParamCS["STAAN"] == 1
+    ) and PathCS["VLBI_path_STA_seasvar"]:
+        info["stations"]["seasonal_variations"] = _read_files(
+            PathCS["VLBI_path_STA_seasvar"]
+        )
+    else:
+        info["stations"]["seasonal_variations"] = []
+
+    # check whether loading effects should be reversed/ NTSL corrections reapplied
+    if ParamCS["STA_reverseCalibration_loading"] == 1:
+        if any(
+            [
+                ParamCS["STA_reduceExternalNTLcorrections_ATM"],
+                ParamCS["STA_reduceExternalNTLcorrections_HYD"],
+                ParamCS["STA_reduceExternalNTLcorrections_OCN"],
+            ]
+        ):
+            applyNTLtype = []
+            if ParamCS["STA_reduceExternalNTLcorrections_ATM"]:
+                applyNTLtype.append("ATM")
+            if ParamCS["STA_reduceExternalNTLcorrections_HYD"]:
+                applyNTLtype.append("HYD")
+            if ParamCS["STA_reduceExternalNTLcorrections_OCN"]:
+                applyNTLtype.append("OCN")
+
+            LOG.info("\tGenerating database of NTSL corrections...")
+            if "DGFI (GGFC)" in PathCS["path_STA_ntlcorr"]:
+                # generate sqlite3 database of NTL corrections provided by DGFI (from GGFC data)
+                (
+                    info["stations"]["externalNTLcorr_timespan"],
+                    info["stations"]["externalNTLcorr_resolution"],
+                ) = _ntlxyz2db(PathCS["path_STA_ntlcorr"], applyNTLtype)
+            elif "ESMGFZ" in PathCS["path_STA_ntlcorr"]:
+                # take existing database or
+                check4db = "ntl_xyz.db" in os.listdir(PathCS["path_STA_ntlcorr"])
+                if check4db:
+                    LOG.warning(
+                        common.WARNING_COLOR[0]
+                        + "\tThe generation of a database from ESMGFZ data "
+                        "takes some extra time (~3min), however there "
+                        "is a ntl_xyz.db within the ../NTSL/ESMGFZ "
+                        "folder." + common.WARNING_COLOR[1]
+                    )
+                    user_input = input(
+                        common.WARNING_COLOR[0]
+                        + "\tEnter 'yes' if you want to use the existing database, else a new database is "
+                        "generated: " + common.WARNING_COLOR[1]
+                    )
+                    if user_input.lower() == "yes":
+                        LOG.info("\tExisting ESMGFZ/ntl_xyz.db used!")
+                        # get timespan
+                        connection = sqlite3.connect(
+                            PathCS["path_STA_ntlcorr"] + "/ntl_xyz.db"
+                        )
+                        epochs = pd.read_sql("SELECT RefEpoch FROM dataset", connection)
+                        info["stations"]["externalNTLcorr_timespan"] = [
+                            epochs.values.min(),
+                            epochs.values.max(),
+                        ]
+
+                        # get included correction types
+                        tmp = pd.read_sql(
+                            "SELECT * FROM dataset WHERE RefEpoch == '{index}'".format(
+                                **{"index": epochs.values.min()}
+                            ),
+                            connection,
+                        )
+
+                        applyNTLtype_tmp = [t + "_X" for t in applyNTLtype]
+                        for NTLtype in applyNTLtype_tmp:
+                            if NTLtype not in list(tmp.columns):
+                                LOG.error(
+                                    common.ERROR_COLOR[0]
+                                    + "\tThe existing NTL correction "
+                                    "database does not contain corrections for "
+                                    + NTLtype.removesuffix("_X")
+                                    + "! Process stops ..."
+                                    + common.ERROR_COLOR[1]
+                                )
+                                exit()
+
+                        # get resolution
+                        info["stations"]["externalNTLcorr_resolution"] = {}
+                        for NTLtype in applyNTLtype_tmp:
+                            values = pd.read_sql(
+                                "SELECT {index} FROM dataset".format(
+                                    **{"index": NTLtype}
+                                ),
+                                connection,
+                            )
+                            valid_times = epochs.values[values.notna()]
+                            info["stations"]["externalNTLcorr_resolution"][NTLtype] = (
+                                valid_times[1] - valid_times[0]
+                            ) * 24
+
+                        connection.close()
+                    else:
+                        # generate new sqlite3 database of NTL corrections provided by GFZ
+                        (
+                            info["stations"]["externalNTLcorr_timespan"],
+                            info["stations"]["externalNTLcorr_resolution"],
+                        ) = _esmgfzntl2db(PathCS["path_STA_ntlcorr"], applyNTLtype)
+                else:
+                    # generate new sqlite3 database of NTL corrections provided by GFZ
+                    (
+                        info["stations"]["externalNTLcorr_timespan"],
+                        info["stations"]["externalNTLcorr_resolution"],
+                    ) = _esmgfzntl2db(PathCS["path_STA_ntlcorr"], applyNTLtype)
+            else:
+                LOG.error(
+                    common.ERROR_COLOR[0]
+                    + "\tNo read-in function exists for NTSL corrections provided in "
+                    + PathCS["path_STA_ntlcorr"]
+                    + "! Process stops ..."
+                    + common.ERROR_COLOR[1]
+                )
+                exit()
+    else:
+        ParamCS["STA_reduceExternalNTLcorrections_ATM"] = 0
+        ParamCS["STA_reduceExternalNTLcorrections_HYD"] = 0
+        ParamCS["STA_reduceExternalNTLcorrections_OCN"] = 0
+
+    ############################################# SOURCE INFORMATION ##################################################
+    if ParamCS["SOURADE"] == 1:
+        # path to file with source names for NNT/NNR condition
+        info["sources"]["datum"] = _read_files(PathCS["VLBI_path_SOU_datum"])
+
+        # path to file with sources that will be fixed to apriori values
+        if ParamCS["SOU_fix"] and PathCS["VLBI_path_SOU_fix"]:
+            info["sources"]["fixed"] = _read_files(PathCS["VLBI_path_SOU_fix"])
+        else:
+            info["sources"]["fixed"] = []
+
+        # path to file with sources that will be session-wise reduced
+        if ParamCS["SOU_reduce"] and PathCS["VLBI_path_SOU_reduce"]:
+            info["sources"]["reduced"] = _read_files(PathCS["VLBI_path_SOU_reduce"])
+        else:
+            info["sources"]["reduced"] = []
+    else:
+        (
+            info["sources"]["datum"],
+            info["sources"]["reduced"],
+            info["sources"]["fixed"],
+        ) = (
+            [],
+            [],
+            [],
+        )
+    return info
+
+
+def _read_input_files_slr(ParamCS, PathCS):
+    info = {"stations": dict(), "sources": dict()}
+
+    ############################################ STATION INFORMATION ##################################################
+    # get identifier of stations (taken from current ILRS ITRF solution)
+    data = _read_station_catalog(PathCS["SLR_path_STA_codes"])
+    data = data.drop_duplicates(subset="DOMES")
+    info["stations"]["ID"] = StationID(
+        data[["DOMES", "SITE", "CODE"]].to_dict(orient="records")
+    )
+
+    # identify colocated stations
+    info["stations"]["colocated"] = dict()
+    for domes in info["stations"]["ID"].by_domes:
+        identifier = domes[0:5]
+        name_code = [
+            domes,
+            info["stations"]["ID"].by_domes[domes]["SITE"],
+            info["stations"]["ID"].by_domes[domes]["CODE"],
+        ]
+        if identifier not in info["stations"]["colocated"]:
+            info["stations"]["colocated"][identifier] = [name_code]
+        else:
+            info["stations"]["colocated"][identifier].append(name_code)
+
+    info["stations"]["colocated"] = {
+        key: value
+        for key, value in info["stations"]["colocated"].items()
+        if len(value) > 1
+    }
+
+    # additional position discontinuities/breaks
+    if ParamCS["STA_additional_breaks"] and PathCS["SLR_path_STA_additional_breaks"]:
+        info["stations"]["user_defined_discontinuities"] = _read_discont_file(
+            PathCS["SLR_path_STA_additional_breaks"]
+        )
+    else:
+        info["stations"]["user_defined_discontinuities"] = dict()
+
+    # datum, session-wise reduced and fixed stations
+    (
+        info["stations"]["datum"],
+        info["stations"]["reduced"],
+        info["stations"]["fixed"],
+    ) = ([], {"a priori": [], "criteriaNotFulfilled": []}, [])
+    if ParamCS["STAXYZ"] == 1:
+        # path to file with station names for NNT/NNR conditions
+        info["stations"]["datum"] = _read_files(PathCS["SLR_path_STA_datum"])
+        info["stations"]["datum"] = [
+            " ".join(item) if isinstance(item, list) else item
+            for item in info["stations"]["datum"]
+        ]
+
+        # session-wise reduced stations
+        if ParamCS["STA_reduce"] and PathCS["SLR_path_STA_reduce"]:
+            info["stations"]["reduced"]["a priori"] = _read_files(
+                PathCS["SLR_path_STA_reduce"]
+            )
+
+        # fixed stations
+        if ParamCS["STA_fix"] and PathCS["SLR_path_STA_fix"]:
+            info["stations"]["fixed"] = _read_files(PathCS["SLR_path_STA_fix"])
+
+    # constant velocities and velocity ties
+    (
+        info["stations"]["velcons"],
+        info["stations"]["velties"],
+    ) = (
+        {},
+        [],
+    )  # dictionary with station names and intervals
+    if ParamCS["VELXYZ"] == 1:  # if station velocities are estimated ...
+        # ... check for which stations constant velocities should be estimated
+        if ParamCS["STA_velcons"] and PathCS["SLR_path_STA_velcons"]:
+            stations_velcons = _read_files(PathCS["SLR_path_STA_velcons"])
+            for line in stations_velcons:
+                if isinstance(line, list):
+                    station = line[0]
+                    epoch = []
+                    for i, entry in enumerate(line[1:]):
+                        if not i % 2:
+                            epoch.append(
+                                [
+                                    (
+                                        transform_basic.yydoysssss2mjd(line[i + 1])
+                                        if line[i + 1] != "00:000:00000"
+                                        else 0.0
+                                    ),
+                                    (
+                                        transform_basic.yydoysssss2mjd(line[i + 2])
+                                        if line[i + 2] != "99:999:99999"
+                                        else 99999.0
+                                    ),
+                                ]
+                            )
+                else:
+                    station = line
+                    epoch = []
+                info["stations"]["velcons"][station] = epoch
+
+    # ... check for which stations velocity ties exist (velocity should be equal)
+    if ParamCS["STA_velties"] and PathCS["SLR_path_STA_velties"]:
+        info["stations"]["velties"] = _read_files(PathCS["SLR_path_STA_velties"])
+
+    # stations where seasonal harmonics of station positions need to be estimated
+    if (
+        ParamCS["STAAR"] == 1 or ParamCS["STAAE"] == 1 or ParamCS["STAAN"] == 1
+    ) and PathCS["SLR_path_STA_seasvar"]:
+        ## seasonal variations in station position
+        info["stations"]["seasonal_variations"] = _read_files(
+            PathCS["SLR_path_STA_seasvar"]
+        )
+    else:
+        info["stations"]["seasonal_variations"] = []
+    return info
 
 
 def _read_files(filepath) -> list:
@@ -816,7 +777,7 @@ def _read_files(filepath) -> list:
         else:
             LOG.error(
                 common.ERROR_COLOR[0]
-                + f"read_input_files: File "
+                + f"\tread_input_files: File "
                 + filepath
                 + " could not be found in the "
                 + os.path.basename(filepath)
@@ -827,7 +788,7 @@ def _read_files(filepath) -> list:
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "_read_files: an error occurred!"
+            + f"\t_read_files: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -853,7 +814,7 @@ def _read_discont_file(filepath) -> dict:
         with open(filepath, "r") as file:
             data = file.readlines()
         del file
-        block_epochs, block_estimate = _extract_SNX_block(
+        discont = _extract_SNX_block(
             data, ["DISCONTINUITY/EPOCHS", "DISCONTINUITY/ESTIMATES"]
         )
 
@@ -863,7 +824,7 @@ def _read_discont_file(filepath) -> dict:
             STA_additional_breaks_wo_apriori_values,
             STA_additional_breaks_w_apriori_values,
         ) = ([], [])
-        for line in block_epochs:
+        for line in discont["DISCONTINUITY/EPOCHS"]:
             if line.startswith("*"):  # ignore comments
                 continue
             else:
@@ -872,7 +833,9 @@ def _read_discont_file(filepath) -> dict:
 
                 # check for a priori values
                 code_estimates = [
-                    t.split() for t in block_estimate if t.split()[1] == code
+                    t.split()
+                    for t in discont["DISCONTINUITY/ESTIMATES"]
+                    if t.split()[1] == code
                 ]
                 sol_code_estimates = [t for t in code_estimates if t[3] == soln]
 
@@ -900,7 +863,7 @@ def _read_discont_file(filepath) -> dict:
                     elif len(sol_code_estimates) != 6:
                         LOG.error(
                             common.ERROR_COLOR[0]
-                            + "_read_discont_file: an error occurred!"
+                            + f"\t_read_discont_file: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
                             + common.ERROR_COLOR[1]
                         )
                     STA_additional_breaks_w_apriori_values.append(code)
@@ -928,7 +891,7 @@ def _read_discont_file(filepath) -> dict:
                     if soln in additional_intervals_apriori[code]:
                         LOG.error(
                             common.ERROR_COLOR[0]
-                            + "Within the given discontinuity file the same solution number is used twice for station "
+                            + "\tWithin the given discontinuity file the same solution number is used twice for station "
                             + code
                             + "! Please adjust solution numbers or uncomment line if break should not be used!"
                             + common.ERROR_COLOR[1]
@@ -960,7 +923,7 @@ def _read_discont_file(filepath) -> dict:
             )
             LOG.warning(
                 common.WARNING_COLOR[0]
-                + "No a priori coordinates for additional breaks in station coordinates are provided in "
+                + "\tNo a priori coordinates for additional breaks in station coordinates are provided in "
                 "corresponding input file. A priori values are \nintroduced based on the a priori estimates"
                 " for the following stations: "
                 + ", ".join(STA_additional_breaks_wo_apriori_values)
@@ -972,7 +935,7 @@ def _read_discont_file(filepath) -> dict:
             )
             LOG.warning(
                 common.WARNING_COLOR[0]
-                + "A priori coordinates for additional breaks in station coordinates are provided in "
+                + "\tA priori coordinates for additional breaks in station coordinates are provided in "
                 "corresponding input file and are used in the \ncombination process for the following "
                 "stations: "
                 + ", ".join(STA_additional_breaks_w_apriori_values)
@@ -983,7 +946,7 @@ def _read_discont_file(filepath) -> dict:
     except FileNotFoundError:
         LOG.error(
             common.ERROR_COLOR[0]
-            + " readVLBIDiscont: File "
+            + "\t_read_discont_file: File "
             + filepath
             + " not found!"
             + common.ERROR_COLOR[1]
@@ -992,7 +955,7 @@ def _read_discont_file(filepath) -> dict:
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "readVLBIDiscont: an error occurred!"
+            + f"\t_read_discont_file: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -1003,7 +966,7 @@ def _ntlxyz2db(path2data, applyNTLtype) -> list:
     non-tidal loading corrections for VLBI stations and generates a database which is accessed later.
 
     :param path2data: path to folder with corrections
-    :type path2data: path
+    :type path2data: str
     :param applyNTLtype: list of to-be applied NTL corrections
     :type applyNTLtype: list
 
@@ -1036,10 +999,10 @@ def _ntlxyz2db(path2data, applyNTLtype) -> list:
     )
 
     for i_sta, sta in enumerate(station_files):
-        with open(path2data / sta, "r") as file:
+        with open(os.path.join(path2data, sta), "r") as file:
             data = file.readlines()
         sta = sta.removesuffix(".ntl_xyz")
-        sta = sta[0:4]
+        sta = sta[4:]
 
         # remove headlines
         for i_line, line in enumerate(data):
@@ -1093,14 +1056,14 @@ def _ntlxyz2db(path2data, applyNTLtype) -> list:
     if flag_missing_corr != 0:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "NTSL corrections are not available for all selected types. Process stops ..."
+            + "\tNTSL corrections are not available for all selected types. Process stops ..."
             + common.ERROR_COLOR[1]
         )
 
     ## save as sqlite3 database
     # name = "ntl_xyz_" + first_epoch_str + "_" + last_epoch_str + ".db"
     name = "ntl_xyz.db"
-    connection = sqlite3.connect(path2data / name)
+    connection = sqlite3.connect(os.path.join(path2data, name))
     ntlxyz.to_sql("dataset", connection, if_exists="replace", index=False)
     connection.close()
 
@@ -1113,7 +1076,7 @@ def _esmgfzntl2db(path2data, applyNTLtype) -> tuple[list, dict]:
     epoch and resolution of corrections [in hours] are returned.
 
     :param path2data: path to folder with corrections
-    :type path2data: path
+    :type path2data: str
     :param applyNTLtype: list of to-be applied NTL corrections
     :type applyNTLtype: list
 
@@ -1133,7 +1096,7 @@ def _esmgfzntl2db(path2data, applyNTLtype) -> tuple[list, dict]:
     if len(check) != 0:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "Folders with NTSL corrections are not available for all selected types. Process stops ..."
+            + "\tFolders with NTSL corrections are not available for all selected types. Process stops ..."
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -1141,7 +1104,9 @@ def _esmgfzntl2db(path2data, applyNTLtype) -> tuple[list, dict]:
     # compare content of folders
     for i_t, t in enumerate(applyNTLtype):
         if i_t == 0:
-            num_sta0 = len(os.listdir(path2data / NTSL_convdict[applyNTLtype[i_t]]))
+            num_sta0 = len(
+                os.listdir(os.path.join(path2data, NTSL_convdict[applyNTLtype[i_t]]))
+            )
         else:
             if NTSL_convdict[applyNTLtype[i_t]] in folders:
                 if (
@@ -1150,7 +1115,7 @@ def _esmgfzntl2db(path2data, applyNTLtype) -> tuple[list, dict]:
                 ):
                     LOG.error(
                         common.ERROR_COLOR[0]
-                        + "The following subfolders with NTSL corrections do not have corrections for the same stations: "
+                        + "\tThe following subfolders with NTSL corrections do not have corrections for the same stations: "
                         + first_ntslcorr
                         + " + "
                         + NTSL_convdict[applyNTLtype[i]]
@@ -1161,11 +1126,11 @@ def _esmgfzntl2db(path2data, applyNTLtype) -> tuple[list, dict]:
 
     detrend_refepoch = 57023.0
     LOG.info(
-        " ... ESMGFZ NTSL corrections are detrended and offset at reference epoch 2015.0 (hard-coded) is removed!"
+        "\t... ESMGFZ NTSL corrections are detrended and offset at reference epoch 2015.0 (hard-coded) is removed!"
     )
 
     # generate station list
-    station_list = os.listdir(path2data / NTSL_convdict[applyNTLtype[0]])
+    station_list = os.listdir(os.path.join(path2data, NTSL_convdict[applyNTLtype[i_t]]))
     station_list = [t.split(".")[1] for t in station_list]
 
     with concurrent.futures.ProcessPoolExecutor() as executor:
@@ -1194,7 +1159,7 @@ def _esmgfzntl2db(path2data, applyNTLtype) -> tuple[list, dict]:
 
     ## save as sqlite3 database
     name = "ntl_xyz.db"
-    connection = sqlite3.connect(path2data / name)
+    connection = sqlite3.connect(os.path.join(path2data, name))
     ntlxyz.to_sql("dataset", connection, if_exists="replace", index=False)
     connection.close()
 
@@ -1208,7 +1173,7 @@ def _esmgfzntl2db_perstation(
     non-tidal loading corrections for VLBI stations and pandas Dataframes.
 
     :param path2data: path to folder with corrections
-    :type path2data: path
+    :type path2data: str
     :param applyNTLtype: list of to-be applied NTL corrections
     :type applyNTLtype: list
     :param station: current station
@@ -1223,15 +1188,17 @@ def _esmgfzntl2db_perstation(
 
     header_map = {"duV": "V", "duNS": "N", "duEW": "E"}
 
-    stationcode = station[0:4]
+    stationcode = station[4:]
     prefix = "ESMGFZ_"
 
     # per to-be applied correction
     for i_NTLtype, NTLtype in enumerate(applyNTLtype):
         with open(
             path2data
-            / NTSL_convdict[NTLtype]
-            / (prefix + NTSL_convdict[NTLtype] + "." + station + ".txt"),
+            + "/"
+            + NTSL_convdict[NTLtype]
+            + "/"
+            + (prefix + NTSL_convdict[NTLtype] + "." + station + ".txt"),
             "r",
         ) as file:
             data = file.readlines()
@@ -1377,6 +1344,7 @@ def read_a_priori_TRF(
     OUT_PATH,
     STA_names,
     STA_code,
+    STA_domes,
     STA_firstObsMJD,
     additional_breaks,
 ) -> dict:
@@ -1390,8 +1358,10 @@ def read_a_priori_TRF(
     :type OUT_PATH: str
     :param STA_names: stations participating in session
     :type STA_names: list
-    :param STA_code: station codes participating in session
+    :param STA_code: station CDP codes participating in session
     :type STA_code: list
+    :param STA_domes: station DOMES participating in session
+    :type STA_domes: list
     :param STA_firstObsMJD: MJDs of observations
     :type STA_firstObsMJD: list
     :param additional_breaks: additional breaks defined by user
@@ -1412,7 +1382,7 @@ def read_a_priori_TRF(
             "itrf2020": "ITRF2020-IVS-TRF.snx",
             "itrf2020_u2023": "ITRF2020-u2023-IVS-TRF.snx",
             "dtrf2020": "DTRF2020_VLBI.snx",
-            "vievstrf": "vievsTrf.txt",
+            "vievstrf": "vievsTrf_FICTIVE_IAG2025.txt",  # TODO IAG2025
             "slrf2020 (23-10-02)": "SLRF2020_POS+VEL_2023.10.02.snx",
         }
 
@@ -1430,7 +1400,7 @@ def read_a_priori_TRF(
         else:
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "read_a_priori_TRF: The selected TRF file "
+                + "\tread_a_priori_TRF: The selected TRF file "
                 + trf_file
                 + " has not been implemented yet! Please use ITRF2014, ITRF2020 or vievsTRF!"
                 + common.ERROR_COLOR[1]
@@ -1476,21 +1446,22 @@ def read_a_priori_TRF(
             ### find right epoch
             for i_sta, code in enumerate(STA_code):
                 station = STA_names[i_sta]
+                domes = STA_domes[i_sta]
                 current_mjd = STA_firstObsMJD[i_sta]
                 selected_soln = _find_epoch(code, current_mjd, intervals_apriori_in_trf)
                 if not selected_soln:
-                    missing_stations.update({station: [code, current_mjd]})
+                    missing_stations.update({station: [code, domes, current_mjd]})
                     continue
 
                 ### build pandas series with a priori values
                 (
-                    aprioriTRF[code],
+                    aprioriTRF[domes],
                     collected_indices,
                     collected_values,
                 ) = _generate_x0_dataframe(
                     "TRF",
                     trf_file.lower(),
-                    code,
+                    domes,
                     selected_soln,
                     collected_indices,
                     collected_values,
@@ -1511,7 +1482,8 @@ def read_a_priori_TRF(
                 ### find right epoch
                 for station in missing_stations:
                     code = missing_stations[station][0]
-                    current_mjd = missing_stations[station][1]
+                    domes = missing_stations[station][1]
+                    current_mjd = missing_stations[station][2]
                     selected_soln = _find_epoch(
                         station, current_mjd, intervals_apriori_in_trf
                     )
@@ -1543,13 +1515,13 @@ def read_a_priori_TRF(
 
                     ### build pandas series with a priori values
                     (
-                        aprioriTRF[code],
+                        aprioriTRF[domes],
                         collected_indices,
                         collected_values,
                     ) = _generate_x0_dataframe(
                         "TRF",
                         "backup_VieVSTRF" if found_station else "-",
-                        code,
+                        domes,
                         selected_soln,
                         collected_indices,
                         collected_values,
@@ -1566,6 +1538,7 @@ def read_a_priori_TRF(
             ### find right epoch
             for i_sta, station in enumerate(STA_names):
                 code = STA_code[i_sta]
+                domes = STA_domes[i_sta]
                 current_mjd = STA_firstObsMJD[i_sta]
                 selected_soln = _find_epoch(
                     station, current_mjd, intervals_apriori_in_trf
@@ -1598,13 +1571,13 @@ def read_a_priori_TRF(
 
                 ### build pandas series with a priori values
                 (
-                    aprioriTRF[code],
+                    aprioriTRF[domes],
                     collected_indices,
                     collected_values,
                 ) = _generate_x0_dataframe(
                     "TRF",
                     trf_file.lower() if found_station else "-",
-                    code,
+                    domes,
                     selected_soln,
                     collected_indices,
                     collected_values,
@@ -1635,7 +1608,7 @@ def read_a_priori_TRF(
     except FileNotFoundError:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "read_a_priori_TRF: File "
+            + "\tread_a_priori_TRF: File "
             + trffile
             + " could not be found in the DATA/GLOB/TRF/ directory!"
             + common.ERROR_COLOR[1]
@@ -1644,7 +1617,7 @@ def read_a_priori_TRF(
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "read_a_priori_TRF: an error occurred!"
+            + f"\tread_a_priori_TRF: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -1715,7 +1688,7 @@ def read_a_priori_CRF(
             elif i > 100:  # first 100 lines are not matching any format
                 LOG.error(
                     common.ERROR_COLOR[0]
-                    + "read_a_priori_CRF: The format of the selected CRF file "
+                    + "\tread_a_priori_CRF: The format of the selected CRF file "
                     + crf_file
                     + " has not been implemented yet!"
                     + common.ERROR_COLOR[1]
@@ -2084,7 +2057,7 @@ def read_a_priori_CRF(
     except FileNotFoundError:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "read_a_priori_CRF: File "
+            + "\tread_a_priori_CRF: File "
             + crffile
             + " could not be found in the DATA/GLOB/CRF/ directory!"
             + common.ERROR_COLOR[1]
@@ -2093,7 +2066,7 @@ def read_a_priori_CRF(
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "read_a_priori_CRF: an error occurred!"
+            + f"\tread_a_priori_CRF: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -2135,7 +2108,7 @@ def aprioriTRF2db(TRF_PATH, trf_file, OUT_PATH, additional_breaks) -> dict:
     else:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "read_a_priori_TRF: The selected TRF file "
+            + "\tread_a_priori_TRF: The selected TRF file "
             + trf_file
             + " has not been implemented yet! Please use ITRF2014, ITRF2020 or vievsTRF!"
             + common.ERROR_COLOR[1]
@@ -2280,7 +2253,7 @@ def _add_additional_breaks(intervals_apriori, intervals_add) -> dict:
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "_add_additional_breaks: an error occurred!"
+            + f"\t_add_additional_breaks: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -2448,7 +2421,7 @@ def _extract_TRF_intervals_apriori(case, data) -> dict:
     else:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "_extract_TRF_intervals_apriori: given format "
+            + "\t_extract_TRF_intervals_apriori: given format "
             + case
             + " not implemented yet!"
             + common.ERROR_COLOR[1]
@@ -2548,7 +2521,7 @@ def _extract_TRF_intervals_apriori_new(case, data) -> dict:
     else:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "_extract_TRF_intervals_apriori: given format "
+            + "\t_extract_TRF_intervals_apriori: given format "
             + case
             + " not implemented yet!"
             + common.ERROR_COLOR[1]
@@ -2624,7 +2597,7 @@ def _find_epoch(current_code, current_mjd, intervals_apriori_in_trf):
     if "selected_soln" not in locals():  # station is not found in a priori TRF
         LOG.error(
             common.ERROR_COLOR[0]
-            + "No interval for station "
+            + "\tNo interval for station "
             + current_code
             + " at MJD "
             + str(current_mjd)
@@ -2766,7 +2739,7 @@ def readSNX(
     # print progress
     if check_parameterization and current_number_of_session == 0:
         LOG.info(
-            "Master session: "
+            "\tMaster session: "
             + filename
             + " (a priori parameterization is saved in output folder) ..."
         )
@@ -2774,7 +2747,7 @@ def readSNX(
     milestones = list(milestones.astype(int))
     if current_number_of_session != 0 and current_number_of_session in milestones:
         LOG.info(
-            f" {milestones.index(current_number_of_session) * 10} % of SINEX files read ..."
+            f"\t{milestones.index(current_number_of_session) * 10} % of SINEX files read ..."
         )
 
     with open(os.path.join(filepath_in, filename), "r") as f:
@@ -2792,7 +2765,7 @@ def readSNX(
     ):
         LOG.error(
             common.ERROR_COLOR[0]
-            + "The possibility to include SINEX files from different techniques or ACs has not "
+            + "\tThe possibility to include SINEX files from different techniques or ACs has not "
             "been implemented yet!" + common.ERROR_COLOR[1]
         )
         exit()
@@ -2815,7 +2788,7 @@ def readSNX(
     if SNX_blocks["NEQ_storing_method"] not in known_SINEX_NEQ_store_format:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "readSNX: NEQ storing method not known or not implemented. Process stops ..."
+            + "\treadSNX: NEQ storing method not known or not implemented. Process stops ..."
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -2838,7 +2811,7 @@ def readSNX(
     else:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "readSNX: reading comment section of SINEX file has not been implemented yet! No check of parameterization"
+            + "\treadSNX: reading comment section of SINEX file has not been implemented yet! No check of parameterization"
             "possible ..." + common.ERROR_COLOR[1]
         )
         check_parameterization = 0
@@ -2876,9 +2849,27 @@ def readSNX(
 
     #################################################### +SITE/ID #####################################################
     sites = {}
+    # transCode = {}
     for row in SNX_blocks["SITE/ID"]:
-        sites[row[0:4].strip()] = {
-            "DOMES": row[8:17],
+        code = row[0:4].strip()
+        domes = row[8:17]
+        if code == "0":
+            # if row[20:42].strip() == "34-m DSS34 at Tidbinbi": TODO read ns-code and check cdp/domes
+            #    code_new = "1534"
+            #    transCode[code] = code_new
+            #    code = code_new
+            #    domes = "50103S0xx"
+            # else:
+            LOG.error("CDP missing!")
+            print(header_info["filename"])
+            exit()
+        elif domes == "---------":
+            LOG.error("DOMES missing!")
+            print(header_info["filename"])
+            exit()
+
+        sites[code] = {
+            "DOMES": domes,
             "Description": row[20:42].strip(),
             "approx_lon": (
                 float(row[43:46]) + float(row[47:49]) / 60 + float(row[50:54]) / 3600
@@ -2924,6 +2915,8 @@ def readSNX(
     if "SOLUTION/ESTIMATE" in SNX_blocks:
         for row in SNX_blocks["SOLUTION/ESTIMATE"]:
             row = row.split()
+            if row[1] in SINEX_parameter_CDP2DOMES:
+                row[2] = sites[row[2]]["DOMES"]
             row[5], row[8], row[9] = (
                 transform_basic.datetime2mjd(
                     transform_basic.yydoysssss2datetime(row[5])
@@ -2941,6 +2934,8 @@ def readSNX(
     solution_apriori = []
     for row in SNX_blocks["SOLUTION/APRIORI"]:
         row = row.split()
+        if row[1] in SINEX_parameter_CDP2DOMES:
+            row[2] = sites[row[2]]["DOMES"]
         row[5], row[8], row[9] = (
             transform_basic.datetime2mjd(transform_basic.yydoysssss2datetime(row[5])),
             float(row[8]),
@@ -2962,6 +2957,7 @@ def readSNX(
                 if "SOLUTION/NORMAL_CALIBRATION LOADING_EFFECT" in SNX_blocks
                 else None
             ),
+            sites,
         )
 
     if SNX_blocks["NEQ_storing_method"] == "DGF_A":  # DGFI
@@ -3007,7 +3003,7 @@ def readSNX(
             if len(flag_errors) != 0:
                 LOG.error(
                     common.ERROR_COLOR[0]
-                    + "Session "
+                    + "\tSession "
                     + filename
                     + " has a different a priori parameterization"
                     " (see remove_sessions.txt for more information)! "
@@ -3235,7 +3231,7 @@ def _get_snx_file_comment_vie(data) -> dict:
             else:
                 LOG.error(
                     common.ERROR_COLOR[0]
-                    + "readSNX: Unknown clock parameterization!"
+                    + "\treadSNX: Unknown clock parameterization!"
                     + common.ERROR_COLOR[1]
                 )
                 exit()
@@ -3253,7 +3249,7 @@ def _get_snx_file_comment_vie(data) -> dict:
             else:
                 LOG.error(
                     common.ERROR_COLOR[0]
-                    + "readSNX: Unknown atmosphere parameterization!"
+                    + "\treadSNX: Unknown atmosphere parameterization!"
                     + common.ERROR_COLOR[1]
                 )
                 exit()
@@ -3377,12 +3373,14 @@ def _get_snx_file_comment_dgf(data) -> dict:
     return data_dict
 
 
-def _read_snx_neq_vie(NEV, NEM_L, NCLE):
+def _read_snx_neq_vie(NEV, NEM_L, NCLE, siteIDs):
     sizeNEQ = len(NEV)
     ####################################### +SOLUTION/NORMAL_EQUATION_VECTOR ######################################
     solution_NEV = []
     for row in NEV:
         entry = row.split()
+        if entry[1] in SINEX_parameter_CDP2DOMES:
+            entry[2] = siteIDs[entry[2]]["DOMES"]
         entry[5], entry[8] = (
             transform_basic.datetime2mjd(transform_basic.yydoysssss2datetime(entry[5])),
             float(entry[8]),
@@ -3397,7 +3395,7 @@ def _read_snx_neq_vie(NEV, NEM_L, NCLE):
     if len(solution_NEV) != int([t.split()[0] for t in NEM_L][-1]):
         LOG.error(
             common.ERROR_COLOR[0]
-            + "readSNX: Dimensions of normal equation vector and matrix do not match for session "
+            + "\treadSNX: Dimensions of normal equation vector and matrix do not match for session "
             + filename
             + "! Process stops ..."
             + common.ERROR_COLOR[1]

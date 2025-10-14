@@ -5,10 +5,12 @@ import glob
 import itertools
 import logging
 import matplotlib.pyplot as plt
+import matplotlib.ticker as ticker
 import numpy as np
 import os
 import pandas as pd
 import re
+import sys
 import time
 import traceback
 import warnings
@@ -44,7 +46,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
     if ParamCS["STAXYZ"] == 0:
         LOG.warning(
             common.WARNING_COLOR[0]
-            + "Station coordinates are fixed! NNT condition is deactivated!"
+            + "\tStation coordinates are fixed! NNT condition is deactivated!"
             + common.WARNING_COLOR[1]
         )
         ## change TRF related input
@@ -64,7 +66,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
         ParamCS["VELXYZ"] = 0
         LOG.warning(
             common.WARNING_COLOR[0]
-            + "Station velocities cannot be estimated without station coordinates! Station "
+            + "\tStation velocities cannot be estimated without station coordinates! Station "
             "velocities will be fixed!" + common.WARNING_COLOR[1]
         )
 
@@ -76,7 +78,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
         ):
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "Invalid value for the station reference epoch!"
+                + "\tInvalid value for the station reference epoch!"
                 + common.ERROR_COLOR[1]
             )
             exit()
@@ -86,7 +88,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
         ):
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "Invalid value for the station reference epoch!"
+                + "\tInvalid value for the station reference epoch!"
                 + common.ERROR_COLOR[1]
             )
             exit()
@@ -101,10 +103,11 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
         if ParamCS["SLR"]:
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "check_input_parameterization: Please reduce NTL corrections to be able"
-                " to perform a combination with SLR! Process stops ..."
+                + "\tcheck_input_parameterization: Reduce applied NTL corrections to be able"
+                " to perform a combination of techniques! Process stops ..."
                 + common.ERROR_COLOR[1]
             )
+            exit()
 
     # check criteria for fixing of EOP
     if (
@@ -125,7 +128,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
         != 0
     ):
         LOG.info(
-            f"EOPs are fixed for VLBI sessions with less than %s stations!"
+            f"\tEOPs are fixed for VLBI sessions with less than %s stations!"
             % (str(ParamCS["STA_fixEOP_network_size"]),)
         )
     else:
@@ -144,7 +147,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
                 5,
             ]  # number of participating sessions, observation period in years
             LOG.info(
-                f"Criteria for global determination of station coordinates/velocities are set to "
+                f"\tCriteria for global determination of station coordinates/velocities are set to "
                 f"a minimum of %s sessions and %s years (default values)!"
                 % (
                     str(int(ParamCS["STA_criteria_global_est"][0])),
@@ -160,20 +163,20 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
             ParamCS["STA_criteria_global_est"] = [0, 0]
             LOG.warning(
                 common.WARNING_COLOR[0]
-                + f"Criteria for global estimation of station coordinates/velocities are "
+                + f"\tCriteria for global estimation of station coordinates/velocities are "
                 f"deactivated!" + common.WARNING_COLOR[1]
             )
         elif isinstance(ParamCS["STA_criteria_global_est"], list):
             if len(ParamCS["STA_criteria_global_est"]) != 2:
                 LOG.error(
                     common.ERROR_COLOR[0]
-                    + "Parameter for the criteria for global estimation of station coordinates"
+                    + "\tParameter for the criteria for global estimation of station coordinates"
                     "/velocities is not in the right format!" + common.ERROR_COLOR[1]
                 )
             else:
                 LOG.warning(
                     common.WARNING_COLOR[0]
-                    + f"Criteria for global estimation of station coordinates/velocities are set to "
+                    + f"\tCriteria for global estimation of station coordinates/velocities are set to "
                     f"a minimum of %s sessions and %s years (custom values)!"
                     % (
                         str(int(ParamCS["STA_criteria_global_est"][0])),
@@ -187,13 +190,13 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
         if ParamCS["STA_reduce_formal_error"] == 0:
             LOG.warning(
                 common.WARNING_COLOR[0]
-                + "Reduced stations are not constrained!"
+                + "\tReduced stations are not constrained!"
                 + common.WARNING_COLOR[1]
             )
         else:
             LOG.warning(
                 common.WARNING_COLOR[0]
-                + f"Reduced stations are constrained with a formal error of "
+                + f"\tReduced stations are constrained with a formal error of "
                 f"{str(ParamCS['STA_reduce_formal_error'])}cm!"
                 + common.WARNING_COLOR[1]
             )
@@ -208,7 +211,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
         ParamCS["STAAN"] = 0
         LOG.warning(
             common.WARNING_COLOR[0]
-            + "Seasonal variations of station position cannot be reduced! Seasonal variations will be fixed!"
+            + "\tSeasonal variations of station position cannot be reduced! Seasonal variations will be fixed!"
             + common.WARNING_COLOR[1]
         )
 
@@ -220,7 +223,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
         ParamCS["STAAN"] = 0
         LOG.warning(
             common.WARNING_COLOR[0]
-            + "Seasonal variations of station position cannot be estimated if the station "
+            + "\tSeasonal variations of station position cannot be estimated if the station "
             "coordinates are fixed! Seasonal variations will be fixed!"
             + common.WARNING_COLOR[1]
         )
@@ -232,7 +235,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
         ParamCS["STAAN"] = 0
         LOG.warning(
             common.WARNING_COLOR[0]
-            + "Seasonal variations of station position are not estimated if the linear station velocities are "
+            + "\tSeasonal variations of station position are not estimated if the linear station velocities are "
             "not estimated! Seasonal variations will be fixed!"
             + common.WARNING_COLOR[1]
         )
@@ -251,7 +254,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
             ParamCS["cons_datum_CRF_NNR"] = 1
             LOG.warning(
                 common.WARNING_COLOR[0]
-                + "Source velocities are estimated - NNR conditions need to be applied!"
+                + "\tSource velocities are estimated - NNR conditions need to be applied!"
                 + common.WARNING_COLOR[1]
             )
 
@@ -263,7 +266,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
         ParamCS["VELRADE"] = 0
         LOG.warning(
             common.WARNING_COLOR[0]
-            + "Source velocities cannot be estimated without source coordinates! Source velocities "
+            + "\tSource velocities cannot be estimated without source coordinates! Source velocities "
             "will be fixed!" + common.WARNING_COLOR[1]
         )
 
@@ -272,13 +275,13 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
         if ParamCS["SOU_reduce_formal_error"] == 0:
             LOG.warning(
                 common.WARNING_COLOR[0]
-                + "Reduced sources are not constrained!"
+                + "\tReduced sources are not constrained!"
                 + common.WARNING_COLOR[1]
             )
         else:
             LOG.warning(
                 common.WARNING_COLOR[0]
-                + f"Reduced sources are constrained with a formal error of "
+                + f"\tReduced sources are constrained with a formal error of "
                 f"{str(ParamCS['SOU_reduce_formal_error'])}mas!"
                 + common.WARNING_COLOR[1]
             )
@@ -295,7 +298,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
 
         LOG.warning(
             common.WARNING_COLOR[0]
-            + "All EOPs will be "
+            + "\tAll EOPs will be "
             + flag2status[ParamCS["EOP"]]
             + "!"
             + common.WARNING_COLOR[1]
@@ -310,7 +313,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
         ) = (2, 2, 2)
         LOG.warning(
             common.WARNING_COLOR[0]
-            + "Clock parameters, ZWDs and gradients will be reduced!"
+            + "\tClock parameters, ZWDs and gradients will be reduced!"
             + common.WARNING_COLOR[1]
         )
 
@@ -335,7 +338,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
         except Exception:
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "Formal error for datum constraints is not selected!"
+                + "\tFormal error for datum constraints is not selected!"
                 + common.ERROR_COLOR[1]
             )
             exit()
@@ -343,7 +346,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
             if val <= 0:
                 LOG.error(
                     common.ERROR_COLOR[0]
-                    + "Invalid value for formal error for datum constraints!"
+                    + "\tInvalid value for formal error for datum constraints!"
                     + common.ERROR_COLOR[1]
                 )
                 exit()
@@ -352,130 +355,51 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
         if ParamCS["est_bws"] == 0:
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "The estimation of the backward solution is deactivated. If you want to "
+                + "\tThe estimation of the backward solution is deactivated. If you want to "
                 "create a new TRF, you may need to activate the backward solution "
-                "in \norder to obtain a complete catalog!" + common.ERROR_COLOR[1]
+                "in \n\torder to obtain a complete catalog!" + common.ERROR_COLOR[1]
             )
 
-    # check if paths exits TODO
-    setting_path = [
-        (
-            "VLBI_path_in",
-            ParamCS["VLBI"],
-            not os.path.exists(PathCS["VLBI_path_in"]),
-            [PathCS["VLBI_path_in"]],
-        ),
-        (
-            "SLR_path_in",
-            ParamCS["SLR"],
-            not os.path.exists(PathCS["SLR_path_in"]),
-            [PathCS["SLR_path_in"]],
-        ),
-        (
-            "VLBI_path_STA_datum",
-            ParamCS["cons_datum_TRF_NNT"]
-            or ParamCS["cons_datum_TRF_NNR"]
-            or ParamCS["cons_datum_TRF_NNS"],
-            not os.path.exists(PathCS["VLBI_path_STA_datum"]),
-            [PathCS["VLBI_path_STA_datum"]],
-        ),
-        (
-            "VLBI_path_STA_reduce",
-            ParamCS["STA_reduce"],
-            not os.path.exists(PathCS["VLBI_path_STA_reduce"]),
-            [PathCS["VLBI_path_STA_reduce"]],
-        ),
-        (
-            "VLBI_path_STA_additional_breaks",
-            ParamCS["STA_additional_breaks"],
-            not os.path.exists(PathCS["VLBI_path_STA_additional_breaks"]),
-            [PathCS["VLBI_path_STA_additional_breaks"]],
-        ),
-        (
-            "VLBI_path_STA_velcons",
-            ParamCS["STA_velcons"],
-            not os.path.exists(PathCS["VLBI_path_STA_velcons"]),
-            [PathCS["VLBI_path_STA_velcons"]],
-        ),
-        (
-            "VLBI_path_STA_velties",
-            ParamCS["STA_velties"],
-            not os.path.exists(PathCS["VLBI_path_STA_velties"]),
-            [PathCS["VLBI_path_STA_velties"]],
-        ),
-        (
-            "VLBI_path_STA_seasvar",
-            ParamCS["STAAR"] or ParamCS["STAAE"] or ParamCS["STAAN"],
-            not os.path.exists(PathCS["VLBI_path_STA_seasvar"]),
-            [PathCS["VLBI_path_STA_seasvar"]],
-        ),
-        (
-            "None",
-            ParamCS["STA_reduceExternalNTLcorrections"],
-            not os.path.exists(
-                os.path.join(
-                    common.TRF_PATH,
-                    "NTSL/" + str(ParamCS["STA_reduceExternalNTLcorrections"]),
+    # check if paths exits
+    for param, path in common.check_param_path:
+        missing = []
+        if isinstance(path[0], str):
+            if isinstance(param, str):
+                if ParamCS[param] == 1:
+                    for p in path:
+                        ctech = p.split("_")[0]
+                        if ParamCS[ctech] == 1 and not os.path.exists(PathCS[p]):
+                            missing.append(p)
+                        elif ParamCS[ctech] == 0:
+                            PathCS[p] = ""
+                else:
+                    for p in path:
+                        PathCS[p] = ""
+            elif isinstance(param, list) and isinstance(param[0], list):  # or
+                if any([ParamCS[p[0]] for p in param]):
+                    for p in path:
+                        if not os.path.exists(PathCS[p]):
+                            missing.append(p)
+                else:
+                    for p in path:
+                        PathCS[p] = ""
+            else:
+                LOG.error(
+                    common.ERROR_COLOR[0]
+                    + f"\tcheck_input_parameterization: format of common.check_param_path is not correct!"
+                    + common.ERROR_COLOR[1]
                 )
-            ),
-            [
-                os.path.join(
-                    common.TRF_PATH,
-                    "NTSL/" + str(ParamCS["STA_reduceExternalNTLcorrections"]),
-                )
-            ],
-        ),
-        (
-            "None",
-            ParamCS["STA_reduceExternalNTLcorrections"],
-            not os.path.exists(
-                os.path.join(
-                    common.TRF_PATH,
-                    "NTSL/"
-                    + str(ParamCS["STA_reduceExternalNTLcorrections"])
-                    + "/ntl_xyz.db",
-                )
-            ),
-            [
-                os.path.join(
-                    common.TRF_PATH,
-                    "NTSL/"
-                    + str(ParamCS["STA_reduceExternalNTLcorrections"])
-                    + "/ntl_xyz.db",
-                )
-            ],
-        ),
-        (
-            "VLBI_path_SOU_datum",
-            ParamCS["cons_datum_CRF_NNR"] or ParamCS["cons_datum_CRF_dz"],
-            not os.path.exists(PathCS["VLBI_path_SOU_datum"]),
-            [PathCS["VLBI_path_SOU_datum"]],
-        ),
-        (
-            "VLBI_path_SOU_fix",
-            ParamCS["SOU_fix"],
-            not os.path.exists(PathCS["VLBI_path_SOU_fix"]),
-            [PathCS["VLBI_path_SOU_fix"]],
-        ),
-        (
-            "VLBI_path_SOU_reduce",
-            ParamCS["SOU_reduce"],
-            not os.path.exists(PathCS["VLBI_path_SOU_reduce"]),
-            [PathCS["VLBI_path_SOU_reduce"]],
-        ),
-        # ("SLR_path_STA_codes", ParamCS["SLR"], not os.path.exists(PathCS["SLR_path_STA_codes"]), [PathCS["SLR_path_STA_codes"]]),
-        # ("SLR_path_STA_datum", ParamCS["cons_datum_TRF_NNT"] or ParamCS["cons_datum_TRF_NNR"] or ParamCS["cons_datum_TRF_NNS"], not os.path.exists(PathCS["SLR_path_STA_datum"]), [PathCS["SLR_path_STA_datum"]]),
-        # ("SLR_path_STA_reduce", ParamCS["STA_reduce"], not os.path.exists(PathCS["SLR_path_STA_reduce"]), [PathCS["SLR_path_STA_reduce"]]),
-        # ("SLR_path_STA_additional_breaks", ParamCS["STA_additional_breaks"], not os.path.exists(PathCS["SLR_path_STA_additional_breaks"]), [PathCS["SLR_path_STA_additional_breaks"]]),
-    ]
-
-    for value, set1, set2, err in setting_path:
-        if set1 and set2:
-            _printmissingfile(err)
+                exit()
         else:
-            if not set1 and value != "None":
-                PathCS[value] = ""
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + f"\tcheck_input_parameterization: format of common.check_param_path is not correct!"
+                + common.ERROR_COLOR[1]
+            )
+            exit()
 
+        if missing:
+            _print_missing_files(param, missing)
     return ParamCS, PathCS
 
 
@@ -499,7 +423,7 @@ def get_input_folder_content(path2InputFolder, technique) -> dict:
     if not os.path.exists(path2InputFolder):
         LOG.error(
             common.ERROR_COLOR[0]
-            + f"The input folder {path2InputFolder} does not exist!"
+            + f"\tThe input folder {path2InputFolder} does not exist!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -514,7 +438,7 @@ def get_input_folder_content(path2InputFolder, technique) -> dict:
     if len(list_of_sessions_in_folder_files) == 0:
         LOG.error(
             common.ERROR_COLOR[0]
-            + f"The input folder {path2InputFolder} cannot be accessed or is empty!"
+            + f"\tThe input folder {path2InputFolder} cannot be accessed or is empty!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -559,7 +483,7 @@ def get_input_folder_content(path2InputFolder, technique) -> dict:
         if len(check_suffix) != 1 or len(check_prefix) != 1:
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "The SINEX files within the selected input folder have different affixes and therefore very likely "
+                + "\tThe SINEX files within the selected input folder have different affixes and therefore very likely "
                 "different session-wise a priori parameterization were used ..."
                 + common.ERROR_COLOR[1]
             )
@@ -604,7 +528,7 @@ def get_pickle_content(list_of_sessions_in_pickle, list_of_sessions_in_folder) -
             ]:  # if modification date not equal - stop process
                 LOG.error(
                     common.ERROR_COLOR[0]
-                    + ".pickle file includes sessions which have changed! Process stops ..."
+                    + "\t.pickle file includes sessions which have changed! Process stops ..."
                     + common.ERROR_COLOR[1]
                 )
                 exit()
@@ -622,7 +546,7 @@ def get_pickle_content(list_of_sessions_in_pickle, list_of_sessions_in_folder) -
             ):  # if there are files missing in folder - stop process
                 LOG.error(
                     common.ERROR_COLOR[0]
-                    + "There are some files missing in the folder which are in the .pickle file. Process stops ..."
+                    + "\tThere are some files missing in the folder which are in the .pickle file. Process stops ..."
                     + common.ERROR_COLOR[1]
                 )
                 exit()
@@ -631,7 +555,7 @@ def get_pickle_content(list_of_sessions_in_pickle, list_of_sessions_in_folder) -
             ):  # if there are files missing in pickle - include them!
                 LOG.warning(
                     common.WARNING_COLOR[0]
-                    + "There are some files missing in the .pickle file which are in the input folder. File is expanded ..."
+                    + "\tThere are some files missing in the .pickle file which are in the input folder. File is expanded ..."
                     + common.WARNING_COLOR[1]
                 )
                 list_of_sessions_missing_in_pickle = {
@@ -647,7 +571,7 @@ def get_pickle_content(list_of_sessions_in_pickle, list_of_sessions_in_folder) -
             ]:  # if modification date not equal - stop process
                 LOG.error(
                     common.ERROR_COLOR[0]
-                    + ".pickle file contains information of SINEX files that seems to have changed! Process stops ..."
+                    + "\t.pickle file contains information of SINEX files that seems to have changed! Process stops ..."
                     + common.ERROR_COLOR[1]
                 )
                 exit()
@@ -655,7 +579,7 @@ def get_pickle_content(list_of_sessions_in_pickle, list_of_sessions_in_folder) -
     else:
         LOG.warning(
             common.WARNING_COLOR[0]
-            + " ... .pickle file from input folder is used as input!"
+            + "\t... .pickle file from input folder is used as input!"
             + common.WARNING_COLOR[1]
         )
         return {}
@@ -667,9 +591,9 @@ def check_station_information(TECH_sessions, TECH_info_stations) -> tuple[dict, 
     seasonal variations, ... need to be considered.
 
     :param TECH_sessions: objects of class Session
-    :type TECH_sessions: dictionary of objects
+    :type TECH_sessions: dict
     :param TECH_info_stations: information on combined solution regarding stations
-    :type TECH_info_stations: dictionary
+    :type TECH_info_stations: dict
 
     :return: updated information on combined solution regarding stations
     :rtype: dictionary
@@ -776,7 +700,7 @@ def check_station_information(TECH_sessions, TECH_info_stations) -> tuple[dict, 
                         )
                         LOG.error(
                             common.ERROR_COLOR[0]
-                            + "Station "
+                            + "\tStation "
                             + sta
                             + " has two different reference epochs!"
                             + common.ERROR_COLOR[1]
@@ -880,7 +804,7 @@ def check_station_information(TECH_sessions, TECH_info_stations) -> tuple[dict, 
         )
         if len(checkreddat) != 0:
             LOG.warning(
-                "Some stations are reduced AND selected as datum station! They will be reduced ..."
+                "\tSome stations are reduced AND selected as datum station! They will be reduced ..."
             )
         check4sta = list(set(TECH_info_stations["datum"]) & set(stations_in_adjustment))
         TECH_info_stations["datum"] = check4sta
@@ -890,7 +814,7 @@ def check_station_information(TECH_sessions, TECH_info_stations) -> tuple[dict, 
         TECH_info_stations["fixed"] = check4sta
 
         ## colocated stations
-        colocated_stations = copy.deepcopy(TECH_info_stations["colocated_stations"])
+        colocated_stations = copy.deepcopy(TECH_info_stations["colocated"])
         for site_id, sta_entry in colocated_stations.items():
             mask = []
             for sta in sta_entry:
@@ -902,9 +826,9 @@ def check_station_information(TECH_sessions, TECH_info_stations) -> tuple[dict, 
                 element for element, mask_value in zip(sta_entry, mask) if mask_value
             ]
             if len(filtered_sta_entry) <= 1:
-                del TECH_info_stations["colocated_stations"][site_id]
+                del TECH_info_stations["colocated"][site_id]
             else:
-                TECH_info_stations["colocated_stations"][site_id] = filtered_sta_entry
+                TECH_info_stations["colocated"][site_id] = filtered_sta_entry
             del sta_entry
 
         ## velocity ties
@@ -946,7 +870,7 @@ def check_station_information(TECH_sessions, TECH_info_stations) -> tuple[dict, 
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "check_station_information: an error occurred!"
+            + f"\tcheck_station_information: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -1229,7 +1153,7 @@ def check_station_velocity_ties_between_stations(
                             if code2_int_most_common in veltie_index_code2:
                                 LOG.warning(
                                     common.WARNING_COLOR[0]
-                                    + "The velocity ties between two stations ("
+                                    + "\tThe velocity ties between two stations ("
                                     + code_combination[0]
                                     + ", "
                                     + code_combination[1]
@@ -1264,7 +1188,7 @@ def check_station_velocity_ties_between_stations(
                             if code1_int_most_common in veltie_index_code1:
                                 LOG.warning(
                                     common.WARNING_COLOR[0]
-                                    + "The velocity ties between two stations ("
+                                    + "\tThe velocity ties between two stations ("
                                     + code_combination[0]
                                     + ", "
                                     + code_combination[1]
@@ -1278,7 +1202,7 @@ def check_station_velocity_ties_between_stations(
                 else:
                     LOG.error(
                         common.ERROR_COLOR[0]
-                        + "Error occurred while checking velocity ties!"
+                        + f"\tcheck_station_velocity_ties_between_stations: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
                         + common.ERROR_COLOR[1]
                     )
                     exit()
@@ -1393,7 +1317,7 @@ def check_source_information(TECH_sessions, TECH_info_sources) -> tuple[dict, di
                         )
                         LOG.error(
                             common.ERROR_COLOR[0]
-                            + "Source "
+                            + "\tSource "
                             + sou
                             + " has two different reference epochs!"
                             + common.ERROR_COLOR[1]
@@ -1492,7 +1416,7 @@ def check_source_information(TECH_sessions, TECH_info_sources) -> tuple[dict, di
         if len(checkreddat) != 0:
             LOG.warning(
                 common.WARNING_COLOR[0]
-                + "Some sources are fixed/reduced AND selected as datum station! They will be fixed/reduced ..."
+                + "\tSome sources are fixed/reduced AND selected as datum station! They will be fixed/reduced ..."
                 + common.WARNING_COLOR[1]
             )
         check4sou = list(set(TECH_info_sources["datum"]) & set(sources_combined_names))
@@ -1502,7 +1426,7 @@ def check_source_information(TECH_sessions, TECH_info_sources) -> tuple[dict, di
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "check_source_information: an error occurred!"
+            + f"\tcheck_source_information: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         print(traceback.format_exc())
@@ -1518,7 +1442,8 @@ def check_parameterization_of_combined_solution(
     :param ParamCS: user parameterization
     :type ParamCS: dictionary
     :param out_path: path to output folder
-    :type out_path: str
+    :param out_path: path to output folder
+    :type out_path: WindowsPath
     :param TECH_info: information on combined solution regarding stations and sources
     :type TECH_info: dictionary
     :param global_parameters: objects of class Parameter
@@ -1554,7 +1479,7 @@ def check_parameterization_of_combined_solution(
 
     ## Station
     ### coordinates and velocities
-    LOG.info(" ... processing station parameter")
+    LOG.info("\t... processing station parameter")
 
     threshold_num_sess = ParamCS["STA_criteria_global_est"][0]
     threshold_obs_period = ParamCS["STA_criteria_global_est"][1]  # years
@@ -1619,7 +1544,7 @@ def check_parameterization_of_combined_solution(
                             if flag:
                                 LOG.warning(
                                     common.WARNING_COLOR[0]
-                                    + f"Station {sta} has an interval {sta_ref_intervals[i_flag]} "
+                                    + f"\tStation {sta} has an interval {sta_ref_intervals[i_flag]} "
                                     "not fulfilling criteria for global estimation. At the "
                                     "moment, all \nintervals are globally estimated if at least "
                                     "one interval fulfills criteria. Consider "
@@ -1695,7 +1620,7 @@ def check_parameterization_of_combined_solution(
     if ParamCS["STAXYZ"] and len(index_est) == 0:
         LOG.warning(
             common.WARNING_COLOR[0]
-            + f"No station coordinates are globally estimated as the criteria ("
+            + f"\tNo station coordinates are globally estimated as the criteria ("
             f"minimum number of %s sessions and observation period of %s years) have not been met!"
             % (
                 str(int(ParamCS["STA_criteria_global_est"][0])),
@@ -1709,7 +1634,7 @@ def check_parameterization_of_combined_solution(
     if len(flag_datum_reduced) != 0:
         LOG.warning(
             common.WARNING_COLOR[0]
-            + f"The following datum stations (or not all intervals) are not fulfilling the criteria for global estimation of station "
+            + f"\tThe following datum stations (or not all intervals) are not fulfilling the criteria for global estimation of station "
             f"coordinates/velocities \n(minimum number of {int(threshold_num_sess)} sessions and observation period of "
             f"{threshold_obs_period} years): {', '.join(flag_datum_reduced)}"
             + common.WARNING_COLOR[1]
@@ -1722,7 +1647,7 @@ def check_parameterization_of_combined_solution(
         if user_input.lower() == "yes":
             LOG.warning(
                 common.WARNING_COLOR[0]
-                + "Datum stations are not removed from global estimation ..."
+                + "\tDatum stations are not removed from global estimation ..."
                 + common.WARNING_COLOR[1]
             )
             # re-add indices from reduction to estimation
@@ -1828,7 +1753,7 @@ def check_parameterization_of_combined_solution(
 
     ## Source
     ### coordinates
-    LOG.info(" ... processing source parameter")
+    LOG.info("\t... processing source parameter")
     for sou in TECH_info["sources"]["all"]:
         for ref_ep in TECH_info["sources"]["all"][sou]:
             for ep in TECH_info["sources"]["all"][sou][ref_ep]:
@@ -1870,21 +1795,21 @@ def check_parameterization_of_combined_solution(
     check_estredfix_lists(index_est, index_red, index_fix, out_path)
 
     ## EOP, ZWD, tropo gradients - time steps
-    LOG.info(" ... processing EOP, atmospheric parameter")
+    LOG.info("\t... processing EOP, atmospheric parameter")
     for param in global_parameters.keys():
         if param in common.EOP:  # EOP
             ### EOPs are fixed
             if ParamCS[param] == 0:
                 for mjd in global_parameters[param].epochs:
-                    index_fix = [*index_fix, (param, "----", mjd[0], mjd[1], mjd[2])]
+                    index_fix = [*index_fix, (param, "----", mjd[0], 0.0, 0.0)]
             ### EOPs are estimated
             if ParamCS[param] == 1:
                 for mjd in global_parameters[param].epochs:
-                    index_est = [*index_est, (param, "----", mjd[0], mjd[1], mjd[2])]
+                    index_est = [*index_est, (param, "----", mjd[0], 0.0, 0.0)]
             # EOPs are reduced
             elif ParamCS[param] == 2:
                 for mjd in global_parameters[param].epochs:
-                    index_red = [*index_red, (param, "----", mjd[0], mjd[1], mjd[2])]
+                    index_red = [*index_red, (param, "----", mjd[0], 0.0, 0.0)]
         ### Tropospheric parameters are always reduced
         elif param in {"TGETOT", "TGNTOT", "TROTOT"}:
             with concurrent.futures.ThreadPoolExecutor() as executor:
@@ -1952,7 +1877,7 @@ def check_parameterization_of_combined_solution(
         if len(TECH_info["stations"]["datum"]) > 0:
             t = [sta for sta in TECH_info["stations"]["datum"]]
             LOG.info(
-                f"The following stations will be used in the datum realization: {', '.join(t)}"
+                f"\tThe following stations will be used in the datum realization: {', '.join(t)}"
             )
         if (
             len(TECH_info["stations"]["reduced"]["a priori"]) > 0
@@ -1972,26 +1897,29 @@ def check_parameterization_of_combined_solution(
             t = t_apr if len(t_apr) != 0 else []
             if len(t_add) != 0:
                 t.extend(t_add)
-            LOG.info(f"The following stations are session-wise reduced: {', '.join(t)}")
+            LOG.info(
+                f"\tThe following stations are session-wise reduced: {', '.join(t)}"
+            )
         if len(TECH_info["stations"]["fixed"]) > 0:
             t = [sta for sta in TECH_info["stations"]["fixed"]]
-            LOG.info(f"The following stations are fixed: {', '.join(t)}")
+            LOG.info(f"\tThe following stations are fixed: {', '.join(t)}")
     return index_est, index_red, index_fix, TECH_info
 
 
-def _printmissingfile(files):
-    if len(files) != 0:
-        for file in files:
-            LOG.error(
-                common.ERROR_COLOR[0]
-                + "check_input_parameterization: file/folder "
-                + file
-                + " does not exist!"
-                + common.ERROR_COLOR[1]
-            )
-        exit()
-    else:
-        return
+def _print_missing_files(param, files):
+    LOG.error(
+        common.ERROR_COLOR[0]
+        + "\tcheck_input_parameterization: the following required paths defined in path.txt do not exist: "
+        + ", ".join(files)
+        + common.ERROR_COLOR[1]
+    )
+    LOG.error(
+        common.ERROR_COLOR[0]
+        + f"\tNote: Since {param} is activated, the corresponding file is needed - please check the provided path! Attention, if the \n"
+        f"corresponding input is only necessary for a specific technique, please provide an empty file for the others."
+        + common.ERROR_COLOR[1]
+    )
+    exit()
 
 
 def check_estredfix_lists(index_est, index_red, index_fix, out_path):
@@ -2007,7 +1935,7 @@ def check_estredfix_lists(index_est, index_red, index_fix, out_path):
         if tmp:
             LOG.error(
                 common.ERROR_COLOR[0]
-                + f"In the lists of {overlap_type} parameters, there are overlaps in the "
+                + f"\tIn the lists of {overlap_type} parameters, there are overlaps in the "
                 f"indices (see error.txt)!" + common.ERROR_COLOR[1]
             )
             mode = "a" if os.path.exists(os.path.join(out_path, "error.txt")) else "w"
@@ -2315,23 +2243,11 @@ def print_statistics(nest, nred, nfix):
         "EOP",
     ]
 
-    print(
-        "\t-------------------------------------------------------------------------------"
+    LOG.info(
+        f"\tNumber of fixed/estimated/reduced parameters: # {'Parameter':<35} {'Fixed':>12} {'Estimated':>12} {'Reduced':>12}"
     )
-    print(
-        "\t| Number of fixed/estimated/reduced parameters:                               |"
-    )
-    print(
-        "\t-------------------------------------------------------------------------------"
-    )
-    print(
-        "\t| {:35} {:>12} {:>12} {:>12}  |".format(
-            "Parameter", "Fixed", "Estimated", "Reduced"
-        )
-    )
-    print(
-        "\t-------------------------------------------------------------------------------"
-    )
+    spaces = " " * len("\tNumber of fixed/estimated/reduced parameters:")
+
     for i, param in enumerate(indices):
         if isinstance(dict_indices[i], list):
             start_fix, start_est, start_red = 0, 0, 0
@@ -2349,20 +2265,14 @@ def print_statistics(nest, nred, nfix):
             param_fix = nfix[dict_indices[i]] if dict_indices[i] in nfix else "-"
             param_est = nest[dict_indices[i]] if dict_indices[i] in nest else "-"
             param_red = nred[dict_indices[i]] if dict_indices[i] in nred else "-"
-        print(f"\t| {param:35} {param_fix:>12} {param_est:>12} {param_red:>12}  |")
-    print(
-        "\t-------------------------------------------------------------------------------"
-    )
-    print(
-        "\t| {:35} {:>12} {:>12} {:>12}  |".format(
-            "Sum",
-            number_fix,
-            number_est,
-            number_red,
+        LOG.info(
+            f"{spaces}   {param:35} {param_fix:>12} {param_est:>12} {param_red:>12}"
         )
+    LOG.info(
+        f"{spaces}  ----------------------------------------------------------------------------"
     )
-    print(
-        "\t-------------------------------------------------------------------------------"
+    LOG.info(
+        f"{spaces}   {'Sum':35} {number_fix:>12} {number_est:>12} {number_red:>12}"
     )
 
 
@@ -2376,47 +2286,24 @@ def check_rank_defect(matrix):
     Generated by: Lisa Kern, 07-2023
     Updates:
     """
-    if isinstance(matrix, np.ndarray):
-        eigenvalues = np.linalg.eig(matrix)[0]
-    elif isinstance(matrix, pd.DataFrame):
-        eigenvalues = np.linalg.eig(matrix.values)[0]
-    else:
-        raise TypeError("check_rank_defect: wrong input type!")
 
-    eigenvalues = np.sort(eigenvalues)
+    ## SVD
+    plot_sv = 0
+    U, S, Vt = np.linalg.svd(matrix)
+    tol = 1e-4
+    rank = np.sum(S > tol)
+    rank_defekt = min(matrix.shape) - rank
 
-    # remove negative eigenvalues
-    pos_eigenvalues = eigenvalues.real[eigenvalues.real > 0]
-
-    diff = np.zeros(len(pos_eigenvalues) - 1)
-    for i, j in enumerate(diff):
-        diff[i] = pos_eigenvalues[i + 1] - pos_eigenvalues[i]
-
-    rank_defect = np.argmax(abs(diff) > 1e-3) + 1
-
-    # plot
-    plt.figure(figsize=(4.5, 3))
-    plt.scatter(np.arange(0, len(pos_eigenvalues)), pos_eigenvalues, color="blue")
-    plt.xlabel("Index", fontsize=11, fontname="Times New Roman")
-    plt.ylabel("Eigenvalue", fontsize=11, fontname="Times New Roman")
-    plt.yscale("log")
-    plt.xlim([-0.5, 20.5])
-    plt.ylim(
-        [
-            pos_eigenvalues[0],
-            pos_eigenvalues[20] + (pos_eigenvalues[20] - pos_eigenvalues[0]) / 10,
-        ]
-    )
-    plt.xticks(
-        np.arange(0, 21, 5),
-        [str(t) for t in np.arange(0, 21, 5)],
-        fontsize=11,
-        fontname="Times New Roman",
-    )
-    plt.yticks(fontsize=11, fontname="Times New Roman")
-    plt.subplots_adjust(top=0.95, right=0.95, left=0.15, bottom=0.15)
-    plt.savefig(os.path.join(common.OUT_PATH, "N_eigenvalues.png"), dpi=600)
-    plt.show()
+    if plot_sv:
+        plt.scatter(range(len(S)), S, 10)
+        plt.ylabel("singular value of N")
+        plt.xlabel("index")
+        plt.grid(True)
+        plt.tight_layout()
+        plt.xlim([len(S) - 20, len(S)])
+        plt.ylim([-0.0001, 0.0005])
+        plt.gca().yaxis.set_major_formatter(ticker.FormatStrFormatter("%.0e"))
+        plt.show()
 
     if rank_defect == 0:
         LOG.error("... stacked N-matrix is regular (no rank defect) - check NEQ!")
@@ -2424,7 +2311,7 @@ def check_rank_defect(matrix):
     else:
         LOG.info(
             "... stacked N-matrix has a calculated rank defect of "
-            + str(rank_defect)
+            + str(rankdefekt)
             + "!"
         )
 

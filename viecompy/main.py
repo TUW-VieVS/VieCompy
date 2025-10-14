@@ -48,71 +48,120 @@ LOG = logging.getLogger(__name__)
 
 def main(arguments, sys_VieCompy):
     enable_notification = 0
-    block_line = (
-        "-----------------------------------------------------------------------------------------------------"
-        "----------------------------------------------"
-    )
 
     start_time_main = time.time()
-    LOG.info(block_line)
+    LOG.info(common.block_line)
     LOG.info(
         _print_block(
             "VieCompy - Vienna Combination Software (v"
             + str(sys_VieCompy["version"])
             + ")",
-            block_line,
+            common.block_line,
         )
     )
-    LOG.info(block_line)
+    LOG.info(common.block_line)
     ###################################################################################################################
     #                                              1. Initialization                                                  #
     ###################################################################################################################
     # parameterization for combination
     # read input files
-    LOG.info(block_line)
-    LOG.info(_print_block("1. Initialization", block_line))
-    LOG.info(block_line)
+    LOG.info(common.block_line)
+    LOG.info(_print_block("1. Initialization", common.block_line))
+    LOG.info(common.block_line)
 
     ParamCS, PathCS, COMB_info, sinex_files = initialize.initialize(
         arguments.parameter_file, arguments.paths_file
     )
-    ###################################################################################################################
-    #                                       2. Processing of SINEX files                                              #
-    ###################################################################################################################
-    # reading SINEX files
-    # saving information from SINEX files in Session objects
-    # checking stations and sources
-    # analyse parameters
-    LOG.info(block_line)
-    LOG.info(_print_block("2. Processing of SINEX files ", block_line))
-    LOG.info(block_line)
 
-    COMB_sessions, COMB_solution = process_sinex.process_sinex(
-        ParamCS, PathCS, COMB_info, sinex_files
-    )
-    COMB_sessions = COMB_sessions["VLBI"]
-    COMB_solution = COMB_solution["VLBI"]
+    techniques_in_combination = [t for t in COMB_info.keys() if t != "common"]
+    LOG.info("\tData available from: %s", " + ".join(sinex_files.keys()))
+    if len(techniques_in_combination) > 1:
+        LOG.info(
+            "\tNote that, processing steps 2+3 are executed sequentially for each technique!"
+        )
+    COMB_sessions, COMB_solution, notes = {}, {}, {}
+
+    for i_techn, technique in enumerate(techniques_in_combination):
+        LOG.info("")
+        LOG.info(f"{common.arrow_line[0]}  %-5s {common.arrow_line[1]}", technique)
+        ###################################################################################################################
+        #                               2. Processing of SINEX files (technique-wise)                                     #
+        ###################################################################################################################
+        # reading SINEX files
+        # saving information from SINEX files in Session objects
+        # checking stations and sources
+        # analyse parameters
+        LOG.info("")
+        LOG.info(common.block_line)
+        LOG.info(
+            _print_block(
+                "2. Processing of SINEX files (technique-wise)", common.block_line
+            )
+        )
+        LOG.info(common.block_line)
+
+        COMB_sessions[technique], COMB_solution[technique] = (
+            process_sinex.process_sinex(
+                ParamCS, PathCS, COMB_info, sinex_files[technique], technique
+            )
+        )
+
+        ###################################################################################################################
+        #                                   3. PREPARING/COMBINE NEQs (technique-wise)                                    #
+        ###################################################################################################################
+        # adapt a priori values
+        # scaling of NEQ
+        # expansion of normal equation system
+        # applying soft constraints (absolute + relative)
+        # session-wise reduction of NEQ
+        # stacking of NEQ
+        LOG.info("")
+        LOG.info(common.block_line)
+        LOG.info(
+            _print_block(
+                "3. Preparing and combine NEQs (technique-wise) ", common.block_line
+            )
+        )
+        LOG.info(common.block_line)
+
+        COMB_sessions[technique], COMB_solution[technique], notes[technique] = (
+            prepare_neq.prepare_neq(
+                ParamCS,
+                PathCS,
+                COMB_info,
+                COMB_sessions[technique],
+                COMB_solution[technique],
+                technique,
+            )
+        )
+        COMB_sessions[technique], COMB_solution[technique] = (
+            assemble_solution.assemble_techniquewise_solution(
+                ParamCS,
+                PathCS,
+                COMB_sessions[technique],
+                COMB_solution[technique],
+                technique,
+            )
+        )
 
     ###################################################################################################################
-    #                                     3. PREPARING/COMBINE NEQs                                                   #
+    #                                         4. COMBINE TECHNIQUE-WISE NEQs                                          #
     ###################################################################################################################
-    # adapt a priori values
-    # scaling of NEQ
-    # expansion of normal equation system
-    # applying soft constraints (absolute + relative)
-    # session-wise reduction of NEQ
     # stacking of NEQ
-    # check for velocity ties
+    # apply velocity constraints
+    # introduce local ties
     # applying datum conditions
-    LOG.info(block_line)
-    LOG.info(_print_block("3. Preparing and combine NEQs", block_line))
-    LOG.info(block_line)
-
-    COMB_solution, COMB_sessions, notes = prepare_neq.prepare_neq(
-        ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution
+    LOG.info("")
+    LOG.info(common.block_line)
+    LOG.info(
+        _print_block(
+            "4. Combine NEQs of techniques and apply constraints", common.block_line
+        )
     )
+    LOG.info(common.block_line)
+
     COMB_solution, COMB_sessions, apply_datum_cond = (
-        assemble_solution.assemble_solution(
+        assemble_solution.assemble_combined_solution(
             ParamCS,
             PathCS,
             COMB_info,
@@ -122,27 +171,32 @@ def main(arguments, sys_VieCompy):
     )
 
     ###################################################################################################################
-    #                                                4. SOLVE                                                         #
+    #                                                5. SOLVE                                                         #
     ###################################################################################################################
     # solution (final inversion) - estimate global parameter
     # check NNT/ NNR condition
     # backward solution - estimate session-wise reduced parameter
     # derivation of covariance information for global and session-wise parameter
-    LOG.info(block_line)
-    LOG.info(_print_block("4. Solve final/backward solution ", block_line))
-    LOG.info(block_line)
+    LOG.info("")
+    LOG.info(common.block_line)
+    LOG.info(_print_block("5. Solve final/backward solution", common.block_line))
+    LOG.info(common.block_line)
 
     COMB_solution, COMB_sessions = compute_solution.compute_solution(
         ParamCS, PathCS, COMB_sessions, COMB_solution, apply_datum_cond
     )
 
     ###################################################################################################################
-    #                                              5. GENERATE OUTPUT                                                 #
+    #                                              6. GENERATE OUTPUT                                                 #
     ###################################################################################################################
     # generate output (.txt, ...)
-    LOG.info(block_line)
-    LOG.info(_print_block("5. Generate output ", block_line))
-    LOG.info(block_line)
+    LOG.info("")
+    LOG.info(common.block_line)
+    LOG.info(_print_block("6. Generate output files", common.block_line))
+    LOG.info(common.block_line)
+
+    COMB_sessions = COMB_sessions["VLBI"]
+    notes = notes["VLBI"]
 
     generate_output.generate_output(
         ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, notes
@@ -174,7 +228,7 @@ def main(arguments, sys_VieCompy):
 
 def _print_block(text, block_line):
     len_text = len(text)
-    len_block = len(block_line)
+    len_block = len(common.block_line)
     spaces = max(0, (len_block - len_text) // 2) - 1
     line = "|" + " " * spaces + text + " " * spaces + "|"
     return line

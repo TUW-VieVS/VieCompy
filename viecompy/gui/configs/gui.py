@@ -3,6 +3,9 @@ AUTOSAVE_FOLDER = "viecompy"
 GUI_DEFAULTS = {
     "QCheckBox": {
         # General settings
+        "self.tab_general.input.cb_VLBI": True,
+        "self.tab_general.input.cb_SLR": False,
+        "self.tab_general.others.cb_local_ties": False,
         "self.tab_general.others.cb_max_variance": False,
         "self.tab_general.others.cb_bws": False,
         "self.tab_general.others.cb_out_bws_trf": True,
@@ -58,21 +61,22 @@ GUI_DEFAULTS = {
     },
     "QComboBox": {
         # Parameterization/Datum
+        "self.tab_param_datum.constraints.dd_method": "Helmert Rendering",
         "self.tab_param_datum.constraints.trf_scale_transl": "None",
         "self.tab_param_datum.constraints.trf_scale_rot": "RE_const",
         "self.tab_param_datum.constraints.crf_scale_rot": "None",
-        "self.tab_param_datum.constraints.dd_method": "Helmert Rendering",
-        "self.tab_param_general.additional.dd_ntsl_apply": "DGFI (GGFC)",
     },
     "QLineEdit": {
         # General settings
-        "self.tab_general.input.path_in.edit": "viecompy/DATA/SNX/",
+        "self.tab_general.input.path_VLBI.edit": "viecompy/DATA/SNX/",
+        "self.tab_general.input.path_SLR.edit": "viecompy/DATA/SNX/",
         "self.tab_general.input.path_out": "",
         "self.tab_general.others.max_variance": "",
         # Parameterization/General
         "self.tab_param_general.additional.le_num_sess": "15",
         "self.tab_param_general.additional.le_obs_period": "5",
         "self.tab_param_general.additional.path_STAVAR.edit": "viecompy/DATA/GLOB/TRF/STSEASON/",
+        "self.tab_param_general.additional.path_ntsl_apply.edit": "viecompy/DATA/GLOB/TRF/NTSL/",
         "self.tab_param_general.soft.trop.le_rel": "1.5",
         "self.tab_param_general.soft.trop.le_abs": "",
         "self.tab_param_general.soft.grad_e.le_rel": "0.05",
@@ -92,7 +96,7 @@ GUI_DEFAULTS = {
         "self.tab_param_datum.constraints.le_selectFE": "1",
         # Parameterization/Datum
         "self.tab_param_datum.trf.path_additional_breaks.edit": "viecompy/DATA/GLOB/TRF/DISCONT/",
-        "self.tab_param_datum.trf.path_datum_stations.edit": "viecompy/DATA/GLOB/TRF/DATUM/TRF_datum_vie2020.txt",
+        "self.tab_param_datum.trf.path_datum_stations.edit": "viecompy/DATA/GLOB/TRF/DATUM/VLBI_TRF_datum_vie2020.txt",
         "self.tab_param_datum.trf.path_reduced_stations.edit": "viecompy/DATA/GLOB/TRF/REDUCE/",
         "self.tab_param_datum.trf.path_velocity_ties.edit": "viecompy/DATA/GLOB/TRF/VELOC/VELTIES/",
         "self.tab_param_datum.trf.path_constant_velocity.edit": "viecompy/DATA/GLOB/TRF/VELOC/VELCONS/",
@@ -259,6 +263,9 @@ GUI_TO_PARAMS = {
         ),
     ),
     "checkboxes": (
+        ("VLBI", "tab_general.input.cb_VLBI"),
+        ("SLR", "tab_general.input.cb_SLR"),
+        ("local_ties", "tab_general.others.cb_local_ties"),
         ("est_bws", "tab_general.others.cb_bws"),
         ("out_bws_trf", "tab_general.others.cb_out_bws_trf"),
         ("out_bws_eop", "tab_general.others.cb_out_bws_eop"),
@@ -274,10 +281,6 @@ GUI_TO_PARAMS = {
         (
             "STA_reverseCalibration_loading",
             "tab_param_general.additional.cb_ntsl_reverse",
-        ),
-        (
-            "STA_reduceExternalNTLcorrections",
-            "tab_param_general.additional.cb_ntsl_apply",
         ),
         (
             "STA_reduceExternalNTLcorrections_ATM",
@@ -353,13 +356,6 @@ GUI_TO_PARAMS = {
             "tab_param_datum.crf.le_SOU_reduce_formal_error",
         ),
     ),
-    "checkbox_dropdown": (
-        (
-            "STA_reduceExternalNTLcorrections",
-            "tab_param_general.additional.cb_ntsl_apply",
-            "tab_param_general.additional.dd_ntsl_apply",
-        ),
-    ),
     "dropdown_lineedits": (
         (
             "cons_datum_TRF_formal_error",
@@ -371,23 +367,26 @@ GUI_TO_PARAMS = {
 
 GUI_TO_PATHS = {
     "constants": (
-        ("path_STA_fix", "viecompy/DATA/GLOB/TRF/FIXED/test_fix.txt"),
-        ("path_STA_ns_codes", "viecompy/DATA/GLOB/TRF/ns-codes.txt"),
+        ("VLBI_path_STA_fix", "viecompy/DATA/GLOB/TRF/FIXED/test_fix.txt"),
+        ("VLBI_path_STA_codes", "viecompy/DATA/GLOB/TRF/ns-codes.txt"),
     ),
     "lineedits": (
-        ("path_in", "tab_general.input.path_in.edit"),
+        ("VLBI_path_in", "tab_general.input.path_VLBI.edit"),
+        ("SLR_path_in", "tab_general.input.path_SLR.edit"),
         ("path_out", "tab_general.input.path_out"),
         (
             "path_STA_additional_breaks",
             "tab_param_datum.trf.path_additional_breaks.edit",
         ),
-        ("path_STA_seasvar", "tab_param_general.additional.path_STAVAR.edit"),
-        ("path_STA_datum", "tab_param_datum.trf.path_datum_stations.edit"),
-        ("path_STA_reduce", "tab_param_datum.trf.path_reduced_stations.edit"),
-        ("path_STA_velcons", "tab_param_datum.trf.path_constant_velocity.edit"),
-        ("path_STA_velties", "tab_param_datum.trf.path_velocity_ties.edit"),
-        ("path_SOU_datum", "tab_param_datum.crf.path_datum_sources.edit"),
-        ("path_SOU_reduce", "tab_param_datum.crf.path_reduced_sources.edit"),
-        ("path_SOU_fix", "tab_param_datum.crf.path_fixed_sources.edit"),
+        ("path_STA_localties", "tab_general.others.path_local_ties.edit"),
+        ("VLBI_path_STA_seasvar", "tab_param_general.additional.path_STAVAR.edit"),
+        ("path_STA_ntlcorr", "tab_param_general.additional.path_ntsl_apply.edit"),
+        ("VLBI_path_STA_datum", "tab_param_datum.trf.path_datum_stations.edit"),
+        ("VLBI_path_STA_reduce", "tab_param_datum.trf.path_reduced_stations.edit"),
+        ("VLBI_path_STA_velcons", "tab_param_datum.trf.path_constant_velocity.edit"),
+        ("VLBI_path_STA_velties", "tab_param_datum.trf.path_velocity_ties.edit"),
+        ("VLBI_path_SOU_datum", "tab_param_datum.crf.path_datum_sources.edit"),
+        ("VLBI_path_SOU_reduce", "tab_param_datum.crf.path_reduced_sources.edit"),
+        ("VLBI_path_SOU_fix", "tab_param_datum.crf.path_fixed_sources.edit"),
     ),
 }

@@ -6,6 +6,10 @@ VieCompy = {"version": 2.0, "git commit": 1, "SINEX version": 2.02}
 ERROR_COLOR = ["\33[91m", "\33[0m"]
 WARNING_COLOR = ["\33[93m", "\33[0m"]
 
+# output
+block_line = "=" * 147
+arrow_line = [">" * 69, "<" * 70]
+
 # TU Wien color concept
 TU_color = {"blue": "#006699", "green": "#007E71", "yellow": "#E18922"}
 
@@ -76,6 +80,7 @@ CRF_PATH = pathlib.Path("viecompy/DATA/GLOB/CRF")
 EOP_PATH = pathlib.Path("viecompy/DATA/GLOB/EOP")
 
 # parameters and units implemented in VieCompy
+KNOWN_TECHNIQUES = ["VLBI", "SLR"]
 KNOWN_PARAMETERS = {
     "TROTOT": "m",  # wet + dry tropospheric delay [m]
     "TGNTOT": "m",  # tropospheric gradient in north (wet + dry) [m]
@@ -187,3 +192,60 @@ DAT = [
 
 # constants
 GM = 3.986004418 * 10**14  # gravity constant
+
+# check if paths exist
+check_param_path = [
+    (
+        [
+            ["STA_reduceExternalNTLcorrections_ATM"],
+            ["STA_reduceExternalNTLcorrections_HYD"],
+            ["STA_reduceExternalNTLcorrections_OCN"],
+        ],
+        ["path_STA_ntlcorr"],
+    ),
+    (
+        "local_ties",
+        ["path_STA_localties"],
+    ),
+    (
+        "VLBI",
+        ["VLBI_path_in", "VLBI_path_STA_codes", "VLBI_path_STA_datum"],
+    ),
+    (
+        "SOURADE",
+        ["VLBI_path_SOU_datum"],
+    ),
+    (
+        "STA_reduce",
+        ["VLBI_path_STA_reduce", "SLR_path_STA_reduce"],
+    ),
+    # (
+    #    "STA_fix",
+    #    ["VLBI_path_STA_fix", "SLR_path_STA_fix"],
+    # ),
+    (
+        "STA_additional_breaks",
+        ["VLBI_path_STA_additional_breaks", "SLR_path_STA_additional_breaks"],
+    ),
+    (
+        "STA_velcons",
+        ["VLBI_path_STA_velcons", "SLR_path_STA_velcons"],
+    ),
+    (
+        "STA_velties",
+        ["VLBI_path_STA_velties", "SLR_path_STA_velties"],
+    ),
+    (
+        [["STAAR"], ["STAAE"], ["STAAN"]],
+        ["VLBI_path_STA_seasvar", "SLR_path_STA_seasvar"],
+    ),
+    (
+        "SOU_reduce",
+        ["VLBI_path_SOU_reduce"],
+    ),
+    (
+        "SOU_fix",
+        ["VLBI_path_SOU_fix"],
+    ),
+    ("SLR", ["SLR_path_in", "SLR_path_STA_codes", "SLR_path_STA_datum"]),
+]

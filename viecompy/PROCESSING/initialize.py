@@ -36,15 +36,26 @@ def initialize(parameter_file, paths_file) -> tuple[dict, dict, dict, dict]:
     ## check output folder
     if os.path.exists(common.OUT_PATH / PathCS["path_out"]):
         remove_dir = [
-            "global_parameterization.toml",
+            "final_parameterization.toml",
             "VLBI_session_parameterization.toml",
             "SLR_session_parameterization.toml",
             "remove_sessions.txt",
             "lTPl_reduced.txt",
             "error.txt",
+            "log_aprDATA.txt",
         ]
         _ = [
             os.remove(common.OUT_PATH / PathCS["path_out"] / rd)
+            for rd in remove_dir
+            if os.path.exists(common.OUT_PATH / PathCS["path_out"] / rd)
+        ]
+        remove_dir = [
+            "CACHE",
+            "CACHE_bred",
+            "CACHE_cred",
+        ]
+        _ = [
+            shutil.rmtree(common.OUT_PATH / PathCS["path_out"] / rd)
             for rd in remove_dir
             if os.path.exists(common.OUT_PATH / PathCS["path_out"] / rd)
         ]
@@ -53,15 +64,13 @@ def initialize(parameter_file, paths_file) -> tuple[dict, dict, dict, dict]:
 
     ## save final parameterization of combination
     out_file_params = (
-        common.OUT_PATH / PathCS["path_out"] / "global_parameterization.toml"
+        common.OUT_PATH / PathCS["path_out"] / "final_parameterization.toml"
     )
 
     with open(out_file_params, "w") as file:
         toml.dump(ParamCS, file)
         toml.dump(PathCS, file)
-    LOG.debug(
-        f"Parameters and Paths used in the combination are saved in global_parameterization.toml!"
-    )
+    LOG.info(f"\tFinal parameterization is saved in parameterization.toml!")
 
     ## generate folder CACHE (for storing intermediate results)
     path = common.OUT_PATH / PathCS["path_out"] / "CACHE"
@@ -79,7 +88,7 @@ def initialize(parameter_file, paths_file) -> tuple[dict, dict, dict, dict]:
         if path_2_bws.exists():
             shutil.rmtree(path_2_bws)
         os.makedirs(path_2_bws)
-        LOG.debug(f"Results of backward solution will be saved!")
+        LOG.info(f"\tResults of backward solution will be saved!")
         del path_2_bws
     del file, path_2_red, out_file_params
 

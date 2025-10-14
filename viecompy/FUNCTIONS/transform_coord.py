@@ -4,6 +4,8 @@ import logging
 import math
 import numpy as np
 import pandas as pd
+import sys
+import traceback
 
 from . import common
 from . import transform_basic
@@ -45,14 +47,14 @@ def ell2xyz(coord_ell) -> list:
     except TypeError:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "ell2xyz: requires float/ int values as input!"
+            + "\tell2xyz: requires float/ int values as input!"
             + common.ERROR_COLOR[1]
         )
         exit()
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "ell2xyz: an error occurred!"
+            + f"\tell2xyz: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -104,14 +106,14 @@ def xyz2ell(coord_xyz) -> list:
     except TypeError:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "xyz2ell: requires float/ int values as input!"
+            + "\txyz2ell: requires float/ int values as input!"
             + common.ERROR_COLOR[1]
         )
         exit()
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "xyz2ell: an error occurred!"
+            + f"\txyz2ell: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -208,7 +210,7 @@ def helmert_transformation_parameter(L, L0, est_flag):
     if not indices_match or not columns_match:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "helmert_transformation_parameter: Indices and/or columns do not match!"
+            + "\thelmert_transformation_parameter: Indices and/or columns do not match!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -303,7 +305,7 @@ def helmert_transformation_parameter(L, L0, est_flag):
         if "m_rate" in dx.index:
             LOG.warning(
                 common.WARNING_COLOR[0]
-                + "m_rate is not converted to correction to scale factor!"
+                + "\tm_rate is not converted to correction to scale factor!"
                 + common.WARNING_COLOR[1]
             )
 

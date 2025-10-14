@@ -44,10 +44,9 @@ class Logo(QGroupBox):
         labelImage = QLabel(self)
         original_pixmap = QtGui.QPixmap("viecompy/gui/VieCompy_logo.png")
         pixmap = original_pixmap.scaled(
-            1000, 600, QtCore.Qt.KeepAspectRatio, QtCore.Qt.FastTransformation
+            1150, 600, QtCore.Qt.KeepAspectRatio, QtCore.Qt.FastTransformation
         )
         labelImage.setPixmap(pixmap)
-        labelImage.setScaledContents(True)
         self.resize(pixmap.width(), pixmap.height())
         vbox.addWidget(labelImage)
 
