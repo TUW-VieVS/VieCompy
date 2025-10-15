@@ -551,8 +551,9 @@ def _get_station_information(
     list_of_firstObsMJD = []
     list_of_lastObsMJD = []
     new_SNX_sites_dict = copy.deepcopy(SNX_sites_dict)
-    find_code = 0
+
     for idx_sta, code in enumerate(SNX_sites_dict):
+        find_code = 0
         # get station name
         if code in dict_code2name:
             find_code = dict_code2name[code]
@@ -576,9 +577,9 @@ def _get_station_information(
         if find_code == 0:  # no code found
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "\tThere is a problem with code - station name! (code"
+                + "\tFor station with CDP "
                 + code
-                + ")"
+                + " no entry in the currently selected file with station codes has been found! Process stops ...!"
                 + common.ERROR_COLOR[1]
             )
             exit()

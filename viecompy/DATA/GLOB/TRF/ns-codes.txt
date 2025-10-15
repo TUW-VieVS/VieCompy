@@ -288,6 +288,7 @@
  Le LEONRDOK 40454M001 7292 mobile Leonard, OK, USA
  M2 MV2ONSLA 10402M006 7211 mobile at Onsala, Sweden
  Ma MATERA   12734S005 7243 Matera, Italy 
+ Mb MATVGOS  12734S009 7299 VGOS antenna at Matera, Basilicata, Italy 																						  
  Mc MEDICINA 12711S001 7230 Medicina, Italy 
  Md MARPOINT 40490S001 7217 Maryland Point, MD, USA
  Me MON_PEAK 40497M003 7274 mobile Monument Peak, CA, USA
