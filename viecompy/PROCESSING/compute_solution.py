@@ -33,7 +33,7 @@ def compute_solution(
 ) -> tuple[dict, dict]:
 
     ################################# combination - estimate global parameter #########################################
-    LOG.info("A ... Combined solution: Estimating parameters")
+    LOG.info("A ... Combined solution: Estimating global parameters")
 
     start_time = time.time()
     COMB_solution["dx"], COMB_solution["x"], COMB_solution["Q"] = solve.solveCOMB(
@@ -62,34 +62,36 @@ def compute_solution(
             del apply_datum_cond, COMB_solution["reference_coordinates"]
     else:
         LOG.info(
-            " --- No parameters are globally estimated! Continuing with backward solution ... ---"
+            " --- No parameters are globally estimated! Continuing with backward/session-wise solution ... ---"
         )
 
-    ######################## backward solution - estimate session-wise reduced parameter ##############################
-    LOG.info("B ... Backward solution: Estimating session-wise reduced parameters")
-    if ParamCS["est_bws"] == 1 and any(
-        os.scandir(common.OUT_PATH / PathCS["path_out"] / "CACHE_bred")
+    ##################### backward/session-wise solution - estimate session-wise reduced parameter ####################
+    LOG.info(
+        "B ... Backward/Session-wise solution: Estimating session-wise reduced parameters"
+    )
+    if (
+        ParamCS["est_backward_solution"] == 1
+        and any(os.scandir(common.OUT_PATH / PathCS["path_out"] / "CACHE_bred"))
+    ) or (
+        ParamCS["est_singlesession_solution"] == 1
+        and any(os.scandir(common.OUT_PATH / PathCS["path_out"] / "CACHE_sw"))
     ):
         start_time = time.time()
-        COMB_sessions = solve.solveBWS_parallel(
+        COMB_sessions = solve.solveBWS_SSS_parallel(
             COMB_sessions,
-            [
-                t
-                for t in COMB_solution["reduce"]["parameter"]
-                if t[0] in ["STAX", "STAY", "STAZ"]
-            ],
             COMB_solution["dx"],
             COMB_solution["Q"],
             COMB_solution["x0"],
+            ParamCS,
             PathCS,
         )
         LOG.info(
-            f"--- The estimation of backward solution took %s seconds (%s s per session)! ---"
+            f"--- The estimation of backward/session-wise solution took %s seconds (%s s per session)! ---"
             % (
                 round(time.time() - start_time, 2),
                 round(
                     (time.time() - start_time)
-                    / len(COMB_sessions["VLBI"]["all"]["sessions"]),
+                    / len(COMB_sessions["vlbi"]["all"]["sessions"]),
                     2,
                 ),
             )
@@ -100,7 +102,7 @@ def compute_solution(
     LOG.info("C ... Derivation of covariance information")
     start_time = time.time()
     (
-        COMB_sessions["VLBI"],
+        COMB_sessions["vlbi"],
         COMB_solution["number_of_observations"],
         COMB_solution["number_of_unknowns"],
         COMB_solution["number_of_constraints"],
@@ -115,7 +117,7 @@ def compute_solution(
         COMB_solution["dx"],
         COMB_solution["Q"],
         COMB_solution["lTPl"],
-        COMB_sessions["VLBI"],
+        COMB_sessions["vlbi"],
         COMB_solution["estimate"]["total_number_of_parameters"],
         COMB_solution["constraints"]["soft"]["total_number_of_constraints"],
         (
@@ -131,7 +133,8 @@ def compute_solution(
         COMB_solution["reduce"]["total_number_of_parameters"],
         COMB_solution["fix"]["total_number_of_parameters"],
         COMB_solution["mx0"],
-        ParamCS["est_bws"],
+        ParamCS["est_backward_solution"],
+        ParamCS["est_singlesession_solution"],
         PathCS["path_out"],
     )
     LOG.info(

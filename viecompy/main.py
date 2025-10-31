@@ -14,6 +14,7 @@ import logging.config
 import argparse
 import time
 import warnings
+import shutil
 import sys
 
 warnings.simplefilter(action="ignore", category=FutureWarning)
@@ -179,12 +180,22 @@ def main(arguments, sys_VieCompy):
     # derivation of covariance information for global and session-wise parameter
     LOG.info("")
     LOG.info(common.block_line)
-    LOG.info(_print_block("5. Solve final/backward solution", common.block_line))
+    LOG.info(_print_block("5. Solve final/backward solution ", common.block_line))
     LOG.info(common.block_line)
 
     COMB_solution, COMB_sessions = compute_solution.compute_solution(
         ParamCS, PathCS, COMB_sessions, COMB_solution, apply_datum_cond
     )
+
+    # remove CACHE folders
+    for f in [
+        "CACHE",
+        "CACHE_bred",
+        "CACHE_cred",
+        "CACHE_sw",
+    ]:
+        if f in os.listdir(common.OUT_PATH / PathCS["path_out"]):
+            shutil.rmtree(common.OUT_PATH / PathCS["path_out"] / f)
 
     ###################################################################################################################
     #                                              6. GENERATE OUTPUT                                                 #
@@ -192,11 +203,11 @@ def main(arguments, sys_VieCompy):
     # generate output (.txt, ...)
     LOG.info("")
     LOG.info(common.block_line)
-    LOG.info(_print_block("6. Generate output files", common.block_line))
+    LOG.info(_print_block("6. Generate output files ", common.block_line))
     LOG.info(common.block_line)
 
-    COMB_sessions = COMB_sessions["VLBI"]
-    notes = notes["VLBI"]
+    COMB_sessions = COMB_sessions["vlbi"]
+    notes = notes["vlbi"]
 
     generate_output.generate_output(
         ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, notes

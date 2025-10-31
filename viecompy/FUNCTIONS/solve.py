@@ -13,7 +13,10 @@ import traceback
 import warnings
 
 from .adaptNEQ import _change_index_in_multiindex
-from .adaptNEQ import BACKWARDSol
+from .adaptNEQ import BACKWARD_SINGLESESSION_Sol
+from .applyCONS import generate_matrix_for_datum_constraints
+from .applyCONS import applyDATUM
+from .check import check_datum_constraints
 from .SINEX2Session import Session
 from . import common
 
@@ -26,18 +29,18 @@ LOG = logging.getLogger(__name__)
 
 
 def solveCOMB(
-    N_comb, b_comb, TRF_reference_epoch, x0_comb
+    N, b, TRF_reference_epoch, x0
 ) -> tuple[pd.Series, pd.Series, pd.DataFrame]:
     """This function is used to calculate the estimates of the global parameters and the cofactor-matrix.
 
-    :param N_comb: stacked/ global and constrained normal equation matrix
-    :type N_comb: MultiIndex DataFrame
-    :param b_comb: stacked/ global and constrained right hand side vector
-    :type b_comb: MultiIndex DataFrame
+    :param N: stacked/ global and constrained normal equation matrix
+    :type N: MultiIndex DataFrame
+    :param b: stacked/ global and constrained right hand side vector
+    :type b: MultiIndex DataFrame
     :param TRF_reference_epoch: reference epoch of global solution
     :type TRF_reference_epoch: float/ dict
-    :param x0_comb: a priori values of global solution
-    :type x0_comb: MultiIndex DataFrame
+    :param x0: a priori values of global solution
+    :type x0: MultiIndex DataFrame
 
     :return: estimates and total estimates of global parameters, cofactor matrix
     :rtype: MultiIndex DataFrame
@@ -48,19 +51,19 @@ def solveCOMB(
 
     try:
         # calculate cofactor matrix Q
-        Q_comb = pd.DataFrame(
-            np.linalg.inv(N_comb.values), N_comb.columns, N_comb.index
-        ).sort_index(level=["Code", "Type"])
+        Q = pd.DataFrame(np.linalg.inv(N.values), N.columns, N.index).sort_index(
+            level=["Code", "Type"]
+        )
 
         # calculate estimates
-        dx_comb = Q_comb.dot(b_comb).sort_index(level=["Code", "Type"])
+        dx = Q.dot(b).sort_index(level=["Code", "Type"])
 
         # calculate total estimates
-        x_comb, x0_comb = _estimate_total_values(dx_comb, x0_comb, TRF_reference_epoch)
+        x, x0 = _estimate_total_values(dx, x0, TRF_reference_epoch)
 
         # check condition number of N
-        if len(dx_comb) != 0:
-            cond_N = np.linalg.cond(N_comb)
+        if len(dx) != 0:
+            cond_N = np.linalg.cond(N)
             if cond_N > 1e5:
                 out = (
                     "\tN is badly scaled! The condition number of the normal equation matrix is: "
@@ -69,7 +72,7 @@ def solveCOMB(
                 )
                 LOG.warning(common.WARNING_COLOR[0] + out + common.WARNING_COLOR[1])
 
-        return dx_comb.sort_index(), x_comb.sort_index(), Q_comb
+        return dx.sort_index(), x.sort_index(), Q
 
     except np.linalg.LinAlgError as e:
         if "Singular matrix" in str(e):
@@ -89,15 +92,15 @@ def solveCOMB(
 
 
 def _estimate_total_values(
-    dx_comb: pd.Series, x0_comb: pd.Series, global_ref_epoch
+    dx: pd.Series, x0: pd.Series, global_ref_epoch
 ) -> tuple[pd.Series, pd.Series]:
     """This function is used to calculate the estimates of the session-wise reduced parameters and the cofactor matrix
     per session.
 
-    :param dx_comb: estimates of global parameters
-    :type dx_comb: MultiIndex Series
-    :param x0_comb: a priori values
-    :type x0_comb: MultiIndex Series
+    :param dx: estimates of global parameters
+    :type dx: MultiIndex Series
+    :param x0: a priori values
+    :type x0: MultiIndex Series
     :param global_ref_epoch: reference epoch of global solution
     :type global_ref_epoch: int/float
 
@@ -110,8 +113,8 @@ def _estimate_total_values(
 
     try:
         # TRF
-        if "STAX" in dx_comb.index.get_level_values("Type"):
-            x0_STAX = x0_comb[x0_comb.index.get_level_values("Type") == "STAX"]
+        if "STAX" in dx.index.get_level_values("Type"):
+            x0_STAX = x0[x0.index.get_level_values("Type") == "STAX"]
 
             # check reference epoch
             x0_STAX_wrong_ref_epoch = []
@@ -134,10 +137,10 @@ def _estimate_total_values(
 
         # calculate total estimates
         x = (
-            x0_comb.add(dx_comb).dropna().sort_index(level=["Code", "Type"])
+            x0.add(dx).dropna().sort_index(level=["Code", "Type"])
         )  # drop non global parameters
 
-        return x, x0_comb
+        return x, x0
     except Exception:
         LOG.error(
             common.ERROR_COLOR[0]
@@ -147,22 +150,22 @@ def _estimate_total_values(
         exit()
 
 
-def solveBWS_parallel(
-    COMB_sessions, list_red_STA, dx_comb, Q_comb, x0_comb, PathGS
+def solveBWS_SSS_parallel(
+    COMB_sessions, dx_comb, Q_comb, x0_comb, ParamCS, PathGS
 ) -> dict:
     """This function is used to calculate the estimates of the session-wise reduced parameters and the cofactor matrix
     per session.
 
     :param COMB_sessions: objects of class Session
     :type COMB_sessions: dictionary of objects
-    :param list_red_STA: list of reduced stations
-    :type list_red_STA: list
     :param dx_comb: estimates of global parameters
     :type dx_comb: MultiIndex DataFrame
     :param Q_comb: cofactor matrix
     :type Q_comb: MultiIndex DataFrame
     :param x0_comb: a priori values of global solution
     :type x0_comb: MultiIndex DataFrame
+    :param ParamCS: input parameterization of combination
+    :type ParamCS: dict
     :param PathGS: paths of global solution
     :type PathGS: dictionary
 
@@ -174,61 +177,77 @@ def solveBWS_parallel(
     Updates:"""
 
     try:
-        # calculate estimates of session-wise reduced parameters and cofactor matrix per session
-        ## drop transformation parameters, velocity ties from global parameters dx and Q
-        Q_comb = (
-            Q_comb.sort_index(axis=0)
-            .drop(common.TRANSFORMATION_PARAMETERS_TRF, axis=0, errors="ignore")
-            .sort_index(axis=1)
-            .drop(common.TRANSFORMATION_PARAMETERS_TRF, axis=1, errors="ignore")
-            .sort_index(axis=0)
-            .drop(common.VELOCITY_TIES, axis=0, errors="ignore")
-            .sort_index(axis=1)
-            .drop(common.VELOCITY_TIES, axis=1, errors="ignore")
-        )
-        dx_comb = (
-            dx_comb.sort_index()
-            .drop(common.TRANSFORMATION_PARAMETERS_TRF, errors="ignore")
-            .sort_index()
-            .drop(common.VELOCITY_TIES, errors="ignore")
-        )
+        iter_sessions = list(COMB_sessions["vlbi"]["all"]["sessions"].keys())
 
-        iter_sessions = list(COMB_sessions["VLBI"]["all"]["sessions"].keys())
+        ############################################ Session-wise solution ############################################
+        if ParamCS["est_singlesession_solution"]:
+            ### session-wise determination of parameters
+            with concurrent.futures.ProcessPoolExecutor() as executor:
+                executor.map(
+                    _singlesession_solution_per_session,
+                    [x for x in iter_sessions],
+                    itertools.repeat(x0_comb),
+                    itertools.repeat(PathGS["path_out"]),
+                    itertools.repeat(ParamCS),
+                    list(range(1, len(iter_sessions) + 1)),
+                    itertools.repeat(len(iter_sessions) + 1),
+                )
 
-        ## session-wise determination of reduced parameters
-        with concurrent.futures.ProcessPoolExecutor() as executor:
-            result = executor.map(
-                _backward_solution_per_session,
-                [x for x in iter_sessions],
-                itertools.repeat(dx_comb),
-                itertools.repeat(Q_comb),
-                itertools.repeat(x0_comb),
-                itertools.repeat(PathGS["path_out"]),
-                list(range(1, len(iter_sessions) + 1)),
-                itertools.repeat(len(iter_sessions) + 1),
+        ############################################## Backward solution ##############################################
+        else:
+            ## calculate estimates of session-wise reduced parameters and cofactor matrix per session
+            ### drop transformation parameters, velocity ties from global parameters dx and Q
+            Q_comb = (
+                Q_comb.sort_index(axis=0)
+                .drop(common.TRANSFORMATION_PARAMETERS_TRF, axis=0, errors="ignore")
+                .sort_index(axis=1)
+                .drop(common.TRANSFORMATION_PARAMETERS_TRF, axis=1, errors="ignore")
+                .sort_index(axis=0)
+                .drop(common.VELOCITY_TIES, axis=0, errors="ignore")
+                .sort_index(axis=1)
+                .drop(common.VELOCITY_TIES, axis=1, errors="ignore")
             )
-        result = list(result)
-        BWS_STA_mean, BWS_SOU_mean = 0, 0
-        for sess, result_tuple in zip(iter_sessions, result):
-            ## calculate mean value of reduced station/source coordinates
-            if len(result_tuple[0]) != 0:
-                if not isinstance(BWS_STA_mean, int):
-                    BWS_STA_mean = pd.concat([BWS_STA_mean, result_tuple[0]])
-                else:
-                    BWS_STA_mean = result_tuple[0]
-            if len(result_tuple[1]) != 0:
-                if not isinstance(BWS_SOU_mean, int):
-                    BWS_SOU_mean = pd.concat([BWS_SOU_mean, result_tuple[1]])
-                else:
-                    BWS_SOU_mean = result_tuple[1]
-        if not isinstance(BWS_STA_mean, int):
-            COMB_sessions["VLBI"]["all"]["BWS_STA_mean"] = BWS_STA_mean.groupby(
-                level=[0, 1, 2, 3, 4]
-            ).mean()
-        if not isinstance(BWS_SOU_mean, int):
-            COMB_sessions["VLBI"]["all"]["BWS_SOU_mean"] = BWS_SOU_mean.groupby(
-                level=[0, 1, 2, 3, 4]
-            ).mean()
+            dx_comb = (
+                dx_comb.sort_index()
+                .drop(common.TRANSFORMATION_PARAMETERS_TRF, errors="ignore")
+                .sort_index()
+                .drop(common.VELOCITY_TIES, errors="ignore")
+            )
+
+            ### session-wise determination of reduced parameters
+            with concurrent.futures.ProcessPoolExecutor() as executor:
+                result = executor.map(
+                    _backward_solution_per_session,
+                    [x for x in iter_sessions],
+                    itertools.repeat(dx_comb),
+                    itertools.repeat(Q_comb),
+                    itertools.repeat(x0_comb),
+                    itertools.repeat(PathGS["path_out"]),
+                    list(range(1, len(iter_sessions) + 1)),
+                    itertools.repeat(len(iter_sessions) + 1),
+                )
+            result = list(result)
+            BWS_STA_mean, BWS_SOU_mean = 0, 0
+            for sess, result_tuple in zip(iter_sessions, result):
+                ## calculate mean value of reduced station/source coordinates
+                if len(result_tuple[0]) != 0:
+                    if not isinstance(BWS_STA_mean, int):
+                        BWS_STA_mean = pd.concat([BWS_STA_mean, result_tuple[0]])
+                    else:
+                        BWS_STA_mean = result_tuple[0]
+                if len(result_tuple[1]) != 0:
+                    if not isinstance(BWS_SOU_mean, int):
+                        BWS_SOU_mean = pd.concat([BWS_SOU_mean, result_tuple[1]])
+                    else:
+                        BWS_SOU_mean = result_tuple[1]
+            if not isinstance(BWS_STA_mean, int):
+                COMB_sessions["vlbi"]["all"]["BWS_STA_mean"] = BWS_STA_mean.groupby(
+                    level=[0, 1, 2, 3, 4]
+                ).mean()
+            if not isinstance(BWS_SOU_mean, int):
+                COMB_sessions["vlbi"]["all"]["BWS_SOU_mean"] = BWS_SOU_mean.groupby(
+                    level=[0, 1, 2, 3, 4]
+                ).mean()
         return COMB_sessions
     except Exception:
         LOG.error(
@@ -238,6 +257,154 @@ def solveBWS_parallel(
         )
         print(traceback.format_exc())
         exit()
+
+
+def _singlesession_solution_per_session(
+    sess: str,
+    x0: pd.Series,
+    out_path: str,
+    ParamCS: dict,
+    current_number_of_session: int,
+    max_number_of_sessions: int,
+):
+    """Calculate session-wise solution per session"""
+    # print progress
+    milestones = max_number_of_sessions * np.arange(0, 1.1, 0.1)
+    milestones = list(milestones.astype(int))
+    if current_number_of_session in milestones:
+        LOG.info(
+            f"\t{milestones.index(current_number_of_session) * 10} % of session-wise solutions performed ..."
+        )
+
+    with open(common.OUT_PATH / out_path / "CACHE_sw" / sess, "rb") as file:
+        sw_sol = pickle.load(file)
+    os.remove(common.OUT_PATH / out_path / "CACHE_sw" / sess)
+
+    N, b, lTPl, vTPv = (
+        sw_sol.N,
+        sw_sol.b,
+        sw_sol.lTPl,
+        sw_sol.vTPv,
+    )
+
+    # add geodetic datum (based on all stations, or solely stations in a priori TRF - check log_aprDATA.txt)
+    ## get information from NEQ
+    stations_in_NEQ = [
+        t[1] for t in N.index[N.index.get_level_values("Type") == "STAX"]
+    ]
+    stations_in_NEQ_satelliteobs = [
+        t[1] for t in N.index[N.index.get_level_values("Type") == "STAX_S"]
+    ]
+    sources_in_NEQ = [
+        t[1] for t in N.index[N.index.get_level_values("Type") == "RS_RA"]
+    ]
+    eop_in_NEQ = [
+        t[0] for t in N.index[N.index.get_level_values("Type").isin(common.EOP)]
+    ]
+
+    ## check datum constraints
+    apply_datum_cond = check_datum_constraints(ParamCS)
+    if len(stations_in_NEQ) == 0:
+        apply_datum_cond["TRF"]["quasar"] = ""
+    if len(stations_in_NEQ_satelliteobs) == 0:
+        apply_datum_cond["TRF"]["satellite"] = ""
+    if len(sources_in_NEQ) == 0:
+        apply_datum_cond["CRF"] = ""
+
+    # generate and apply datum matrix based on selected mode (all or TRF)
+    if ParamCS["singlesession_solution_datum_mode"] == "all":
+        datum_stations = stations_in_NEQ
+        datum_sources = sources_in_NEQ
+
+    elif ParamCS["singlesession_solution_datum_mode"] == "TRF":
+        # extract stations not in a priori TRF from log_aprDATA.txt
+        with open(common.OUT_PATH / out_path / "log_aprDATA.txt", "r") as file:
+            data = file.readlines()
+        station_block = [0] * 2
+        source_block = [0] * 2
+        for i_line, line in enumerate(data):
+            if line.startswith("+STATION"):
+                station_block[0] = i_line + 1
+            if line.startswith("-STATION"):
+                station_block[1] = i_line
+            if line.startswith("+SOURCE"):
+                source_block[0] = i_line + 1
+            if line.startswith("-SOURCE"):
+                source_block[1] = i_line
+        station_block = data[station_block[0] : station_block[1]]
+        source_block = data[source_block[0] : source_block[1]]
+
+        station_block = [
+            t.removesuffix("\n") for t in station_block if not t.startswith("*")
+        ]
+        source_block = [
+            t.removesuffix("\n") for t in source_block if not t.startswith("*")
+        ]
+
+        ## remove from datum station/source list
+        datum_stations = list(set(stations_in_NEQ) - set(station_block))
+        datum_sources = list(set(sources_in_NEQ) - set(source_block))
+
+    ## generate datum matrix
+    (
+        B,
+        reference_coordinates,
+        total_number_of_constraints,
+    ) = generate_matrix_for_datum_constraints(
+        {},
+        datum_stations,
+        [
+            ParamCS["datum_TRF_scaling_translation"],
+            ParamCS["datum_TRF_scaling_rotation"],
+        ],
+        datum_sources,
+        ParamCS["datum_CRF_scaling_rotation"],
+        N,
+        x0,
+        apply_datum_cond,
+    )
+
+    TRF_reference_epoch = list(
+        set(reference_coordinates["TRF"].index.get_level_values("Ref_Epoch"))
+    )
+    if len(TRF_reference_epoch) != 1:
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "There is a problem with the reference epoch!"
+            + common.ERROR_COLOR[1]
+        )
+        exit()
+    else:
+        TRF_reference_epoch = TRF_reference_epoch[0]
+
+    ## apply datum conditions
+    (
+        N,
+        b,
+    ) = applyDATUM(
+        B,
+        [
+            ParamCS["datum_TRF_scaling_translation"],
+            ParamCS["datum_TRF_scaling_rotation"],
+        ],
+        ParamCS["datum_CRF_scaling_rotation"],
+        N,
+        b,
+        apply_datum_cond,
+        ParamCS["datum_method"],
+        ParamCS["datum_TRF_formal_error"],
+        0,
+    )
+
+    # solve NEQ system
+    dx, x, Q = solveCOMB(N, b, TRF_reference_epoch, x0)
+
+    sw = BACKWARD_SINGLESESSION_Sol(
+        dx.sort_index(), x.sort_index(), lTPl, vTPv, Q.sort_index()
+    )
+
+    with open(common.OUT_PATH / out_path / "CACHE_sw" / sess, "wb") as file:
+        pickle.dump(sw, file)
 
 
 def _backward_solution_per_session(
@@ -262,7 +429,7 @@ def _backward_solution_per_session(
         bws_sol = pickle.load(file)
     os.remove(common.OUT_PATH / out_path / "CACHE_bred" / sess)
 
-    N11, invN22, N12, b1, b2, x0, lTPl2_red, vTPv = (
+    N11, invN22, N12, b1, b2, x0, lTPl_sess, vTPv_sess = (
         bws_sol.N11,
         bws_sol.invN22,
         bws_sol.N12,
@@ -292,7 +459,7 @@ def _backward_solution_per_session(
     # else:
     #    b2_red = b2.subtract(N21.dot(invN11).dot(b1))
 
-    # vTPv2_red = lTPl2_red - dx.transpose().dot(b2_red)
+    # vTPv2_red = lTPl_sess - dx.transpose().dot(b2_red)
 
     # total values (x0 + dx)
     index_red_in_x0 = x0.index.intersection(index_reduced)
@@ -319,8 +486,8 @@ def _backward_solution_per_session(
         else:
             Q22 = invN22.add(invN22.dot(N21).dot(Q_comb_filtered).dot(N12).dot(invN22))
 
-    bws = BACKWARDSol(
-        dx.sort_index(), x.sort_index(), lTPl2_red, vTPv, Q22.sort_index()
+    bws = BACKWARD_SINGLESESSION_Sol(
+        dx.sort_index(), x.sort_index(), lTPl_sess, vTPv_sess, Q22.sort_index()
     )
 
     with open(common.OUT_PATH / out_path / "CACHE_bred" / sess, "wb") as file:
@@ -342,7 +509,8 @@ def solveCOVAR(
     num_red_param,
     num_fix_param,
     mx0,
-    est_bws,
+    est_backward_solution,
+    est_singlesession_solution,
     out_path,
 ) -> tuple[
     dict, int, int, int, float, float, pd.DataFrame, pd.Series, pd.Series, pd.Series
@@ -374,8 +542,10 @@ def solveCOVAR(
     :type num_fix_param: integer
     :param mx0: a priori standard deviations for coordinates
     :type mx0: MultiIndex DataFrame
-    :param est_bws: flag if backward solution
-    :type est_bws: 0 or 1
+    :param est_backward_solution: flag if backward solution
+    :type est_backward_solution: 0 or 1
+    :param est_singlesession_solution: flag if session-wise solution
+    :type est_singlesession_solution: 0 or 1
     :param out_path: output path
     :type out_path: str
 
@@ -439,7 +609,7 @@ def solveCOVAR(
 
         # calculate covariance matrix / standard deviation of session-wise parameters
         path = common.OUT_PATH / out_path / "CACHE_bred"
-        if est_bws:
+        if est_backward_solution:
             for sess in iter_sessions:
                 if os.path.exists(path / sess):
                     with open(path / sess, "rb") as file:
@@ -456,17 +626,44 @@ def solveCOVAR(
 
                     # calculate variance factor a posteriori
                     dof_BWS = n_BWS - u_BWS + c_BWS  # degree of freedom
-                    # sigma0_2_BWS = vTPv_BWS / dof_BWS  # variance of unit weight a posteriori
+                    sigma0_2_BWS = (
+                        vTPv_BWS / dof_BWS
+                    )  # variance of unit weight a posteriori
 
                     # derive covariance matrices and extract variances/ standard deviations for session-wise parameters
-                    # C_BWS = sigma0_2_BWS * COMB_sessions[sess].BWS["Q"]
-                    C_BWS = csess.Q
+                    C_BWS = sigma0_2_BWS * csess.Q
+                    # C_BWS = csess.Q
                     std_BWS = _extract_standard_deviation(C_BWS)
                     COMB_sessions[sess].BWS["x"] = csess.x
                     COMB_sessions[sess].BWS["dx"] = csess.dx
                     COMB_sessions[sess].BWS["standard_deviation_dx"] = std_BWS
 
-            shutil.rmtree(path)
+        if est_singlesession_solution:
+            path = common.OUT_PATH / out_path / "CACHE_sw"
+            for sess in iter_sessions:
+                if os.path.exists(path / sess):
+                    with open(path / sess, "rb") as file:
+                        csess = pickle.load(file)
+                    n_SW = COMB_sessions[sess].info.number_of_observations
+                    u_SW = COMB_sessions[sess].info.number_of_unknowns
+                    c_SW = (
+                        num_of_prev_cons_sess_4BWS[sess] + num_cons_soft[sess]
+                        if sess in num_cons_soft
+                        else num_of_prev_cons_sess_4BWS[sess]
+                    )
+
+                    # calculate variance factor a posteriori
+                    dof_SW = n_SW - u_SW + c_SW  # degree of freedom
+                    sigma0_2_SW = (
+                        csess.vTPv / dof_SW
+                    )  # variance of unit weight a posteriori
+
+                    # derive covariance matrices and extract variances/ standard deviations for session-wise parameters
+                    C_SW = sigma0_2_SW * csess.Q
+                    std_SW = _extract_standard_deviation(C_SW)
+                    COMB_sessions[sess].BWS["x"] = csess.x
+                    COMB_sessions[sess].BWS["dx"] = csess.dx
+                    COMB_sessions[sess].BWS["standard_deviation_dx"] = std_SW
 
         return (
             COMB_sessions,

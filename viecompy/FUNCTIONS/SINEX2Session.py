@@ -2,14 +2,20 @@ import concurrent
 import copy
 import itertools
 import logging
+from typing import Tuple, List, Union, Any
+
 import numpy as np
 import os.path
 import pandas as pd
 import pickle
 import time
+import toml
 import sys
 import traceback
 
+from pandas import Series
+
+from . import check
 from . import common
 from . import read
 
@@ -219,10 +225,10 @@ class LightSession:
         self.sources = sess_sources  # gathered information on sources
         self.info = session_info  # gathered information on session
         self.parameters = dict_parameter  # gathered information on parameters
-        self.x0_glob = (
+        self.x0_RF = (
             x0_RF  # a priori values from a priori reference frame at reference epoch
         )
-        self.mx0_glob = mx0_RF  # a priori uncertainties from a priori reference frame at reference epoch
+        self.mx0_RF = mx0_RF  # a priori uncertainties from a priori reference frame at reference epoch
         self.BWS = {}  # data for backward solution / results (placeholder)
 
 
@@ -239,10 +245,6 @@ class Session:
     :type dict_parameter: dictionary of Parameter objects
     :param x0_SINEX: a priori values at mid-session epoch (extracted from SINEX file)
     :type x0_SINEX: multiIndex DataFrame
-    :param x0_RF: a priori values at reference epoch from a priori TRF file
-    :type x0_RF: multiIndex DataFrame
-    :param mx0_RF: a priori uncertainties at reference epoch from a priori RF file
-    :type mx0_RF: multiIndex DataFrame
     :param N: normal equation matrix
     :type N: multiIndex DataFrame
     :param b: right hand side vector
@@ -262,8 +264,6 @@ class Session:
         session_info,
         dict_parameter,
         x0_SINEX,
-        x0_RF,
-        mx0_RF,
         N,
         b,
         b_cal_loading,
@@ -274,27 +274,25 @@ class Session:
         self.info = session_info  # gathered information on session
         self.parameters = dict_parameter  # gathered information on parameters
         self.x0 = x0_SINEX  # a priori values at mid session epoch from SINEX
-        self.x0_glob = (
-            x0_RF  # a priori values from a priori reference frame at reference epoch
-        )
-        self.mx0_glob = mx0_RF  # a priori uncertainties from a priori reference frame at reference epoch
         self.N = N  # normal equation matrix
         self.b = b  # right hand side vector
         self.b_cal_loading = b_cal_loading  # calibration vector (loading effects)
         self.lTPl = lTPl  # lTPl
 
-    def get_light_session(self):
+    def get_light_session(
+        self, *, x0_RF: pd.DataFrame, mx0_RF: pd.DataFrame
+    ) -> LightSession:
         return LightSession(
             self.stations,
             self.sources,
             self.info,
             self.parameters,
-            self.x0_glob,
-            self.mx0_glob,
+            x0_RF=x0_RF,
+            mx0_RF=mx0_RF,
         )
 
 
-def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> Session:
+def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> dict:
     """This function is used to transform objects of class SINEX to Session objects containing session-wise information
     on session, stations, sources, parameter (EOP, atmosphere, ...) and NEQ
 
@@ -363,6 +361,71 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> Session
             len(sinex_files),
             1,
         )
+        # check for satellite observations
+        if PARAMETERIZATION_MASTER["observation_types"] != "":
+            COMB_info["stations"]["observation_types"] = PARAMETERIZATION_MASTER[
+                "observation_types"
+            ]
+            if (
+                PARAMETERIZATION_MASTER["observation_types"]
+                == "quasar + satellite (separate)"
+            ):
+                if ParamCS["vlbi_satellite"] == "separate":
+                    LOG.info(
+                        "VLBI station positions are separately estimated from quasar and satellite observations!"
+                    )
+                elif ParamCS["vlbi_satellite"] == "combined":
+                    COMB_info["stations"]["observation_types"] = COMB_info["stations"][
+                        "observation_types"
+                    ].replace("(separate)", "(combined)")
+                    LOG.info(
+                        "VLBI station positions are jointly estimated from quasar and satellite observations!"
+                    )
+                    ParamCS["vlbi_satellite_datum_TRF_NNT"] = 0
+                    ParamCS["vlbi_satellite_datum_TRF_NNR"] = 0
+                    ParamCS["vlbi_satellite_datum_TRF_NNS"] = 0
+
+                    out_file_params = (
+                        common.OUT_PATH
+                        / PathCS["path_out"]
+                        / "final_parameterization.toml"
+                    )
+                    with open(out_file_params, "w") as file:
+                        toml.dump(ParamCS, file)
+                        toml.dump(PathCS, file)
+                    LOG.info(
+                        f"\tFinal parameterization is updated in final_parameterization.toml!"
+                    )
+                else:
+                    LOG.error(
+                        common.ERROR_COLOR[0]
+                        + "Check parameterization of vlbi observations to satellites! Process stops ..."
+                        + common.ERROR_COLOR[1]
+                    )
+                    exit()
+            else:
+                LOG.error(
+                    common.ERROR_COLOR[0]
+                    + "Check parameterization of vlbi observations to satellites! Process stops ..."
+                    + common.ERROR_COLOR[1]
+                )
+                exit()
+        else:
+            if ParamCS["vlbi_satellite"] != "":
+                ParamCS["vlbi_satellite"] = ""
+                ParamCS["vlbi_satellite_datum_TRF_NNT"] = 0
+                ParamCS["vlbi_satellite_datum_TRF_NNR"] = 0
+                ParamCS["vlbi_satellite_datum_TRF_NNS"] = 0
+
+                out_file_params = (
+                    common.OUT_PATH / PathCS["path_out"] / "final_parameterization.toml"
+                )
+                with open(out_file_params, "w") as file:
+                    toml.dump(ParamCS, file)
+                    toml.dump(PathCS, file)
+                LOG.info(
+                    f"\tFinal parameterization is updated in final_parameterization.toml!"
+                )
 
         if len(sinex_files.keys()) > 0:
             ## read SLAVE sessions
@@ -427,22 +490,6 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> Session
             )
         )
 
-        # print log summary and delete file
-        with open(log_file, "r") as file:
-            log = file.readlines()
-            log = sorted(set(log))
-        with open(log_file, "w") as file:
-            tmp = [file.write(l) for l in log]
-        LOG.warning(
-            common.WARNING_COLOR[0]
-            + "\tFor some "
-            + technique
-            + " stations/sources, no a priori coordinates were found in the "
-            "corresponding reference frame! Please refer to log_aprDATA.txt for "
-            "more details ... " + common.WARNING_COLOR[1]
-        )
-        del log, tmp
-
         TECH_sessions["all"]["a priori"]["reference_frames"] = {}
         TECH_sessions["all"]["a priori"]["reference_frames"]["TRF"] = {
             "frame": PARAMETERIZATION_MASTER["TRF"],
@@ -476,7 +523,7 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> Session
                 TECH_sessions["all"]["sessions"][sess],
             )
             ## source
-            if technique == "VLBI":
+            if technique == "vlbi":
                 TECH_sessions["all"]["sources"] = _collect_combined_information(
                     "SOU",
                     TECH_sessions[sess].sources,
@@ -494,14 +541,14 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> Session
             ## a priori values
             TECH_sessions["all"]["a priori"] = _collect_combined_information(
                 "x0",
-                [TECH_sessions[sess].x0_glob, TECH_sessions[sess].mx0_glob],
+                [TECH_sessions[sess].x0_RF, TECH_sessions[sess].mx0_RF],
                 TECH_sessions["all"]["a priori"],
                 TECH_sessions["all"]["sessions"][sess],
             )
             del (
                 TECH_sessions[sess].parameters,
-                TECH_sessions[sess].x0_glob,
-                TECH_sessions[sess].mx0_glob,
+                TECH_sessions[sess].x0_RF,
+                TECH_sessions[sess].mx0_RF,
             )
 
         # print skipped/ removed sessions due to high RMS
@@ -655,6 +702,7 @@ def _filter_dataframe(DF, index, value) -> pd.DataFrame:
 
 def _generate_multiindex_4_NEQ(
     case,
+    technique,
     NEQ_type,
     NEQ_code,
     NEQ_refepoch,
@@ -667,6 +715,8 @@ def _generate_multiindex_4_NEQ(
 
     :param case: "x0" or "NEQ" (difference in reference/start/end epoch)
     :type case: str
+    :param technique: technique
+    :type technique: str
     :param NEQ_type: types in NEQ
     :type NEQ_type: pandas series
     :param NEQ_code: codes in NEQ
@@ -720,7 +770,10 @@ def _generate_multiindex_4_NEQ(
 
         # adjust reference epoch for station/ source coordinates and replace source code with IERS name
         flag_sta = list(
-            map(lambda x: x == "STAX" or x == "STAY" or x == "STAZ", col_type)
+            map(
+                lambda x: x in ["STAX", "STAY", "STAZ", "STAX_S", "STAY_S", "STAZ_S"],
+                col_type,
+            )
         )
 
         for idx, item in enumerate(col_code):
@@ -917,6 +970,7 @@ def _generate_Session_parallel(
     user_defined_discontinuities,
     path_out,
 ) -> tuple[list, dict, dict, float, float]:
+
     with concurrent.futures.ProcessPoolExecutor() as executor:
         result = executor.map(
             _generate_Session,
@@ -934,6 +988,104 @@ def _generate_Session_parallel(
     # save result
     sess_removed, sess_epochs = [], {}
     result = list(result)
+
+    # collect information on station/sources not found in reference frame and write to log_aprDATA.txt
+    stations_not_in_reference_frame = {
+        "found_in_backup": [],
+        "set_to_zero": [],
+    }
+    for result_tuple in result:
+        stations_not_in_reference_frame["found_in_backup"].extend(
+            result_tuple[4]["found_in_backup"]
+        )
+        stations_not_in_reference_frame["set_to_zero"].extend(
+            result_tuple[4]["set_to_zero"]
+        )
+    stations_not_in_reference_frame["found_in_backup"] = list(
+        set(stations_not_in_reference_frame["found_in_backup"])
+    )
+    stations_not_in_reference_frame["set_to_zero"] = list(
+        set(stations_not_in_reference_frame["set_to_zero"])
+    )
+
+    sources_not_in_reference_frame = {
+        "found_in_backup": [],
+        "set_to_zero": [],
+    }
+    for result_tuple in result:
+        sources_not_in_reference_frame["found_in_backup"].extend(
+            result_tuple[5]["found_in_backup"]
+        )
+        sources_not_in_reference_frame["set_to_zero"].extend(
+            result_tuple[5]["set_to_zero"]
+        )
+    sources_not_in_reference_frame["found_in_backup"] = list(
+        set(sources_not_in_reference_frame["found_in_backup"])
+    )
+    sources_not_in_reference_frame["set_to_zero"] = list(
+        set(sources_not_in_reference_frame["set_to_zero"])
+    )
+
+    # quick check
+    if (
+        len(stations_not_in_reference_frame["found_in_backup"]) != 0
+        or len(stations_not_in_reference_frame["set_to_zero"]) != 0
+        or len(sources_not_in_reference_frame["found_in_backup"]) != 0
+        or len(sources_not_in_reference_frame["set_to_zero"]) != 0
+    ):
+        LOG.warning(
+            common.WARNING_COLOR[0]
+            + "\tFor some "
+            + technique
+            + " stations/sources, no a priori coordinates were found in the "
+            "corresponding reference frame! Please refer to log_aprDATA.txt for "
+            "more details ... " + common.WARNING_COLOR[1]
+        )
+    if len(stations_not_in_reference_frame["set_to_zero"]) > 10:
+        LOG.warning(
+            common.WARNING_COLOR[0]
+            + "Attention, no a priori coordinates have been found for more than 10 "
+            "stations in the respective a priori reference frame and the backup "
+            "frame and are therefore set to zero! Please take a look at the "
+            "log_aprDATA.txt in the output folder for more information!"
+            + common.WARNING_COLOR[1]
+        )
+    if len(sources_not_in_reference_frame["set_to_zero"]) > 10:
+        LOG.warning(
+            common.WARNING_COLOR[0]
+            + "Attention, no a priori coordinates have been found for more than 10 "
+            "sources in the respective a priori reference frame and the backup "
+            "frame and are therefore set to zero! Please take a look at the "
+            "log_aprDATA.txt in the output folder for more information!"
+            + common.WARNING_COLOR[1]
+        )
+
+    log_file = os.path.join(common.OUT_PATH, path_out + "/log_aprDATA.txt")
+    with open(log_file, "a") as f:
+        f.write("+STATION")
+        if len(stations_not_in_reference_frame["found_in_backup"]) > 0:
+            f.write(
+                "\n*not found in a priori reference frame - but found in backup frame:\n"
+            )
+            f.write("\n".join(stations_not_in_reference_frame["found_in_backup"]))
+        if len(stations_not_in_reference_frame["set_to_zero"]) > 0:
+            f.write(
+                "\n*not found in any reference frame - coordinates are set to zero:\n"
+            )
+            f.write("\n".join(stations_not_in_reference_frame["set_to_zero"]))
+        f.write("\n-STATION\n")
+        f.write("+SOURCE")
+        if len(sources_not_in_reference_frame["found_in_backup"]) > 0:
+            f.write(
+                "\n*not found in a priori reference frame - but found in backup frame:\n"
+            )
+            f.write("\n".join(sources_not_in_reference_frame["found_in_backup"]))
+        if len(sources_not_in_reference_frame["set_to_zero"]) > 0:
+            f.write(
+                "\n*not found in any reference frame - coordinates are set to zero:\n"
+            )
+            f.write("\n".join(sources_not_in_reference_frame["set_to_zero"]))
+        f.write("\n-SOURCE\n")
 
     tmp = [
         (
@@ -976,7 +1128,14 @@ def _generate_Session(
     current_number_of_session,
     max_number_of_sessions,
     path_out,
-) -> tuple[str, LightSession, list, list]:
+) -> tuple[
+    str,
+    list[Union[int, Any]],
+    LightSession,
+    list[Union[Union[Series, list[Any], None], Any]],
+    dict,
+    dict,
+]:
     """This function is used to generate Session object out of SNX object.
 
     :param technique: technique [VLBI, SLR]
@@ -1076,10 +1235,23 @@ def _generate_Session(
             SNX,
         )
 
+        stations_not_in_reference_frame = {
+            "found_in_backup": [
+                k
+                for k, v in aprioriTRF.items()
+                if isinstance(v, dict) and v["reference_frame"] == "backup_VieVSTRF"
+            ],
+            "set_to_zero": [
+                k
+                for k, v in aprioriTRF.items()
+                if isinstance(v, dict) and v["reference_frame"] == "-"
+            ],
+        }
+
         ############################################# Source object ###################################################
         ## get source information (designators)
         SOU_names = dict()
-        if technique == "VLBI":
+        if technique == "vlbi":
             SOU_names["IERS"] = [
                 SNX.sources[sou][0] for sou in SNX.sources
             ]  # IERS designator
@@ -1087,7 +1259,7 @@ def _generate_Session(
                 SNX.sources[sou][1] for sou in SNX.sources
             ]  # ICRF designator
             source_type = "q"
-        elif technique == "SLR":
+        elif technique == "slr":
             SOU_names["name"] = [SNX.sources[sou][0] for sou in SNX.sources]
             SOU_names["PR"] = [SNX.sources[sou][1] for sou in SNX.sources]
             SOU_names["CosparID"] = [SNX.sources[sou][2] for sou in SNX.sources]
@@ -1100,7 +1272,7 @@ def _generate_Session(
             )
 
         ## read a priori reference frame
-        if technique == "VLBI" and "CRF" in parameterization_session:
+        if technique == "vlbi" and "CRF" in parameterization_session:
             aprioriCRF = read.read_a_priori_CRF(
                 common.CRF_PATH / "APRIORI",
                 parameterization_session["CRF"],
@@ -1120,6 +1292,20 @@ def _generate_Session(
             }
 
         sess_SOU = _generate_Source(source_type, aprioriCRF, SNX)
+
+        sources_not_in_reference_frame = {
+            "found_in_backup": [
+                k
+                for k, v in aprioriCRF.items()
+                if isinstance(v, dict)
+                and v["reference_frame"] in ["backup_VieVSCRF", "IVS_SrcNamesTable"]
+            ],
+            "set_to_zero": [
+                k
+                for k, v in aprioriCRF.items()
+                if isinstance(v, dict) and v["reference_frame"] == "-"
+            ],
+        }
 
         ############################################# Parameter object ################################################
         sess_parameter = _generate_Parameter(SNX)  # parameter per session
@@ -1147,6 +1333,7 @@ def _generate_Session(
         # NEQ
         multiIndex_NEQ = _generate_multiindex_4_NEQ(
             "NEQ",
+            technique,
             SNX.NormalEquationVector["Type"],
             SNX.NormalEquationVector["Code"],
             SNX.NormalEquationVector["Ref_Epoch"],
@@ -1174,6 +1361,7 @@ def _generate_Session(
         # x0
         multiIndex_x0 = _generate_multiindex_4_NEQ(
             "x0",
+            technique,
             SNX.NormalEquationVector["Type"],
             SNX.NormalEquationVector["Code"],
             SNX.NormalEquationVector["Ref_Epoch"],
@@ -1199,11 +1387,20 @@ def _generate_Session(
 
         ### check if parameters in NEQ are valid/known
         parameters_in_NEQ = set([line[0] for line in N.index])
-        if any(
-            parameter not in list(common.KNOWN_PARAMETERS.keys())
+        parameters_not_in_NEQ = [
+            parameter
             for parameter in parameters_in_NEQ
-        ):
-            raise RuntimeError(f"Unknown parameter in {parameters} in SINEX file!")
+            if parameter not in list(common.KNOWN_PARAMETERS.keys())
+        ]
+        if len(parameters_not_in_NEQ) > 0:
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + "Unknown parameters in SINEX file! ("
+                + ", ".join(parameters_not_in_NEQ)
+                + ") Process stops ..."
+                + common.ERROR_COLOR[1]
+            )
+            exit()
 
         ############################################### Session object ################################################
         session = Session(
@@ -1212,15 +1409,13 @@ def _generate_Session(
             session_info,
             sess_parameter,
             x0_SINEX,
-            x0_RF,
-            mx0_RF,
             N,
             b,
             b_cal_loading,
             SNX.statistics["WEIGHTED_SQUARE_SUM_OF_O-C"],
         )
 
-        lightsession = session.get_light_session()
+        lightsession = session.get_light_session(x0_RF=x0_RF, mx0_RF=mx0_RF)
 
         ## define reference epoch of solution
         # if velocities are estimated, reference epoch can be defined by user
@@ -1242,6 +1437,8 @@ def _generate_Session(
             ],
             lightsession,
             [TRF_reference_epoch, CRF_reference_epoch],
+            stations_not_in_reference_frame,
+            sources_not_in_reference_frame,
         )
     except Exception:
         LOG.error(

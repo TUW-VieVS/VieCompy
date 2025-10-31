@@ -27,7 +27,7 @@ REGEX_REL_CONSTRAINT = re.compile(r"cons_.*_rel_.*")
 
 
 def generate_matrix_for_datum_constraints(
-    code2name: dict,
+    name2code: dict,
     datum_TRF: list,
     method_scaling_TRF: list,
     datum_CRF: list,
@@ -40,8 +40,8 @@ def generate_matrix_for_datum_constraints(
     no-net-rotation (NNR), no-net-scale (NNS) conditions on station coordinates and velocities and NNR, translation in
     declination d_z conditions on source coordinates.
 
-    :param code2name: codes and station names
-    :type code2name: dictionary
+    :param name2code: codes and station names
+    :type name2code: dictionary
     :param datum_TRF: datum stations
     :type datum_TRF: list
     :param method_scaling_TRF: scaling method [{"sqrtN" OR "None"} AND {"RE_const" OR "RE_calc" OR "None"}]
@@ -75,6 +75,11 @@ def generate_matrix_for_datum_constraints(
         [t[0] for t in N_index]
     )  # check if velocities are to be estimated
 
+    # check input format of datum station list (DOMES numbers needed)
+    if len(datum_TRF) != 0:
+        if not re.match("\d{5}[A-Za-z]\d{3}", datum_TRF[0]):
+            datum_TRF = [name2code[t] for t in datum_TRF]
+
     ############################################## form condition matrix ##############################################
     number_of_applied_DatumCONS = 0
     ref_coord = {}
@@ -89,9 +94,8 @@ def generate_matrix_for_datum_constraints(
         ### fill condition matrix and a priori coordinate vector
         for line in STAX:
             code, refep = line[1], line[2]
-            sta = code2name[code]
             if (
-                sta in datum_TRF
+                code in datum_TRF
             ):  # check if current station is a datum station (partial-trace-minimum)
                 #### fill a priori coordinate vector
                 ref_coord["TRF"].append(line)
@@ -146,7 +150,7 @@ def generate_matrix_for_datum_constraints(
                         ],
                         "TRF",
                     )
-            del code, line, refep, sta
+            del code, line, refep
 
         ref_coord["TRF"] = x0.loc[ref_coord["TRF"]]
 
@@ -154,10 +158,86 @@ def generate_matrix_for_datum_constraints(
         B_TRF = _drop_columns_in_constraint_matrix_4_DATUM(
             "TRF", apply_datum_cond["TRF"], est_VX, B_TRF
         )
+        del STAX
+
+        ###############################################################################################################
+        # additional datum conditions for VLBI observations to satellites
+        ## since the same a priori coordinates are used - copy respective B columns and change indices correspondingly
+        if (
+            isinstance(apply_datum_cond["TRF"], dict)
+            and "satellite" in apply_datum_cond["TRF"]
+        ):
+            B_TRF_add = pd.DataFrame()
+            if "NNT" in apply_datum_cond["TRF"]["satellite"]:
+                cols = [
+                    c
+                    for c in B_TRF.columns
+                    if c[0]
+                    in [
+                        "TRF_Tx",
+                        "TRF_Ty",
+                        "TRF_Tz",
+                        "TRF_Tx_rate",
+                        "TRF_Ty_rate",
+                        "TRF_Tz_rate",
+                    ]
+                ]
+                B_TRF_add = pd.concat([B_TRF_add, B_TRF.loc[:, cols]], axis=1)
+            if "NNR" in apply_datum_cond["TRF"]["satellite"]:
+                cols = [
+                    c
+                    for c in B_TRF.columns
+                    if c[0]
+                    in [
+                        "TRF_Rx",
+                        "TRF_Ry",
+                        "TRF_Rz",
+                        "TRF_Rx_rate",
+                        "TRF_Ry_rate",
+                        "TRF_Rz_rate",
+                    ]
+                ]
+                B_TRF_add = pd.concat([B_TRF_add, B_TRF.loc[:, cols]], axis=1)
+            if "NNS" in apply_datum_cond["TRF"]["satellite"]:
+                cols = [c for c in B_TRF.columns if c[0] in ["TRF_m", "TRF_m_rate"]]
+                B_TRF_add = pd.concat([B_TRF_add, B_TRF.loc[:, cols]], axis=1)
+
+            if not B_TRF_add.empty:
+                ## rename indices for station entries and datum parameters
+                B_TRF_add = B_TRF_add.rename(
+                    index=lambda s: re.sub(r"^STA([XYZ])", r"STA\1_S", s), level=0
+                )
+                B_TRF_add = B_TRF_add.rename(
+                    index=lambda s: re.sub(r"^VEL([XYZ])", r"VEL\1_S", s), level=0
+                )
+
+                B_TRF_add = B_TRF_add.rename(
+                    columns=lambda s: (
+                        re.sub(r"^TRF", "TRF_S", s) if isinstance(s, str) else s
+                    ),
+                    level="Type",
+                )
+
+                ## add to datum matrix B
+                B_TRF = pd.concat([B_TRF, B_TRF_add], axis=0).fillna(0)
+
+                # same a priori/reference coordinates!
+                ref_coord_TRF_add = copy.deepcopy(ref_coord["TRF"])
+                ref_coord_TRF_add = ref_coord_TRF_add.rename(
+                    index=lambda s: re.sub(r"^STA([XYZ])", r"STA\1_S", s), level=0
+                )
+                ref_coord_TRF_add = ref_coord_TRF_add.rename(
+                    index=lambda s: re.sub(r"^VEL([XYZ])", r"VEL\1_S", s), level=0
+                )
+                ref_coord["TRF"] = pd.concat(
+                    [ref_coord["TRF"], ref_coord_TRF_add], axis=0
+                )
+                del B_TRF_add, ref_coord_TRF_add
+        ###############################################################################################################
+
         number_of_applied_DatumCONS = number_of_applied_DatumCONS + len(
             B_TRF.columns
         )  # number of applied conditions
-        del STAX
 
         ## CRF
         if apply_datum_cond["CRF"] != "":
@@ -277,8 +357,8 @@ def applyDATUM(
     b_free: pd.Series,
     apply_datum_cond: dict,
     method_datum: str,
-    formal_error_datum,
-    out_path,
+    formal_error_datum: float,
+    print2concole: int,
 ) -> tuple[pd.DataFrame, pd.Series]:
     """This function is used to apply the datum. Different application methods
     ("Helmert rendering", constraints with covariances "CWC", ...) are available for application.
@@ -300,8 +380,8 @@ def applyDATUM(
     :type method_datum: str
     :param formal_error_datum: covariance for datum conditions in case of method CWC_H or BTPB
     :type formal_error_datum: float [mm]
-    :param out_path: output folder name
-    :type out_path: str
+    :param print2concole: print to console (0 or 1)
+    :type print2concole: int
 
     :return: normal equation matrix and right hand side vector with datum constraints
     :rtype: MultiIndex DataFrames
@@ -313,7 +393,8 @@ def applyDATUM(
 
     try:
         # check selected method
-        LOG.info("\tMethod for geodetic datum application: " + method_datum)
+        if print2concole:
+            LOG.info("\tMethod for geodetic datum application: " + method_datum)
         _check_selected_method(
             apply_datum_cond["TRF"], apply_datum_cond["CRF"], method_scaling_TRF
         )
@@ -326,28 +407,15 @@ def applyDATUM(
             [t[0] for t in N_index]
         )  # check if velocities are to be estimated
 
-        if est_VX:
-            LOG.info(
-                "\tTerrestrial reference frame: applying constraints for station coordinates and velocities "
-                "(" + apply_datum_cond["TRF"] + ")"
-            )
-        else:
-            LOG.info(
-                "\tTerrestrial reference frame: applying constraints for station coordinates "
-                "(" + apply_datum_cond["TRF"] + ")"
-            )
-        if "NNT" in apply_datum_cond["TRF"] and "NNR" in apply_datum_cond["TRF"]:
-            LOG.info(
-                f"\t - method for scaling constraint matrix (NNT/NNR): "
-                + method_scaling_TRF[0]
-                + "/"
-                + method_scaling_TRF[1]
-            )
-        elif "NNT" in apply_datum_cond["TRF"]:
-            LOG.info(
-                f"\t - method for scaling constraint matrix (NNT): "
-                + method_scaling_TRF[0]
-            )
+        if print2concole:
+            if est_VX:
+                LOG.info(
+                    "\tTerrestrial reference frame: applying constraints for station coordinates and velocities"
+                )
+            else:
+                LOG.info(
+                    "\tTerrestrial reference frame: applying constraints for station coordinates"
+                )
 
         ## CRF
         est_VRA = "RS_RAR" in set(
@@ -375,6 +443,7 @@ def applyDATUM(
         else:
             ## check frame stability (datum sensitivity in the solution, presence of perturbation (error) in selection
             ## of minimum constraints) [Kotsakis 2012]
+            ## TODO - high values for when including estimates from satellite observations
             stability_matrix = pd.DataFrame(
                 np.linalg.inv(B.transpose().dot(B)), index=B.columns, columns=B.columns
             )
@@ -436,6 +505,8 @@ def _check_selected_method(TRF_datum_method, CRF_datum_method, TRF_datum_scaling
     """This function checks selected datum method and scaling method."""
 
     ## TRF
+    if isinstance(TRF_datum_method, dict):
+        TRF_datum_method = ", ".join(TRF_datum_method.values())
     if "NNT" in TRF_datum_method:
         allowed_scaling_methods4T = ("sqrtN", "None")
         if TRF_datum_scaling[0] not in allowed_scaling_methods4T:
@@ -625,6 +696,10 @@ def _drop_columns_in_constraint_matrix_4_DATUM(
     Updates:
     """
     drop_col = []
+
+    if isinstance(datum_method, dict):
+        datum_method = ", ".join(datum_method.values())
+
     if case == "TRF":
         if "NNS" not in datum_method:  # drop scale + rate if no NNS applied
             drop_col.extend(["TRF_m", "TRF_m_rate"])
@@ -695,35 +770,64 @@ def _scale_constraint_matrix_4_DATUM(B, ref_coord, method_scaling) -> pd.DataFra
     Updates:
     """
 
+    datum_parameter_in_B = B.columns.get_level_values("Type")
+
     # check scaling method
-    if "TRF_Tx" in B:
+    translations_in_B = [
+        s for s in datum_parameter_in_B if re.search(r"^TRF.*_T[xyz]$", s)
+    ]
+    rotations_in_B = [
+        s for s in datum_parameter_in_B if re.search(r"^TRF.*_R[xyz]$", s)
+    ]
+    translation_rates_in_B = [
+        s for s in datum_parameter_in_B if re.search(r"^TRF.*_T[xyz]_rates$", s)
+    ]
+    rotation_rates_in_B = [
+        s for s in datum_parameter_in_B if re.search(r"^TRF.*_R[xyz]_rate$", s)
+    ]
+    if translations_in_B:
         if method_scaling[0] == "sqrtN":
-            num_of_datum_TRF = (B.loc[:, ["TRF_Tx"]] == 1).sum()[0]
+            num_of_datum_TRF = (B.loc[:, translations_in_B[0]] == 1).sum()[0]
             scale_NNT = np.sqrt(num_of_datum_TRF)
         elif method_scaling[0] == "None":
             scale_NNT = 1
-        scale_columns = ["TRF_Tx", "TRF_Ty", "TRF_Tz"]
-        if "TRF_Tx_rate" in B:
-            scale_columns.extend(["TRF_Tx_rate", "TRF_Ty_rate", "TRF_Tz_rate"])
+        scale_columns = translations_in_B
+        if translation_rates_in_B:
+            scale_columns.extend(translation_rates_in_B)
         B.loc[:, scale_columns] = B.loc[:, scale_columns] / scale_NNT
 
-    if "TRF_Rx" in B:
+    if rotations_in_B:
         if method_scaling[1] == "RE_const":
             scale_NNR = 6371000
         elif method_scaling[1] == "RE_calc":
+            if "STAX" in ref_coord.index.get_level_values("Type"):
+                x = ref_coord.loc[["STAX"]]
+                y = ref_coord.loc[["STAY"]]
+                z = ref_coord.loc[["STAZ"]]
+            elif "STAX_S" in ref_coord.index.get_level_values("Type"):
+                x = ref_coord.loc[["STAX_S"]]
+                y = ref_coord.loc[["STAY_S"]]
+                z = ref_coord.loc[["STAZ_S"]]
+            else:
+                LOG.error(
+                    common.ERROR_COLOR[0]
+                    + "Error while scaling NNR condition! Process stops ... "
+                    + common.ERROR_COLOR[1]
+                )
+                exit()
             scale_NNR = np.sqrt(
                 np.sum(
-                    np.power(ref_coord.loc[["STAX"]], 2).values
-                    + np.power(ref_coord.loc[["STAY"]], 2).values
-                    + np.power(ref_coord.loc[["STAZ"]], 2).values
+                    np.power(x, 2).values
+                    + np.power(y, 2).values
+                    + np.power(z, 2).values
                 )
             )
         elif method_scaling[1] == "None":
             scale_NNR = 1
 
-        scale_columns = ["TRF_Rx", "TRF_Ry", "TRF_Rz"]
-        if "TRF_Rx_rate" in B:
-            scale_columns.extend(["TRF_Rx_rate", "TRF_Ry_rate", "TRF_Rz_rate"])
+        scale_columns = rotations_in_B
+        if rotation_rates_in_B:
+            scale_columns.extend(rotation_rates_in_B)
         B.loc[:, scale_columns] = B.loc[:, scale_columns] / scale_NNR
 
     # check column length (should be ~1)
@@ -1148,6 +1252,9 @@ def applySOFT(ParamGS, PathCS) -> tuple[dict, dict]:
             "STAX",
             "STAY",
             "STAZ",
+            "STAX_S",
+            "STAY_S",
+            "STAZ_S",
             "VELX",
             "VELY",
             "VELZ",
@@ -1571,7 +1678,7 @@ def constraint_matrix_4_reduced_STASOU(TRForCRF, N22, formal_error):
     Updates:
     """
     if TRForCRF == "TRF":
-        search_index = ["STAX", "STAY", "STAZ"]
+        search_index = ["STAX", "STAY", "STAZ", "STAX_S", "STAY_S", "STAZ_S"]
         formal_error = formal_error / 100  # [cm -> m]
     elif TRForCRF == "CRF":
         search_index = ["RS_RA", "RS_DE"]

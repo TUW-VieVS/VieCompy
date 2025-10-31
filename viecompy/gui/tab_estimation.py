@@ -22,7 +22,7 @@ from fontTools.merge import layout
 from .common import add_connect_radiobutton
 from .common import disable_on_button_checked
 from .common import display_cb_options_button_checked
-from .common import display_warning_button_checked
+from .common import display_if_checked
 from .common import exact_one_selected_of
 from .common import group_together
 from .common import FileSelect
@@ -51,30 +51,9 @@ class Main(QWidget):
         return errors
 
 
-class Datum(QWidget):
-    def __init__(self, write_gui_settings: Callable):
-        super().__init__()
-
-        self.trf = Trf(write_gui_settings)
-        self.crf = Crf(write_gui_settings)
-        self.constraints = DatumConstraints(write_gui_settings)
-        vbox = QVBoxLayout()
-        vbox.addWidget(self.trf)
-        vbox.addWidget(self.crf)
-        vbox.addWidget(self.constraints)
-        self.setLayout(vbox)
-
-    def check(self) -> List[str]:
-        errors = []
-        for widget_ind in range(self.layout().count()):
-            errors.extend(self.layout().itemAt(widget_ind).widget().check())
-        return errors
-
-
 class General(QGroupBox):
     def __init__(self, write_gui_settings: Callable):
         super().__init__("General")
-
         layout = QGridLayout(self)
 
         # create buttons and button groups
@@ -160,11 +139,21 @@ class General(QGroupBox):
             self.rb_grad_red,
         )
 
+        ## warning label if single-session solution is active
+        self.sss_globalest_warning = QLabel(
+            "Single-session solution mode is active! \nAll parameters within the NEQs are estimated \nsession-wise!",
+            self,
+        )
+        self.sss_globalest_warning.setStyleSheet("color: red")
+        self.sss_globalest_warning.setVisible(False)
+
         # Set layout (ie put the objects to proper position)
         # ==================================================
         layout.addWidget(QLabel("estimate"), 0, 3)
         layout.addWidget(QLabel("fix"), 0, 4)
         layout.addWidget(QLabel("reduce"), 0, 5)
+
+        layout.addWidget(self.sss_globalest_warning, 3, 0, 3, 1)
 
         layout.addWidget(QLabel("\tTRF"), 1, 1, alignment=Qt.AlignRight)
         layout.addWidget(QLabel("station coordinates"), 1, 2, alignment=Qt.AlignRight)
@@ -251,7 +240,7 @@ class AdditionalParameter(QGroupBox):
     def __init__(self, write_gui_settings: Callable):
         super().__init__("Additional parameters")
         # fix EOP for sessions with less than stations
-        self.cb_fix_EOP = QCheckBox("Fix EOP for sessions with less than")
+        self.cb_fix_EOP = QCheckBox("Fix ERP for sessions with less than")
         self.cb_fix_EOP.toggled.connect(lambda: write_gui_settings())
         self.le_fix_EOP = QLineEdit()
         self.le_fix_EOP.textChanged.connect(lambda: write_gui_settings())
@@ -319,7 +308,6 @@ class AdditionalParameter(QGroupBox):
         self.cb_estimate_STAVEL.toggled.connect(lambda: write_gui_settings())
         self.le_estimate_STAVEL = QLineEdit()
         self.le_estimate_STAVEL.textChanged.connect(lambda: write_gui_settings())
-        self.le_estimate_STAVEL.setEnabled(False)
 
         self.cb_estimate_STAVEL.stateChanged.connect(
             lambda: disable_on_button_checked(
@@ -327,6 +315,7 @@ class AdditionalParameter(QGroupBox):
                 self.le_estimate_STAVEL,
             )
         )
+        self.le_estimate_STAVEL.setEnabled(False)
 
         # CRF - VEL
         self.cb_estimate_SOUVEL = QCheckBox("Estimate source velocity")
@@ -345,7 +334,7 @@ class AdditionalParameter(QGroupBox):
         self.cb_ntsl_reverse = QCheckBox("Reverse loading effects from NEQ")
         self.cb_ntsl_reverse.toggled.connect(lambda: write_gui_settings())
 
-        self.cb_ntsl_apply = QCheckBox("Apply NTSL corrections from")
+        self.cb_ntsl_apply = QCheckBox("Apply NTL corrections")
         self.cb_ntsl_reverse.stateChanged.connect(
             lambda: disable_on_button_checked(
                 self.cb_ntsl_reverse.isChecked(),
@@ -484,360 +473,4 @@ class SoftConstraints(QGroupBox):
             self, lambda a: isinstance(a, SingleSoftConstraint)
         ):
             errors.extend(ssc[1].check())
-        return errors
-
-
-class Trf(QGroupBox):
-    def __init__(self, write_gui_settings):
-        super().__init__("Terrestrial Reference Frame")
-
-        # datum stations
-        self.label_path_datum_stations = QLabel("Path to file with datum stations")
-        self.path_datum_stations = FileSelect(write_gui_settings)
-
-        # reduced stations
-        self.cb_STA_reduce = QCheckBox("Session-wise reduce stations")
-        self.cb_STA_reduce.toggled.connect(lambda: write_gui_settings())
-
-        self.path_reduced_stations = FileSelect(write_gui_settings)
-
-        self.cb_STA_reduce.stateChanged.connect(
-            lambda: disable_on_button_checked(
-                self.cb_STA_reduce.isChecked(),
-                self.path_reduced_stations.edit,
-                self.path_reduced_stations.load,
-            )
-        )
-        self.path_reduced_stations.edit.setEnabled(False)
-        self.path_reduced_stations.load.setEnabled(False)
-
-        # formal error for reduced stations
-        self.cb_STA_reduce_formal_error = QCheckBox("Apply formal error [cm]")
-        self.cb_STA_reduce_formal_error.toggled.connect(lambda: write_gui_settings())
-        self.le_STA_reduce_formal_error = QLineEdit()
-        self.le_STA_reduce_formal_error.textChanged.connect(
-            lambda: write_gui_settings()
-        )
-
-        self.cb_STA_reduce_formal_error.setEnabled(False)
-        self.le_STA_reduce_formal_error.setEnabled(False)
-
-        self.cb_STA_reduce.stateChanged.connect(
-            lambda: disable_on_button_checked(
-                self.cb_STA_reduce.isChecked(),
-                self.cb_STA_reduce_formal_error,
-                self.le_STA_reduce_formal_error,
-            )
-        )
-
-        self.cb_STA_reduce_formal_error.stateChanged.connect(
-            lambda: disable_on_button_checked(
-                self.cb_STA_reduce_formal_error.isChecked(),
-                self.le_STA_reduce_formal_error,
-            )
-        )
-
-        # add additional breaks
-        self.cb_additional_breaks = QCheckBox(
-            "Add additional breaks in station coordinates"
-        )
-        self.cb_additional_breaks.toggled.connect(lambda: write_gui_settings())
-
-        self.path_additional_breaks = FileSelect(write_gui_settings)
-        self.cb_additional_breaks.stateChanged.connect(
-            lambda: disable_on_button_checked(
-                self.cb_additional_breaks.isChecked(),
-                self.path_additional_breaks.edit,
-                self.path_additional_breaks.load,
-            )
-        )
-        self.path_additional_breaks.edit.setEnabled(False)
-        self.path_additional_breaks.load.setEnabled(False)
-
-        # velocity ties between stations
-        self.cb_velocity_ties = QCheckBox("Introduce velocity ties between stations")
-        self.cb_velocity_ties.toggled.connect(lambda: write_gui_settings())
-
-        self.path_velocity_ties = FileSelect(write_gui_settings)
-        self.cb_velocity_ties.stateChanged.connect(
-            lambda: disable_on_button_checked(
-                self.cb_velocity_ties.isChecked(),
-                self.path_velocity_ties.edit,
-                self.path_velocity_ties.load,
-            )
-        )
-        self.path_velocity_ties.edit.setEnabled(False)
-        self.path_velocity_ties.load.setEnabled(False)
-
-        # velocity ties for one station between epochs (constant velocity)
-        self.cb_constant_velocity = QCheckBox(
-            "Introduce velocity ties between epochs of stations (estimate constant velocity)"
-        )
-        self.cb_constant_velocity.toggled.connect(lambda: write_gui_settings())
-
-        self.path_constant_velocity = FileSelect(write_gui_settings)
-        self.cb_constant_velocity.stateChanged.connect(
-            lambda: disable_on_button_checked(
-                self.cb_constant_velocity.isChecked(),
-                self.path_constant_velocity.edit,
-                self.path_constant_velocity.load,
-            )
-        )
-        self.path_constant_velocity.edit.setEnabled(False)
-        self.path_constant_velocity.load.setEnabled(False)
-
-        add_connect_radiobutton(
-            write_gui_settings,
-            self.cb_STA_reduce,
-            self.cb_additional_breaks,
-            self.cb_velocity_ties,
-            self.cb_constant_velocity,
-        )
-
-        # add widgets
-        # layout
-        grid_layout = QGridLayout()
-
-        grid_layout.addWidget(self.label_path_datum_stations, 0, 0, 1, 2)
-        grid_layout.addWidget(self.path_datum_stations, 0, 2)
-
-        grid_layout.addWidget(self.cb_STA_reduce, 1, 0, 1, 2)
-        grid_layout.addWidget(self.path_reduced_stations, 1, 2)
-
-        grid_layout.addWidget(self.cb_STA_reduce_formal_error, 2, 0)
-        grid_layout.addWidget(self.le_STA_reduce_formal_error, 2, 1)
-
-        grid_layout.addWidget(self.cb_additional_breaks, 3, 0, 1, 2)
-        grid_layout.addWidget(self.path_additional_breaks, 3, 2)
-
-        grid_layout.addWidget(self.cb_velocity_ties, 4, 0, 1, 2)
-        grid_layout.addWidget(self.path_velocity_ties, 4, 2)
-
-        grid_layout.addWidget(self.cb_constant_velocity, 5, 0, 1, 2)
-        grid_layout.addWidget(self.path_constant_velocity, 5, 2)
-
-        grid_layout.setColumnStretch(0, 1)
-        grid_layout.setColumnStretch(1, 0.5)
-        grid_layout.setColumnStretch(2, 3)
-
-        self.setLayout(grid_layout)
-
-    def check(self) -> List[str]:
-        errors = []
-        if self.path_datum_stations.isEnabled():
-            if not os.path.isfile(self.path_datum_stations.edit.text()):
-                errors.append("File with datum stations does not exist")
-        if self.cb_STA_reduce.isChecked():
-            if not os.path.isfile(self.path_reduced_stations.edit.text()):
-                errors.append("File with reduced stations does not exist")
-        return errors
-
-
-class Crf(QGroupBox):
-    def __init__(self, write_gui_settings):
-        super().__init__("Celestial Reference Frame")
-
-        # datum sources
-        self.label_path_datum_sources = QLabel("Path to file with datum sources")
-        self.path_datum_sources = FileSelect(write_gui_settings)
-
-        # reduced sources
-        self.cb_SOU_reduce = QCheckBox("Session-wise reduce sources")
-        self.cb_SOU_reduce.toggled.connect(lambda: write_gui_settings())
-        self.path_reduced_sources = FileSelect(write_gui_settings)
-        self.cb_SOU_reduce.stateChanged.connect(
-            lambda: disable_on_button_checked(
-                self.cb_SOU_reduce.isChecked(),
-                self.path_reduced_sources.edit,
-                self.path_reduced_sources.load,
-            )
-        )
-        self.path_reduced_sources.edit.setEnabled(False)
-        self.path_reduced_sources.load.setEnabled(False)
-
-        # formal error for reduced sources
-        self.cb_SOU_reduce_formal_error = QCheckBox("Apply formal error [mas]")
-        self.cb_SOU_reduce_formal_error.toggled.connect(lambda: write_gui_settings())
-        self.le_SOU_reduce_formal_error = QLineEdit()
-        self.le_SOU_reduce_formal_error.textChanged.connect(
-            lambda: write_gui_settings()
-        )
-
-        self.cb_SOU_reduce.stateChanged.connect(
-            lambda: disable_on_button_checked(
-                self.cb_SOU_reduce.isChecked(),
-                self.cb_SOU_reduce_formal_error,
-                self.le_SOU_reduce_formal_error,
-            )
-        )
-
-        self.cb_SOU_reduce_formal_error.stateChanged.connect(
-            lambda: disable_on_button_checked(
-                self.cb_SOU_reduce_formal_error.isChecked(),
-                self.le_SOU_reduce_formal_error,
-            )
-        )
-        self.cb_SOU_reduce_formal_error.setEnabled(False)
-        self.le_SOU_reduce_formal_error.setEnabled(False)
-
-        # fixed sources
-        self.cb_SOU_fix = QCheckBox("Fix sources")
-        self.cb_SOU_fix.toggled.connect(lambda: write_gui_settings())
-
-        self.path_fixed_sources = FileSelect(write_gui_settings)
-        self.cb_SOU_fix.stateChanged.connect(
-            lambda: disable_on_button_checked(
-                self.cb_SOU_fix.isChecked(),
-                self.path_fixed_sources.edit,
-                self.path_fixed_sources.load,
-            )
-        )
-        self.path_fixed_sources.edit.setEnabled(False)
-        self.path_fixed_sources.load.setEnabled(False)
-
-        add_connect_radiobutton(
-            write_gui_settings,
-            self.cb_SOU_reduce,
-            self.cb_SOU_fix,
-        )
-
-        # add widgets
-        # layout
-        grid_layout = QGridLayout()
-
-        grid_layout.addWidget(self.label_path_datum_sources, 0, 0, 1, 2)
-        grid_layout.addWidget(self.path_datum_sources, 0, 2)
-
-        grid_layout.addWidget(self.cb_SOU_reduce, 1, 0, 1, 2)
-        grid_layout.addWidget(self.path_reduced_sources, 1, 2)
-
-        grid_layout.addWidget(self.cb_SOU_reduce_formal_error, 2, 0)
-        grid_layout.addWidget(self.le_SOU_reduce_formal_error, 2, 1)
-
-        grid_layout.addWidget(self.cb_SOU_fix, 3, 0, 1, 2)
-        grid_layout.addWidget(self.path_fixed_sources, 3, 2)
-
-        grid_layout.setColumnStretch(0, 1)
-        grid_layout.setColumnStretch(1, 0.5)
-        grid_layout.setColumnStretch(2, 3)
-
-        self.setLayout(grid_layout)
-
-    def check(self) -> List[str]:
-        errors = []
-        if self.path_datum_sources.isEnabled():
-            if not os.path.isfile(self.path_datum_sources.edit.text()):
-                errors.append("File with datum sources does not exist")
-        if self.cb_SOU_reduce.isChecked():
-            if not os.path.isfile(self.path_reduced_sources.edit.text()):
-                errors.append("File with reduced sources does not exist")
-        return errors
-
-
-class DatumConstraints(QGroupBox):
-    def __init__(self, write_gui_settings):
-        super().__init__("Datum constraints and scaling methods")
-
-        # select datum method
-        ## Dropdown menu
-        self.dd_method = QComboBox()
-        self.dd_method.addItems(
-            (
-                "Helmert Rendering",
-                "Constraints with Covariances (H)",
-                "Constraints with Covariances (B)",
-            )
-        )
-        self.dd_method.activated.connect(write_gui_settings)
-
-        ## Label and Lineedit
-        self.label_selectFE = QLabel("Select formal error [mm]:")
-        self.le_selectFE = QLineEdit()
-        self.label_selectFE.setVisible(False)
-        self.le_selectFE.setVisible(False)
-
-        self.dd_method.currentIndexChanged.connect(
-            lambda: toggle_label_le_visibility(
-                self.dd_method,
-                "Helmert Rendering",
-                self.label_selectFE,
-                self.le_selectFE,
-            )
-        )
-
-        # TRF constraints
-        self.cb_apply_TRF_NNT = QCheckBox("NNT")
-        self.cb_apply_TRF_NNR = QCheckBox("NNR")
-        self.cb_apply_TRF_NNS = QCheckBox("NNS")
-
-        # CRF constraints
-        self.cb_apply_CRF_NNR = QCheckBox("NNR")
-        self.cb_apply_CRF_dz = QCheckBox("dz")
-
-        # TRF scaling
-        self.trf_scale_transl = QComboBox()
-        self.trf_scale_transl.addItems(
-            ("None", "sqrtN")  # square root of number of datum stations
-        )
-        self.trf_scale_transl.activated.connect(write_gui_settings)
-
-        self.trf_scale_rot = QComboBox()
-        self.trf_scale_rot.addItems(("RE_const", "RE_calc", "None"))
-        self.trf_scale_rot.activated.connect(write_gui_settings)
-
-        # CRF scaling
-        self.crf_scale_rot = QComboBox()
-        self.crf_scale_rot.addItems(("None",))
-        self.crf_scale_rot.activated.connect(write_gui_settings)
-
-        add_connect_radiobutton(
-            write_gui_settings,
-            self.cb_apply_TRF_NNT,
-            self.cb_apply_TRF_NNR,
-            self.cb_apply_TRF_NNS,
-            self.cb_apply_CRF_NNR,
-            self.cb_apply_CRF_dz,
-        )
-
-        # layout
-        grid_layout = QGridLayout()
-
-        grid_layout.addWidget(QLabel("Method"), 0, 0)
-        grid_layout.addWidget(self.dd_method, 0, 1, 1, 2)
-        grid_layout.addWidget(self.label_selectFE, 0, 3)
-        grid_layout.addWidget(self.le_selectFE, 0, 4)
-
-        grid_layout.addWidget(QLabel("Constraints"), 1, 0)
-        grid_layout.addWidget(QLabel("TRF"), 1, 1)
-        grid_layout.addWidget(self.cb_apply_TRF_NNT, 1, 2)
-        grid_layout.addWidget(self.cb_apply_TRF_NNR, 1, 3)
-        grid_layout.addWidget(self.cb_apply_TRF_NNS, 1, 4)
-
-        grid_layout.addWidget(QLabel("CRF"), 2, 1)
-        grid_layout.addWidget(self.cb_apply_CRF_NNR, 2, 2)
-        grid_layout.addWidget(self.cb_apply_CRF_dz, 2, 3)
-
-        grid_layout.addWidget(QLabel("Scaling"), 3, 0)
-        grid_layout.addWidget(QLabel("TRF (translation/ rotation)"), 3, 1)
-        grid_layout.addWidget(self.trf_scale_transl, 3, 2)
-        grid_layout.addWidget(self.trf_scale_rot, 3, 3)
-
-        grid_layout.addWidget(QLabel("CRF (rotation)"), 4, 1)
-        grid_layout.addWidget(self.crf_scale_rot, 4, 2)
-
-        grid_layout.setColumnStretch(0, 1)
-        grid_layout.setColumnStretch(1, 1)
-        grid_layout.setColumnStretch(2, 1)
-        grid_layout.setColumnStretch(3, 1)
-        grid_layout.setColumnStretch(4, 1)
-        self.setLayout(grid_layout)
-
-    def check(self) -> List[str]:
-        errors = []
-        if self.dd_method.currentText() != "Helmert Rendering":
-            err_msg = "Please select formal error for datum constraints!"
-            try:
-                datum_fe = float(self.le_selectFE.text())
-            except ValueError:
-                errors.append(err_msg)
         return errors

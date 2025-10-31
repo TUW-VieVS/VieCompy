@@ -162,9 +162,9 @@ def disable_on_2buttons_checked_AND(val1, val2, *args):
         a.setEnabled(val)
 
 
-def display_warning_button_checked(cb, gl):
+def display_if_checked(val, gl):
     """Displays label if checkbox is enabled."""
-    gl.setVisible(cb)
+    gl.setVisible(val)
 
 
 def display_cb_options_button_checked(cb, *args):
@@ -173,14 +173,14 @@ def display_cb_options_button_checked(cb, *args):
         a.setVisible(cb)
 
 
-def toggle_label_le_visibility(dd, text, la, le):
-    """If certain option in dropdown menu is selected, make label and lineedit file visible."""
-    if dd.currentText() != text:
-        la.setVisible(True)
-        le.setVisible(True)
+def toggle_label_le_visibility(dd, list_text, *args):
+    """If certain option in dropdown menu is selected, make args visible."""
+    if dd.currentText() in list_text:
+        for a in args:
+            a.setVisible(True)
     else:
-        la.setVisible(False)
-        le.setVisible(False)
+        for a in args:
+            a.setVisible(False)
 
 
 def connect_checkbox_to_widgets(cb: QCheckBox, *args: QWidget):

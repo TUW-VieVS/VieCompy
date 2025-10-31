@@ -53,6 +53,7 @@ def initialize(parameter_file, paths_file) -> tuple[dict, dict, dict, dict]:
             "CACHE",
             "CACHE_bred",
             "CACHE_cred",
+            "CACHE_sw",
         ]
         _ = [
             shutil.rmtree(common.OUT_PATH / PathCS["path_out"] / rd)
@@ -70,7 +71,7 @@ def initialize(parameter_file, paths_file) -> tuple[dict, dict, dict, dict]:
     with open(out_file_params, "w") as file:
         toml.dump(ParamCS, file)
         toml.dump(PathCS, file)
-    LOG.info(f"\tFinal parameterization is saved in parameterization.toml!")
+    LOG.info(f"\tFinal parameterization is saved in final_parameterization.toml!")
 
     ## generate folder CACHE (for storing intermediate results)
     path = common.OUT_PATH / PathCS["path_out"] / "CACHE"
@@ -83,13 +84,20 @@ def initialize(parameter_file, paths_file) -> tuple[dict, dict, dict, dict]:
         shutil.rmtree(path_2_red)
     os.makedirs(path_2_red)
 
-    if ParamCS["est_bws"]:
+    if ParamCS["est_backward_solution"]:
         path_2_bws = common.OUT_PATH / PathCS["path_out"] / "CACHE_bred"
         if path_2_bws.exists():
             shutil.rmtree(path_2_bws)
         os.makedirs(path_2_bws)
         LOG.info(f"\tResults of backward solution will be saved!")
         del path_2_bws
+    elif ParamCS["est_singlesession_solution"]:
+        path_2_sw = common.OUT_PATH / PathCS["path_out"] / "CACHE_sw"
+        if path_2_sw.exists():
+            shutil.rmtree(path_2_sw)
+        os.makedirs(path_2_sw)
+        LOG.info(f"\tResults of session-wise solution will be saved!")
+        del path_2_sw
     del file, path_2_red, out_file_params
 
     ############################################# read input files ####################################################

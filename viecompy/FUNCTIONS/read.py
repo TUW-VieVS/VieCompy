@@ -46,7 +46,17 @@ SINEX_vec_col = [
 
 known_SINEX_NEQ_store_format = ["VIE_C", "DGF_A"]
 
-SINEX_parameter_CDP2DOMES = ["STAX", "STAY", "STAZ", "TROTOT", "TGNTOT", "TGETOT"]
+SINEX_parameter_CDP2DOMES = [
+    "STAX",
+    "STAY",
+    "STAZ",
+    "STAX_S",
+    "STAY_S",
+    "STAZ_S",
+    "TROTOT",
+    "TGNTOT",
+    "TGETOT",
+]
 
 
 class StationID:
@@ -251,11 +261,11 @@ def read_input_files(ParamCS, PathCS) -> dict:
         #                                               techniques                                                    #
         ###############################################################################################################
         selected_techniques = [t for t in common.KNOWN_TECHNIQUES if ParamCS[t]]
-        if ParamCS["VLBI"]:
-            COMB_info["VLBI"] = _read_input_files_vlbi(ParamCS, PathCS)
+        if ParamCS["vlbi"]:
+            COMB_info["vlbi"] = _read_input_files_vlbi(ParamCS, PathCS)
 
-        if ParamCS["SLR"]:
-            COMB_info["SLR"] = _read_input_files_slr(ParamCS, PathCS)
+        if ParamCS["slr"]:
+            COMB_info["slr"] = _read_input_files_slr(ParamCS, PathCS)
 
         ###############################################################################################################
         #                                                  common                                                     #
@@ -342,7 +352,7 @@ def _read_input_files_vlbi(ParamCS, PathCS):
     staID = []
     sta_wo_code = []
 
-    with open(PathCS["VLBI_path_STA_codes"], "r") as file:
+    with open(PathCS["vlbi_path_station_codes"], "r") as file:
         data = file.readlines()
     del file
     for line in data:
@@ -397,9 +407,12 @@ def _read_input_files_vlbi(ParamCS, PathCS):
     }
 
     # additional position discontinuities/breaks
-    if ParamCS["STA_additional_breaks"] and PathCS["VLBI_path_STA_additional_breaks"]:
+    if (
+        ParamCS["station_add_additionalbreaks"]
+        and PathCS["vlbi_path_station_additional_breaks"]
+    ):
         info["stations"]["user_defined_discontinuities"] = _read_discont_file(
-            PathCS["VLBI_path_STA_additional_breaks"]
+            PathCS["vlbi_path_station_additional_breaks"]
         )
     else:
         info["stations"]["user_defined_discontinuities"] = dict()
@@ -412,17 +425,13 @@ def _read_input_files_vlbi(ParamCS, PathCS):
     ) = ([], {"a priori": [], "criteriaNotFulfilled": []}, [])
     if ParamCS["STAXYZ"] == 1:
         # path to file with station names for NNT/NNR condition
-        info["stations"]["datum"] = _read_files(PathCS["VLBI_path_STA_datum"])
+        info["stations"]["datum"] = _read_files(PathCS["vlbi_path_station_datum"])
 
         # session-wise reduced stations
-        if ParamCS["STA_reduce"] and PathCS["VLBI_path_STA_reduce"]:
+        if ParamCS["station_reduce_selection"] and PathCS["vlbi_path_station_reduce"]:
             info["stations"]["reduced"]["a priori"] = _read_files(
-                PathCS["VLBI_path_STA_reduce"]
+                PathCS["vlbi_path_station_reduce"]
             )
-
-        # fixed stations
-        # if ParamCS["STA_fix"] and PathCS["VLBI_path_STA_fix"]:
-        #    info["stations"]["fixed"] = _read_files(PathCS["VLBI_path_STA_fix"])
 
     # constant velocities and velocity ties
     (
@@ -434,8 +443,13 @@ def _read_input_files_vlbi(ParamCS, PathCS):
     )  # dictionary with station names and intervals
     if ParamCS["VELXYZ"] == 1:  # if station velocities are estimated ...
         # ... check for which stations constant velocities should be estimated
-        if ParamCS["STA_velcons"] and PathCS["VLBI_path_STA_velcons"]:
-            stations_velcons = _read_files(PathCS["VLBI_path_STA_velcons"])
+        if (
+            ParamCS["station_add_constant_velocity_constraints"]
+            and PathCS["vlbi_path_station_constant_velocity"]
+        ):
+            stations_velcons = _read_files(
+                PathCS["vlbi_path_station_constant_velocity"]
+            )
             for line in stations_velcons:
                 if isinstance(line, list):
                     station = line[0]
@@ -462,46 +476,51 @@ def _read_input_files_vlbi(ParamCS, PathCS):
                 info["stations"]["velcons"][station] = epoch
 
         # ... check for which stations velocity ties exist (velocity should be equal)
-        if ParamCS["STA_velties"] and PathCS["VLBI_path_STA_velties"]:
-            info["stations"]["velties"] = _read_files(PathCS["VLBI_path_STA_velties"])
+        if (
+            ParamCS["station_add_velocity_ties_constraints"]
+            and PathCS["vlbi_path_station_velocity_ties"]
+        ):
+            info["stations"]["velties"] = _read_files(
+                PathCS["vlbi_path_station_velocity_ties"]
+            )
 
     # stations where seasonal harmonics of station positions need to be estimated
     if (
         ParamCS["STAAR"] == 1 or ParamCS["STAAE"] == 1 or ParamCS["STAAN"] == 1
-    ) and PathCS["VLBI_path_STA_seasvar"]:
+    ) and PathCS["vlbi_path_station_seasvar"]:
         info["stations"]["seasonal_variations"] = _read_files(
-            PathCS["VLBI_path_STA_seasvar"]
+            PathCS["vlbi_path_station_seasvar"]
         )
     else:
         info["stations"]["seasonal_variations"] = []
 
     # check whether loading effects should be reversed/ NTSL corrections reapplied
-    if ParamCS["STA_reverseCalibration_loading"] == 1:
+    if ParamCS["station_reverse_calibration_loading"] == 1:
         if any(
             [
-                ParamCS["STA_reduceExternalNTLcorrections_ATM"],
-                ParamCS["STA_reduceExternalNTLcorrections_HYD"],
-                ParamCS["STA_reduceExternalNTLcorrections_OCN"],
+                ParamCS["station_reduce_externalNTLcorrectionsATM"],
+                ParamCS["station_reduce_externalNTLcorrectionsHYD"],
+                ParamCS["station_reduce_externalNTLcorrectionsOCN"],
             ]
         ):
             applyNTLtype = []
-            if ParamCS["STA_reduceExternalNTLcorrections_ATM"]:
+            if ParamCS["station_reduce_externalNTLcorrectionsATM"]:
                 applyNTLtype.append("ATM")
-            if ParamCS["STA_reduceExternalNTLcorrections_HYD"]:
+            if ParamCS["station_reduce_externalNTLcorrectionsHYD"]:
                 applyNTLtype.append("HYD")
-            if ParamCS["STA_reduceExternalNTLcorrections_OCN"]:
+            if ParamCS["station_reduce_externalNTLcorrectionsOCN"]:
                 applyNTLtype.append("OCN")
 
             LOG.info("\tGenerating database of NTSL corrections...")
-            if "DGFI (GGFC)" in PathCS["path_STA_ntlcorr"]:
+            if "DGFI (GGFC)" in PathCS["path_station_ntlcorr"]:
                 # generate sqlite3 database of NTL corrections provided by DGFI (from GGFC data)
                 (
                     info["stations"]["externalNTLcorr_timespan"],
                     info["stations"]["externalNTLcorr_resolution"],
-                ) = _ntlxyz2db(PathCS["path_STA_ntlcorr"], applyNTLtype)
-            elif "ESMGFZ" in PathCS["path_STA_ntlcorr"]:
+                ) = _ntlxyz2db(PathCS["path_station_ntlcorr"], applyNTLtype)
+            elif "ESMGFZ" in PathCS["path_station_ntlcorr"]:
                 # take existing database or
-                check4db = "ntl_xyz.db" in os.listdir(PathCS["path_STA_ntlcorr"])
+                check4db = "ntl_xyz.db" in os.listdir(PathCS["path_station_ntlcorr"])
                 if check4db:
                     LOG.warning(
                         common.WARNING_COLOR[0]
@@ -519,7 +538,7 @@ def _read_input_files_vlbi(ParamCS, PathCS):
                         LOG.info("\tExisting ESMGFZ/ntl_xyz.db used!")
                         # get timespan
                         connection = sqlite3.connect(
-                            PathCS["path_STA_ntlcorr"] + "/ntl_xyz.db"
+                            PathCS["path_station_ntlcorr"] + "/ntl_xyz.db"
                         )
                         epochs = pd.read_sql("SELECT RefEpoch FROM dataset", connection)
                         info["stations"]["externalNTLcorr_timespan"] = [
@@ -568,41 +587,48 @@ def _read_input_files_vlbi(ParamCS, PathCS):
                         (
                             info["stations"]["externalNTLcorr_timespan"],
                             info["stations"]["externalNTLcorr_resolution"],
-                        ) = _esmgfzntl2db(PathCS["path_STA_ntlcorr"], applyNTLtype)
+                        ) = _esmgfzntl2db(PathCS["path_station_ntlcorr"], applyNTLtype)
                 else:
                     # generate new sqlite3 database of NTL corrections provided by GFZ
                     (
                         info["stations"]["externalNTLcorr_timespan"],
                         info["stations"]["externalNTLcorr_resolution"],
-                    ) = _esmgfzntl2db(PathCS["path_STA_ntlcorr"], applyNTLtype)
+                    ) = _esmgfzntl2db(PathCS["path_station_ntlcorr"], applyNTLtype)
             else:
                 LOG.error(
                     common.ERROR_COLOR[0]
                     + "\tNo read-in function exists for NTSL corrections provided in "
-                    + PathCS["path_STA_ntlcorr"]
+                    + PathCS["path_station_ntlcorr"]
                     + "! Process stops ..."
                     + common.ERROR_COLOR[1]
                 )
                 exit()
     else:
-        ParamCS["STA_reduceExternalNTLcorrections_ATM"] = 0
-        ParamCS["STA_reduceExternalNTLcorrections_HYD"] = 0
-        ParamCS["STA_reduceExternalNTLcorrections_OCN"] = 0
+        ParamCS["station_reduce_externalNTLcorrectionsATM"] = 0
+        ParamCS["station_reduce_externalNTLcorrectionsHYD"] = 0
+        ParamCS["station_reduce_externalNTLcorrectionsOCN"] = 0
 
     ############################################# SOURCE INFORMATION ##################################################
     if ParamCS["SOURADE"] == 1:
         # path to file with source names for NNT/NNR condition
-        info["sources"]["datum"] = _read_files(PathCS["VLBI_path_SOU_datum"])
+        info["sources"]["datum"] = _read_files(PathCS["vlbi_path_source_datum"])
 
         # path to file with sources that will be fixed to apriori values
-        if ParamCS["SOU_fix"] and PathCS["VLBI_path_SOU_fix"]:
-            info["sources"]["fixed"] = _read_files(PathCS["VLBI_path_SOU_fix"])
+        if ParamCS["source_fix_selection"] and PathCS["vlbi_path_source_fix_selection"]:
+            info["sources"]["fixed"] = _read_files(
+                PathCS["vlbi_path_source_fix_selection"]
+            )
         else:
             info["sources"]["fixed"] = []
 
         # path to file with sources that will be session-wise reduced
-        if ParamCS["SOU_reduce"] and PathCS["VLBI_path_SOU_reduce"]:
-            info["sources"]["reduced"] = _read_files(PathCS["VLBI_path_SOU_reduce"])
+        if (
+            ParamCS["source_reduce_selection"]
+            and PathCS["vlbi_path_source_reduce_selection"]
+        ):
+            info["sources"]["reduced"] = _read_files(
+                PathCS["vlbi_path_source_reduce_selection"]
+            )
         else:
             info["sources"]["reduced"] = []
     else:
@@ -623,7 +649,7 @@ def _read_input_files_slr(ParamCS, PathCS):
 
     ############################################ STATION INFORMATION ##################################################
     # get identifier of stations (taken from current ILRS ITRF solution)
-    data = _read_station_catalog(PathCS["SLR_path_STA_codes"])
+    data = _read_station_catalog(PathCS["slr_path_station_codes"])
     data = data.drop_duplicates(subset="DOMES")
     info["stations"]["ID"] = StationID(
         data[["DOMES", "SITE", "CODE"]].to_dict(orient="records")
@@ -650,9 +676,12 @@ def _read_input_files_slr(ParamCS, PathCS):
     }
 
     # additional position discontinuities/breaks
-    if ParamCS["STA_additional_breaks"] and PathCS["SLR_path_STA_additional_breaks"]:
+    if (
+        ParamCS["station_add_additionalbreaks"]
+        and PathCS["slr_path_station_additional_breaks"]
+    ):
         info["stations"]["user_defined_discontinuities"] = _read_discont_file(
-            PathCS["SLR_path_STA_additional_breaks"]
+            PathCS["slr_path_station_additional_breaks"]
         )
     else:
         info["stations"]["user_defined_discontinuities"] = dict()
@@ -665,21 +694,17 @@ def _read_input_files_slr(ParamCS, PathCS):
     ) = ([], {"a priori": [], "criteriaNotFulfilled": []}, [])
     if ParamCS["STAXYZ"] == 1:
         # path to file with station names for NNT/NNR conditions
-        info["stations"]["datum"] = _read_files(PathCS["SLR_path_STA_datum"])
+        info["stations"]["datum"] = _read_files(PathCS["slr_path_station_datum"])
         info["stations"]["datum"] = [
             " ".join(item) if isinstance(item, list) else item
             for item in info["stations"]["datum"]
         ]
 
         # session-wise reduced stations
-        if ParamCS["STA_reduce"] and PathCS["SLR_path_STA_reduce"]:
+        if ParamCS["station_reduce_selection"] and PathCS["slr_path_station_reduce"]:
             info["stations"]["reduced"]["a priori"] = _read_files(
-                PathCS["SLR_path_STA_reduce"]
+                PathCS["slr_path_station_reduce"]
             )
-
-        # fixed stations
-        if ParamCS["STA_fix"] and PathCS["SLR_path_STA_fix"]:
-            info["stations"]["fixed"] = _read_files(PathCS["SLR_path_STA_fix"])
 
     # constant velocities and velocity ties
     (
@@ -691,8 +716,11 @@ def _read_input_files_slr(ParamCS, PathCS):
     )  # dictionary with station names and intervals
     if ParamCS["VELXYZ"] == 1:  # if station velocities are estimated ...
         # ... check for which stations constant velocities should be estimated
-        if ParamCS["STA_velcons"] and PathCS["SLR_path_STA_velcons"]:
-            stations_velcons = _read_files(PathCS["SLR_path_STA_velcons"])
+        if (
+            ParamCS["station_add_constant_velocity_constraints"]
+            and PathCS["slr_path_station_velcons"]
+        ):
+            stations_velcons = _read_files(PathCS["slr_path_station_velcons"])
             for line in stations_velcons:
                 if isinstance(line, list):
                     station = line[0]
@@ -719,16 +747,19 @@ def _read_input_files_slr(ParamCS, PathCS):
                 info["stations"]["velcons"][station] = epoch
 
     # ... check for which stations velocity ties exist (velocity should be equal)
-    if ParamCS["STA_velties"] and PathCS["SLR_path_STA_velties"]:
-        info["stations"]["velties"] = _read_files(PathCS["SLR_path_STA_velties"])
+    if (
+        ParamCS["station_add_velocity_ties_constraints"]
+        and PathCS["slr_path_station_velties"]
+    ):
+        info["stations"]["velties"] = _read_files(PathCS["slr_path_station_velties"])
 
     # stations where seasonal harmonics of station positions need to be estimated
     if (
         ParamCS["STAAR"] == 1 or ParamCS["STAAE"] == 1 or ParamCS["STAAN"] == 1
-    ) and PathCS["SLR_path_STA_seasvar"]:
+    ) and PathCS["slr_path_station_seasvar"]:
         ## seasonal variations in station position
         info["stations"]["seasonal_variations"] = _read_files(
-            PathCS["SLR_path_STA_seasvar"]
+            PathCS["slr_path_station_seasvar"]
         )
     else:
         info["stations"]["seasonal_variations"] = []
@@ -821,8 +852,8 @@ def _read_discont_file(filepath) -> dict:
         # extract additional antenna breaks
         additional_intervals_apriori = {}
         (
-            STA_additional_breaks_wo_apriori_values,
-            STA_additional_breaks_w_apriori_values,
+            station_add_additionalbreaks_wo_apriori_values,
+            station_add_additionalbreaks_w_apriori_values,
         ) = ([], [])
         for line in discont["DISCONTINUITY/EPOCHS"]:
             if line.startswith("*"):  # ignore comments
@@ -843,7 +874,7 @@ def _read_discont_file(filepath) -> dict:
                     ref_epoch = 57023.0
                     sol_code_estimates_uncertainties = [0] * 6
                     sol_code_estimates = [0] * 6
-                    STA_additional_breaks_wo_apriori_values.append(code)
+                    station_add_additionalbreaks_wo_apriori_values.append(code)
                 else:
                     if re.match(
                         r"[0-9]{2}:[0-9]{3}:[0-9]{5}", sol_code_estimates[0][4]
@@ -866,7 +897,7 @@ def _read_discont_file(filepath) -> dict:
                             + f"\t_read_discont_file: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
                             + common.ERROR_COLOR[1]
                         )
-                    STA_additional_breaks_w_apriori_values.append(code)
+                    station_add_additionalbreaks_w_apriori_values.append(code)
 
                 # check start and end epoch (placeholder "00:000:00000" is replaced with 0 or 99999)
                 if re.match(r"[0-9]{2}:[0-9]{3}:[0-9]{5}", start_end[0]):
@@ -917,28 +948,28 @@ def _read_discont_file(filepath) -> dict:
                         }
                     }
 
-        if len(STA_additional_breaks_wo_apriori_values) != 0:
-            STA_additional_breaks_wo_apriori_values = list(
-                set(STA_additional_breaks_wo_apriori_values)
+        if len(station_add_additionalbreaks_wo_apriori_values) != 0:
+            station_add_additionalbreaks_wo_apriori_values = list(
+                set(station_add_additionalbreaks_wo_apriori_values)
             )
             LOG.warning(
                 common.WARNING_COLOR[0]
                 + "\tNo a priori coordinates for additional breaks in station coordinates are provided in "
                 "corresponding input file. A priori values are \nintroduced based on the a priori estimates"
                 " for the following stations: "
-                + ", ".join(STA_additional_breaks_wo_apriori_values)
+                + ", ".join(station_add_additionalbreaks_wo_apriori_values)
                 + common.WARNING_COLOR[1]
             )
-        if len(STA_additional_breaks_w_apriori_values) != 0:
-            STA_additional_breaks_w_apriori_values = list(
-                set(STA_additional_breaks_w_apriori_values)
+        if len(station_add_additionalbreaks_w_apriori_values) != 0:
+            station_add_additionalbreaks_w_apriori_values = list(
+                set(station_add_additionalbreaks_w_apriori_values)
             )
             LOG.warning(
                 common.WARNING_COLOR[0]
                 + "\tA priori coordinates for additional breaks in station coordinates are provided in "
                 "corresponding input file and are used in the \ncombination process for the following "
                 "stations: "
-                + ", ".join(STA_additional_breaks_w_apriori_values)
+                + ", ".join(station_add_additionalbreaks_w_apriori_values)
                 + common.WARNING_COLOR[1]
             )
         return additional_intervals_apriori
@@ -1414,8 +1445,6 @@ def read_a_priori_TRF(
             data = file.readlines()
         del file
 
-        log_file = OUT_PATH / "log_aprDATA.txt"
-
         aprioriTRF = {"frame": trf_file.lower()}
         missing_stations = {}
         collected_indices, collected_values = [[], [], [], [], []], [[], []]
@@ -1487,29 +1516,15 @@ def read_a_priori_TRF(
                     selected_soln = _find_epoch(
                         station, current_mjd, intervals_apriori_in_trf
                     )
-                    found_station = 1
+
                     if selected_soln:
-                        with open(log_file, "a") as file:
-                            file.write(
-                                "No a priori coordinates for "
-                                + code
-                                + " at epoch "
-                                + str(current_mjd)
-                                + " found in "
-                                + trf_file
-                                + ". Coordinates are taken from vievsTrf.txt!\n"
-                            )
+                        # if reference epoch is zero and velocity estimates, change reference epoch
+                        if selected_soln["ref_epoch"] == 0.0 and selected_soln[
+                            "estimates"
+                        ][3:] == [0.0, 0.0, 0.0]:
+                            selected_soln["ref_epoch"] = aprioriTRF["reference_epoch"]
+                        found_station = 1
                     else:
-                        with open(log_file, "a") as file:
-                            file.write(
-                                "No a priori coordinates for "
-                                + code
-                                + " at epoch "
-                                + str(current_mjd)
-                                + " found in "
-                                + trf_file
-                                + " or vievsTrf.txt! Coordinates and velocities are set to zero!\n"
-                            )
                         found_station = 0
                         selected_soln = _find_epoch(station, current_mjd, {})
 
@@ -1543,29 +1558,15 @@ def read_a_priori_TRF(
                 selected_soln = _find_epoch(
                     station, current_mjd, intervals_apriori_in_trf
                 )
-                found_station = 1
+
                 if selected_soln:
-                    with open(log_file, "a") as file:
-                        file.write(
-                            "No a priori coordinates for "
-                            + code
-                            + " at epoch "
-                            + str(current_mjd)
-                            + " found in "
-                            + trf_file
-                            + ". Coordinates are taken from vievsTrf.txt!\n"
-                        )
+                    # if reference epoch is zero and velocity estimates, change reference epoch
+                    if selected_soln["ref_epoch"] == 0.0 and selected_soln["estimates"][
+                        3:
+                    ] == [0.0, 0.0, 0.0]:
+                        selected_soln["ref_epoch"] = aprioriTRF["reference_epoch"]
+                    found_station = 1
                 else:
-                    with open(log_file, "a") as file:
-                        file.write(
-                            "No a priori coordinates for "
-                            + code
-                            + " at epoch "
-                            + str(current_mjd)
-                            + " found in "
-                            + trf_file
-                            + " or vievsTrf.txt! Coordinates and velocities are set to zero!\n"
-                        )
                     found_station = 0
                     selected_soln = _find_epoch(station, current_mjd, {})
 
@@ -1667,8 +1668,9 @@ def read_a_priori_CRF(
             r"[0-9]{4}[+-][0-9]{3} {2}J[0-9]{6}\.[0-9][+-][0-9]{6}",
             # VieVS format[IERS designator  hh mm ss.ssssss ...]
             r"[0-9]{4}[+-][0-9]{3} {6}[0-9]{2} [0-9]{2} [0-9]{2}\.[0-9]{6}",
+            # VieVS ICRF format
             r"ICRF J[0-9]{6}\.[0-9][+-][0-9]{6} {2}[0-9]{4}[+-][0-9]{3}",
-        ]  # VieVS ICRF format
+        ]
 
         for i, line in enumerate(data):
             # search for line with certain format:
@@ -1697,8 +1699,6 @@ def read_a_priori_CRF(
 
         data = data[i:]
         del i, line, file
-
-        log_file = OUT_PATH / "log_aprDATA.txt"
 
         aprioriCRF = {"frame": crf_file.lower()}
         missing_sources = []
@@ -1784,18 +1784,16 @@ def read_a_priori_CRF(
                 with open(path, "r") as file:
                     data_vievsCrf = file.readlines()
                 for i, line in enumerate(data_vievsCrf):
-                    if re.match(implemented_formats[3], line):
+                    if re.match(implemented_formats[2], line):
                         data = data_vievsCrf[i:]
                         break
                 del i, line
 
                 # list of sources in CRF file
                 SOU_in_CRF_IERS_designator = [
-                    t.split()[2] for t in data
+                    t.split()[0] for t in data
                 ]  # IERS designator
-                SOU_in_CRF_ICRF_designator = [
-                    t.split()[1] for t in data
-                ]  # ICRF designator
+                SOU_in_CRF_ICRF_designator = []  # ICRF designator
 
                 ### find sources and generate a dictionary
                 if SOU_in_SNX_IERS_designator is None:
@@ -1815,15 +1813,6 @@ def read_a_priori_CRF(
                         idx_source = SOU_in_CRF_ICRF_designator.index(sou_icrf)
                         line = data[idx_source].split()
                     else:  # if coordinates are missing, set 0
-                        with open(log_file, "a") as file:
-                            file.write(
-                                "No a priori coordinates for "
-                                + sou_iers
-                                + " found in "
-                                + crf_file
-                                + " or vievsCrf.txt! Coordinates are set to zero!\n"
-                            )
-
                         selected_soln = {
                             "defining source": 0,
                             "epoch": [0.0, 99999.0],
@@ -1835,42 +1824,28 @@ def read_a_priori_CRF(
                         found_source = 0
 
                     if found_source:
-                        with open(log_file, "a") as file:
-                            file.write(
-                                "No a priori coordinates for "
-                                + sou_iers
-                                + " found in "
-                                + crf_file
-                                + ". Coordinates are taken from vievsCrf.txt!\n"
-                            )
-                        ### extract estimates
-                        if len(line) == 18:  # defining sources have one extra column
-                            k = 0
-                        else:
-                            k = 1
-
                         selected_soln = {
-                            "defining source": k,
-                            "epoch": [float(line[13 + k]), float(line[14 + k])],
-                            "mean_epoch": float(line[12 + k]),
-                            "ref_epoch": 2000.0,
+                            "defining source": 0,
+                            "epoch": [0.0, 99999.0],
+                            "mean_epoch": 55555.0,
+                            "ref_epoch": line[7],
                             "estimates": [
                                 transform_basic.hms2rad(
                                     [
-                                        int(line[3 + k]),
-                                        int(line[4 + k]),
-                                        float(line[5 + k]),
+                                        int(line[1]),
+                                        int(line[2]),
+                                        float(line[3]),
                                     ]
                                 ),
                                 transform_basic.deg2rad(
-                                    int(line[6 + k]),
-                                    int(line[7 + k]),
-                                    float(line[8 + k]),
+                                    int(line[4]),
+                                    int(line[5]),
+                                    float(line[6]),
                                 ),
                             ],
                             "uncertainties": [
-                                transform_basic.hms2rad([0, 0, float(line[9 + k])]),
-                                transform_basic.deg2rad(0, 0, float(line[10 + k])),
+                                transform_basic.hms2rad([0, 0, 0]),
+                                transform_basic.deg2rad(0, 0, 0),
                             ],
                         }
 
@@ -1881,7 +1856,7 @@ def read_a_priori_CRF(
                         collected_values,
                     ) = _generate_x0_dataframe(
                         "CRF",
-                        "backup_vievsCrf" if found_source else "-",
+                        "backup_VieVSCRF" if found_source else "-",
                         sou_iers,
                         selected_soln,
                         collected_indices,
@@ -1969,14 +1944,6 @@ def read_a_priori_CRF(
                     line = sources_in_IVSfile[idx_source].split()
 
                 else:
-                    with open(log_file, "a") as file:
-                        file.write(
-                            "No a priori coordinates for "
-                            + sou_iers
-                            + " found in "
-                            + crf_file
-                            + " or IVS_SrcNamesTable.txt! Coordinates are set to zero!\n"
-                        )
                     selected_soln = {
                         "defining source": 0,
                         "epoch": [0.0, 99999.0],
@@ -1988,14 +1955,6 @@ def read_a_priori_CRF(
                     found_source = 0
 
                 if found_source == 1:
-                    with open(log_file, "a") as file:
-                        file.write(
-                            "No a priori coordinates for "
-                            + sou_iers
-                            + " found in "
-                            + crf_file
-                            + ". Coordinates are taken from IVS_SrcNamesTable.txt!\n"
-                        )
                     selected_soln = {
                         "epoch": [0.0, 99999.0],
                         "mean_epoch": 55555.0,
@@ -2121,8 +2080,6 @@ def aprioriTRF2db(TRF_PATH, trf_file, OUT_PATH, additional_breaks) -> dict:
     with open(path, "r") as file:
         data = file.readlines()
     del file
-
-    log_file = OUT_PATH / "log_aprDATA.txt"
 
 
 def _add_additional_breaks(intervals_apriori, intervals_add) -> dict:
@@ -3284,10 +3241,20 @@ def _get_snx_file_comment_vie(data) -> dict:
                     info[info.index("abs.") + 2]
                 )  # absolute constraint [cm]
 
-            ## Outlier elimination
-            if "10. Outlier elimination" in row:
-                data_dict["outlier"] = data[i + 1].split("(:)")[-1].replace("\n", "")
+        elif "10. Outlier elimination" in row:
+            data_dict["outlier"] = data[i + 1].split("(:)")[-1].replace("\n", "")
 
+        elif "13. Station coordinates are based on" in row:
+            if "quasar and satellite observations (estimated separately)" in row:
+                data_dict["observation_types"] = "quasar + satellite (separate)"
+            else:
+                LOG.error(
+                    common.ERROR_COLOR[0]
+                    + "Please check the observation types used for station coordinate estimation!"
+                    + common.ERROR_COLOR[1]
+                )
+    if not "observation_types" in data_dict:
+        data_dict["observation_types"] = ""
     return data_dict
 
 

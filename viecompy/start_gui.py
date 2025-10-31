@@ -6,16 +6,18 @@ import multiprocessing
 import os
 
 import toml
-from PyQt5.QtWidgets import QApplication, QMainWindow, QTabWidget, QVBoxLayout, QWidget
-from PyQt5 import QtGui
+from PyQt5.QtWidgets import QMainWindow, QTabWidget, QVBoxLayout, QWidget
+from PyQt5 import QtGui, QtCore, QtWidgets
 import sys
 
 import gui.configs.gui
 import gui.configs.logs
 from gui import common
 from gui import tab_start
-from gui import tab_general_settings
-from gui import tab_parameterization
+from gui import tab_general
+from gui import tab_estimation
+from gui import tab_trfcrf_datum
+from gui import tab_combination
 from gui import run
 import main
 from FUNCTIONS import common as com
@@ -63,20 +65,22 @@ if __name__ == "__main__":
             self.setWindowTitle("VieCompy")
             icon = QtGui.QIcon("viecompy/gui/VieCompy_signet.png")
             self.setWindowIcon(icon)
-            self.setGeometry(300, 200, 1200, 600)
+            # self.setGeometry(300, 200, 1200, 600)
 
             # generate tabs
             self.current_gui_settings = copy.deepcopy(gui.configs.gui.GUI_DEFAULTS)
             self.tab_start = tab_start.Main()
-            self.tab_general = tab_general_settings.Main(self.write_gui_settings)
-            self.tab_param_general = tab_parameterization.Main(self.write_gui_settings)
-            self.tab_param_datum = tab_parameterization.Datum(self.write_gui_settings)
+            self.tab_general = tab_general.Main(self.write_gui_settings)
+            self.tab_estimation = tab_estimation.Main(self.write_gui_settings)
+            self.tab_trfcrf_datum = tab_trfcrf_datum.Main(self.write_gui_settings)
+            self.tab_combination = tab_combination.Main(self.write_gui_settings)
 
             self.tabs = QTabWidget()
             self.tabs.addTab(self.tab_start, "Start")
-            self.tabs.addTab(self.tab_general, "General settings")
-            self.tabs.addTab(self.tab_param_general, "Parameterization/General")
-            self.tabs.addTab(self.tab_param_datum, "Parameterization/Datum")
+            self.tabs.addTab(self.tab_general, "General")
+            self.tabs.addTab(self.tab_estimation, "Estimation")
+            self.tabs.addTab(self.tab_trfcrf_datum, "TRF/CRF && Datum")
+            self.tabs.addTab(self.tab_combination, "Combination")
 
             ## connect input of tabs
             ### check if more than one technique selected to enable introduction of ties
@@ -84,116 +88,168 @@ if __name__ == "__main__":
                 lambda: common.disable_on_2buttons_checked_AND(
                     self.tab_general.input.cb_VLBI.isChecked(),
                     self.tab_general.input.cb_SLR.isChecked(),
-                    self.tab_general.others.cb_local_ties,
-                    self.tab_general.others.path_local_ties,
-                    # self.tab_general.others.cb_global_ties,
+                    self.tab_combination.ties.cb_local_ties,
+                    self.tab_combination.ties.path_local_ties,
+                    # self.tab_combination.ties.cb_global_ties,
                 )
             )
-            self.tab_general.others.cb_local_ties.setEnabled(False)
-            self.tab_general.others.path_local_ties.setEnabled(False)
-            self.tab_general.others.cb_global_ties.setEnabled(False)
+            self.tab_combination.ties.cb_local_ties.setEnabled(False)
+            self.tab_combination.ties.path_local_ties.setEnabled(False)
+            self.tab_combination.ties.cb_global_ties.setEnabled(False)
 
             self.tab_general.input.cb_SLR.toggled.connect(
                 lambda: common.disable_on_2buttons_checked_AND(
                     self.tab_general.input.cb_VLBI.isChecked(),
                     self.tab_general.input.cb_SLR.isChecked(),
-                    self.tab_general.others.cb_local_ties,
-                    self.tab_general.others.path_local_ties,
-                    # self.tab_general.others.cb_global_ties,
+                    self.tab_combination.ties.cb_local_ties,
+                    self.tab_combination.ties.path_local_ties,
+                    # self.tab_combination.ties.cb_global_ties,
                 )
             )
-            self.tab_general.others.cb_local_ties.setEnabled(False)
-            self.tab_general.others.path_local_ties.setEnabled(False)
-            self.tab_general.others.cb_global_ties.setEnabled(False)
+            self.tab_combination.ties.cb_local_ties.setEnabled(False)
+            self.tab_combination.ties.path_local_ties.setEnabled(False)
+            self.tab_combination.ties.cb_global_ties.setEnabled(False)
+
+            ### check if single-session solution is checked and disable global features
+            self.tab_general.others.cb_sss.toggled.connect(
+                lambda: common.disable_on_button_checked(
+                    not self.tab_general.others.cb_sss.isChecked(),
+                    self.tab_general.others.cb_max_variance,
+                    self.tab_general.others.cb_catalog,
+                    self.tab_general.others.cb_plot,
+                    self.tab_estimation.general,
+                    self.tab_estimation.additional.cb_fix_EOP,
+                    self.tab_estimation.additional.cb_criteria_for_global_est,
+                    self.tab_estimation.additional.label_num_sess,
+                    self.tab_estimation.additional.le_num_sess,
+                    self.tab_estimation.additional.label_obs_period,
+                    self.tab_estimation.additional.le_obs_period,
+                    self.tab_estimation.additional.cb_estimate_STAVAR,
+                    self.tab_estimation.additional.cb_estimate_AR,
+                    self.tab_estimation.additional.cb_estimate_AE,
+                    self.tab_estimation.additional.cb_estimate_AN,
+                    self.tab_estimation.additional.path_STAVAR,
+                    self.tab_estimation.additional.cb_estimate_STAVEL,
+                    self.tab_estimation.additional.le_estimate_STAVEL,
+                    self.tab_estimation.additional.cb_ntsl_reverse,
+                    self.tab_trfcrf_datum.trf.label_path_datum_stations,
+                    self.tab_trfcrf_datum.trf.path_datum_stations,
+                    self.tab_trfcrf_datum.trf.cb_station_reduce_selection,
+                    self.tab_trfcrf_datum.trf.cb_additional_breaks,
+                    self.tab_trfcrf_datum.trf.cb_velocity_ties,
+                    self.tab_trfcrf_datum.trf.cb_constant_velocity,
+                    self.tab_trfcrf_datum.crf.cb_source_reduce_selection,
+                    self.tab_trfcrf_datum.crf.cb_source_fix_selection,
+                    self.tab_combination.ties.label_ties,
+                )
+            )
+            self.tab_general.others.cb_sss.toggled.connect(
+                lambda: common.display_if_checked(
+                    self.tab_general.others.cb_sss.isChecked(),
+                    self.tab_estimation.general.sss_globalest_warning,
+                )
+            )
+
+            ### check if estimates from VLBI observations to satellite are handled separately
+            self.tab_general.advancedsettings.advanced_vlbi2satellite.cobo_vlbi2sat_estmode.currentIndexChanged.connect(
+                lambda: common.toggle_label_le_visibility(
+                    self.tab_general.advancedsettings.advanced_vlbi2satellite.cobo_vlbi2sat_estmode,
+                    ["separate"],
+                    self.tab_trfcrf_datum.constraints.label_TRF_advancedV2S,
+                    self.tab_trfcrf_datum.constraints.cb_apply_TRF_advancedV2S_NNT,
+                    self.tab_trfcrf_datum.constraints.cb_apply_TRF_advancedV2S_NNR,
+                    self.tab_trfcrf_datum.constraints.cb_apply_TRF_advancedV2S_NNS,
+                )
+            )
 
             ### check if station coordinates are estimated + estimate velocities
-            self.tab_param_general.general.rb_ant_coords_est.toggled.connect(
+            self.tab_estimation.general.rb_ant_coords_est.toggled.connect(
                 lambda: common.disable_on_button_checked(
-                    self.tab_param_general.general.rb_ant_coords_est.isChecked(),
-                    self.tab_param_general.additional.cb_estimate_STAVAR,
-                    self.tab_param_general.additional.cb_estimate_AR,
-                    self.tab_param_general.additional.cb_estimate_AE,
-                    self.tab_param_general.additional.cb_estimate_AN,
-                    self.tab_param_general.additional.path_STAVAR,
-                    self.tab_param_general.additional.cb_estimate_STAVEL,
-                    self.tab_param_general.additional.le_estimate_STAVEL,
-                    self.tab_param_general.additional.cb_criteria_for_global_est,
-                    self.tab_param_general.additional.label_num_sess,
-                    self.tab_param_general.additional.le_num_sess,
-                    self.tab_param_general.additional.label_obs_period,
-                    self.tab_param_general.additional.le_obs_period,
+                    self.tab_estimation.general.rb_ant_coords_est.isChecked(),
+                    self.tab_estimation.additional.cb_estimate_STAVAR,
+                    self.tab_estimation.additional.cb_estimate_AR,
+                    self.tab_estimation.additional.cb_estimate_AE,
+                    self.tab_estimation.additional.cb_estimate_AN,
+                    self.tab_estimation.additional.path_STAVAR,
+                    self.tab_estimation.additional.cb_estimate_STAVEL,
+                    self.tab_estimation.additional.le_estimate_STAVEL,
+                    self.tab_estimation.additional.cb_criteria_for_global_est,
+                    self.tab_estimation.additional.label_num_sess,
+                    self.tab_estimation.additional.le_num_sess,
+                    self.tab_estimation.additional.label_obs_period,
+                    self.tab_estimation.additional.le_obs_period,
                 )
             )
-            self.tab_param_general.additional.cb_estimate_AR.setEnabled(False)
-            self.tab_param_general.additional.cb_estimate_AE.setEnabled(False)
-            self.tab_param_general.additional.cb_estimate_AN.setEnabled(False)
-            self.tab_param_general.additional.path_STAVAR.setEnabled(False)
-            self.tab_param_general.additional.le_estimate_STAVEL.setEnabled(False)
+            self.tab_estimation.additional.cb_estimate_AR.setEnabled(False)
+            self.tab_estimation.additional.cb_estimate_AE.setEnabled(False)
+            self.tab_estimation.additional.cb_estimate_AN.setEnabled(False)
+            self.tab_estimation.additional.path_STAVAR.setEnabled(False)
+            self.tab_estimation.additional.le_estimate_STAVEL.setEnabled(False)
 
             ### check if source coordinates are estimated + estimate velocities
-            self.tab_param_general.general.rb_source_coords_est.toggled.connect(
+            self.tab_estimation.general.rb_source_coords_est.toggled.connect(
                 lambda: common.disable_on_button_checked(
-                    self.tab_param_general.general.rb_source_coords_est.isChecked(),
-                    self.tab_param_general.additional.cb_estimate_SOUVEL,
+                    self.tab_estimation.general.rb_source_coords_est.isChecked(),
+                    self.tab_estimation.additional.cb_estimate_SOUVEL,
                 )
             )
-            self.tab_param_general.additional.cb_estimate_SOUVEL.setEnabled(False)
+            self.tab_estimation.additional.cb_estimate_SOUVEL.setEnabled(False)
 
             ### check if station coordinates are estimated -> activate TRF parameterization
-            self.tab_param_general.general.rb_ant_coords_est.toggled.connect(
+            self.tab_estimation.general.rb_ant_coords_est.toggled.connect(
                 lambda: common.disable_on_button_checked(
-                    self.tab_param_general.general.rb_ant_coords_est.isChecked(),
+                    self.tab_estimation.general.rb_ant_coords_est.isChecked(),
                     self.tab_general.others.cb_catalog,
-                    self.tab_param_datum.trf.label_path_datum_stations,
-                    self.tab_param_datum.trf.path_datum_stations,
-                    self.tab_param_datum.trf.cb_STA_reduce,
-                    self.tab_param_datum.trf.cb_additional_breaks,
-                    self.tab_param_datum.trf.cb_constant_velocity,
-                    self.tab_param_datum.trf.cb_velocity_ties,
-                    self.tab_param_datum.constraints.cb_apply_TRF_NNT,
-                    self.tab_param_datum.constraints.cb_apply_TRF_NNR,
-                    self.tab_param_datum.constraints.cb_apply_TRF_NNS,
-                    self.tab_param_datum.constraints.trf_scale_transl,
-                    self.tab_param_datum.constraints.trf_scale_rot,
+                    self.tab_trfcrf_datum.trf.label_path_datum_stations,
+                    self.tab_trfcrf_datum.trf.path_datum_stations,
+                    self.tab_trfcrf_datum.trf.cb_station_reduce_selection,
+                    self.tab_trfcrf_datum.trf.cb_additional_breaks,
+                    self.tab_trfcrf_datum.trf.cb_constant_velocity,
+                    self.tab_trfcrf_datum.trf.cb_velocity_ties,
+                    self.tab_trfcrf_datum.constraints.cb_apply_TRF_NNT,
+                    self.tab_trfcrf_datum.constraints.cb_apply_TRF_NNR,
+                    self.tab_trfcrf_datum.constraints.cb_apply_TRF_NNS,
+                    self.tab_trfcrf_datum.constraints.cobo_trf_scale_translation,
+                    self.tab_trfcrf_datum.constraints.cobo_trf_scale_rotation,
                 )
             )
 
             ### check if source coordinates are estimated -> activate CRF parameterization
-            self.tab_param_general.general.rb_source_coords_est.toggled.connect(
+            self.tab_estimation.general.rb_source_coords_est.toggled.connect(
                 lambda: common.disable_on_button_checked(
-                    self.tab_param_general.general.rb_source_coords_est.isChecked(),
+                    self.tab_estimation.general.rb_source_coords_est.isChecked(),
                     self.tab_general.others.cb_catalog,
-                    self.tab_param_datum.crf.label_path_datum_sources,
-                    self.tab_param_datum.crf.path_datum_sources,
-                    self.tab_param_datum.crf.path_reduced_sources,
-                    self.tab_param_datum.crf.path_fixed_sources,
-                    self.tab_param_datum.constraints.cb_apply_CRF_NNR,
-                    self.tab_param_datum.constraints.cb_apply_CRF_dz,
-                    self.tab_param_datum.constraints.crf_scale_rot,
+                    self.tab_trfcrf_datum.crf.label_path_datum_sources,
+                    self.tab_trfcrf_datum.crf.path_datum_sources,
+                    self.tab_trfcrf_datum.crf.path_reduced_sources,
+                    self.tab_trfcrf_datum.crf.path_fixed_sources,
+                    self.tab_trfcrf_datum.constraints.cb_apply_CRF_NNR,
+                    self.tab_trfcrf_datum.constraints.cb_apply_CRF_dz,
+                    self.tab_trfcrf_datum.constraints.cobo_crf_scale_rotation,
                 )
             )
-            self.tab_param_datum.crf.label_path_datum_sources.setEnabled(False)
-            self.tab_param_datum.crf.path_datum_sources.setEnabled(False)
-            self.tab_param_datum.crf.path_reduced_sources.setEnabled(False)
-            self.tab_param_datum.crf.path_fixed_sources.setEnabled(False)
-            self.tab_param_datum.constraints.cb_apply_CRF_NNR.setEnabled(False)
-            self.tab_param_datum.constraints.cb_apply_CRF_dz.setEnabled(False)
-            self.tab_param_datum.constraints.crf_scale_rot.setEnabled(False)
+            self.tab_trfcrf_datum.crf.label_path_datum_sources.setEnabled(False)
+            self.tab_trfcrf_datum.crf.path_datum_sources.setEnabled(False)
+            self.tab_trfcrf_datum.crf.path_reduced_sources.setEnabled(False)
+            self.tab_trfcrf_datum.crf.path_fixed_sources.setEnabled(False)
+            self.tab_trfcrf_datum.constraints.cb_apply_CRF_NNR.setEnabled(False)
+            self.tab_trfcrf_datum.constraints.cb_apply_CRF_dz.setEnabled(False)
+            self.tab_trfcrf_datum.constraints.cobo_crf_scale_rotation.setEnabled(False)
 
             ### check if station or source coordinates are estimated + datum definition
-            self.tab_param_general.general.rb_ant_coords_est.toggled.connect(
+            self.tab_estimation.general.rb_ant_coords_est.toggled.connect(
                 lambda: common.disable_on_2buttons_checked_OR(
-                    self.tab_param_general.general.rb_ant_coords_est.isChecked(),
-                    self.tab_param_general.general.rb_source_coords_est.isChecked(),
-                    self.tab_param_datum.constraints.dd_method,
+                    self.tab_estimation.general.rb_ant_coords_est.isChecked(),
+                    self.tab_estimation.general.rb_source_coords_est.isChecked(),
+                    self.tab_trfcrf_datum.constraints.cobo_datum_method,
                 )
             )
 
-            self.tab_param_general.general.rb_source_coords_est.toggled.connect(
+            self.tab_estimation.general.rb_source_coords_est.toggled.connect(
                 lambda: common.disable_on_2buttons_checked_OR(
-                    self.tab_param_general.general.rb_source_coords_est.isChecked(),
-                    self.tab_param_general.general.rb_ant_coords_est.isChecked(),
-                    self.tab_param_datum.constraints.dd_method,
+                    self.tab_estimation.general.rb_source_coords_est.isChecked(),
+                    self.tab_estimation.general.rb_ant_coords_est.isChecked(),
+                    self.tab_trfcrf_datum.constraints.cobo_datum_method,
                 )
             )
 
@@ -285,7 +341,22 @@ if __name__ == "__main__":
             with open(gui.configs.gui.GUI_SETTINGS_FILE, "w") as f:
                 toml.dump(self.current_gui_settings, f)
 
-    app = QApplication(sys.argv)
+    os.environ.setdefault("QT_AUTO_SCREEN_SCALE_FACTOR", "1")
+    QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_EnableHighDpiScaling, True)
+    QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_UseHighDpiPixmaps, True)
+
+    app = QtWidgets.QApplication(sys.argv)
+    app.setStyle("Fusion")
+    font = QtGui.QFont("Segoe UI", 8)
+    app.setFont(font)
+    app.setStyleSheet(
+        """
+        QGroupBox::title {
+            font-weight: 600;      /* or: font: bold; */
+        }
+    """
+    )
+
     window = Window()
     window.show()
     sys.exit(app.exec_())

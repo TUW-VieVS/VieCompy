@@ -1,11 +1,12 @@
 import logging
 from typing import List
+from pathlib import Path
 
 from PyQt5.QtWidgets import QGroupBox
 from PyQt5.QtWidgets import QLabel
 from PyQt5.QtWidgets import QVBoxLayout
 from PyQt5.QtWidgets import QWidget
-from PyQt5 import QtGui, QtCore
+from PyQt5 import QtGui, QtCore, QtWidgets
 import main
 from FUNCTIONS import common
 
@@ -39,18 +40,41 @@ class Main(QWidget):
 class Logo(QGroupBox):
     def __init__(self):
         super().__init__("")
-
-        vbox = QVBoxLayout()
-        labelImage = QLabel(self)
-        original_pixmap = QtGui.QPixmap("viecompy/gui/VieCompy_logo.png")
-        pixmap = original_pixmap.scaled(
-            1150, 600, QtCore.Qt.KeepAspectRatio, QtCore.Qt.FastTransformation
+        self._label = QtWidgets.QLabel(self)
+        self._label.setAlignment(QtCore.Qt.AlignCenter)
+        self._label.setSizePolicy(
+            QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding
         )
-        labelImage.setPixmap(pixmap)
-        self.resize(pixmap.width(), pixmap.height())
-        vbox.addWidget(labelImage)
+        self._label.setMinimumHeight(400)
 
-        self.setLayout(vbox)
+        lay = QtWidgets.QVBoxLayout(self)
+        lay.addWidget(self._label)
+
+        self._pm_orig = QtGui.QPixmap("viecompy/gui/VieCompy_logo.png")
+        self._apply_scaled_pixmap()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._apply_scaled_pixmap()
+
+    def _apply_scaled_pixmap(self):
+        if self._pm_orig.isNull():
+            return
+        rect = self._label.contentsRect()
+        if rect.isEmpty():
+            return
+
+        target_w = max(int(rect.width() * 2), 800)  # min width ~600 px
+        target_w = min(target_w, self._pm_orig.width())
+        target_size = QtCore.QSize(target_w, rect.height())
+
+        pm = self._pm_orig.scaled(
+            target_size,
+            QtCore.Qt.KeepAspectRatio,  # no distortion
+            QtCore.Qt.SmoothTransformation,
+        )
+        pm.setDevicePixelRatio(self.devicePixelRatioF())  # HiDPI crispness
+        self._label.setPixmap(pm)
 
     def check(self) -> List[str]:
         return []
@@ -60,13 +84,13 @@ class Info(QGroupBox):
     def __init__(self):
         super().__init__("")
 
-        # Thank you
+        # note
         vbox = QVBoxLayout()
-        label1 = QLabel("Thank you for using VieCompy!")
-        font = label1.font()
-        font.setPointSize(20)
-        label1.setFont(font)
-        label1.setAlignment(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter)
+        label_note1 = QLabel("Thank you for using VieCompy!")
+        font = label_note1.font()
+        font.setPointSize(15)
+        label_note1.setFont(font)
+        label_note1.setAlignment(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter)
 
         # version
         text = (
@@ -76,42 +100,85 @@ class Info(QGroupBox):
             + "\nworks for SINEX files v"
             + str(common.VieCompy["SINEX version"])
         )
-        label2 = QLabel(text)
-        font = label2.font()
+        label_note2 = QLabel(text)
+        font = label_note2.font()
         font.setPointSize(10)
-        label2.setFont(font)
-        label2.setAlignment(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter)
+        label_note2.setFont(font)
+        label_note2.setAlignment(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter)
 
         # reference
-        text = (
-            "If you publish results obtained with VieCompy, please do not forget to cite us!"
-            + "\n You can download the newest software version here: "
-        )
-        label3 = QLabel(text)
-        font = label3.font()
+        text = "If you publish results obtained with VieCompy, please cite the following reference:"
+        label_note_reference = QLabel(text)
+        font = label_note_reference.font()
         font.setPointSize(10)
-        label3.setFont(font)
-        label3.setAlignment(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter)
+        label_note_reference.setFont(font)
+        label_note_reference.setAlignment(
+            QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter
+        )
 
         # link
         linktemplate = "<a href={0}>{1}</a>"
-        label4 = HyperLinkLabel(self)
-        label4.setText(
+        label_link_reference = HyperLinkLabel(self)
+        label_link_reference.setText(
             linktemplate.format(
-                "http://hdl.handle.net/20.500.12708/191094", "Reference"
+                "http://hdl.handle.net/20.500.12708/191094", "Kern et al (2023)"
             )
-            + "\t"
-            + linktemplate.format("https://Google.com", "Gitlab")
         )
-        font = label4.font()
+        font = label_link_reference.font()
         font.setPointSize(10)
-        label4.setFont(font)
-        label4.setAlignment(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter)
+        label_link_reference.setFont(font)
+        label_link_reference.setAlignment(
+            QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter
+        )
 
-        vbox.addWidget(label1)
-        vbox.addWidget(label2)
-        vbox.addWidget(label3)
-        vbox.addWidget(label4)
+        # Gitlab
+        text = "You can download the newest software version here: "
+        label_note_git = QLabel(text)
+        font = label_note_git.font()
+        font.setPointSize(10)
+        label_note_git.setFont(font)
+        label_note_git.setAlignment(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter)
+
+        # link
+        label_link_git = HyperLinkLabel(self)
+        label_link_git.setText(
+            linktemplate.format(
+                "https://git.geo.tuwien.ac.at/hg/vievs/viecompy", "Gitlab"
+            )
+        )
+        font = label_link_git.font()
+        font.setPointSize(10)
+        label_link_git.setFont(font)
+        label_link_git.setAlignment(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter)
+
+        # link README and LICENSE
+        readme_path = Path(__file__).resolve().parents[2] / "README.md"
+        readme_url = QtCore.QUrl.fromLocalFile(str(readme_path)).toString()
+        license_path = Path(__file__).resolve().parents[2] / "LICENSE"
+        license_url = QtCore.QUrl.fromLocalFile(str(license_path)).toString()
+
+        label_readme_license = QtWidgets.QLabel(
+            f'<a href="{readme_url}">README</a> \t <a href="{license_url}">LICENSE</a>'
+        )
+        label_readme_license.setOpenExternalLinks(True)
+        label_readme_license.setAlignment(
+            QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter
+        )
+
+        font = label_readme_license.font()
+        font.setPointSize(10)
+        label_readme_license.setFont(font)
+        label_readme_license.setAlignment(
+            QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter
+        )
+
+        vbox.addWidget(label_note1)
+        vbox.addWidget(label_note2)
+        vbox.addWidget(label_note_reference)
+        vbox.addWidget(label_link_reference)
+        vbox.addWidget(label_note_git)
+        vbox.addWidget(label_link_git)
+        vbox.addWidget(label_readme_license)
 
         self.setLayout(vbox)
 

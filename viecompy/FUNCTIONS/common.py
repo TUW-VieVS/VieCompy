@@ -80,7 +80,7 @@ CRF_PATH = pathlib.Path("viecompy/DATA/GLOB/CRF")
 EOP_PATH = pathlib.Path("viecompy/DATA/GLOB/EOP")
 
 # parameters and units implemented in VieCompy
-KNOWN_TECHNIQUES = ["VLBI", "SLR"]
+KNOWN_TECHNIQUES = ["vlbi", "slr"]
 KNOWN_PARAMETERS = {
     "TROTOT": "m",  # wet + dry tropospheric delay [m]
     "TGNTOT": "m",  # tropospheric gradient in north (wet + dry) [m]
@@ -97,6 +97,9 @@ KNOWN_PARAMETERS = {
     "STAX": "m",  # station X coordinate [m]
     "STAY": "m",  # station Y coordinate [m]
     "STAZ": "m",  # station Z coordinate [m]
+    "STAX_S": "m",  # station X coordinate (derived from satellite observations only) [m]
+    "STAY_S": "m",  # station Y coordinate (derived from satellite observations only) [m]
+    "STAZ_S": "m",  # station Z coordinate (derived from satellite observations only) [m]
     "VELX": "m/yr",  # station X velocity [m/yr]
     "VELY": "m/yr",  # station Y velocity [m/yr]
     "VELZ": "m/yr",  # station Z velocity [m/yr]
@@ -183,11 +186,11 @@ VELOCITY_TIES = [
 ]
 
 DAT = [
-    "cons_datum_TRF_NNT",
-    "cons_datum_TRF_NNR",
-    "cons_datum_TRF_NNS",
-    "cons_datum_CRF_NNR",
-    "cons_datum_CRF_dz",
+    "vlbi_datum_TRF_NNT",
+    "vlbi_datum_TRF_NNR",
+    "vlbi_datum_TRF_NNS",
+    "vlbi_datum_CRF_NNR",
+    "vlbi_datum_CRF_dz",
 ]
 
 # constants
@@ -197,55 +200,51 @@ GM = 3.986004418 * 10**14  # gravity constant
 check_param_path = [
     (
         [
-            ["STA_reduceExternalNTLcorrections_ATM"],
-            ["STA_reduceExternalNTLcorrections_HYD"],
-            ["STA_reduceExternalNTLcorrections_OCN"],
+            ["station_reduce_externalNTLcorrectionsATM"],
+            ["station_reduce_externalNTLcorrectionsHYD"],
+            ["station_reduce_externalNTLcorrectionsOCN"],
         ],
-        ["path_STA_ntlcorr"],
+        ["path_station_ntlcorr"],
     ),
     (
         "local_ties",
         ["path_STA_localties"],
     ),
     (
-        "VLBI",
-        ["VLBI_path_in", "VLBI_path_STA_codes", "VLBI_path_STA_datum"],
+        "vlbi",
+        ["vlbi_path_in", "vlbi_path_station_codes", "vlbi_path_station_datum"],
     ),
     (
         "SOURADE",
-        ["VLBI_path_SOU_datum"],
+        ["vlbi_path_source_datum"],
     ),
     (
-        "STA_reduce",
-        ["VLBI_path_STA_reduce", "SLR_path_STA_reduce"],
-    ),
-    # (
-    #    "STA_fix",
-    #    ["VLBI_path_STA_fix", "SLR_path_STA_fix"],
-    # ),
-    (
-        "STA_additional_breaks",
-        ["VLBI_path_STA_additional_breaks", "SLR_path_STA_additional_breaks"],
+        "station_reduce_selection",
+        ["vlbi_path_station_reduce", "slr_path_station_reduce"],
     ),
     (
-        "STA_velcons",
-        ["VLBI_path_STA_velcons", "SLR_path_STA_velcons"],
+        "station_add_additionalbreaks",
+        ["vlbi_path_station_additional_breaks", "slr_path_station_additional_breaks"],
     ),
     (
-        "STA_velties",
-        ["VLBI_path_STA_velties", "SLR_path_STA_velties"],
+        "station_add_constant_velocity_constraints",
+        ["vlbi_path_station_constant_velocity", "slr_path_station_velcons"],
+    ),
+    (
+        "station_add_velocity_ties_constraints",
+        ["vlbi_path_station_velocity_ties", "slr_path_station_velties"],
     ),
     (
         [["STAAR"], ["STAAE"], ["STAAN"]],
-        ["VLBI_path_STA_seasvar", "SLR_path_STA_seasvar"],
+        ["vlbi_path_station_seasvar", "slr_path_station_seasvar"],
     ),
     (
-        "SOU_reduce",
-        ["VLBI_path_SOU_reduce"],
+        "source_reduce_selection",
+        ["vlbi_path_source_reduce_selection"],
     ),
     (
-        "SOU_fix",
-        ["VLBI_path_SOU_fix"],
+        "source_fix_selection",
+        ["vlbi_path_source_fix_selection"],
     ),
-    ("SLR", ["SLR_path_in", "SLR_path_STA_codes", "SLR_path_STA_datum"]),
+    ("slr", ["slr_path_in", "slr_path_station_codes", "slr_path_station_datum"]),
 ]

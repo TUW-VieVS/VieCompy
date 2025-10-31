@@ -9,11 +9,9 @@ import sys
 
 # input
 ## path to parent folder
-path2SINEXparentfolder = (
-    "//hg-ig-project/VLBI2Genesis/SNX4Lisa/Network_v2/GEN_i60_N20_EOP_S"
-)
+path2SINEXparentfolder = ""
 exclude_folders = []
-path2out = "GENESIS/2025_IAG_100/GEN_i60_N20_EOP_S/bws2cm"
+path2out = ""
 
 # get SINEX folders within directory
 folders = [
@@ -36,7 +34,7 @@ for i_folder, folder in enumerate(folders):
     # update values
     for i_line, line in enumerate(paths):
         entry = line.split("=")
-        if entry[0] == "VLBI_path_in":
+        if entry[0] == "vlbi_path_in":
             paths[i_line] = (
                 entry[0] + '="' + path2SINEXparentfolder + "/" + folder + '"\n'
             )

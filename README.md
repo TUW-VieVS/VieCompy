@@ -1,28 +1,54 @@
-# viecompy - Vienna Global Solution
-Written in python. 2023.
-## Install
-    git clone ...
-    cd viecompy  # enter project directory (where this README.md is)
-    python -m venv venv  # create virtual environment
+# VieCompy 
+Vienna Global Solution and Combination Software - written in Python 
+Written by Lisa Maria Kern
+Contact: lisa.kern@tuwien.ac.at
 
-    # Activate virtual environment
-    source venv/bin/activate  # Linux
-    -- or --
-    .\venv\Scripts\activate.bat  # Windows cmd
-    -- or --
-    .\venv\Scripts\activate.ps1  # Windows Power Shell (might require 'set-executionpolicy RemoteSigned' command)
+# References
+Kern, L. M., Krasna, H., Böhm, J., Nothnagel, A. G., & Madzak, M. (2023). Vienna Combination Software - VieCompy. In R. Haas, Schroth Eva, & A. Neidhardt (Eds.), Proceedings of the 26th European VLBI Group for Geodesy and Astrometry Working Meeting (pp. 92–95). http://hdl.handle.net/20.500.12708/191094
+Kern, L. M. (2025) VLBI global solutions for reference frame studies and observations to satellites [Dissertation, Technische Universität Wien]. reposiTUm.
 
-    # Install dependencies
-    pip install -r requirements.txt  # Ensure active virtual environment
-    pip install -e .
+# License
+> VieCompy 
+>
+> Copyright (C) 2025 Lisa Maria Kern
+>
+> This program is free software: you can redistribute it and/or modify
+> it under the terms of the GNU General Public License as published by
+> the Free Software Foundation, either version 3 of the License, or
+> (at your option) any later version.
+>
+> This program is distributed in the hope that it will be useful,
+> but WITHOUT ANY WARRANTY; without even the implied warranty of
+> MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+> GNU General Public License for more details.
+>
+> You should have received a copy of the GNU General Public License
+> along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-    # Install GMT
-    # See below 'Install GMT' for details
+# Installation
+## Install VieCompy
+	git clone ...
+	cd viecompy  # enter project directory (where this README.md is)
+	python -m venv venv  # create virtual environment
 
-    # Run tests
-    python -m pytest
+	# Activate virtual environment
+	source venv/bin/activate  # Linux
+    	-- or --
+    	.\venv\Scripts\activate.bat  # Windows cmd
+    	-- or --
+    	.\venv\Scripts\activate.ps1  # Windows Power Shell (might require 'set-executionpolicy RemoteSigned' command)
 
-### Install GMT
+    	# Install dependencies
+    	pip install -r requirements.txt  # Ensure active virtual environment
+    	pip install -e .
+
+    	# Install GMT
+    	# See below 'Install GMT' for details
+
+    	# Run tests
+    	python -m pytest
+
+## Install GMT
 Using package pygmt requires GMT to be installed. Follow the install instructions from the official GMT webpage. If multiple
 versions of GMT (eg. GMT5 and GMT6) are installed, one might run into an error like (module not found gmt.dll). in that
 case, try following:
@@ -31,23 +57,11 @@ case, try following:
 * Add GMT_LIBRARY_PATH as Windows Path variable (value: bin folder of GMT installation)
 * (In any case, 'gmt --version' must be callable from command prompt, ie on Windows the bin folder must be on PATH)
 
-## Run
-viecompy/main.py is an argparse script: If in the (most upper) project path, do
-following to get the script's documentation.
 
-    python viecompy/main.py --help
+## Run VieCompy
 
-### Run GUI
+VieCompy can be run using either configuration files (parameter.txt and path.txt) and executing the main.py script or by
+launching the graphical user interface (GUI, run start_gui.py). Note that the GUI also writes the current settings back to 
+text files.
 
-    python viecompy/start_gui.py
 
-# Developer docs
-
-## GUI
-
-The current settings (values of gui widgets) are saved in a file, defined in 
-`gui.configs.gui.GUI_SETTINGS_FILE` (default: `viecompy/.gui_settings`).
-
-### Add GUI object (pyqt5 widget)
-For saving the gui state and allowing defaults, the object name (full variable) must be
-written to the dictionary `gui.configs.gui.GUI_DEFAULTS`.

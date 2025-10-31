@@ -36,36 +36,25 @@ def gui_to_parameters(self) -> dict:
             if eval(f"self.{checkbox_field}").isChecked():
                 params[param_name] = float(eval(f"self.{lineedit_field}").text())
     del rel_abs
+
     # others
     for param_name, checkbox_field in GUI_TO_PARAMS["checkboxes"]:
         val = eval(f"self.{checkbox_field}").isChecked()
-        if param_name in [
-            "STAAR",
-            "STAAE",
-            "STAAN",
-            "VELXYZ",
-            "STA_additional_breaks",
-            "STA_velcons",
-            "STA_velties",
-            "cons_datum_TRF_NNT",
-            "cons_datum_TRF_NNR",
-            "cons_datum_TRF_NNS",
-        ]:
-            if not params["STAXYZ"]:
-                val = False
-        if param_name in ["VELRADE", "cons_datum_CRF_NNR", "cons_datum_CRF_dz"]:
-            if not params["SOURADE"]:
-                val = False
         params[param_name] = int(val)
 
     for param_name, dropdown_field in GUI_TO_PARAMS["dropdowns"]:
         val: str = eval(f"self.{dropdown_field}").currentText()
+        if param_name == "singlesession_solution_datum_mode":
+            if val == "all stations":
+                val = "all"
+            elif val == "TRF stations":
+                val = "TRF"
         params[param_name] = val
 
     for param_name, checkbox_field, lineedit_field in GUI_TO_PARAMS[
         "checkbox_lineedits"
     ]:
-        if param_name == "STA_criteria_global_est" and not params["STAXYZ"]:
+        if param_name == "station_estSTA_criteria" and not params["STAXYZ"]:
             val = [0, 0]
         elif eval(f"self.{checkbox_field}").isChecked():
             if isinstance(lineedit_field, list):
@@ -76,10 +65,16 @@ def gui_to_parameters(self) -> dict:
                 val = float(eval(f"self.{lineedit_field}").text())
         elif param_name == "maxRMS":
             val = 9e99
-        elif param_name == "STA_criteria_global_est":
+        elif param_name == "station_estSTA_criteria":
             val = [0, 0]
         else:
             val = 0
+        params[param_name] = val
+
+    for param_name, checkbox_field, dropdown_field in GUI_TO_PARAMS[
+        "checkbox_dropdown"
+    ]:
+        val: str = eval(f"self.{dropdown_field}").currentText()
         params[param_name] = val
 
     for param_name, dropdown_field, lineedit_field in GUI_TO_PARAMS[

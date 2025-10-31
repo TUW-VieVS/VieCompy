@@ -60,7 +60,7 @@ def generate_output(ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, no
             start_time = time.time()
             if ParamCS["STAXYZ"]:
                 write.writeCatalog(
-                    "TRF",
+                    ["TRF", "STAX"],
                     COMB_info,
                     COMB_solution["x"],
                     COMB_solution["standard_deviation_dx"],
@@ -75,6 +75,23 @@ def generate_output(ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, no
                     COMB_solution["mx0"],
                     common.OUT_PATH / PathCS["path_out"],
                 )
+                if ParamCS["vlbi_satellite"] == "separate":
+                    write.writeCatalog(
+                        ["TRF", "STAX_S"],
+                        COMB_info,
+                        COMB_solution["x"],
+                        COMB_solution["standard_deviation_dx"],
+                        [],
+                        COMB_sessions["all"]["stations"],
+                        (
+                            COMB_sessions["all"]["BWS_STA_mean"]
+                            if "BWS_STA_mean" in COMB_sessions["all"]
+                            else []
+                        ),
+                        COMB_solution["x0"],
+                        COMB_solution["mx0"],
+                        common.OUT_PATH / PathCS["path_out"],
+                    )
             if ParamCS["SOURADE"]:
                 write.writeCatalog(
                     "CRF",
@@ -98,55 +115,69 @@ def generate_output(ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, no
             )
             del start_time
 
-    # write estimates and standard deviations of reduced parameters to file
-    if ParamCS["est_bws"] == 1 and len(COMB_solution["reduce"]["parameter"]) != 0:
-        LOG.info("C ... Print estimates of backward solution")
+    # write session-wise estimates and standard deviations
+    ## backward solution (reduced parameters) or
+    ## session-wise solution (estimated parameters)
+    if len(COMB_solution["reduce"]["parameter"]) != 0:
+        if ParamCS["est_backward_solution"] == 1:
+            LOG.info("C ... Print estimates of backward solution")
+            out_trf = ParamCS["out_backward_solution_trf"]
+            out_eop = ParamCS["out_backward_solution_eop"]
+            out_tropo = ParamCS["out_backward_solution_tropo"]
+            case = ["BACKWARD", ParamCS["station_reduce_formal_error"]]
+        elif ParamCS["est_singlesession_solution"]:
+            LOG.info("C ... Print estimates of session-wise solution")
+            out_trf = ParamCS["out_singlesession_solution_trf"]
+            out_eop = ParamCS["out_singlesession_solution_eop"]
+            out_tropo = ParamCS["out_singlesession_solution_tropo"]
+            case = ["SESSION-WISE", ParamCS["singlesession_solution_datum_mode"]]
         start_time = time.time()
         list_of_reduced_parameter = list(
             set([(t[0], t[1]) for t in COMB_solution["reduce"]["parameter"]])
         )
-        if ParamCS["out_bws_trf"] == 0:
+        if out_trf == 0:
             list_of_reduced_parameter = [
                 param
                 for param in list_of_reduced_parameter
                 if param[0] not in ["STAX", "STAY", "STAZ"]
             ]
-        if ParamCS["out_bws_eop"] == 0:
+        if out_eop == 0:
             list_of_reduced_parameter = [
                 param
                 for param in list_of_reduced_parameter
                 if param[0] not in common.EOP
             ]
-        if ParamCS["out_bws_tropo"] == 0:
+        if out_tropo == 0:
             list_of_reduced_parameter = [
                 param
                 for param in list_of_reduced_parameter
                 if param[0] not in common.ATM
             ]
 
-        write.writeBACKWARD(
+        write.writeSESSIONWISE(
             COMB_sessions,
             COMB_solution["x0"],
             COMB_solution["mx0"],
             COMB_info,
             list_of_reduced_parameter,
             common.OUT_PATH / PathCS["path_out"],
+            case,
         )
 
         ## eoxy file
         if (
-            ParamCS["out_bws_eop"]
-            and ParamCS["out_eoxy"]
+            ParamCS["out_backward_solution_eop"]
+            and ParamCS["out_backward_solution_eoxy"]
             and len(set([t[0] for t in list_of_reduced_parameter]) & set(common.EOP))
             != 0
         ):
             write.writeEOXY(
                 COMB_sessions,
                 [
-                    COMB_info["VLBI"]["stations"]["session_participation"],
-                    COMB_info["VLBI"]["stations"]["activity"],
+                    COMB_info["vlbi"]["stations"]["session_participation"],
+                    COMB_info["vlbi"]["stations"]["activity"],
                 ],
-                COMB_info["VLBI"]["stations"]["ID"].by_name,
+                COMB_info["vlbi"]["stations"]["ID"].by_name,
                 COMB_solution["constraints"]["soft"]["parameter"],
                 list_of_reduced_parameter,
                 common.OUT_PATH / PathCS["path_out"],

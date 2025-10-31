@@ -32,11 +32,11 @@ LOG = logging.getLogger(__name__)
 def process_sinex(
     ParamCS, PathCS, COMB_info, sinex_files, technique
 ) -> tuple[dict, dict]:
-    if technique == "VLBI":
+    if technique == "vlbi":
         TECH_sessions, TECH_solution = process_SINEX_vlbi(
             sinex_files, ParamCS, PathCS, COMB_info[technique]
         )
-    elif technique == "SLR":
+    elif technique == "slr":
         TECH_sessions, TECH_solution = process_SINEX_slr(
             sinex_files, ParamCS, PathCS, COMB_info[technique]
         )
@@ -56,7 +56,7 @@ def process_SINEX_vlbi(sinex_files, ParamCS, PathCS, TECH_info) -> tuple[dict, d
         "A ... Reading session-wise SINEX files and checking a priori parameterization"
     )
     TECH_sessions = SINEX2Session.SINEX2Session(
-        sinex_files, ParamCS, PathCS, TECH_info, "VLBI"
+        sinex_files, ParamCS, PathCS, TECH_info, "vlbi"
     )
     del sinex_files
 
@@ -151,7 +151,7 @@ def process_SINEX_slr(sinex_files, ParamCS, PathCS, TECH_info):
         "A ... Reading session-wise SINEX files and checking a priori parameterization"
     )
     TECH_sessions = SINEX2Session.SINEX2Session(
-        sinex_files, ParamCS, PathCS, TECH_info, "SLR"
+        sinex_files, ParamCS, PathCS, TECH_info, "slr"
     )
     del sinex_files
 
