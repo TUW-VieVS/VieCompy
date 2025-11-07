@@ -107,7 +107,7 @@ class Info(QGroupBox):
         label_note2.setAlignment(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter)
 
         # reference
-        text = "If you publish results obtained with VieCompy, please cite the following reference:"
+        text = "If you publish results obtained with VieCompy, please cite the following reference(s):"
         label_note_reference = QLabel(text)
         font = label_note_reference.font()
         font.setPointSize(10)
@@ -122,6 +122,10 @@ class Info(QGroupBox):
         label_link_reference.setText(
             linktemplate.format(
                 "http://hdl.handle.net/20.500.12708/191094", "Kern et al (2023)"
+            )
+            + " \t "
+            + linktemplate.format(
+                "https://doi.org/10.34726/hss.2025.106247", "Kern (2025)"
             )
         )
         font = label_link_reference.font()

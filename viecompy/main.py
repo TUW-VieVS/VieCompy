@@ -57,7 +57,6 @@ def main(arguments, sys_VieCompy):
             "VieCompy - Vienna Combination Software (v"
             + str(sys_VieCompy["version"])
             + ")",
-            common.block_line,
         )
     )
     LOG.info(common.block_line)
@@ -67,7 +66,7 @@ def main(arguments, sys_VieCompy):
     # parameterization for combination
     # read input files
     LOG.info(common.block_line)
-    LOG.info(_print_block("1. Initialization", common.block_line))
+    LOG.info(_print_block("1. Initialization"))
     LOG.info(common.block_line)
 
     ParamCS, PathCS, COMB_info, sinex_files = initialize.initialize(
@@ -96,7 +95,7 @@ def main(arguments, sys_VieCompy):
         LOG.info(common.block_line)
         LOG.info(
             _print_block(
-                "2. Processing of SINEX files (technique-wise)", common.block_line
+                "2. Processing of SINEX files (technique-wise)",
             )
         )
         LOG.info(common.block_line)
@@ -120,7 +119,7 @@ def main(arguments, sys_VieCompy):
         LOG.info(common.block_line)
         LOG.info(
             _print_block(
-                "3. Preparing and combine NEQs (technique-wise) ", common.block_line
+                "3. Preparing and combine NEQs (technique-wise) ",
             )
         )
         LOG.info(common.block_line)
@@ -156,7 +155,7 @@ def main(arguments, sys_VieCompy):
     LOG.info(common.block_line)
     LOG.info(
         _print_block(
-            "4. Combine NEQs of techniques and apply constraints", common.block_line
+            "4. Combine NEQs of techniques and apply constraints",
         )
     )
     LOG.info(common.block_line)
@@ -180,7 +179,7 @@ def main(arguments, sys_VieCompy):
     # derivation of covariance information for global and session-wise parameter
     LOG.info("")
     LOG.info(common.block_line)
-    LOG.info(_print_block("5. Solve final/backward solution ", common.block_line))
+    LOG.info(_print_block("5. Solve final/backward solution "))
     LOG.info(common.block_line)
 
     COMB_solution, COMB_sessions = compute_solution.compute_solution(
@@ -203,7 +202,7 @@ def main(arguments, sys_VieCompy):
     # generate output (.txt, ...)
     LOG.info("")
     LOG.info(common.block_line)
-    LOG.info(_print_block("6. Generate output files ", common.block_line))
+    LOG.info(_print_block("6. Generate output files "))
     LOG.info(common.block_line)
 
     COMB_sessions = COMB_sessions["vlbi"]
@@ -237,7 +236,7 @@ def main(arguments, sys_VieCompy):
         )
 
 
-def _print_block(text, block_line):
+def _print_block(text):
     len_text = len(text)
     len_block = len(common.block_line)
     spaces = max(0, (len_block - len_text) // 2) - 1

@@ -8,7 +8,7 @@ Contact: lisa.kern@tuwien.ac.at
 # References
 Kern, L. M., Krasna, H., Böhm, J., Nothnagel, A. G., & Madzak, M. (2023). Vienna Combination Software - VieCompy. In R. Haas, Schroth Eva, & A. Neidhardt (Eds.), Proceedings of the 26th European VLBI Group for Geodesy and Astrometry Working Meeting (pp. 92–95). http://hdl.handle.net/20.500.12708/191094
 
-Kern, L. M. (2025) VLBI global solutions for reference frame studies and observations to satellites [Dissertation, Technische Universität Wien]. reposiTUm.
+Kern, L. (2025). VLBI global solutions for reference frame studies and observations to satellites [Dissertation, Technische Universität Wien]. reposiTUm. https://doi.org/10.34726/hss.2025.106247
 
 # License
 > VieCompy 
