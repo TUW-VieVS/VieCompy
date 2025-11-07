@@ -20,9 +20,11 @@ import traceback
 from . import transform_basic
 from . import transform_coord
 from . import common
+from .common import _change_index_in_multiindex
 from . import check
 
 LOG = logging.getLogger(__name__)
+CI = common.MULTIINDEX_LEVELS
 
 
 class SINGLESESSION:
@@ -561,14 +563,14 @@ def adapt_x0(x0, code2name, vties, reference_epochs):
                         master_x0.index.get_level_values("Start_Epoch") == interval[0]
                     ]
                 else:  # ... and replace with velocities from other epochs
-                    x0.loc[("VELX", code, slice(None), interval[0])] = (
-                        master_x0_first_interval.loc["VELX"].values
+                    x0.loc[(slice(None), "VELX", code, slice(None), interval[0])] = (
+                        master_x0_first_interval.xs("VELX", level="Type").values
                     )
-                    x0.loc[("VELY", code, slice(None), interval[0])] = (
-                        master_x0_first_interval.loc["VELY"].values
+                    x0.loc[(slice(None), "VELY", code, slice(None), interval[0])] = (
+                        master_x0_first_interval.xs("VELY", level="Type").values
                     )
-                    x0.loc[("VELZ", code, slice(None), interval[0])] = (
-                        master_x0_first_interval.loc["VELZ"].values
+                    x0.loc[(slice(None), "VELZ", code, slice(None), interval[0])] = (
+                        master_x0_first_interval.xs("VELZ", level="Type").values
                     )
 
         del vtie, code, master_x0
@@ -592,14 +594,17 @@ def adapt_x0(x0, code2name, vties, reference_epochs):
 
         for vtie in veltie[1]:
             ## first entry is "master station", second is "slave"
-            master_vtie = [(t, *vtie[0][1:]) for t in ["VELX", "VELY", "VELZ"]]
-            slave_vtie = [(t, *vtie[1][1:]) for t in ["VELX", "VELY", "VELZ"]]
+            master_vtie = [
+                _change_index_in_multiindex(vtie[0], "Type", t)
+                for t in ["VELX", "VELY", "VELZ"]
+            ]
+            slave_vtie = [
+                _change_index_in_multiindex(vtie[1], "Type", t)
+                for t in ["VELX", "VELY", "VELZ"]
+            ]
 
-            master_x0 = x0.loc[master_vtie]
-            master_mx0 = mx0.loc[master_vtie]
-
-            x0.loc[slave_vtie] = master_x0.values
-            mx0.loc[slave_vtie] = master_mx0.values
+            x0.loc[slave_vtie] = x0.loc[master_vtie].values
+            mx0.loc[slave_vtie] = mx0.loc[master_vtie].values
 
     return x0, mx0
 
@@ -615,10 +620,10 @@ def adapt_vlbiNEQx0_satellite(estimation_type, x0_current, mx0_current, PathCS):
             )
         ]
         x0_add = x0_add.rename(
-            index=lambda s: re.sub(r"^STA([XYZ])", r"STA\1_S", s), level=0
+            index=lambda s: re.sub(r"^STA([XYZ])", r"STA\1_S", s), level="Type"
         )
         x0_add = x0_add.rename(
-            index=lambda s: re.sub(r"^VEL([XYZ])", r"VEL\1_S", s), level=0
+            index=lambda s: re.sub(r"^VEL([XYZ])", r"VEL\1_S", s), level="Type"
         )
         x0_adapted = pd.concat([x0_current, x0_add], axis=0)
 
@@ -628,10 +633,10 @@ def adapt_vlbiNEQx0_satellite(estimation_type, x0_current, mx0_current, PathCS):
             )
         ]
         mx0_add = mx0_add.rename(
-            index=lambda s: re.sub(r"^STA([XYZ])", r"STA\1_S", s), level=0
+            index=lambda s: re.sub(r"^STA([XYZ])", r"STA\1_S", s), level="Type"
         )
         mx0_add = mx0_add.rename(
-            index=lambda s: re.sub(r"^VEL([XYZ])", r"VEL\1_S", s), level=0
+            index=lambda s: re.sub(r"^VEL([XYZ])", r"VEL\1_S", s), level="Type"
         )
         mx0_adapted = pd.concat([mx0_current, mx0_add], axis=0)
 
@@ -682,13 +687,13 @@ def _adapt_vlbiNEQ_satellite(
         index=lambda s: (
             re.sub(r"^(STA[XYZ])_S$", r"\1", s) if isinstance(s, str) else s
         ),
-        level=0,
+        level="Type",
     )
     N_satobs = N_satobs.rename(
         columns=lambda s: (
             re.sub(r"^(STA[XYZ])_S$", r"\1", s) if isinstance(s, str) else s
         ),
-        level=0,
+        level="Type",
     )
     N_satobs = N_satobs.reindex(
         index=N_without_satobs.index, columns=N_without_satobs.columns, fill_value=0
@@ -700,7 +705,7 @@ def _adapt_vlbiNEQ_satellite(
         index=lambda s: (
             re.sub(r"^(STA[XYZ])_S$", r"\1", s) if isinstance(s, str) else s
         ),
-        level=0,
+        level="Type",
     )
     b_satobs = b_satobs.reindex(index=b_without_satobs.index, fill_value=0)
 
@@ -841,7 +846,9 @@ def _applyNTLcorrections_per_session(
     # start connection with database
     connection = sqlite3.connect(path2ntl)
 
-    sess_stations = list(csess.b.loc["STAX"].index.get_level_values("Code"))
+    sess_stations = list(
+        csess.b.xs("STAX", level="Type").index.get_level_values("Code")
+    )
     mid_sess = sess_epochs[1] + (sess_epochs[2] - sess_epochs[1]) / 2
 
     # extract values within buffer
@@ -883,13 +890,13 @@ def _applyNTLcorrections_per_session(
     sta_no_ntl = []
     for sta in sess_stations:
         if sta in corrections_at_refepoch["Code"].values:
-            dx_NTL.loc["STAX", sta] = corrections_at_refepoch[
+            dx_NTL.loc[(slice(None), "STAX", sta)] = corrections_at_refepoch[
                 corrections_at_refepoch["Code"] == sta
             ]["calc_SUM_X"].values
-            dx_NTL.loc["STAY", sta] = corrections_at_refepoch[
+            dx_NTL.loc[(slice(None), "STAY", sta)] = corrections_at_refepoch[
                 corrections_at_refepoch["Code"] == sta
             ]["calc_SUM_Y"].values
-            dx_NTL.loc["STAZ", sta] = corrections_at_refepoch[
+            dx_NTL.loc[(slice(None), "STAZ", sta)] = corrections_at_refepoch[
                 corrections_at_refepoch["Code"] == sta
             ]["calc_SUM_Z"].values
         else:
@@ -1185,7 +1192,7 @@ def _motion_transformation_per_session(
     new_refep = reference_epochs[1]
 
     ## empty matrices for linear+harmonic motion
-    tmp = pd.MultiIndex.from_tuples([], names=common.MULTIINDEX_LEVELS)
+    tmp = pd.MultiIndex.from_tuples([], names=CI)
     S_linear, q0_linear, ut_index_linear = (
         pd.DataFrame(index=tmp, columns=tmp),
         pd.Series(index=tmp),
@@ -1232,41 +1239,42 @@ def _motion_transformation_per_session(
     q0 = pd.concat([q0_linear, q0_harmonic])
     ut_index = list(set(ut_index_linear + ut_index_harmonic))
 
-    # extend NEQ and x0
-    NS = csess.N.dot(S)
-    StN = S.transpose().dot(csess.N)
+    if S.size != 0:
+        # extend NEQ and x0
+        NS = csess.N.dot(S)
+        StN = S.transpose().dot(csess.N)
 
-    Nx = csess.N.filter(ut_index, axis=0).filter(ut_index, axis=1)
-    Sx = S.filter(ut_index, axis=0)
-    StNS = Sx.transpose().dot(Nx).dot(Sx)
-    N_tilde = pd.concat(
-        [pd.concat([csess.N, NS], axis=1), pd.concat([StN, StNS], axis=1)], axis=0
-    )
-
-    bx = csess.b.filter(ut_index, axis=0)
-    Stb = Sx.transpose().dot(bx)
-    b_tilde = pd.concat([csess.b, Stb.squeeze()])
-
-    # adjust reference epoch in NEQ (if necessary)
-    if apriori_refep != new_refep:
-        if not N_tilde.columns.equals(N_tilde.index) and N_tilde.columns.equals(
-            b_tilde.index
-        ):
-            exit()
-        mask = (
-            N_tilde.index.get_level_values("Type").isin(
-                ["STAX", "STAY", "STAZ", "VELX", "VELY", "VELZ"]
-            )
-        ) & (N_tilde.index.get_level_values("Ref_Epoch") == apriori_refep)
-        N_tilde, new_indices = _adjust_multiindex_in_matrix(
-            N_tilde, "Ref_Epoch", apriori_refep, new_refep, mask
+        Nx = csess.N.filter(ut_index, axis=0).filter(ut_index, axis=1)
+        Sx = S.filter(ut_index, axis=0)
+        StNS = Sx.transpose().dot(Nx).dot(Sx)
+        N_tilde = pd.concat(
+            [pd.concat([csess.N, NS], axis=1), pd.concat([StN, StNS], axis=1)], axis=0
         )
-        b_tilde = pd.Series(b_tilde.values, index=new_indices)
 
-    q0 = q0.squeeze()
+        bx = csess.b.filter(ut_index, axis=0)
+        Stb = Sx.transpose().dot(bx)
+        b_tilde = pd.concat([csess.b, Stb.squeeze()])
 
-    csess.N = N_tilde
-    csess.b = b_tilde
+        # adjust reference epoch in NEQ (if necessary)
+        if apriori_refep != new_refep:
+            if not N_tilde.columns.equals(N_tilde.index) and N_tilde.columns.equals(
+                b_tilde.index
+            ):
+                exit()
+            mask = (
+                N_tilde.index.get_level_values("Type").isin(
+                    ["STAX", "STAY", "STAZ", "VELX", "VELY", "VELZ"]
+                )
+            ) & (N_tilde.index.get_level_values("Ref_Epoch") == apriori_refep)
+            N_tilde, new_indices = _adjust_multiindex_in_matrix(
+                N_tilde, "Ref_Epoch", apriori_refep, new_refep, mask
+            )
+            b_tilde = pd.Series(b_tilde.values, index=new_indices)
+
+        q0 = q0.squeeze()
+
+        csess.N = N_tilde
+        csess.b = b_tilde
 
     # save session file
     with open(common.OUT_PATH / out_path / "CACHE" / sess, "wb") as file:
@@ -1298,6 +1306,7 @@ def _linear_motion_transformation_matrix_per_session(
     Generated by: Lisa Kern, 10-2023
     Updates:
     """
+
     # check if station or source velocities should be added (define indices and reference epoch)
     if TRForCRF == "TRF":
         search_index = ["STAX", "STAY", "STAZ"]
@@ -1310,7 +1319,7 @@ def _linear_motion_transformation_matrix_per_session(
         raise RuntimeError
 
     u = len(N)  # number of unknowns
-    u_add = len(N.loc[(search_index[0])]) * len(
+    u_add = len(N[N.index.get_level_values("Type") == search_index[0]]) * len(
         add_index
     )  # number of to be added parameters
 
@@ -1328,7 +1337,7 @@ def _linear_motion_transformation_matrix_per_session(
     )  # delta time (t0 = reference epoch selected by user, ti = midnight of beginning of session day)
 
     for line in N.index:
-        if line[0] == search_index[0]:
+        if line[CI.index("Type")] == search_index[0]:
             if TRForCRF == "TRF":
                 Si_indices = [
                     line,
@@ -1360,7 +1369,7 @@ def _linear_motion_transformation_matrix_per_session(
             tmp_index = tmp_index + len(add_index)
 
     # replace temporary indices with correct ones
-    q0_index = pd.MultiIndex.from_tuples(q0_index, names=common.MULTIINDEX_LEVELS)
+    q0_index = pd.MultiIndex.from_tuples(q0_index, names=CI)
     q0 = q0.set_axis(q0_index)
     S = S.set_axis(q0_index, axis=1)
 
@@ -1397,9 +1406,10 @@ def _harmonic_motion_transformation_matrix_per_session(
     Generated by: Lisa Kern, 10-2023
     Updates:
     """
+
     # define new indices
     search_index = ["STAX", "STAY", "STAZ"]
-    add_index = [
+    add_index = [  # sorting order!
         "ARCsa",  # seasonal harmonic variations in station position
         "ARCa",
         "ARSsa",
@@ -1419,12 +1429,9 @@ def _harmonic_motion_transformation_matrix_per_session(
     P_a = harmonic_variations["period_sol"][1]
 
     u = len(N)  # number of unknowns
-    u_add = N.loc[
-        (
-            "STAX",
-            N.index.get_level_values("Code").isin(harmonic_variations_stations),
-        ),
-        :,
+    tmp = N[N.index.get_level_values("Type") == search_index[0]]
+    u_add = tmp[
+        tmp.index.get_level_values("Code").isin(harmonic_variations_stations)
     ].shape[0] * len(
         add_index
     )  # number of to be added parameters
@@ -1443,7 +1450,9 @@ def _harmonic_motion_transformation_matrix_per_session(
     )  # delta time (t0 = reference epoch selected by user, ti = midnight of beginning of session day)
 
     for line in N.index:
-        if (line[0] == search_index[0]) and (line[1] in harmonic_variations_stations):
+        if (line[CI.index("Type")] == search_index[0]) and (
+            line[CI.index("Code")] in harmonic_variations_stations
+        ):
             Si_indices = [
                 line,
                 _change_index_in_multiindex(line, "Type", search_index[1]),
@@ -1453,7 +1462,7 @@ def _harmonic_motion_transformation_matrix_per_session(
             # get transformation matrix for cosine/ sine, annual/ semi-annual amplitudes
             Si = _transformation_matrix_harmonic_variation(
                 line,
-                x0.loc[x0.index.get_level_values("Code") == line[1]],
+                x0.loc[x0.index.get_level_values("Code") == line[CI.index("Code")]],
                 [P_sa, P_a],
                 dt,
             )
@@ -1467,7 +1476,7 @@ def _harmonic_motion_transformation_matrix_per_session(
             ut_index.extend(Si_indices)
             tmp_index = tmp_index + len(add_index)
     # replace temporary indices with correct ones
-    q0_index = pd.MultiIndex.from_tuples(q0_index, names=common.MULTIINDEX_LEVELS)
+    q0_index = pd.MultiIndex.from_tuples(q0_index, names=CI)
     q0 = q0.set_axis(q0_index)
     S = S.set_axis(q0_index, axis=1)
     return S, q0, ut_index
@@ -1506,7 +1515,8 @@ def _transformation_matrix_harmonic_variation(line, x0, P_sa_a, dt):
     :param dt: delta time in days
     :type dt: float
 
-    :return: transformation matrix S
+    :return: transformation matrix S with ["ARCsa", "ARCa","ARSsa","ARSa","AECsa","AECa","AESsa","AESa","ANCsa",
+    "ANCa","ANSsa","ANSa"]
     :rtype: numpy array
 
     External calls:
@@ -1565,32 +1575,6 @@ def _transformation_matrix_harmonic_variation(line, x0, P_sa_a, dt):
     return Si
 
 
-def _change_index_in_multiindex(index, type_in_multiindex, new_entry) -> tuple:
-    """This function is used to change the selected type in a MultiIndex.
-
-    :param index: index of Multiindex Dataframe
-    :type index: list of tuples or tuple
-    :param type_in_multiindex: type of Multiindex Dataframe which should be replaced
-    :type type_in_multiindex: str
-    :param new_entry: new element
-    :type new_entry: int/float/str
-
-    :return: new index
-    :rtype: tuple
-
-    External calls:
-    Generated by: Lisa Kern, 02-2023
-    Updates:
-    """
-
-    position = common.MULTIINDEX_LEVELS.index(type_in_multiindex)
-    index_list = list(index)
-    index_list[position] = new_entry
-    index_tuple = tuple(index_list)
-
-    return index_tuple
-
-
 def _adjust_multiindex_in_matrix(
     matrix, level, cur_indices, new_indices, condition_mask
 ):
@@ -1615,7 +1599,7 @@ def _adjust_multiindex_in_matrix(
 
     # replace indices
     indices = list(indices)
-    i_level = common.MULTIINDEX_LEVELS.index(level)
+    i_level = CI.index(level)
     for i_line, line in enumerate(indices):
         if condition_mask[i_line]:
             line = list(line)
@@ -1624,7 +1608,7 @@ def _adjust_multiindex_in_matrix(
                 line[i_level] = new_indices[ci]
                 indices[i_line] = tuple(line)
 
-    indices = pd.MultiIndex.from_tuples(indices, names=common.MULTIINDEX_LEVELS)
+    indices = pd.MultiIndex.from_tuples(indices, names=CI)
 
     # generate matrix with new indices
     if flag_matrix == 1:
@@ -1669,9 +1653,9 @@ def reduce_stackNEQ(
     number_estimated_parameters = len(index_est)
 
     number_reduced_parameters, number_fixed_parameters = 0, 0
-    index_est_mi = pd.MultiIndex.from_tuples(index_est, names=common.MULTIINDEX_LEVELS)
-    index_red_mi = pd.MultiIndex.from_tuples(index_red, names=common.MULTIINDEX_LEVELS)
-    index_fix_mi = pd.MultiIndex.from_tuples(index_fix, names=common.MULTIINDEX_LEVELS)
+    index_est_mi = pd.MultiIndex.from_tuples(index_est, names=CI)
+    index_red_mi = pd.MultiIndex.from_tuples(index_red, names=CI)
+    index_fix_mi = pd.MultiIndex.from_tuples(index_fix, names=CI)
     N_stack = pd.DataFrame(
         np.zeros([len(index_est), len(index_est)]),
         index=index_est_mi,
@@ -1763,13 +1747,14 @@ def reduce_stackNEQ(
         b_stack = b_stack.add(b_aligned)
 
         del Nb, Nb_red
-    LOG.info(
-        f"--- The stacking took %s seconds (%s s per session)! ---"
-        % (
-            round(time.time() - start_time, 2),
-            round((time.time() - start_time) / len(red_data), 2),
+    if len(red_data) > 0:
+        LOG.info(
+            f"--- The stacking took %s seconds (%s s per session)! ---"
+            % (
+                round(time.time() - start_time, 2),
+                round((time.time() - start_time) / len(red_data), 2),
+            )
         )
-    )
     del red_data
     shutil.rmtree(os.path.join(common.OUT_PATH, PathCS["path_out"], "CACHE"))
     shutil.rmtree(os.path.join(common.OUT_PATH, PathCS["path_out"], "CACHE_cred"))
@@ -1838,6 +1823,29 @@ def _reduction_per_session(
         with open(common.OUT_PATH / out_path / "CACHE_cred" / sess, "wb") as new_file:
             pickle.dump(Nb_red, new_file)
         del Nb_red
+    elif flag_SW:
+        lTPl_red = csess.lTPl
+        # check for global parameters
+        if N11.size != 0:
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + "Single-session solution (no global adjustment) is erroneous, since there are "
+                "parameters in N11! Process stops ..." + common.ERROR_COLOR[1]
+            )
+            exit()
+
+        # save session-wise N, b, vTPv, lTPl and a priori x0 for single-session solution
+        sw_sol = SINGLESESSION(
+            N22,
+            b2,
+            csess.lTPl,
+            csess.info.vTPv,
+        )
+
+        # save data for single-session solution
+        with open(common.OUT_PATH / out_path / "CACHE_sw" / sess, "wb") as new_file:
+            pickle.dump(sw_sol, new_file)
+        del sw_sol
     else:
         ## check condition number of N22
         check_cond = 0  # performance of np.linalg.cond() is bad
@@ -1923,28 +1931,6 @@ def _reduction_per_session(
             ) as new_file:
                 pickle.dump(bws_sol, new_file)
             del bws_sol
-        elif flag_SW:
-            # check for global parameters
-            if N11.size != 0:
-                LOG.error(
-                    common.ERROR_COLOR[0]
-                    + "Single-session solution (no global adjustment) is erroneous, since there are "
-                    "parameters in N11! Process stops ..." + common.ERROR_COLOR[1]
-                )
-                exit()
-
-            # save session-wise N, b, vTPv, lTPl and a priori x0 for session-wise solution
-            sw_sol = SINGLESESSION(
-                N22,
-                b2,
-                csess.lTPl,
-                csess.info.vTPv,
-            )
-
-            # save data for session-wise solution
-            with open(common.OUT_PATH / out_path / "CACHE_sw" / sess, "wb") as new_file:
-                pickle.dump(sw_sol, new_file)
-            del sw_sol
 
         del N11, b1, N22, invN22, N12, N21, b2, b, N
 

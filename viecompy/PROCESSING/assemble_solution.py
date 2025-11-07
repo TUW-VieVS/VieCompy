@@ -221,7 +221,7 @@ def assemble_combined_solution(
         check.check_rank_defect(COMB_solution["N"])
 
         ## check datum constraints
-        apply_datum_cond = check.check_datum_constraints(ParamCS)
+        apply_datum_cond = check.check_datum_constraints(ParamCS, 1)
 
         ## update dictionary
         COMB_solution["constraints"]["datum"]["TRF"] = {}

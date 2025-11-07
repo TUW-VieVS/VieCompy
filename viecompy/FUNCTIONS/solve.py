@@ -12,13 +12,13 @@ import sys
 import traceback
 import warnings
 
-from .adaptNEQ import _change_index_in_multiindex
 from .adaptNEQ import BACKWARD_SINGLESESSION_Sol
 from .applyCONS import generate_matrix_for_datum_constraints
 from .applyCONS import applyDATUM
 from .check import check_datum_constraints
 from .SINEX2Session import Session
 from . import common
+from .common import _change_index_in_multiindex
 
 warnings.filterwarnings(
     action="ignore", category=RuntimeWarning, message=".*unorderable.*"
@@ -26,6 +26,7 @@ warnings.filterwarnings(
 warnings.filterwarnings(action="ignore", category=RuntimeWarning, message=".*invalid.*")
 
 LOG = logging.getLogger(__name__)
+CI = common.MULTIINDEX_LEVELS
 
 
 def solveCOMB(
@@ -121,7 +122,10 @@ def _estimate_total_values(
             if isinstance(global_ref_epoch, dict):
                 # compare reference epoch of NEQ entries and a priori values
                 for x0_STAX_sta in x0_STAX.index:
-                    code, ref_epoch_in_N = x0_STAX_sta[1], x0_STAX_sta[2]
+                    code, ref_epoch_in_N = (
+                        x0_STAX_sta[CI.index("Code")],
+                        x0_STAX_sta[CI.index("Ref_Epoch")],
+                    )
                     if ref_epoch_in_N != global_ref_epoch[code]:
                         x0_STAX_wrong_ref_epoch.append(x0_STAX_sta)
             elif isinstance(global_ref_epoch, float):
@@ -179,7 +183,7 @@ def solveBWS_SSS_parallel(
     try:
         iter_sessions = list(COMB_sessions["vlbi"]["all"]["sessions"].keys())
 
-        ############################################ Session-wise solution ############################################
+        ############################################ Single-session solution ############################################
         if ParamCS["est_singlesession_solution"]:
             ### session-wise determination of parameters
             with concurrent.futures.ProcessPoolExecutor() as executor:
@@ -242,11 +246,11 @@ def solveBWS_SSS_parallel(
                         BWS_SOU_mean = result_tuple[1]
             if not isinstance(BWS_STA_mean, int):
                 COMB_sessions["vlbi"]["all"]["BWS_STA_mean"] = BWS_STA_mean.groupby(
-                    level=[0, 1, 2, 3, 4]
+                    level=CI
                 ).mean()
             if not isinstance(BWS_SOU_mean, int):
                 COMB_sessions["vlbi"]["all"]["BWS_SOU_mean"] = BWS_SOU_mean.groupby(
-                    level=[0, 1, 2, 3, 4]
+                    level=CI
                 ).mean()
         return COMB_sessions
     except Exception:
@@ -267,13 +271,13 @@ def _singlesession_solution_per_session(
     current_number_of_session: int,
     max_number_of_sessions: int,
 ):
-    """Calculate session-wise solution per session"""
+    """Calculate single-session solution per session"""
     # print progress
     milestones = max_number_of_sessions * np.arange(0, 1.1, 0.1)
     milestones = list(milestones.astype(int))
     if current_number_of_session in milestones:
         LOG.info(
-            f"\t{milestones.index(current_number_of_session) * 10} % of session-wise solutions performed ..."
+            f"\t{milestones.index(current_number_of_session) * 10} % of single-session solutions performed ..."
         )
 
     with open(common.OUT_PATH / out_path / "CACHE_sw" / sess, "rb") as file:
@@ -290,20 +294,26 @@ def _singlesession_solution_per_session(
     # add geodetic datum (based on all stations, or solely stations in a priori TRF - check log_aprDATA.txt)
     ## get information from NEQ
     stations_in_NEQ = [
-        t[1] for t in N.index[N.index.get_level_values("Type") == "STAX"]
+        t[CI.index("Code")] for t in N.index[N.index.get_level_values("Type") == "STAX"]
     ]
     stations_in_NEQ_satelliteobs = [
-        t[1] for t in N.index[N.index.get_level_values("Type") == "STAX_S"]
+        t[CI.index("Code")]
+        for t in N.index[N.index.get_level_values("Type") == "STAX_S"]
     ]
     sources_in_NEQ = [
-        t[1] for t in N.index[N.index.get_level_values("Type") == "RS_RA"]
+        t[CI.index("Code")]
+        for t in N.index[N.index.get_level_values("Type") == "RS_RA"]
     ]
     eop_in_NEQ = [
-        t[0] for t in N.index[N.index.get_level_values("Type").isin(common.EOP)]
+        t[CI.index("Type")]
+        for t in N.index[N.index.get_level_values("Type").isin(common.EOP)]
     ]
 
     ## check datum constraints
-    apply_datum_cond = check_datum_constraints(ParamCS)
+    if current_number_of_session == 1:  # print to console - yes
+        apply_datum_cond = check_datum_constraints(ParamCS, 1)
+    else:
+        apply_datum_cond = check_datum_constraints(ParamCS, 0)
     if len(stations_in_NEQ) == 0:
         apply_datum_cond["TRF"]["quasar"] = ""
     if len(stations_in_NEQ_satelliteobs) == 0:
@@ -470,12 +480,12 @@ def _backward_solution_per_session(
     x = x0.add(dx).sort_index(level=["Code", "Type"])
 
     ## collect session-wise station/source positions
-    if "STAX" in x.index:
+    if "STAX" in x.index.get_level_values("Type"):
         x_STA = x.loc[x.index.get_level_values("Type").isin(["STAX", "STAY", "STAZ"])]
     else:
         x_STA = pd.DataFrame()
 
-    if "RS_RA" in x.index:
+    if "RS_RA" in x.index.get_level_values("Type"):
         x_SOU = x.loc[x.index.get_level_values("Type").isin(["RS_RA", "RS_DE"])]
     else:
         x_SOU = pd.DataFrame()
@@ -544,7 +554,7 @@ def solveCOVAR(
     :type mx0: MultiIndex DataFrame
     :param est_backward_solution: flag if backward solution
     :type est_backward_solution: 0 or 1
-    :param est_singlesession_solution: flag if session-wise solution
+    :param est_singlesession_solution: flag if single-session solution
     :type est_singlesession_solution: 0 or 1
     :param out_path: output path
     :type out_path: str
@@ -604,7 +614,7 @@ def solveCOVAR(
 
         ## derive correlations
         corr_dx_sou = pd.Series()
-        if "RS_RA" in dx_comb:
+        if "RS_RA" in dx_comb.index.get_level_values("Type"):
             corr_dx_sou = _derive_correlation(C_comb)
 
         # calculate covariance matrix / standard deviation of session-wise parameters
@@ -739,14 +749,15 @@ def _derive_correlation(Covar) -> pd.Series:
 
     corr = pd.Series()
     if isinstance(Covar, pd.DataFrame):
-        sources = Covar.loc["RS_RA"].index
-        for sou in sources:
-            i_ra = ("RS_RA", sou[0], sou[1], sou[2], sou[3])
-            i_de = ("RS_DE", sou[0], sou[1], sou[2], sou[3])
+        sources = Covar[Covar.index.get_level_values("Type") == "RS_RA"].index
+        for i_ra in sources:
+            i_de = _change_index_in_multiindex(i_ra, "Type", "RS_DE")
             ra_var = Covar.loc[i_ra, i_ra]
             de_var = Covar.loc[i_de, i_de]
             covar = Covar.loc[i_ra, i_de]
-            corr.loc[sou[0]] = covar / (np.sqrt(ra_var) * np.sqrt(de_var))
+            corr.loc[i_ra[CI.index("Code")]] = covar / (
+                np.sqrt(ra_var) * np.sqrt(de_var)
+            )
     else:
         raise TypeError("Input matrix must be a pandas DataFrame!")
     return corr
@@ -784,10 +795,10 @@ def solve4addParam(dx_comb, std_dx_comb, std_x_comb):
                 # generate new indices (remove cosine/sine digit)
                 new_type_A = "A" + type_cosine[1:2] + type_cosine[3:]  #
                 new_type_phi = "phi" + type_cosine[1:2] + type_cosine[3:]
-                x_AC = dx_comb.loc[type_cosine]
+                x_AC = dx_comb.xs(type_cosine, level="Type")
                 # per station
                 for code in list(set(x_AC.index.get_level_values("Code"))):
-                    code_AC = dx_comb.loc[type_cosine, code]
+                    code_AC = x_AC[x_AC.index.get_level_values("Code") == code]
                     for startepoch in code_AC.index.get_level_values(
                         "Start_Epoch"
                     ):  # per interval
@@ -796,19 +807,30 @@ def solve4addParam(dx_comb, std_dx_comb, std_x_comb):
                         ]
                         refepoch = ep_AC.index.get_level_values("Ref_Epoch").values[0]
                         endepoch = ep_AC.index.get_level_values("End_Epoch").values[0]
+                        techn = ep_AC.index.get_level_values("Technique").values[0]
 
                         ## extract values (cosine and sine)
                         AC = dx_comb.loc[
-                            type_cosine, code, refepoch, startepoch, endepoch
+                            techn, type_cosine, code, refepoch, startepoch, endepoch
                         ]
                         AS = dx_comb.loc[
-                            possible_types_SINE[i], code, refepoch, startepoch, endepoch
+                            techn,
+                            possible_types_SINE[i],
+                            code,
+                            refepoch,
+                            startepoch,
+                            endepoch,
                         ]
                         mAC = std_dx_comb.loc[
-                            type_cosine, code, refepoch, startepoch, endepoch
+                            techn, type_cosine, code, refepoch, startepoch, endepoch
                         ]
                         mAS = std_dx_comb.loc[
-                            possible_types_SINE[i], code, refepoch, startepoch, endepoch
+                            techn,
+                            possible_types_SINE[i],
+                            code,
+                            refepoch,
+                            startepoch,
+                            endepoch,
                         ]
 
                         # calculate estimates amplitude and phase
@@ -832,8 +854,22 @@ def solve4addParam(dx_comb, std_dx_comb, std_x_comb):
                         mx_seasonal_A_phi.extend([mA, mphi])
                         indices.extend(
                             [
-                                (new_type_A, code, refepoch, startepoch, endepoch),
-                                (new_type_phi, code, refepoch, startepoch, endepoch),
+                                (
+                                    techn,
+                                    new_type_A,
+                                    code,
+                                    refepoch,
+                                    startepoch,
+                                    endepoch,
+                                ),
+                                (
+                                    techn,
+                                    new_type_phi,
+                                    code,
+                                    refepoch,
+                                    startepoch,
+                                    endepoch,
+                                ),
                             ]
                         )
 
@@ -858,15 +894,11 @@ def solve4addParam(dx_comb, std_dx_comb, std_x_comb):
             # make new series with amplitudes and phases
             dx_seasonal = pd.Series(
                 dx_seasonal_A_phi,
-                index=pd.MultiIndex.from_tuples(
-                    indices, names=common.MULTIINDEX_LEVELS
-                ),
+                index=pd.MultiIndex.from_tuples(indices, names=CI),
             )
             std_seasonal = pd.Series(
                 mx_seasonal_A_phi,
-                index=pd.MultiIndex.from_tuples(
-                    indices, names=common.MULTIINDEX_LEVELS
-                ),
+                index=pd.MultiIndex.from_tuples(indices, names=CI),
             )
 
             # combine

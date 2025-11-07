@@ -23,7 +23,7 @@ from . import transform_basic
 from . import transform_coord
 
 LOG = logging.getLogger(__name__)
-
+CI = common.MULTIINDEX_LEVELS
 NTSL_convdict = {"ATM": "NTAL", "HYD": "HYDL", "OCN": "NTOL"}
 NTSL_column_names = {
     "NTAL": [["ATM_V", "ATM_N", "ATM_E"], ["ATM_X", "ATM_Y", "ATM_Z"]],
@@ -614,21 +614,14 @@ def _read_input_files_vlbi(ParamCS, PathCS):
         info["sources"]["datum"] = _read_files(PathCS["vlbi_path_source_datum"])
 
         # path to file with sources that will be fixed to apriori values
-        if ParamCS["source_fix_selection"] and PathCS["vlbi_path_source_fix_selection"]:
-            info["sources"]["fixed"] = _read_files(
-                PathCS["vlbi_path_source_fix_selection"]
-            )
+        if ParamCS["source_fix_selection"] and PathCS["vlbi_path_source_fix"]:
+            info["sources"]["fixed"] = _read_files(PathCS["vlbi_path_source_fix"])
         else:
             info["sources"]["fixed"] = []
 
         # path to file with sources that will be session-wise reduced
-        if (
-            ParamCS["source_reduce_selection"]
-            and PathCS["vlbi_path_source_reduce_selection"]
-        ):
-            info["sources"]["reduced"] = _read_files(
-                PathCS["vlbi_path_source_reduce_selection"]
-            )
+        if ParamCS["source_reduce_selection"] and PathCS["vlbi_path_source_reduce"]:
+            info["sources"]["reduced"] = _read_files(PathCS["vlbi_path_source_reduce"])
         else:
             info["sources"]["reduced"] = []
     else:
@@ -1370,6 +1363,7 @@ def _read_station_catalog(path):
 
 
 def read_a_priori_TRF(
+    technique,
     TRF_PATH,
     trf_file,
     OUT_PATH,
@@ -1381,6 +1375,8 @@ def read_a_priori_TRF(
 ) -> dict:
     """This function reads TRF files and returns relevant information.
 
+    :param technique: technique [VLBI, SLR]
+    :type technique: str
     :param TRF_PATH: path to TRF folder
     :type TRF_PATH: str
     :param trf_file: name of TRF file
@@ -1489,6 +1485,7 @@ def read_a_priori_TRF(
                     collected_values,
                 ) = _generate_x0_dataframe(
                     "TRF",
+                    technique,
                     trf_file.lower(),
                     domes,
                     selected_soln,
@@ -1535,6 +1532,7 @@ def read_a_priori_TRF(
                         collected_values,
                     ) = _generate_x0_dataframe(
                         "TRF",
+                        technique,
                         "backup_VieVSTRF" if found_station else "-",
                         domes,
                         selected_soln,
@@ -1577,6 +1575,7 @@ def read_a_priori_TRF(
                     collected_values,
                 ) = _generate_x0_dataframe(
                     "TRF",
+                    technique,
                     trf_file.lower() if found_station else "-",
                     domes,
                     selected_soln,
@@ -1588,13 +1587,14 @@ def read_a_priori_TRF(
         # form pandas series with a priori values and uncertainties per session
         multiIndex = pd.MultiIndex.from_arrays(
             [
+                [technique] * len(collected_indices[0]),
                 collected_indices[0],
                 collected_indices[1],
                 collected_indices[2],
                 collected_indices[3],
                 collected_indices[4],
             ],
-            names=common.MULTIINDEX_LEVELS,
+            names=CI,
         )
         aprioriTRF["x0"] = pd.Series(
             collected_values[0],
@@ -1611,7 +1611,7 @@ def read_a_priori_TRF(
             common.ERROR_COLOR[0]
             + "\tread_a_priori_TRF: File "
             + trffile
-            + " could not be found in the DATA/GLOB/TRF/ directory!"
+            + " could not be found in the DATA/COMB/TRF/ directory!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -1626,6 +1626,7 @@ def read_a_priori_TRF(
 
 
 def read_a_priori_CRF(
+    technique,
     CRF_PATH,
     crf_file,
     OUT_PATH,
@@ -1634,6 +1635,8 @@ def read_a_priori_CRF(
 ) -> dict:
     """This function reads CRF files and returns a list with relevant information on selected sources.
 
+    :param technique: technique [VLBI, SLR]
+    :type technique: str
     :param CRF_PATH: path to CRF file
     :type CRF_PATH: str
     :param crf_file: name of TRF file
@@ -1770,6 +1773,7 @@ def read_a_priori_CRF(
                     collected_values,
                 ) = _generate_x0_dataframe(
                     "CRF",
+                    technique,
                     crf_file.lower(),
                     sou,
                     selected_soln,
@@ -1856,6 +1860,7 @@ def read_a_priori_CRF(
                         collected_values,
                     ) = _generate_x0_dataframe(
                         "CRF",
+                        technique,
                         "backup_VieVSCRF" if found_source else "-",
                         sou_iers,
                         selected_soln,
@@ -1903,6 +1908,7 @@ def read_a_priori_CRF(
                             collected_values,
                         ) = _generate_x0_dataframe(
                             "CRF",
+                            technique,
                             crf_file.lower(),
                             sou,
                             selected_soln,
@@ -1985,6 +1991,7 @@ def read_a_priori_CRF(
                     collected_values,
                 ) = _generate_x0_dataframe(
                     "CRF",
+                    technique,
                     "IVS_SrcNamesTable" if found_source else "-",
                     sou[0],
                     selected_soln,
@@ -1996,13 +2003,14 @@ def read_a_priori_CRF(
         # form pandas series with a priori values and uncertainties per session
         multiIndex = pd.MultiIndex.from_arrays(
             [
+                [technique] * len(collected_indices[0]),
                 collected_indices[0],
                 collected_indices[1],
                 collected_indices[2],
                 collected_indices[3],
                 collected_indices[4],
             ],
-            names=common.MULTIINDEX_LEVELS,
+            names=CI,
         )
         aprioriCRF["x0"] = pd.Series(
             collected_values[0],
@@ -2018,7 +2026,7 @@ def read_a_priori_CRF(
             common.ERROR_COLOR[0]
             + "\tread_a_priori_CRF: File "
             + crffile
-            + " could not be found in the DATA/GLOB/CRF/ directory!"
+            + " could not be found in the DATA/COMB/CRF/ directory!"
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -2054,8 +2062,8 @@ def aprioriTRF2db(TRF_PATH, trf_file, OUT_PATH, additional_breaks) -> dict:
     name2file = {
         "itrf2014": "ITRF2014-IVS-TRF.snx",
         "itrf2020": "ITRF2020-IVS-TRF.snx",
-        "itrf2020_u2023": "ITRF2020-u2023-IVS-TRF.snx",  # TODO
-        "dtrf2020": "DTRF2020_VLBI.snx",  # TODO
+        "itrf2020_u2023": "ITRF2020-u2023-IVS-TRF.snx",
+        "dtrf2020": "DTRF2020_VLBI.snx",
         "vievstrf": "vievsTrf.txt",
     }
 
@@ -2567,6 +2575,7 @@ def _find_epoch(current_code, current_mjd, intervals_apriori_in_trf):
 
 def _generate_x0_dataframe(
     TRForCRF,
+    technique,
     reference_frame,
     code,
     selected_soln,
@@ -2577,6 +2586,8 @@ def _generate_x0_dataframe(
 
     :param TRForCRF: indicates if TRF or CRF
     :type TRForCRF: str
+    :param technique: technique
+    :type technique: str
     :param reference_frame: name of TRF file
     :type reference_frame: str
     :param code: code of current station/ source
@@ -2630,8 +2641,15 @@ def _generate_x0_dataframe(
     collected_indices[4].extend(ee_extend)
 
     multiIndex = pd.MultiIndex.from_arrays(
-        [types, [code] * len(types), re_extend, se_extend, ee_extend],
-        names=common.MULTIINDEX_LEVELS,
+        [
+            [technique] * len(types),
+            types,
+            [code] * len(types),
+            re_extend,
+            se_extend,
+            ee_extend,
+        ],
+        names=CI,
     )
     x0_dict["x0"] = pd.Series(
         selected_soln["estimates"],
@@ -2806,17 +2824,10 @@ def readSNX(
 
     #################################################### +SITE/ID #####################################################
     sites = {}
-    # transCode = {}
     for row in SNX_blocks["SITE/ID"]:
         code = row[0:4].strip()
         domes = row[8:17]
         if code == "0":
-            # if row[20:42].strip() == "34-m DSS34 at Tidbinbi": TODO read ns-code and check cdp/domes
-            #    code_new = "1534"
-            #    transCode[code] = code_new
-            #    code = code_new
-            #    domes = "50103S0xx"
-            # else:
             LOG.error("CDP missing!")
             print(header_info["filename"])
             exit()
@@ -3247,6 +3258,8 @@ def _get_snx_file_comment_vie(data) -> dict:
         elif "13. Station coordinates are based on" in row:
             if "quasar and satellite observations (estimated separately)" in row:
                 data_dict["observation_types"] = "quasar + satellite (separate)"
+            elif "satellite observations only" in row:
+                data_dict["observation_types"] = "satellite"
             else:
                 LOG.error(
                     common.ERROR_COLOR[0]

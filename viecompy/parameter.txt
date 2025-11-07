@@ -61,8 +61,8 @@ station_add_velocity_ties_constraints = 1
 station_reduce_selection = 1
 station_reduce_formal_error = 0     # [cm]
 source_reduce_selection = 0
-source_reduce_formal_error = 2                   # [mas]
-source_fix = 0
+source_reduce_formal_error = 0                   # [mas]
+source_fix_selection = 0
 ############################################## global solution / output ###############################################
 maxRMS = 9e99
 out_plot = 0
@@ -74,7 +74,7 @@ out_backward_solution_eop = 1
 out_backward_solution_tropo = 0
 out_backward_solution_eoxy = 1
 ########################################### session-wise solution / output ############################################
-est_singlesession_solution = 1
+est_singlesession_solution = 0
 singlesession_solution_datum_mode = "all"       # "all" or "TRF" (all stations or solely stations included in a priori TRF)
 out_singlesession_solution_trf = 1
 out_singlesession_solution_eop = 1
@@ -82,5 +82,5 @@ out_singlesession_solution_tropo = 1
 ###################################### additional parameter - VLBI to satellite #######################################
 vlbi_satellite = ""                   # "separate" or "combined" (quasar, satellite)
 vlbi_satellite_datum_TRF_NNT = 0
-vlbi_satellite_datum_TRF_NNR = 1
+vlbi_satellite_datum_TRF_NNR = 0
 vlbi_satellite_datum_TRF_NNS = 0

@@ -96,7 +96,7 @@ def initialize(parameter_file, paths_file) -> tuple[dict, dict, dict, dict]:
         if path_2_sw.exists():
             shutil.rmtree(path_2_sw)
         os.makedirs(path_2_sw)
-        LOG.info(f"\tResults of session-wise solution will be saved!")
+        LOG.info(f"\tResults of single-session solution will be saved!")
         del path_2_sw
     del file, path_2_red, out_file_params
 

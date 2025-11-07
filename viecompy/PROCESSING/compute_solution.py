@@ -62,12 +62,12 @@ def compute_solution(
             del apply_datum_cond, COMB_solution["reference_coordinates"]
     else:
         LOG.info(
-            " --- No parameters are globally estimated! Continuing with backward/session-wise solution ... ---"
+            " --- No parameters are globally estimated! Continuing with backward/single-session solution ... ---"
         )
 
-    ##################### backward/session-wise solution - estimate session-wise reduced parameter ####################
+    ##################### backward/single-session solution - estimate session-wise reduced parameter ####################
     LOG.info(
-        "B ... Backward/Session-wise solution: Estimating session-wise reduced parameters"
+        "B ... Backward/Single-session solution: Estimating session-wise reduced parameters"
     )
     if (
         ParamCS["est_backward_solution"] == 1
@@ -86,7 +86,7 @@ def compute_solution(
             PathCS,
         )
         LOG.info(
-            f"--- The estimation of backward/session-wise solution took %s seconds (%s s per session)! ---"
+            f"--- The estimation of backward/single-session solution took %s seconds (%s s per session)! ---"
             % (
                 round(time.time() - start_time, 2),
                 round(

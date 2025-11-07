@@ -30,7 +30,7 @@ LOG = logging.getLogger(__name__)
 
 
 def generate_output(ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, notes):
-
+    CI = common.MULTIINDEX_LEVELS
     ######################################### generate output #########################################################
     # write estimates and standard deviations of global parameters to file
     if COMB_solution["estimate"]["total_number_of_parameters"] != 0:
@@ -117,8 +117,9 @@ def generate_output(ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, no
 
     # write session-wise estimates and standard deviations
     ## backward solution (reduced parameters) or
-    ## session-wise solution (estimated parameters)
+    ## single-session solution (estimated parameters)
     if len(COMB_solution["reduce"]["parameter"]) != 0:
+        out_trf, out_eop, out_tropo = 0, 0, 0
         if ParamCS["est_backward_solution"] == 1:
             LOG.info("C ... Print estimates of backward solution")
             out_trf = ParamCS["out_backward_solution_trf"]
@@ -126,14 +127,19 @@ def generate_output(ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, no
             out_tropo = ParamCS["out_backward_solution_tropo"]
             case = ["BACKWARD", ParamCS["station_reduce_formal_error"]]
         elif ParamCS["est_singlesession_solution"]:
-            LOG.info("C ... Print estimates of session-wise solution")
+            LOG.info("C ... Print estimates of single-session solution")
             out_trf = ParamCS["out_singlesession_solution_trf"]
             out_eop = ParamCS["out_singlesession_solution_eop"]
             out_tropo = ParamCS["out_singlesession_solution_tropo"]
             case = ["SESSION-WISE", ParamCS["singlesession_solution_datum_mode"]]
         start_time = time.time()
         list_of_reduced_parameter = list(
-            set([(t[0], t[1]) for t in COMB_solution["reduce"]["parameter"]])
+            set(
+                [
+                    (t[CI.index("Type")], t[CI.index("Code")])
+                    for t in COMB_solution["reduce"]["parameter"]
+                ]
+            )
         )
         if out_trf == 0:
             list_of_reduced_parameter = [
@@ -153,16 +159,16 @@ def generate_output(ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, no
                 for param in list_of_reduced_parameter
                 if param[0] not in common.ATM
             ]
-
-        write.writeSESSIONWISE(
-            COMB_sessions,
-            COMB_solution["x0"],
-            COMB_solution["mx0"],
-            COMB_info,
-            list_of_reduced_parameter,
-            common.OUT_PATH / PathCS["path_out"],
-            case,
-        )
+        if len(list_of_reduced_parameter) != 0:
+            write.writeSESSIONWISE(
+                COMB_sessions,
+                COMB_solution["x0"],
+                COMB_solution["mx0"],
+                COMB_info,
+                list_of_reduced_parameter,
+                common.OUT_PATH / PathCS["path_out"],
+                case,
+            )
 
         ## eoxy file
         if (

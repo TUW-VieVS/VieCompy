@@ -4,14 +4,19 @@ saved parameter.txt. """
 import os
 import subprocess
 import main
+import time
 import toml
 import sys
+
+from FUNCTIONS import common
 
 # input
 ## path to parent folder
 path2SINEXparentfolder = ""
-exclude_folders = []
 path2out = ""
+exclude_folders = []
+
+out = os.getcwd() / common.OUT_PATH / path2out
 
 # get SINEX folders within directory
 folders = [
@@ -24,6 +29,7 @@ folders = [f for f in folders if f not in exclude_folders]
 num_folders = len(folders)
 counter_failed = 0
 
+start_time = time.time()
 for i_folder, folder in enumerate(folders):
     print(f"{i_folder+1} of {num_folders} - {folder} ...", end=" ")
 
@@ -65,7 +71,23 @@ for i_folder, folder in enumerate(folders):
         print("failed!")
         counter_failed = counter_failed + 1
     else:
-        print("done!")
-
+        if os.path.exists(out / folder):
+            if "global_estimates.txt" in os.listdir(
+                out / folder
+            ) or "bws_TRF_estimates.txt" in os.listdir(out / folder):
+                print("done!")
+            else:
+                print("failed!")
+                counter_failed = counter_failed + 1
+        else:
+            print("failed!")
+            counter_failed = counter_failed + 1
 
 print(f"{counter_failed} of {num_folders} folders failed!")
+print(
+    f"--- Processing %s data folders took %s seconds! ---"
+    % (
+        str(len(folders)),
+        round((time.time() - start_time), 2),
+    )
+)

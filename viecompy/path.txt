@@ -2,29 +2,27 @@
 #                                          Parameterization for Combination                                           #
 #######################################################################################################################
 ########################################### input/output files ########################################################
-vlbi_path_in="D:/Data4VieCompy/SINEX/EVGA2025/viecompy2024_vie2023b_itrf2020_vieNTL_woout_wooutsess4DATUM"
-#"//hg-ig-project/VLBI2Genesis/SNX4Lisa/Network_v2/GEN_i95_N29_EOP_QS/GEN_i95_N29_EOP_QS_v1"
+vlbi_path_in="D:/Data4VieCompy/SINEX/REFSOL"
 slr_path_in=""
-path_out="checkcheckcheck_2"
+path_out=""
 ############################################# additional files ########################################################
 ## general
-path_station_ntlcorr="viecompy/DATA/GLOB/TRF/NTSL/DGFI (GGFC)"
-path_station_localties="viecompy/DATA/GLOB/TRF/LOCALTIE/ITRF2020-TIE-SNX"
+path_station_ntlcorr="viecompy/DATA/COMB/TRF/NTSL/DGFI (GGFC)"
+path_station_localties="viecompy/DATA/COMB/TRF/LOCALTIE/ITRF2020-TIE-SNX"
 ## VLBI
-vlbi_path_station_codes="viecompy/DATA/GLOB/TRF/ns-codes.txt"
-#_FICTIVE_IAG2025
-vlbi_path_station_datum="viecompy/DATA/GLOB/TRF/DATUM/EVGA2025_viecompy2024.txt"
-vlbi_path_station_reduce="viecompy/DATA/GLOB/TRF/REDUCE/EVGA2025_viecompy2024.txt"
-vlbi_path_station_additional_breaks="viecompy/DATA/GLOB/TRF/DISCONT/VLBI_discont_itrf2020.txt"
-vlbi_path_station_constant_velocity="viecompy/DATA/GLOB/TRF/VELOC/VELCONS/EVGA2025_viecompy2024.txt"
-vlbi_path_station_velocity_ties="viecompy/DATA/GLOB/TRF/VELOC/VELTIES/EVGA2025_viecompy2024.txt"
-vlbi_path_station_seasvar="viecompy/DATA/GLOB/TRF/STSEASON/test_stseason.txt"
-vlbi_path_source_datum="viecompy/DATA/GLOB/CRF/DATUM/icrf3sx_defining_IERS_OK.txt"
-vlbi_path_source_reduce="viecompy/DATA/GLOB/CRF/REDUCE/special_handling_39.txt"
-vlbi_path_source_fix="viecompy/DATA/GLOB/CRF/FIXED/empty.txt"
+vlbi_path_station_codes="viecompy/DATA/COMB/TRF/ns-codes.txt"
+vlbi_path_station_datum="viecompy/DATA/COMB/TRF/DATUM/VLBI_TRF_datum_vie2020.txt"
+vlbi_path_station_reduce="viecompy/DATA/COMB/TRF/REDUCE/EVGA2025_viecompy2024.txt"
+vlbi_path_station_additional_breaks="viecompy/DATA/COMB/TRF/DISCONT/VLBI_discont_itrf2020.txt"
+vlbi_path_station_constant_velocity="viecompy/DATA/COMB/TRF/VELOC/VELCONS/EVGA2025_viecompy2024.txt"
+vlbi_path_station_velocity_ties="viecompy/DATA/COMB/TRF/VELOC/VELTIES/EVGA2025_viecompy2024.txt"
+vlbi_path_station_seasvar="viecompy/DATA/COMB/TRF/STSEASON/test_stseason.txt"
+vlbi_path_source_datum="viecompy/DATA/COMB/CRF/DATUM/icrf3sx_defining_IERS_OK.txt"
+vlbi_path_source_reduce="viecompy/DATA/COMB/CRF/REDUCE/special_handling_39.txt"
+vlbi_path_source_fix="viecompy/DATA/COMB/CRF/FIXED/empty.txt"
 ## SLR
-slr_path_station_codes="viecompy/DATA/GLOB/TRF/ITRF2020-u2023_SLR.SSC.txt"
-slr_path_station_datum="viecompy/DATA/GLOB/TRF/DATUM/SLR_TRF_datum.txt"
+slr_path_station_codes="viecompy/DATA/COMB/TRF/ITRF2020-u2023_SLR.SSC.txt"
+slr_path_station_datum="viecompy/DATA/COMB/TRF/DATUM/SLR_TRF_datum.txt"
 slr_path_station_reduce=""
 slr_path_station_additional_breaks=""
 slr_path_station_velcons=""

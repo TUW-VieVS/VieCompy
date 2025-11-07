@@ -220,18 +220,15 @@ def plot_network(
             lon_remaining, lat_remaining = [], []
 
             object_list = list(
-                set(
-                    [
-                        t[1]
-                        for t in x0.index[x0.index.get_level_values("Type") == "STAX"]
-                    ]
-                )
+                x0.index.get_level_values("Code")[
+                    x0.index.get_level_values("Type") == "STAX"
+                ].unique()
             )
             x0 = x0.sort_index()
             for code in object_list:
-                x = x0.loc[("STAX", code)].values[0]
-                y = x0.loc[("STAY", code)].values[0]
-                z = x0.loc[("STAZ", code)].values[0]
+                x = x0.loc[(slice(None), "STAX", code)].values[0]
+                y = x0.loc[(slice(None), "STAY", code)].values[0]
+                z = x0.loc[(slice(None), "STAZ", code)].values[0]
 
                 ell = xyz2ell([x, y, z])
                 lat, lon = float(np.degrees(ell[0])), float(np.degrees(ell[1]))
@@ -327,17 +324,14 @@ def plot_network(
             ra_remaining, de_remaining = [], []
 
             object_list = list(
-                set(
-                    [
-                        t[1]
-                        for t in x0.index[x0.index.get_level_values("Type") == "RS_RA"]
-                    ]
-                )
+                x0.index.get_level_values("Code")[
+                    x0.index.get_level_values("Type") == "RS_RA"
+                ].unique()
             )
             x0 = x0.sort_index()
             for sou in object_list:
-                ra = np.rad2deg(x0.loc[("RS_RA", sou)].values[0])
-                de = np.rad2deg(x0.loc[("RS_DE", sou)].values[0])
+                ra = np.rad2deg(x0.loc[(slice(None), "RS_RA", sou)].values[0])
+                de = np.rad2deg(x0.loc[(slice(None), "RS_DE", sou)].values[0])
                 ra = ra - 360 if ra > 180 else ra
                 ra_all.append(ra)
                 de_all.append(de)

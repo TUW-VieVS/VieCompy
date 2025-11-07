@@ -51,12 +51,13 @@ def process_sinex(
 
 
 def process_SINEX_vlbi(sinex_files, ParamCS, PathCS, TECH_info) -> tuple[dict, dict]:
+    technique = "vlbi"
     ##################### reading SINEX files and extracting information for combination ##########################
     LOG.info(
         "A ... Reading session-wise SINEX files and checking a priori parameterization"
     )
     TECH_sessions = SINEX2Session.SINEX2Session(
-        sinex_files, ParamCS, PathCS, TECH_info, "vlbi"
+        sinex_files, ParamCS, PathCS, TECH_info, technique
     )
     del sinex_files
 
@@ -130,6 +131,7 @@ def process_SINEX_vlbi(sinex_files, ParamCS, PathCS, TECH_info) -> tuple[dict, d
         TECH_solution["fix"]["parameter"],
         TECH_info,
     ) = check.check_parameterization_of_combined_solution(
+        technique,
         ParamCS,
         os.path.join(common.OUT_PATH, PathCS["path_out"]),
         TECH_info,
@@ -146,12 +148,13 @@ def process_SINEX_vlbi(sinex_files, ParamCS, PathCS, TECH_info) -> tuple[dict, d
 
 
 def process_SINEX_slr(sinex_files, ParamCS, PathCS, TECH_info):
+    technique = "slr"
     ##################### reading SINEX files and extracting information for combination ##########################
     LOG.info(
         "A ... Reading session-wise SINEX files and checking a priori parameterization"
     )
     TECH_sessions = SINEX2Session.SINEX2Session(
-        sinex_files, ParamCS, PathCS, TECH_info, "slr"
+        sinex_files, ParamCS, PathCS, TECH_info, technique
     )
     del sinex_files
 
@@ -206,6 +209,7 @@ def process_SINEX_slr(sinex_files, ParamCS, PathCS, TECH_info):
         TECH_solution["fix"]["parameter"],
         TECH_info,
     ) = check.check_parameterization_of_combined_solution(
+        technique,
         ParamCS,
         os.path.join(common.OUT_PATH, PathCS["path_out"]),
         TECH_info,

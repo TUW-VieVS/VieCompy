@@ -88,8 +88,8 @@ GUI_DEFAULTS = {
         "self.tab_estimation.additional.le_num_sess": "15",
         "self.tab_estimation.additional.le_obs_period": "5",
         "self.tab_estimation.additional.le_estimate_STAVEL": "2015",
-        "self.tab_estimation.additional.path_STAVAR.edit": "viecompy/DATA/GLOB/TRF/STSEASON/",
-        "self.tab_estimation.additional.path_ntsl_apply.edit": "viecompy/DATA/GLOB/TRF/NTSL/",
+        "self.tab_estimation.additional.path_STAVAR.edit": "viecompy/DATA/COMB/TRF/STSEASON/",
+        "self.tab_estimation.additional.path_ntsl_apply.edit": "viecompy/DATA/COMB/TRF/NTSL/",
         "self.tab_estimation.soft.trop.le_rel": "1.5",
         "self.tab_estimation.soft.trop.le_abs": "",
         "self.tab_estimation.soft.grad_e.le_rel": "0.05",
@@ -108,14 +108,14 @@ GUI_DEFAULTS = {
         "self.tab_estimation.soft.nuty.le_abs": "",
         "self.tab_trfcrf_datum.constraints.le_selectFE": "1",
         # TRF/CRF & Datum
-        "self.tab_trfcrf_datum.trf.path_additional_breaks.edit": "viecompy/DATA/GLOB/TRF/DISCONT/",
-        "self.tab_trfcrf_datum.trf.path_datum_stations.edit": "viecompy/DATA/GLOB/TRF/DATUM/VLBI_TRF_datum_vie2020.txt",
-        "self.tab_trfcrf_datum.trf.path_reduced_stations.edit": "viecompy/DATA/GLOB/TRF/REDUCE/",
-        "self.tab_trfcrf_datum.trf.path_velocity_ties.edit": "viecompy/DATA/GLOB/TRF/VELOC/VELTIES/",
-        "self.tab_trfcrf_datum.trf.path_constant_velocity.edit": "viecompy/DATA/GLOB/TRF/VELOC/VELCONS/",
-        "self.tab_trfcrf_datum.crf.path_datum_sources.edit": "viecompy/DATA/GLOB/CRF/DATUM/icrf3sx_defining_IERS_OK.txt",
-        "self.tab_trfcrf_datum.crf.path_reduced_sources.edit": "viecompy/DATA/GLOB/CRF/REDUCE/",
-        "self.tab_trfcrf_datum.crf.path_fixed_sources.edit": "viecompy/DATA/GLOB/CRF/FIXED/",
+        "self.tab_trfcrf_datum.trf.path_additional_breaks.edit": "viecompy/DATA/COMB/TRF/DISCONT/",
+        "self.tab_trfcrf_datum.trf.path_datum_stations.edit": "viecompy/DATA/COMB/TRF/DATUM/VLBI_TRF_datum_vie2020.txt",
+        "self.tab_trfcrf_datum.trf.path_reduced_stations.edit": "viecompy/DATA/COMB/TRF/REDUCE/",
+        "self.tab_trfcrf_datum.trf.path_velocity_ties.edit": "viecompy/DATA/COMB/TRF/VELOC/VELTIES/",
+        "self.tab_trfcrf_datum.trf.path_constant_velocity.edit": "viecompy/DATA/COMB/TRF/VELOC/VELCONS/",
+        "self.tab_trfcrf_datum.crf.path_datum_sources.edit": "viecompy/DATA/COMB/CRF/DATUM/icrf3sx_defining_IERS_OK.txt",
+        "self.tab_trfcrf_datum.crf.path_reduced_sources.edit": "viecompy/DATA/COMB/CRF/REDUCE/",
+        "self.tab_trfcrf_datum.crf.path_fixed_sources.edit": "viecompy/DATA/COMB/CRF/FIXED/",
     },
     "QRadioButton": {
         # Estimation
@@ -443,7 +443,7 @@ GUI_TO_PARAMS = {
 }
 
 GUI_TO_PATHS = {
-    "constants": (("vlbi_path_station_codes", "viecompy/DATA/GLOB/TRF/ns-codes.txt"),),
+    "constants": (("vlbi_path_station_codes", "viecompy/DATA/COMB/TRF/ns-codes.txt"),),
     "lineedits": (
         ("vlbi_path_in", "tab_general.input.path_VLBI.edit"),
         ("slr_path_in", "tab_general.input.path_SLR.edit"),
@@ -468,7 +468,7 @@ GUI_TO_PATHS = {
         ("vlbi_path_source_datum", "tab_trfcrf_datum.crf.path_datum_sources.edit"),
         ("vlbi_path_source_reduce", "tab_trfcrf_datum.crf.path_reduced_sources.edit"),
         (
-            "vlbi_path_source_fix_selection",
+            "vlbi_path_source_fix",
             "tab_trfcrf_datum.crf.path_fixed_sources.edit",
         ),
     ),
