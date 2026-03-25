@@ -45,6 +45,7 @@ SINEX_BLOCK = [
     "SOLUTION/NORMAL_CALIBRATION LOADING_EFFECT",
     "SOLUTION/MATRIX_ESTIMATE U COVA",
     "SOLUTION/MATRIX_APRIORI U INFO",
+    "SOLUTION/MATRIX_APRIORI L INFO",
 ]
 
 SINEX_REFERENCE_BLOCK = [
@@ -72,7 +73,7 @@ SINEX_NEQ_storing = {
         "SOLUTION/NORMAL_EQUATION_MATRIX",
         "SOLUTION/NORMAL_EQUATION_VECTOR",
         "SOLUTION/STATISTICS",
-    ],  # not implemented
+    ],
     "C": [
         "SOLUTION/NORMAL_EQUATION_MATRIX",
         "SOLUTION/NORMAL_EQUATION_VECTOR",
@@ -94,9 +95,14 @@ KNOWN_PARAMETERS = {
     "TGETOT": "m",  # tropospheric gradient in east (wet + dry) [m]
     "XPO": "mas",  # X polar motion [mas]
     "YPO": "mas",  # Y polar motion [mas]
+    "XPOR": "mas/d",  # X polar motion rate [mas/d]
+    "YPOR": "mas/d",  # Y polar motion rate [mas/d]
     "UT": "ms",  # delta time UT1-UTC [ms]
+    "LOD": "ms",  # length of day [ms]
     "NUT_X": "mas",  # nutation correction X [mas]
     "NUT_Y": "mas",  # nutation correction Y [mas]
+    "NUTR_X": "mas",  # nutation rate X [mas]
+    "NUTR_Y": "mas",  # nutation rate Y [mas]
     "RS_RA": "rad",  # radio source right ascension [rad]
     "RS_DE": "rad",  # radio source declination [rad]
     "RS_RAR": "rad/yr",  # radio source right ascension rate [rad/y]
@@ -183,14 +189,10 @@ TRANSFORMATION_PARAMETERS_CRF = [
 ]
 
 # velocity ties
-VELOCITY_TIES = [
-    "VTIE_X",
-    "VTIE_Y",
-    "VTIE_Z",
-    "VCON_X",
-    "VCON_Y",
-    "VCON_Z",
-]
+VELOCITY_TIES = {
+    "inter": ["VELX_TIE_INTER", "VELY_TIE_INTER", "VELZ_TIE_INTER"],
+    "intra": ["VELX_TIE_INTRA", "VELY_TIE_INTRA", "VELZ_TIE_INTRA"],
+}
 
 DAT = [
     "vlbi_datum_TRF_NNT",
@@ -258,7 +260,7 @@ check_param_path = [
 
 
 def _change_index_in_multiindex(
-    index: object, type_in_multiindex: object, new_entry: object
+    index: tuple, type_in_multiindex: str, new_entry: object
 ) -> tuple:
     """This function is used to change the selected type in a MultiIndex.
 

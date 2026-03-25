@@ -90,7 +90,7 @@ def prepare_neq(
             warning = (
                 "Loading effect corrections are reversed and reapplied using corrections ("
                 + " + ".join(correctNTL)
-                + "; reduced by offset and trend) provided by "
+                + "; reduced by an offset and a trend) provided by "
                 + PathCS["path_station_ntlcorr"].split("/")[-1]
                 + "."
             )
@@ -130,9 +130,8 @@ def prepare_neq(
         TECH_sessions["all"]["a priori"]["mx0"],
     )
     ############################################# adaption of NEQ/x0 ##################################################
-
     if ParamCS["vlbi_satellite"] in ["combined", "separate"]:
-        TECH_solution["x0"], TECH_solution["mx0"] = adaptNEQ.adapt_vlbiNEQx0_satellite(
+        TECH_solution["x0"], TECH_solution["mx0"] = adaptNEQ.adapt_NEQx0_vlbi2satellite(
             ParamCS["vlbi_satellite"],
             TECH_solution["x0"],
             TECH_solution["mx0"],

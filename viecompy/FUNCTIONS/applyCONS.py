@@ -89,9 +89,8 @@ def generate_matrix_for_datum_constraints(
         ### prepare empty pandas Dataframe for datum matrix and a priori coordinate vector
         B_TRF = _form_constraint_matrix_4_DATUM("TRF", N_index)
         STAX = [
-            t[:] for t in N_index if t[CI.index("Type")] == "STAX"
+            t[:] for t in B_TRF.index if t[CI.index("Type")] == "STAX"
         ]  # list of type STAX
-
         ref_coord["TRF"] = []  # collect reference coordinates of datum stations
 
         ### fill condition matrix and a priori coordinate vector
@@ -168,7 +167,7 @@ def generate_matrix_for_datum_constraints(
         ## since the same a priori coordinates are used - copy respective B columns and change indices correspondingly
         if (
             isinstance(apply_datum_cond["TRF"], dict)
-            and "satellite" in apply_datum_cond["TRF"]
+            and apply_datum_cond["TRF"]["satellite"] != ""
         ):
             B_TRF_add = pd.DataFrame()
             if "NNT" in apply_datum_cond["TRF"]["satellite"]:
@@ -212,17 +211,12 @@ def generate_matrix_for_datum_constraints(
             if not B_TRF_add.empty:
                 ## rename indices for station entries and datum parameters
                 B_TRF_add = B_TRF_add.rename(
-                    index=lambda s: re.sub(r"^STA([XYZ])", r"STA\1_S", s), level="Type"
+                    index=lambda s: re.sub("vlbi", "vlbi2satellite", s),
+                    level="Technique",
                 )
                 B_TRF_add = B_TRF_add.rename(
-                    index=lambda s: re.sub(r"^VEL([XYZ])", r"VEL\1_S", s), level="Type"
-                )
-
-                B_TRF_add = B_TRF_add.rename(
-                    columns=lambda s: (
-                        re.sub(r"^TRF", "TRF_S", s) if isinstance(s, str) else s
-                    ),
-                    level="Type",
+                    columns=lambda s: re.sub("vlbi", "vlbi2satellite", s),
+                    level="Technique",
                 )
 
                 ## add to datum matrix B
@@ -231,10 +225,8 @@ def generate_matrix_for_datum_constraints(
                 # same a priori/reference coordinates!
                 ref_coord_TRF_add = copy.deepcopy(ref_coord["TRF"])
                 ref_coord_TRF_add = ref_coord_TRF_add.rename(
-                    index=lambda s: re.sub(r"^STA([XYZ])", r"STA\1_S", s), level="Type"
-                )
-                ref_coord_TRF_add = ref_coord_TRF_add.rename(
-                    index=lambda s: re.sub(r"^VEL([XYZ])", r"VEL\1_S", s), level="Type"
+                    index=lambda s: re.sub("vlbi", "vlbi2satellite", s),
+                    level="Technique",
                 )
                 ref_coord["TRF"] = pd.concat(
                     [ref_coord["TRF"], ref_coord_TRF_add], axis=0
@@ -567,10 +559,15 @@ def _form_constraint_matrix_4_DATUM(case, N_index) -> pd.DataFrame:
     else:
         raise RuntimeError
 
-    types_refep = [  # list with all entries of station or source
-        t[:] for t in N_index if t[CI.index("Type")] in search_types
+    indices = [
+        t[:]
+        for t in N_index
+        if (
+            t[CI.index("Type")] in search_types
+            and t[CI.index("Technique")] != "vlbi2satellite"
+        )
     ]
-    technique = types_refep[0][CI.index("Technique")]
+    technique = indices[0][CI.index("Technique")]
 
     # define indices of datum matrix B
     B_column = pd.MultiIndex.from_tuples(
@@ -581,7 +578,7 @@ def _form_constraint_matrix_4_DATUM(case, N_index) -> pd.DataFrame:
         names=CI,
     )
 
-    B_index = pd.MultiIndex.from_tuples(types_refep, names=CI)
+    B_index = pd.MultiIndex.from_tuples(indices, names=CI)
 
     B_empty = pd.DataFrame(  # empty condition matrix
         np.zeros([len(B_index), len(B_column)]),
@@ -818,13 +815,9 @@ def _scale_constraint_matrix_4_DATUM(B, ref_coord, method_scaling) -> pd.DataFra
             scale_NNR = 6371000
         elif method_scaling[1] == "RE_calc":
             if "STAX" in ref_coord.index.get_level_values("Type"):
-                x = ref_coord.loc[["STAX"]]
-                y = ref_coord.loc[["STAY"]]
-                z = ref_coord.loc[["STAZ"]]
-            elif "STAX_S" in ref_coord.index.get_level_values("Type"):
-                x = ref_coord.loc[["STAX_S"]]
-                y = ref_coord.loc[["STAY_S"]]
-                z = ref_coord.loc[["STAZ_S"]]
+                x = ref_coord[ref_coord.index.get_level_values("Type") == "STAX"]
+                y = ref_coord[ref_coord.index.get_level_values("Type") == "STAY"]
+                z = ref_coord[ref_coord.index.get_level_values("Type") == "STAZ"]
             else:
                 LOG.error(
                     common.ERROR_COLOR[0]
@@ -965,7 +958,7 @@ def generate_matrix_for_velocity_constraints(
     velcons_to_be_considered: dict,
     velties_to_be_considered: list,
     code2name: dict,
-    sta_obs_interval: dict,
+    ParamCS: dict,
 ) -> tuple[pd.DataFrame, int, dict, list]:
     """This function is used to generate the constraint matrix for velocity ties (constant velocity over certain
     intervals of station, velocity ties between stations).
@@ -978,8 +971,8 @@ def generate_matrix_for_velocity_constraints(
     :type velties_to_be_considered: list
     :param code2name: codes and station names
     :type code2name: dictionary
-    :param sta_obs_interval: station observation interval
-    :type sta_obs_interval: dictionary
+    :param ParamCS: input parameterization of combination
+    :type ParamCS: dict
 
     :return: constrained matrix Bvtie
     :rtype: MultiIndex DataFrame
@@ -995,6 +988,13 @@ def generate_matrix_for_velocity_constraints(
             N_free.index.get_level_values("Type").isin(vel_types),
             N_free.columns.get_level_values("Type").isin(vel_types),
         ]
+
+        # optional: remove vlbi2satellite - constraints added later
+        N_vel = N_vel.loc[
+            N_vel.index.get_level_values("Technique") != "vlbi2satellite",
+            N_vel.columns.get_level_values("Technique") != "vlbi2satellite",
+        ]
+
         sta_in_N = list(set([t[CI.index("Code")] for t in N_vel.index]))
         B_veltie = pd.DataFrame([], columns=N_vel.columns)
         veltie_index, veltie_index_i = [], 0
@@ -1025,7 +1025,11 @@ def generate_matrix_for_velocity_constraints(
                     intervals_in_GS = list(
                         B_veltie.loc[
                             :,
-                            ("VELX", B_veltie.columns.get_level_values("Code") == code),
+                            (
+                                technique,
+                                "VELX",
+                                B_veltie.columns.get_level_values("Code") == code,
+                            ),
                         ].columns
                     )
                     intervals_in_GS = sorted(
@@ -1063,7 +1067,7 @@ def generate_matrix_for_velocity_constraints(
                         veltie_index_code2 = intervals_in_GS[flag_interval2[0]]
 
                         ## add to B_veltie
-                        for new_type in ["VCON_X", "VCON_Y", "VCON_Z"]:
+                        for new_type in common.VELOCITY_TIES["intra"]:
                             veltie_index.extend(
                                 [
                                     (
@@ -1121,7 +1125,7 @@ def generate_matrix_for_velocity_constraints(
 
                 if code1 in sta_in_N and code2 in sta_in_N:
                     ### add to B_veltie
-                    for new_type in ["VTIE_X", "VTIE_Y", "VTIE_Z"]:
+                    for new_type in common.VELOCITY_TIES["inter"]:
                         veltie_index.extend(
                             [
                                 (
@@ -1156,7 +1160,6 @@ def generate_matrix_for_velocity_constraints(
                             velties_to_be_considered_filtered[i_veltie]
                         )
 
-        num_cons = len(B_veltie.index)
         if len(veltie_index) != 0:
             B_veltie = B_veltie.set_index(
                 pd.MultiIndex.from_tuples(veltie_index, names=CI)
@@ -1166,6 +1169,77 @@ def generate_matrix_for_velocity_constraints(
         else:
             B_veltie = None
 
+        # OPTIONAL: if velocities are estimated from VLBI observations to satellites AND velocity constraints are
+        # applied - apply the same constraints to these velocities
+        if "vlbi2satellite" in N_free.index.get_level_values("Technique"):
+            ## velocities WITHIN the satellite solution are constrained as for the quasar solution
+            B_veltie_additional = copy.deepcopy(B_veltie)
+            B_veltie_additional = B_veltie_additional.rename(
+                index=lambda s: re.sub("vlbi", "vlbi2satellite", s), level="Technique"
+            )
+            B_veltie_additional = B_veltie_additional.rename(
+                columns=lambda s: re.sub("vlbi", "vlbi2satellite", s), level="Technique"
+            )
+            B_veltie = pd.concat([B_veltie, B_veltie_additional], axis=0).fillna(0)
+
+            ## velocities BETWEEN the quasar and satellite solution are constrained
+            if ParamCS["vlbi_satellite_station_add_velocity_ties_constraints"]:
+                ### remove vlbi2satellite velocity constraints to avoid over-constraining
+                mask = (
+                    B_veltie.columns.get_level_values("Technique") == "vlbi2satellite"
+                )
+                B_veltie = B_veltie.loc[:, ~mask]  # TODO: necessary?
+
+                ### add constraints between station estimates from different "techniques"
+                mask = B_veltie.index.get_level_values("Technique") == "vlbi"
+                mask_x = B_veltie.index.get_level_values("Type") == "VELX"
+                mask = mask & mask_x
+                vlbi_entries = B_veltie.loc[mask].index
+
+                B_veltie_additional = pd.DataFrame([], columns=B_veltie.index)
+                veltie_index, veltie_index_i = [], 0
+                for entry in vlbi_entries:
+                    #### search for respective "vlbi2satellite" entry and generate constraint entry
+                    if (
+                        common._change_index_in_multiindex(
+                            entry, "Technique", "vlbi2satellite"
+                        )
+                        in B_veltie.index
+                    ):
+                        for new_type in common.VELOCITY_TIES["intra"]:
+                            veltie_index.extend(
+                                [
+                                    (
+                                        "vlbi-vlbi2satellite",
+                                        new_type,
+                                        entry[CI.index("Code")],
+                                        entry[CI.index("Ref_Epoch")],
+                                        entry[CI.index("Start_Epoch")],
+                                        entry[CI.index("End_Epoch")],
+                                    )
+                                ]
+                            )
+                        B_veltie_additional = _set_velocity_constraint(
+                            B_veltie_additional,
+                            veltie_index_i,
+                            entry,
+                            common._change_index_in_multiindex(
+                                entry, "Technique", "vlbi2satellite"
+                            ),
+                        )
+                        veltie_index_i = veltie_index_i + 3
+
+                if len(veltie_index) != 0:
+                    B_veltie_additional = B_veltie_additional.set_index(
+                        pd.MultiIndex.from_tuples(veltie_index, names=CI)
+                    )
+                    B_veltie_additional = B_veltie_additional.fillna(0)
+                    B_veltie_additional = B_veltie_additional.transpose()
+                    B_veltie = pd.concat(
+                        [B_veltie, B_veltie_additional], axis=1
+                    ).fillna(0)
+
+        num_cons = len(B_veltie.index)
         return (
             B_veltie,
             num_cons,
@@ -1186,8 +1260,8 @@ def _set_velocity_constraint(B, i, index_type1, index_type2) -> pd.DataFrame:
     B.loc[i + 2, _change_index_in_multiindex(index_type1, "Type", "VELZ")] = 1
 
     B.loc[i, _change_index_in_multiindex(index_type2, "Type", "VELX")] = -1
-    B.loc[i + 1, _change_index_in_multiindex(index_type2, "Type", "VELX")] = -1
-    B.loc[i + 2, _change_index_in_multiindex(index_type2, "Type", "VELX")] = -1
+    B.loc[i + 1, _change_index_in_multiindex(index_type2, "Type", "VELY")] = -1
+    B.loc[i + 2, _change_index_in_multiindex(index_type2, "Type", "VELZ")] = -1
     return B
 
 
@@ -1264,9 +1338,6 @@ def applySOFT(ParamGS, PathCS) -> tuple[dict, dict]:
             "STAX",
             "STAY",
             "STAZ",
-            "STAX_S",
-            "STAY_S",
-            "STAZ_S",
             "VELX",
             "VELY",
             "VELZ",
@@ -1690,7 +1761,7 @@ def constraint_matrix_4_reduced_STASOU(TRForCRF, N22, formal_error):
     Updates:
     """
     if TRForCRF == "TRF":
-        search_index = ["STAX", "STAY", "STAZ", "STAX_S", "STAY_S", "STAZ_S"]
+        search_index = ["STAX", "STAY", "STAZ"]
         formal_error = formal_error / 100  # [cm -> m]
     elif TRForCRF == "CRF":
         search_index = ["RS_RA", "RS_DE"]

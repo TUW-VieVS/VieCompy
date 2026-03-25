@@ -12,8 +12,10 @@ from FUNCTIONS import common
 
 # input
 ## path to parent folder
-path2SINEXparentfolder = ""
-path2out = ""
+path2SINEXparentfolder = "//hg-ig-project/VLBI2Genesis/VieVS_Helene/VLBI/DATA/SNX/"
+path2out = (
+    "GENESIS/2026_Wolfetal_resubmission/GEN_i95_5_N20/whitenoise_v100_fixQframe/wn100"
+)
 exclude_folders = []
 
 out = os.getcwd() / common.OUT_PATH / path2out
@@ -26,11 +28,14 @@ folders = [
 ]
 folders = [f for f in folders if f not in exclude_folders]
 
+folders = [f"GEN_i95_5_N20_wn100_v{i}" for i in range(1, 101)]
+
 num_folders = len(folders)
 counter_failed = 0
 
 start_time = time.time()
 for i_folder, folder in enumerate(folders):
+    i_start_time = time.time()
     print(f"{i_folder+1} of {num_folders} - {folder} ...", end=" ")
 
     # read pathGS.txt
@@ -82,12 +87,14 @@ for i_folder, folder in enumerate(folders):
         else:
             print("failed!")
             counter_failed = counter_failed + 1
-
+    dt = time.time() - i_start_time
+    remaining_time = round(((len(folders) - i_folder + 1) * dt) / 60, 2)
+    print(f"Estimated remaining time ~{remaining_time} minutes ... ")
 print(f"{counter_failed} of {num_folders} folders failed!")
 print(
-    f"--- Processing %s data folders took %s seconds! ---"
+    f"--- Processing %s data folders took %s minutes! ---"
     % (
         str(len(folders)),
-        round((time.time() - start_time), 2),
+        round((time.time() - start_time) / 60, 2),
     )
 )

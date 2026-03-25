@@ -7,6 +7,7 @@ slr = 0
 ############################################# inter-technique combination #############################################
 local_ties = 0
 #global_ties = 1
+#technique_add_velocity_ties_constraints = 1
 ###################################### fixed/estimated/reduced parameters (0/1/2) #####################################
 # general
 STAXYZ = 1
@@ -75,7 +76,8 @@ out_backward_solution_tropo = 0
 out_backward_solution_eoxy = 1
 ########################################### session-wise solution / output ############################################
 est_singlesession_solution = 0
-singlesession_solution_datum_mode = "all"       # "all" or "TRF" (all stations or solely stations included in a priori TRF)
+singlesession_solution_trf_datum_mode = "TRF"     # "all" or "TRF" (all stations or solely stations included in a priori TRF)
+singlesession_solution_crf_datum_mode = "CRF"     # "all" or "CRF" (all stations or solely stations included in a priori CRF)
 out_singlesession_solution_trf = 1
 out_singlesession_solution_eop = 1
 out_singlesession_solution_tropo = 1
@@ -84,3 +86,4 @@ vlbi_satellite = ""                   # "separate" or "combined" (quasar, satell
 vlbi_satellite_datum_TRF_NNT = 0
 vlbi_satellite_datum_TRF_NNR = 0
 vlbi_satellite_datum_TRF_NNS = 0
+vlbi_satellite_station_add_velocity_ties_constraints = 0

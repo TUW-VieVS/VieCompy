@@ -60,7 +60,7 @@ def generate_output(ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, no
             start_time = time.time()
             if ParamCS["STAXYZ"]:
                 write.writeCatalog(
-                    ["TRF", "STAX"],
+                    ["TRF", "vlbi"],
                     COMB_info,
                     COMB_solution["x"],
                     COMB_solution["standard_deviation_dx"],
@@ -77,7 +77,7 @@ def generate_output(ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, no
                 )
                 if ParamCS["vlbi_satellite"] == "separate":
                     write.writeCatalog(
-                        ["TRF", "STAX_S"],
+                        ["TRF", "vlbi2satellite"],
                         COMB_info,
                         COMB_solution["x"],
                         COMB_solution["standard_deviation_dx"],
@@ -131,9 +131,9 @@ def generate_output(ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, no
             out_trf = ParamCS["out_singlesession_solution_trf"]
             out_eop = ParamCS["out_singlesession_solution_eop"]
             out_tropo = ParamCS["out_singlesession_solution_tropo"]
-            case = ["SESSION-WISE", ParamCS["singlesession_solution_datum_mode"]]
+            case = ["SESSION-WISE", ParamCS["singlesession_solution_trf_datum_mode"]]
         start_time = time.time()
-        list_of_reduced_parameter = list(
+        list_of_sessionwise_parameter = list(
             set(
                 [
                     (t[CI.index("Type")], t[CI.index("Code")])
@@ -142,30 +142,30 @@ def generate_output(ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, no
             )
         )
         if out_trf == 0:
-            list_of_reduced_parameter = [
+            list_of_sessionwise_parameter = [
                 param
-                for param in list_of_reduced_parameter
-                if param[0] not in ["STAX", "STAY", "STAZ"]
+                for param in list_of_sessionwise_parameter
+                if param[0] not in ["STAX", "STAY", "STAZ", "RS_RA, RS_DE"]
             ]
         if out_eop == 0:
-            list_of_reduced_parameter = [
+            list_of_sessionwise_parameter = [
                 param
-                for param in list_of_reduced_parameter
+                for param in list_of_sessionwise_parameter
                 if param[0] not in common.EOP
             ]
         if out_tropo == 0:
-            list_of_reduced_parameter = [
+            list_of_sessionwise_parameter = [
                 param
-                for param in list_of_reduced_parameter
+                for param in list_of_sessionwise_parameter
                 if param[0] not in common.ATM
             ]
-        if len(list_of_reduced_parameter) != 0:
+        if len(list_of_sessionwise_parameter) != 0:
             write.writeSESSIONWISE(
                 COMB_sessions,
                 COMB_solution["x0"],
                 COMB_solution["mx0"],
                 COMB_info,
-                list_of_reduced_parameter,
+                list_of_sessionwise_parameter,
                 common.OUT_PATH / PathCS["path_out"],
                 case,
             )
@@ -174,7 +174,9 @@ def generate_output(ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, no
         if (
             ParamCS["out_backward_solution_eop"]
             and ParamCS["out_backward_solution_eoxy"]
-            and len(set([t[0] for t in list_of_reduced_parameter]) & set(common.EOP))
+            and len(
+                set([t[0] for t in list_of_sessionwise_parameter]) & set(common.EOP)
+            )
             != 0
         ):
             write.writeEOXY(
@@ -185,7 +187,7 @@ def generate_output(ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, no
                 ],
                 COMB_info["vlbi"]["stations"]["ID"].by_name,
                 COMB_solution["constraints"]["soft"]["parameter"],
-                list_of_reduced_parameter,
+                list_of_sessionwise_parameter,
                 common.OUT_PATH / PathCS["path_out"],
             )
 

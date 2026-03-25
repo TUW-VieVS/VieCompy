@@ -370,7 +370,7 @@ GUI_TO_PARAMS = {
     ),
     "dropdowns": (
         (
-            "singlesession_solution_datum_mode",
+            "singlesession_solution_trf_datum_mode",
             "tab_general.others.others_singlesessionsolution.cobo_sss_datum_method",
         ),
         (

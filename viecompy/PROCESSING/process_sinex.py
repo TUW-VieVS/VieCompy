@@ -81,41 +81,46 @@ def process_SINEX_vlbi(sinex_files, ParamCS, PathCS, TECH_info) -> tuple[dict, d
     ############################## plotting station + source activity and station network #############################
     if ParamCS["out_plot"]:
         LOG.info("\tPlotting source and station activity and network ...")
-        plot.plot_activity(
-            "CRF",
-            TECH_info["sources"]["activity"],
-            list(TECH_sessions["all"]["sessions"].values()),
-            TECH_info["sources"]["all"],
-            os.path.join(common.OUT_PATH, PathCS["path_out"]),
-            "source_activity.png",
-        )
-        plot.plot_activity(
-            "TRF",
-            TECH_info["stations"]["activity"],
-            list(TECH_sessions["all"]["sessions"].values()),
-            list(TECH_info["stations"]["all"].keys()),
-            os.path.join(common.OUT_PATH, PathCS["path_out"]),
-            "station_activity.png",
-        )
-        plot.plot_network(
-            "CRF",
-            TECH_sessions,
-            TECH_sessions["all"]["a priori"]["x0"],
-            TECH_info["sources"]["datum"],
-            TECH_info["sources"]["reduced"],
-            TECH_info["sources"]["number_observations"],
-            os.path.join(common.OUT_PATH, PathCS["path_out"]),
-        )
-        plot.plot_network(
-            "TRF",
-            TECH_sessions,
-            TECH_sessions["all"]["a priori"]["x0"],
-            TECH_info["stations"]["datum"],
-            TECH_info["stations"]["reduced"]["a priori"]
-            + TECH_info["stations"]["reduced"]["criteriaNotFulfilled"],
-            TECH_info["stations"]["session_participation"],
-            os.path.join(common.OUT_PATH, PathCS["path_out"]),
-        )
+        crf_plot = len(TECH_info["sources"]["activity"]) != 0
+        trf_plot = len(TECH_info["stations"]["activity"]) != 0
+        if crf_plot:
+            plot.plot_activity(
+                "CRF",
+                TECH_info["sources"]["activity"],
+                list(TECH_sessions["all"]["sessions"].values()),
+                TECH_info["sources"]["all"],
+                os.path.join(common.OUT_PATH, PathCS["path_out"]),
+                "source_activity.png",
+            )
+            plot.plot_network(
+                "CRF",
+                TECH_sessions,
+                TECH_sessions["all"]["a priori"]["x0"],
+                TECH_info["sources"]["datum"],
+                TECH_info["sources"]["reduced"],
+                TECH_info["sources"]["number_observations"],
+                os.path.join(common.OUT_PATH, PathCS["path_out"]),
+            )
+        if trf_plot:
+            plot.plot_activity(
+                "TRF",
+                TECH_info["stations"]["activity"],
+                list(TECH_sessions["all"]["sessions"].values()),
+                list(TECH_info["stations"]["all"].keys()),
+                os.path.join(common.OUT_PATH, PathCS["path_out"]),
+                "station_activity.png",
+            )
+            plot.plot_network(
+                "TRF",
+                TECH_sessions,
+                TECH_sessions["all"]["a priori"]["x0"],
+                TECH_info["stations"]["datum"],
+                TECH_info["stations"]["reduced"]["a priori"]
+                + TECH_info["stations"]["reduced"]["criteriaNotFulfilled"],
+                TECH_info["stations"]["session_participation"],
+                os.path.join(common.OUT_PATH, PathCS["path_out"]),
+            )
+        del crf_plot, trf_plot
     if ParamCS["out_plot"]:
         LOG.info("\nPlots are saved to DATA/OUT/" + PathCS["path_out"] + "!")
     del TECH_info["sources"]["activity"]

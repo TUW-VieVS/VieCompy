@@ -59,7 +59,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
             common.WARNING_COLOR[0]
             + "Attention! Single-session solution mode ist active! Station positions, "
             "source coordinates, EOP and tropospheric parameters are session-wise "
-            "estimated \nbased on the provided parameterization!"
+            "estimated \n(or fixed) based on the provided parameterization!"
             + common.WARNING_COLOR[1]
         )
 
@@ -82,12 +82,15 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
             "source_fix_selection",
         ]:
             ParamCS[t] = 0
-        for t in ["STAXYZ", "SOURADE", "EOP", "TROTOT", "TGNTOT", "TGETOT"]:
+        for t in ["TROTOT", "TGNTOT", "TGETOT"]:
             ParamCS[t] = 2
+        for t in ["STAXYZ", "EOP", "SOURADE"]:
+            if ParamCS[t] == 1:
+                ParamCS[t] = 2
         ParamCS["station_estSTA_criteria"] = [0, 0]
 
         # check datum mode
-        if ParamCS["singlesession_solution_datum_mode"] not in ["all", "TRF"]:
+        if ParamCS["singlesession_solution_trf_datum_mode"] not in ["all", "TRF"]:
             LOG.error(
                 common.ERROR_COLOR[0]
                 + "Please select valid datum mode for single-session solution (all stations "
@@ -95,8 +98,17 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
                 + common.ERROR_COLOR[1]
             )
             exit()
+        if ParamCS["singlesession_solution_crf_datum_mode"] not in ["all", "CRF"]:
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + "Please select valid datum mode for single-session solution (all sources "
+                "or solely sources included in the a priori CRF). Process stops ..."
+                + common.ERROR_COLOR[1]
+            )
+            exit()
     else:
-        ParamCS["singlesession_solution_datum_mode"] = 0
+        ParamCS["singlesession_solution_trf_datum_mode"] = 0
+        ParamCS["singlesession_solution_crf_datum_mode"] = 0
         ParamCS["out_singlesession_solution_trf"] = 0
         ParamCS["out_singlesession_solution_eop"] = 0
         ParamCS["out_singlesession_solution_tropo"] = 0
@@ -131,6 +143,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
         ParamCS["vlbi_satellite_datum_TRF_NNT"] = 0
         ParamCS["vlbi_satellite_datum_TRF_NNR"] = 0
         ParamCS["vlbi_satellite_datum_TRF_NNS"] = 0
+        ParamCS["vlbi_satellite_station_add_velocity_ties_constraints"] = 0
 
     # check if station velocities AND coordinates are estimated (otherwise velocities are fixed)
     if (ParamCS["STAXYZ"] == 0) and (ParamCS["VELXYZ"] == 1):
@@ -140,6 +153,11 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
             + "\tStation velocities cannot be estimated without station coordinates! Station "
             "velocities will be fixed!" + common.WARNING_COLOR[1]
         )
+
+    if ParamCS["VELXYZ"] == 0:
+        ParamCS["station_add_constant_velocity_constraints"] = 0
+        ParamCS["station_add_velocity_ties_constraints"] = 0
+        ParamCS["vlbi_satellite_station_add_velocity_ties_constraints"] = 0
 
     # check reference epoch for station position estimation
     if ParamCS["STAXYZ"] == 1 and ParamCS["VELXYZ"]:
@@ -268,18 +286,27 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
     # check if source coordinates are estimated
     if ParamCS["SOURADE"] == 0 or ParamCS["SOURADE"] == 2:
         ## change CRF related input
-        (
-            ParamCS["vlbi_datum_CRF_NNR"],
-            ParamCS["vlbi_datum_CRF_dz"],
-            ParamCS["cons_datum_CRF_method"],
-            ParamCS["datum_CRF_scaling_rotation"],
-            ParamCS["source_reduce_selection"],
-            ParamCS["source_reduce_formal_error"],
-            ParamCS["source_fix_selection"],
-            PathCS["vlbi_path_source_datum"],
-            PathCS["vlbi_path_source_reduce"],
-            PathCS["vlbi_path_source_fix"],
-        ) = (0, 0, "", "", 0, 0, 0, "", "", "")
+        if ParamCS["est_singlesession_solution"] == 0:
+            (
+                ParamCS["vlbi_datum_CRF_NNR"],
+                ParamCS["vlbi_datum_CRF_dz"],
+                ParamCS["datum_CRF_scaling_rotation"],
+                ParamCS["source_reduce_selection"],
+                ParamCS["source_reduce_formal_error"],
+                ParamCS["source_fix_selection"],
+                PathCS["vlbi_path_source_datum"],
+                PathCS["vlbi_path_source_reduce"],
+                PathCS["vlbi_path_source_fix"],
+            ) = (0, 0, "", 0, 0, 0, "", "", "")
+        else:
+            (
+                ParamCS["source_reduce_selection"],
+                ParamCS["source_reduce_formal_error"],
+                ParamCS["source_fix_selection"],
+                PathCS["vlbi_path_source_datum"],
+                PathCS["vlbi_path_source_reduce"],
+                PathCS["vlbi_path_source_fix"],
+            ) = (0, 0, 0, "", "", "")
     else:
         if not ParamCS["source_reduce_selection"]:
             PathCS["vlbi_path_source_reduce"], ParamCS["source_reduce_formal_error"] = (
@@ -655,6 +682,50 @@ def get_pickle_content(list_of_sessions_in_pickle, list_of_sessions_in_folder) -
             + common.WARNING_COLOR[1]
         )
         return {}
+
+
+def check_SNX_statisticsblk(solution_statistics, flag_print2console):
+    statistics = [
+        "NUMBER_OF_OBSERVATIONS",
+        "NUMBER_OF_UNKNOWNS",
+        "NUMBER_OF_DEGREES_OF_FREEDOM",
+        "WEIGHTED_SQUARE_SUM_OF_O-C",
+        "SQUARE_SUM_OF_RESIDUALS_(VTPV)",
+        "VARIANCE_FACTOR",
+    ]
+
+    for s in statistics:
+        if s not in solution_statistics:
+            if s in ["NUMBER_OF_OBSERVATIONS", "NUMBER_OF_UNKNOWNS"]:  # throw error
+                LOG.error(
+                    common.ERROR_COLOR[0]
+                    + "Information on "
+                    + s
+                    + " is missing in the SINEX file! Process stops ..."
+                    + common.ERROR_COLOR[1]
+                )
+            if s == "NUMBER_OF_DEGREES_OF_FREEDOM":  # throw warning
+                if flag_print2console:
+                    LOG.warning(
+                        common.WARNING_COLOR[0]
+                        + "Information on degree of freedom is missing in the SINEX file! Dof is derived as n_obs - n_unk, this assumes that n_cons is zero!"
+                        + common.WARNING_COLOR[1]
+                    )
+                solution_statistics[s] = (
+                    solution_statistics["NUMBER_OF_OBSERVATIONS"]
+                    - solution_statistics["NUMBER_OF_UNKNOWNS"]
+                )
+            elif s == "SQUARE_SUM_OF_RESIDUALS_(VTPV)":
+                if flag_print2console:
+                    LOG.warning(
+                        common.WARNING_COLOR[0]
+                        + "Information on vTPv is missing in the SINEX file! vTPv will be derived using lTPl - dxT*b!"
+                        + common.WARNING_COLOR[1]
+                    )
+                solution_statistics[s] = None
+            else:
+                solution_statistics[s] = None
+    return solution_statistics
 
 
 def check_station_information(TECH_sessions, TECH_info_stations) -> tuple[dict, dict]:
@@ -1290,7 +1361,7 @@ def check_station_velocity_ties_between_stations(
                     )
                     exit()
 
-            list(zip(veltie_index_code1, veltie_index_code2))
+            list_of_indices = list(zip(veltie_index_code1, veltie_index_code2))
             codes_in_pairs = {pair[1][CI.index("Code")] for pair in list_of_indices}
             t_sorted = [
                 TECH_info_stations["code"][tt]
@@ -1306,10 +1377,9 @@ def check_station_velocity_ties_between_stations(
 
 
 def _set_interval(MI, start, end):
-    lst = list(MI)
-    lst[I("Start_Epoch")] = start
-    lst[I("End_Epoch")] = end
-    return tuple(lst)
+    MI = _change_index_in_multiindex(MI, "Start_Epoch", start)
+    MI = _change_index_in_multiindex(MI, "End_Epoch", end)
+    return MI
 
 
 def check_source_information(TECH_sessions, TECH_info_sources) -> tuple[dict, dict]:
@@ -1656,14 +1726,14 @@ def check_parameterization_of_combined_solution(
             ):
                 code = name2code[sta]
                 new_index_pos = [
-                    ("STAX", code, ref_ep, interval[0], interval[1]),
-                    ("STAY", code, ref_ep, interval[0], interval[1]),
-                    ("STAZ", code, ref_ep, interval[0], interval[1]),
+                    (technique, "STAX", code, ref_ep, interval[0], interval[1]),
+                    (technique, "STAY", code, ref_ep, interval[0], interval[1]),
+                    (technique, "STAZ", code, ref_ep, interval[0], interval[1]),
                 ]
                 new_index_vel = [
-                    ("VELX", code, ref_ep, interval[0], interval[1]),
-                    ("VELY", code, ref_ep, interval[0], interval[1]),
-                    ("VELZ", code, ref_ep, interval[0], interval[1]),
+                    (technique, "VELX", code, ref_ep, interval[0], interval[1]),
+                    (technique, "VELY", code, ref_ep, interval[0], interval[1]),
+                    (technique, "VELZ", code, ref_ep, interval[0], interval[1]),
                 ]
 
                 if (
@@ -1672,16 +1742,58 @@ def check_parameterization_of_combined_solution(
                     if ParamCS["vlbi_satellite"] == "separate":
                         new_index_pos.extend(
                             [
-                                ("STAX_S", code, ref_ep, interval[0], interval[1]),
-                                ("STAY_S", code, ref_ep, interval[0], interval[1]),
-                                ("STAZ_S", code, ref_ep, interval[0], interval[1]),
+                                (
+                                    "vlbi2satellite",
+                                    "STAX",
+                                    code,
+                                    ref_ep,
+                                    interval[0],
+                                    interval[1],
+                                ),
+                                (
+                                    "vlbi2satellite",
+                                    "STAY",
+                                    code,
+                                    ref_ep,
+                                    interval[0],
+                                    interval[1],
+                                ),
+                                (
+                                    "vlbi2satellite",
+                                    "STAZ",
+                                    code,
+                                    ref_ep,
+                                    interval[0],
+                                    interval[1],
+                                ),
                             ]
                         )
                         new_index_vel.extend(
                             [
-                                ("VELX_S", code, ref_ep, interval[0], interval[1]),
-                                ("VELY_S", code, ref_ep, interval[0], interval[1]),
-                                ("VELZ_S", code, ref_ep, interval[0], interval[1]),
+                                (
+                                    "vlbi2satellite",
+                                    "VELX",
+                                    code,
+                                    ref_ep,
+                                    interval[0],
+                                    interval[1],
+                                ),
+                                (
+                                    "vlbi2satellite",
+                                    "VELY",
+                                    code,
+                                    ref_ep,
+                                    interval[0],
+                                    interval[1],
+                                ),
+                                (
+                                    "vlbi2satellite",
+                                    "VELZ",
+                                    code,
+                                    ref_ep,
+                                    interval[0],
+                                    interval[1],
+                                ),
                             ]
                         )
 
@@ -1781,13 +1893,15 @@ def check_parameterization_of_combined_solution(
     TECH_info["stations"]["reduced"]["criteriaNotFulfilled"] = add_reduce
 
     ## remove stations which are subsequently removed (reduced) from velcons and velties
-    sta_est_code = set([t[1] for t in index_est])
+    sta_est_code = set([t[CI.index("Code")] for t in index_est])
     velcons = {}
     for sta in TECH_info["stations"]["velcons"]:
         code = name2code[sta]
         if code in sta_est_code:
             sta_est_velcons = [
-                [t[3], t[4]] for t in index_est if t[0] == "STAX" and t[1] == code
+                [t[CI.index("Start_Epoch")], t[CI.index("End_Epoch")]]
+                for t in index_est
+                if t[CI.index("Type")] == "STAX" and t[CI.index("Code")] == code
             ]
             for station_add_constant_velocity_constraints in TECH_info["stations"][
                 "velcons"
@@ -1829,57 +1943,61 @@ def check_parameterization_of_combined_solution(
     ### seasonal variations of station positions
     if ParamCS["STAAR"] or ParamCS["STAAE"] or ParamCS["STAAN"]:
         for sta_epoch in [
-            t for t in index_est if t[0] == "STAX"
+            t for t in index_est if t[common.MULTIINDEX_LEVELS.index("Type")] == "STAX"
         ]:  # estimated stations -> estimate amplitudes
-            if sta_epoch[1] in TECH_info["stations"]["seasonal_variations"]:
+            idx_code = common.MULTIINDEX_LEVELS.index("Code")
+            if (
+                sta_epoch[common.MULTIINDEX_LEVELS.index("Code")]
+                in TECH_info["stations"]["seasonal_variations"]
+            ):
                 if ParamCS["STAAR"] == 1:  # amplitudes (semi-annual, annual)
                     index_est = [
                         *index_est,
-                        ("ARCsa", *sta_epoch[1:]),
-                        ("ARSsa", *sta_epoch[1:]),
-                        ("ARCa", *sta_epoch[1:]),
-                        ("ARSa", *sta_epoch[1:]),
+                        (sta_epoch[0], "ARCsa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "ARSsa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "ARCa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "ARSa", *sta_epoch[idx_code:]),
                     ]
                 if ParamCS["STAAE"] == 1:
                     index_est = [
                         *index_est,
-                        ("AECsa", *sta_epoch[1:]),
-                        ("AESsa", *sta_epoch[1:]),
-                        ("AECa", *sta_epoch[1:]),
-                        ("AESa", *sta_epoch[1:]),
+                        (sta_epoch[0], "AECsa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "AESsa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "AECa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "AESa", *sta_epoch[idx_code:]),
                     ]
                 if ParamCS["STAAN"] == 1:
                     index_est = [
                         *index_est,
-                        ("ANCsa", *sta_epoch[1:]),
-                        ("ANSsa", *sta_epoch[1:]),
-                        ("ANCa", *sta_epoch[1:]),
-                        ("ANSa", *sta_epoch[1:]),
+                        (sta_epoch[0], "ANCsa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "ANSsa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "ANCa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "ANSa", *sta_epoch[idx_code:]),
                     ]
             else:
                 if ParamCS["STAAR"] == 1:  # amplitudes (semi-annual, annual)
                     index_fix = [
                         *index_fix,
-                        ("ARCsa", *sta_epoch[1:]),
-                        ("ARSsa", *sta_epoch[1:]),
-                        ("ARCa", *sta_epoch[1:]),
-                        ("ARSa", *sta_epoch[1:]),
+                        (sta_epoch[0], "ARCsa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "ARSsa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "ARCa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "ARSa", *sta_epoch[idx_code:]),
                     ]
                 if ParamCS["STAAE"] == 1:
                     index_fix = [
                         *index_fix,
-                        ("AECsa", *sta_epoch[1:]),
-                        ("AESsa", *sta_epoch[1:]),
-                        ("AECa", *sta_epoch[1:]),
-                        ("AESa", *sta_epoch[1:]),
+                        (sta_epoch[0], "AECsa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "AESsa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "AECa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "AESa", *sta_epoch[idx_code:]),
                     ]
                 if ParamCS["STAAN"] == 1:
                     index_fix = [
                         *index_fix,
-                        ("ANCsa", *sta_epoch[1:]),
-                        ("ANSsa", *sta_epoch[1:]),
-                        ("ANCa", *sta_epoch[1:]),
-                        ("ANSa", *sta_epoch[1:]),
+                        (sta_epoch[0], "ANCsa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "ANSsa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "ANCa", *sta_epoch[idx_code:]),
+                        (sta_epoch[0], "ANSa", *sta_epoch[idx_code:]),
                     ]
 
     ## Source
@@ -1889,14 +2007,17 @@ def check_parameterization_of_combined_solution(
         for ref_ep in TECH_info["sources"]["all"][sou]:
             for ep in TECH_info["sources"]["all"][sou][ref_ep]:
                 new_index = [
-                    ("RS_RA", sou, ref_ep, ep[0], ep[1]),
-                    ("RS_DE", sou, ref_ep, ep[0], ep[1]),
-                    ("RS_RAR", sou, ref_ep, ep[0], ep[1]),
-                    ("RS_DER", sou, ref_ep, ep[0], ep[1]),
+                    (technique, "RS_RA", sou, ref_ep, ep[0], ep[1]),
+                    (technique, "RS_DE", sou, ref_ep, ep[0], ep[1]),
+                    (technique, "RS_RAR", sou, ref_ep, ep[0], ep[1]),
+                    (technique, "RS_DER", sou, ref_ep, ep[0], ep[1]),
                 ]
                 #### all sources are fixed
                 if ParamCS["SOURADE"] == 0:
                     index_fix = [*index_fix, *new_index[0:2]]
+                #### all sources are reduced
+                elif ParamCS["SOURADE"] == 2:
+                    index_red = [*index_red, *new_index[0:2]]
                 #### sources are estimated - check if some are reduced/fixed
                 elif ParamCS["SOURADE"] == 1:
                     ##### source is estimated (= not reduced or fixed)
@@ -1932,20 +2053,30 @@ def check_parameterization_of_combined_solution(
             ### EOPs are fixed
             if ParamCS[param] == 0:
                 for mjd in global_parameters[param].epochs:
-                    index_fix = [*index_fix, (param, "----", mjd[0], mjd[1], mjd[2])]
+                    index_fix = [
+                        *index_fix,
+                        (technique, param, "----", mjd[0], mjd[1], mjd[2]),
+                    ]
             ### EOPs are estimated
             if ParamCS[param] == 1:
                 for mjd in global_parameters[param].epochs:
-                    index_est = [*index_est, (param, "----", mjd[0], mjd[1], mjd[2])]
+                    index_est = [
+                        *index_est,
+                        (technique, param, "----", mjd[0], mjd[1], mjd[2]),
+                    ]
             # EOPs are reduced
             elif ParamCS[param] == 2:
                 for mjd in global_parameters[param].epochs:
-                    index_red = [*index_red, (param, "----", mjd[0], mjd[1], mjd[2])]
+                    index_red = [
+                        *index_red,
+                        (technique, param, "----", mjd[0], mjd[1], mjd[2]),
+                    ]
         ### Tropospheric parameters are always reduced
         elif param in {"TGETOT", "TGNTOT", "TROTOT"}:
             with concurrent.futures.ThreadPoolExecutor() as executor:
                 result = executor.map(
                     _collect_indices,
+                    itertools.repeat(technique),
                     itertools.repeat(param),
                     [x for x in global_parameters[param].epochs],  # codes
                     [x for x in global_parameters[param].epochs.values()],  # epochs
@@ -1956,11 +2087,6 @@ def check_parameterization_of_combined_solution(
             )
             index_red = [*index_red, *index_red_param]
 
-    # add index - technique
-    index_est = [(technique,) + t for t in index_est]
-    index_red = [(technique,) + t for t in index_red]
-    index_fix = [(technique,) + t for t in index_fix]
-
     ## calculate dimensions for new N-matrix = number of estimated global parameters
     index_est, index_red, index_fix = (
         list(set(index_est)),
@@ -1968,47 +2094,17 @@ def check_parameterization_of_combined_solution(
         list(set(index_fix)),
     )
     ci_type = CI.index("Type")
-    nest["STA"] = sum(
-        [
-            1
-            for t in index_est
-            if t[ci_type] in ["STAX", "STAY", "STAZ", "STAX_S", "STAY_S", "STAZ_S"]
-        ]
-    )
-    nred["STA"] = sum(
-        [
-            1
-            for t in index_red
-            if t[ci_type] in ["STAX", "STAY", "STAZ", "STAX_S", "STAY_S", "STAZ_S"]
-        ]
-    )
-    nfix["STA"] = sum(
-        [
-            1
-            for t in index_fix
-            if t[ci_type] in ["STAX", "STAY", "STAZ", "STAX_S", "STAY_S", "STAZ_S"]
-        ]
-    )
+    nest["STA"] = sum([1 for t in index_est if t[ci_type] in ["STAX", "STAY", "STAZ"]])
+    nred["STA"] = sum([1 for t in index_red if t[ci_type] in ["STAX", "STAY", "STAZ"]])
+    nfix["STA"] = sum([1 for t in index_fix if t[ci_type] in ["STAX", "STAY", "STAZ"]])
     nest["STA_VEL"] = sum(
-        [
-            1
-            for t in index_est
-            if t[ci_type] in ["VELX", "VELY", "VELZ", "VELX_S", "VELY_S", "VELZ_S"]
-        ]
+        [1 for t in index_est if t[ci_type] in ["VELX", "VELY", "VELZ"]]
     )
     nred["STA_VEL"] = sum(
-        [
-            1
-            for t in index_red
-            if t[ci_type] in ["VELX", "VELY", "VELZ", "VELX_S", "VELY_S", "VELZ_S"]
-        ]
+        [1 for t in index_red if t[ci_type] in ["VELX", "VELY", "VELZ"]]
     )
     nfix["STA_VEL"] = sum(
-        [
-            1
-            for t in index_fix
-            if t[ci_type] in ["VELX", "VELY", "VELZ", "VELX_S", "VELY_S", "VELZ_S"]
-        ]
+        [1 for t in index_fix if t[ci_type] in ["VELX", "VELY", "VELZ"]]
     )
     nest["seasA"] = sum([1 for t in index_est if t[ci_type] in common.SHA])
     nfix["seasA"] = sum([1 for t in index_fix if t[ci_type] in common.SHA])
@@ -2264,7 +2360,12 @@ def _find_most_common_interval(code1_interval, code2_intervals, codes_obs_interv
             (
                 code1_interval[CI.index("Start_Epoch")]
                 if code1_interval[CI.index("Start_Epoch")] != 0.0
-                else min([t[0] for t in codes_obs_intervals[code1_interval[1]]])
+                else min(
+                    [
+                        t[0]
+                        for t in codes_obs_intervals[code1_interval[CI.index("Code")]]
+                    ]
+                )
             ),  # start epoch of first interval
             code1_interval[CI.index("End_Epoch")],
         ]
@@ -2273,7 +2374,9 @@ def _find_most_common_interval(code1_interval, code2_intervals, codes_obs_interv
                 (
                     code2_int[CI.index("Start_Epoch")]
                     if code2_int[CI.index("Start_Epoch")] != 0.0
-                    else min([t[0] for t in codes_obs_intervals[code2_int[1]]])
+                    else min(
+                        [t[0] for t in codes_obs_intervals[code2_int[CI.index("Code")]]]
+                    )
                 ),  # start epoch of first interval
                 code2_int[CI.index("End_Epoch")],
             ]
@@ -2291,10 +2394,10 @@ def _find_most_common_interval(code1_interval, code2_intervals, codes_obs_interv
     return flag_most_common_interval
 
 
-def _collect_indices(ptype, code, mjd):
+def _collect_indices(techn, ptype, code, mjd):
     index_type_code = []
     for ep in mjd:
-        index_type_code = [*index_type_code, (ptype, code, ep, None, None)]
+        index_type_code = [*index_type_code, (techn, ptype, code, ep, None, None)]
     return index_type_code
 
 
@@ -2555,13 +2658,6 @@ def check_datum_constraints(ParamCS, print2console) -> dict:
     if print2console:
         # TRF
         if ParamCS["STAXYZ"]:
-            if ParamCS["vlbi_datum_TRF_NNT"] != 1:
-                LOG.warning(
-                    common.WARNING_COLOR[0]
-                    + "For the estimation of station coordinates solely from VLBI, NNT conditions should be "
-                    "applied! This estimation might not work ..."
-                    + common.WARNING_COLOR[1]
-                )
             if (
                 ParamCS["vlbi_satellite"] == "separate"
                 and ParamCS["vlbi_satellite_datum_TRF_NNT"] == 1
@@ -2573,7 +2669,7 @@ def check_datum_constraints(ParamCS, print2console) -> dict:
                     "NNT conditions are necessary! Check for over-constraining ..."
                     + common.WARNING_COLOR[1]
                 )
-            if (
+            elif (
                 ParamCS["vlbi_satellite"] == "combined"
                 and ParamCS["vlbi_datum_TRF_NNT"] == 1
             ):
@@ -2584,19 +2680,27 @@ def check_datum_constraints(ParamCS, print2console) -> dict:
                     "NNT conditions are necessary! Check for over-constraining ..."
                     + common.WARNING_COLOR[1]
                 )
+            elif ParamCS["vlbi_datum_TRF_NNT"] != 1:
+                LOG.warning(
+                    common.WARNING_COLOR[0]
+                    + "For the estimation of station coordinates solely from VLBI, NNT conditions should be "
+                    "applied! This estimation might not work ..."
+                    + common.WARNING_COLOR[1]
+                )
         if est_EOP != 0:
             if ParamCS["vlbi_datum_TRF_NNR"] == 0:
                 LOG.warning(
                     common.WARNING_COLOR[0]
-                    + "For the estimation of EOPs solely from VLBI, NNR conditions should be applied! This estimation "
+                    + "If EOPs are estimated, NNR conditions should be applied! This estimation "
                     "might not work ..." + common.WARNING_COLOR[1]
                 )
-            if ParamCS["vlbi_satellite"] != "":
-                LOG.warning(
-                    common.WARNING_COLOR[0]
-                    + "For the estimation of EOPs solely from VLBI observations to satellites, NNR conditions should be applied! This estimation "
-                    "might not work ..." + common.WARNING_COLOR[1]
-                )
+            if ParamCS["vlbi_satellite"] == "separate":
+                if ParamCS["vlbi_satellite_datum_TRF_NNR"] == 0:
+                    LOG.warning(
+                        common.WARNING_COLOR[0]
+                        + "If EOPs are estimated, NNR conditions should be applied! This estimation "
+                        "might not work ..." + common.WARNING_COLOR[1]
+                    )
         elif est_EOP == 0 and (
             ParamCS["vlbi_datum_TRF_NNR"] or ParamCS["vlbi_satellite_datum_TRF_NNR"]
         ):
@@ -2666,20 +2770,34 @@ def check_fulfillment_of_datum_constraints(
 
     # TRF
     if apply_datum_cond["TRF"] != {}:
-        STAX = list(
-            set([t for t in ref_TRF_CRF["TRF"].index if t[CI.index("Type")] == "STAX"])
+        STAXYZ = list(
+            set(
+                [
+                    t
+                    for t in ref_TRF_CRF["TRF"].index
+                    if (
+                        t[CI.index("Type")] in ["STAX", "STAY", "STAZ"]
+                        and t[CI.index("Technique")] != "vlbi2satellite"
+                    )
+                ]
+            )
         )
-        vel_components = (
-            ["VELX", "VELY", "VELZ"]
-            if "rates" in apply_datum_cond["TRF"]["quasar"]
-            else 0
+        VELXYZ = list(
+            set(
+                [
+                    t
+                    for t in ref_TRF_CRF["TRF"].index
+                    if (
+                        t[CI.index("Type")] in ["VELX", "VELY", "VELZ"]
+                        and t[CI.index("Technique")] != "vlbi2satellite"
+                    )
+                ]
+            )
         )
 
         ## check NNT condition fulfillment
         if "NNT" in apply_datum_cond["TRF"]["quasar"]:
-            fulfillment = _check_fulfillment_of_TRF_NNT(
-                dx_global, ["STAX", "STAY", "STAZ"], vel_components
-            )
+            fulfillment = _check_fulfillment_of_TRF_NNT(dx_global, STAXYZ, VELXYZ)
             datum_cond_fulfillment["TRF"]["quasar"]["NNT"] = fulfillment[0]
             if len(fulfillment) == 2:
                 datum_cond_fulfillment["TRF"]["quasar"]["NNT_rate"] = fulfillment[1]
@@ -2688,9 +2806,8 @@ def check_fulfillment_of_datum_constraints(
         if "NNR" in apply_datum_cond["TRF"]["quasar"]:
             fulfillment = _check_fulfillment_of_TRF_NNR(
                 dx_global,
-                STAX,
-                ["STAX", "STAY", "STAZ"],
-                vel_components,
+                STAXYZ,
+                VELXYZ,
                 ref_TRF_CRF["TRF"],
             )
             datum_cond_fulfillment["TRF"]["quasar"]["NNR"] = fulfillment[0]
@@ -2700,16 +2817,36 @@ def check_fulfillment_of_datum_constraints(
         # additional check for TRF derived from VLBI observations to satellites
         if "satellite" in apply_datum_cond["TRF"]:
             LOG.info("Check for VLBI observations to satellite:")
+            STAXYZ = list(
+                set(
+                    [
+                        t
+                        for t in ref_TRF_CRF["TRF"].index
+                        if (
+                            t[CI.index("Type")] in ["STAX", "STAY", "STAZ"]
+                            and t[CI.index("Technique")] == "vlbi2satellite"
+                        )
+                    ]
+                )
+            )
+            VELXYZ = list(
+                set(
+                    [
+                        t
+                        for t in ref_TRF_CRF["TRF"].index
+                        if (
+                            t[CI.index("Type")] in ["VELX", "VELY", "VELZ"]
+                            and t[CI.index("Technique")] == "vlbi2satellite"
+                        )
+                    ]
+                )
+            )
             ## check NNT condition fulfillment
             if "NNT" in apply_datum_cond["TRF"]["satellite"]:
                 fulfillment = _check_fulfillment_of_TRF_NNT(
                     dx_global,
-                    ["STAX_S", "STAY_S", "STAZ_S"],
-                    (
-                        ["VELX_S", "VELY_S", "VELZ_S"]
-                        if "rates" in apply_datum_cond["TRF"]["satellite"]
-                        else 0
-                    ),
+                    STAXYZ,
+                    VELXYZ,
                 )
                 datum_cond_fulfillment["TRF"]["satellite"]["NNT"] = fulfillment[0]
                 if len(fulfillment) == 2:
@@ -2721,13 +2858,8 @@ def check_fulfillment_of_datum_constraints(
             if "NNR" in apply_datum_cond["TRF"]["satellite"]:
                 fulfillment = _check_fulfillment_of_TRF_NNR(
                     dx_global,
-                    STAX,
-                    ["STAX_S", "STAY_S", "STAZ_S"],
-                    (
-                        ["VELX_S", "VELY_S", "VELZ_S"]
-                        if "rates" in apply_datum_cond["TRF"]["satellite"]
-                        else 0
-                    ),
+                    STAXYZ,
+                    VELXYZ,
                     ref_TRF_CRF["TRF"],
                 )
                 datum_cond_fulfillment["TRF"]["satellite"]["NNR"] = fulfillment[0]
@@ -2754,60 +2886,75 @@ def check_fulfillment_of_datum_constraints(
 def _check_fulfillment_of_TRF_NNT(dx_global, pos, vel):
     datum_cond_fulfillment_TRF_NNT = pd.Series(
         [
-            sum(dx_global[(slice(None), pos[0])]),
-            sum(dx_global[(slice(None), pos[1])]),
-            sum(dx_global[(slice(None), pos[2])]),
+            sum(dx_global.loc[[t for t in pos if t[CI.index("Type")] == "STAX"]]),
+            sum(dx_global.loc[[t for t in pos if t[CI.index("Type")] == "STAY"]]),
+            sum(dx_global.loc[[t for t in pos if t[CI.index("Type")] == "STAZ"]]),
         ],
-        index=["TRF_Tx", "TRF_Ty", "TRF_Tz"],
+        index=pd.MultiIndex.from_tuples(
+            [
+                (pos[0][CI.index("Technique")], "TRF_Tx"),
+                (pos[0][CI.index("Technique")], "TRF_Ty"),
+                (pos[0][CI.index("Technique")], "TRF_Tz"),
+            ],
+            names=["Technique", "Type"],
+        ),
     )
 
     if any(abs(datum_cond_fulfillment_TRF_NNT) > 1e-9):
         LOG.error(
             common.ERROR_COLOR[0]
-            + "check_fulfillment_of_datum_constraints: NNT conditions of station positions are not fulfilled (>1e-9)!"
+            + "check_fulfillment_of_datum_constraints: NNT conditions of are not fulfilled (>1e-9)!"
             + common.ERROR_COLOR[1]
         )
         print(datum_cond_fulfillment_TRF_NNT)
     else:
-        LOG.info("NNT conditions of station positions are fulfilled (<1e-9)!")
+        LOG.info("NNT conditions are fulfilled (<1e-9)!")
 
     ### rates
-    if isinstance(vel, list):
+    if len(vel) != 0:
         datum_cond_fulfillment_TRF_NNTr = pd.Series(
             [
-                sum(dx_global[(slice(None), vel[0])]),
-                sum(dx_global[(slice(None), vel[1])]),
-                sum(dx_global[(slice(None), vel[2])]),
+                sum(dx_global.loc[[t for t in vel if t[CI.index("Type")] == "VELX"]]),
+                sum(dx_global.loc[[t for t in vel if t[CI.index("Type")] == "VELY"]]),
+                sum(dx_global.loc[[t for t in vel if t[CI.index("Type")] == "VELZ"]]),
             ],
-            index=["TRF_Tvx", "TRF_Tvy", "TRF_Tvz"],
+            index=pd.MultiIndex.from_tuples(
+                [
+                    (vel[0][CI.index("Technique")], "TRF_Tvx"),
+                    (vel[0][CI.index("Technique")], "TRF_Tvy"),
+                    (vel[0][CI.index("Technique")], "TRF_Tvz"),
+                ],
+                names=["Technique", "Type"],
+            ),
         )
 
         if any(abs(datum_cond_fulfillment_TRF_NNTr) > 1e-9):
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "check_fulfillment_of_datum_constraints: NNT conditions of station velocities are not fulfilled (>1e-9)!"
+                + "check_fulfillment_of_datum_constraints: NNT rate conditions are not fulfilled (>1e-9)!"
                 + common.ERROR_COLOR[1]
             )
             print(datum_cond_fulfillment_TRF_NNTr)
         else:
-            LOG.info("NNT conditions of station velocities are fulfilled (<1e-9)!")
+            LOG.info("NNT rate conditions are fulfilled (<1e-9)!")
         return [datum_cond_fulfillment_TRF_NNT, datum_cond_fulfillment_TRF_NNTr]
     else:
         return [datum_cond_fulfillment_TRF_NNT]
 
 
-def _check_fulfillment_of_TRF_NNR(dx_global, STAX, pos, vel, ref_TRF):
+def _check_fulfillment_of_TRF_NNR(dx_global, pos, vel, ref_TRF):
     TRF_NNR = np.zeros(3)
+    STAX = [t for t in pos if t[CI.index("Type")] == "STAX"]
     for idx, stax in enumerate(STAX):
         x0 = [
-            ref_TRF[_change_index_in_multiindex(stax, "Type", pos[0])],
-            ref_TRF[_change_index_in_multiindex(stax, "Type", pos[1])],
-            ref_TRF[_change_index_in_multiindex(stax, "Type", pos[2])],
+            ref_TRF[_change_index_in_multiindex(stax, "Type", "STAX")],
+            ref_TRF[_change_index_in_multiindex(stax, "Type", "STAY")],
+            ref_TRF[_change_index_in_multiindex(stax, "Type", "STAZ")],
         ]
         dx = [
-            dx_global[_change_index_in_multiindex(stax, "Type", pos[0])],
-            dx_global[_change_index_in_multiindex(stax, "Type", pos[1])],
-            dx_global[_change_index_in_multiindex(stax, "Type", pos[2])],
+            dx_global[_change_index_in_multiindex(stax, "Type", "STAX")],
+            dx_global[_change_index_in_multiindex(stax, "Type", "STAY")],
+            dx_global[_change_index_in_multiindex(stax, "Type", "STAZ")],
         ]
         ### normalizing vectors (quasi equivalent to scaling of x0_norm) - to ensure more numerical stability
         ### of cross product
@@ -2818,48 +2965,59 @@ def _check_fulfillment_of_TRF_NNR(dx_global, STAX, pos, vel, ref_TRF):
 
     datum_cond_fulfillment_TRF_NNR = pd.Series(
         [TRF_NNR[0], TRF_NNR[1], TRF_NNR[2]],
-        index=["TRF_Rx", "TRF_Ry", "TRF_Rz"],
+        index=pd.MultiIndex.from_tuples(
+            [
+                (pos[0][CI.index("Technique")], "TRF_Rx"),
+                (pos[0][CI.index("Technique")], "TRF_Ry"),
+                (pos[0][CI.index("Technique")], "TRF_Rz"),
+            ],
+            names=["Technique", "Type"],
+        ),
     )
 
     if any(abs(datum_cond_fulfillment_TRF_NNR) > 1e-9):
         LOG.error(
             common.ERROR_COLOR[0]
-            + "check_fulfillment_of_datum_constraints: NNR conditions of station positions are not fulfilled (>1e-9)!"
+            + "check_fulfillment_of_datum_constraints: NNR conditions are not fulfilled (>1e-9)!"
             + common.ERROR_COLOR[1]
         )
         print(datum_cond_fulfillment_TRF_NNR)
     else:
-        LOG.info("NNR conditions of station positions are fulfilled (<1e-9)!")
+        LOG.info("NNR conditions are fulfilled (<1e-9)!")
 
     ### rates
-    if isinstance(vel, list):
+    if len(vel) != 0:
         TRF_NNRv = np.zeros(3)
         for idx, stax in enumerate(STAX):
             x0 = [
-                ref_TRF[_change_index_in_multiindex(stax, "Type", pos[0])],
-                ref_TRF[_change_index_in_multiindex(stax, "Type", pos[1])],
-                ref_TRF[_change_index_in_multiindex(stax, "Type", pos[2])],
+                ref_TRF[_change_index_in_multiindex(stax, "Type", "STAX")],
+                ref_TRF[_change_index_in_multiindex(stax, "Type", "STAY")],
+                ref_TRF[_change_index_in_multiindex(stax, "Type", "STAZ")],
             ]
             dx = [
-                dx_global[_change_index_in_multiindex(stax, "Type", pos[0])],
-                dx_global[_change_index_in_multiindex(stax, "Type", pos[1])],
-                dx_global[_change_index_in_multiindex(stax, "Type", pos[2])],
+                dx_global[_change_index_in_multiindex(stax, "Type", "STAX")],
+                dx_global[_change_index_in_multiindex(stax, "Type", "STAY")],
+                dx_global[_change_index_in_multiindex(stax, "Type", "STAZ")],
             ]
             vx0 = [
-                ref_TRF[_change_index_in_multiindex(stax, "Type", vel[0])],
-                ref_TRF[_change_index_in_multiindex(stax, "Type", vel[1])],
-                ref_TRF[_change_index_in_multiindex(stax, "Type", vel[2])],
+                ref_TRF[_change_index_in_multiindex(stax, "Type", "VELX")],
+                ref_TRF[_change_index_in_multiindex(stax, "Type", "VELY")],
+                ref_TRF[_change_index_in_multiindex(stax, "Type", "VELZ")],
             ]
             dvx = [
-                dx_global[_change_index_in_multiindex(stax, "Type", vel[0])],
-                dx_global[_change_index_in_multiindex(stax, "Type", vel[1])],
-                dx_global[_change_index_in_multiindex(stax, "Type", vel[2])],
+                dx_global[_change_index_in_multiindex(stax, "Type", "VELX")],
+                dx_global[_change_index_in_multiindex(stax, "Type", "VELY")],
+                dx_global[_change_index_in_multiindex(stax, "Type", "VELZ")],
             ]
             ### normalizing vectors (quasi equivalent to scaling of x0_norm) - to ensure more numerical stability
             ### of cross product
             x0_norm = np.array(x0) / np.linalg.norm(x0)
             dx_norm = np.array(dx) / np.linalg.norm(dx)
-            vx0_norm = np.array(vx0) / np.linalg.norm(vx0)
+            vx0_norm = (
+                np.array(vx0) / np.linalg.norm(vx0)
+                if vx0 != [0.0, 0.0, 0.0]
+                else [0.0, 0.0, 0.0]
+            )
             dvx_norm = np.array(dvx) / np.linalg.norm(dvx)
             cp_norm1 = np.cross(x0_norm, dvx_norm)
             cp_norm2 = np.cross(dx_norm, vx0_norm)
@@ -2867,18 +3025,25 @@ def _check_fulfillment_of_TRF_NNR(dx_global, STAX, pos, vel, ref_TRF):
 
         datum_cond_fulfillment_TRF_NNRr = pd.Series(
             [TRF_NNRv[0], TRF_NNRv[1], TRF_NNRv[2]],
-            index=["TRF_Rvx", "TRF_Rvy", "TRF_Rvz"],
+            index=pd.MultiIndex.from_tuples(
+                [
+                    (pos[0][CI.index("Technique")], "TRF_Rvx"),
+                    (pos[0][CI.index("Technique")], "TRF_Rvy"),
+                    (pos[0][CI.index("Technique")], "TRF_Rvz"),
+                ],
+                names=["Technique", "Type"],
+            ),
         )
 
         if any(abs(datum_cond_fulfillment_TRF_NNRr) > 1e-9):
             LOG.error(
                 common.ERROR_COLOR[0]
-                + "check_fulfillment_of_datum_constraints: NNR conditions of station velocities are not fulfilled (>1e-9)!"
+                + "check_fulfillment_of_datum_constraints: NNR rate conditions are not fulfilled (>1e-9)!"
                 + common.ERROR_COLOR[1]
             )
             print(datum_cond_fulfillment_TRF_NNRr)
         else:
-            LOG.info("NNR conditions of station velocities are fulfilled (<1e-9)!")
+            LOG.info("NNR rate conditions are fulfilled (<1e-9)!")
         return [datum_cond_fulfillment_TRF_NNR, datum_cond_fulfillment_TRF_NNRr]
     else:
         return [datum_cond_fulfillment_TRF_NNR]

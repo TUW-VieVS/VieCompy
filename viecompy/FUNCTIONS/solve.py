@@ -16,6 +16,7 @@ from .adaptNEQ import BACKWARD_SINGLESESSION_Sol
 from .applyCONS import generate_matrix_for_datum_constraints
 from .applyCONS import applyDATUM
 from .check import check_datum_constraints
+from .check import check_fulfillment_of_datum_constraints
 from .SINEX2Session import Session
 from . import common
 from .common import _change_index_in_multiindex
@@ -30,7 +31,7 @@ CI = common.MULTIINDEX_LEVELS
 
 
 def solveCOMB(
-    N, b, TRF_reference_epoch, x0
+    N, b, TRF_reference_epoch, x0, check_condition_number
 ) -> tuple[pd.Series, pd.Series, pd.DataFrame]:
     """This function is used to calculate the estimates of the global parameters and the cofactor-matrix.
 
@@ -42,6 +43,8 @@ def solveCOMB(
     :type TRF_reference_epoch: float/ dict
     :param x0: a priori values of global solution
     :type x0: MultiIndex DataFrame
+    :param check_condition_number: flag if condition number should be checked
+    :type check_condition_number: int
 
     :return: estimates and total estimates of global parameters, cofactor matrix
     :rtype: MultiIndex DataFrame
@@ -63,15 +66,16 @@ def solveCOMB(
         x, x0 = _estimate_total_values(dx, x0, TRF_reference_epoch)
 
         # check condition number of N
-        if len(dx) != 0:
-            cond_N = np.linalg.cond(N)
-            if cond_N > 1e5:
-                out = (
-                    "\tN is badly scaled! The condition number of the normal equation matrix is: "
-                    + str(cond_N)
-                    + "!"
-                )
-                LOG.warning(common.WARNING_COLOR[0] + out + common.WARNING_COLOR[1])
+        if check_condition_number:
+            if len(dx) != 0:
+                cond_N = np.linalg.cond(N)
+                if cond_N > 1e5:
+                    out = (
+                        "\tN is badly scaled! The condition number of the normal equation matrix is: "
+                        + str(cond_N)
+                        + "!"
+                    )
+                    LOG.warning(common.WARNING_COLOR[0] + out + common.WARNING_COLOR[1])
 
         return dx.sort_index(), x.sort_index(), Q
 
@@ -157,8 +161,8 @@ def _estimate_total_values(
 def solveBWS_SSS_parallel(
     COMB_sessions, dx_comb, Q_comb, x0_comb, ParamCS, PathGS
 ) -> dict:
-    """This function is used to calculate the estimates of the session-wise reduced parameters and the cofactor matrix
-    per session.
+    """This function is used to calculate the estimates of the session-wise reduced parameters within the backward
+     solution (BWS)/parameters within a single-session solution (SSS) and the cofactor matrix per session.
 
     :param COMB_sessions: objects of class Session
     :type COMB_sessions: dictionary of objects
@@ -190,7 +194,6 @@ def solveBWS_SSS_parallel(
                 executor.map(
                     _singlesession_solution_per_session,
                     [x for x in iter_sessions],
-                    itertools.repeat(x0_comb),
                     itertools.repeat(PathGS["path_out"]),
                     itertools.repeat(ParamCS),
                     list(range(1, len(iter_sessions) + 1)),
@@ -265,7 +268,6 @@ def solveBWS_SSS_parallel(
 
 def _singlesession_solution_per_session(
     sess: str,
-    x0: pd.Series,
     out_path: str,
     ParamCS: dict,
     current_number_of_session: int,
@@ -284,21 +286,22 @@ def _singlesession_solution_per_session(
         sw_sol = pickle.load(file)
     os.remove(common.OUT_PATH / out_path / "CACHE_sw" / sess)
 
-    N, b, lTPl, vTPv = (
+    N, b, lTPl, vTPv, x0 = (
         sw_sol.N,
         sw_sol.b,
         sw_sol.lTPl,
         sw_sol.vTPv,
+        sw_sol.x0,
     )
 
     # add geodetic datum (based on all stations, or solely stations in a priori TRF - check log_aprDATA.txt)
     ## get information from NEQ
-    stations_in_NEQ = [
-        t[CI.index("Code")] for t in N.index[N.index.get_level_values("Type") == "STAX"]
-    ]
-    stations_in_NEQ_satelliteobs = [
-        t[CI.index("Code")]
-        for t in N.index[N.index.get_level_values("Type") == "STAX_S"]
+    mask_x = N.index.get_level_values("Type") == "STAX"
+    mask_t = N.index.get_level_values("Technique") != "vlbi2satellite"
+    stations_in_NEQ = [t[CI.index("Code")] for t in N.index[mask_x & mask_t]]
+    mask_t = N.index.get_level_values("Technique") == "vlbi2satellite"
+    stations_in_NEQ_vlbi2satellite = [
+        t[CI.index("Code")] for t in N.index[mask_x & mask_t]
     ]
     sources_in_NEQ = [
         t[CI.index("Code")]
@@ -309,6 +312,18 @@ def _singlesession_solution_per_session(
         for t in N.index[N.index.get_level_values("Type").isin(common.EOP)]
     ]
 
+    if not any(stations_in_NEQ):
+        ParamCS["STAXYZ"] = 0
+    if not any(sources_in_NEQ):
+        ParamCS["SOURADE"] = 0
+    if not any(eop_in_NEQ):
+        ParamCS["EOP"] = 0
+        ParamCS["XPO"] = 0
+        ParamCS["YPO"] = 0
+        ParamCS["UT"] = 0
+        ParamCS["NUT_X"] = 0
+        ParamCS["NUT_Y"] = 0
+
     ## check datum constraints
     if current_number_of_session == 1:  # print to console - yes
         apply_datum_cond = check_datum_constraints(ParamCS, 1)
@@ -316,43 +331,52 @@ def _singlesession_solution_per_session(
         apply_datum_cond = check_datum_constraints(ParamCS, 0)
     if len(stations_in_NEQ) == 0:
         apply_datum_cond["TRF"]["quasar"] = ""
-    if len(stations_in_NEQ_satelliteobs) == 0:
+    if len(stations_in_NEQ_vlbi2satellite) == 0:
         apply_datum_cond["TRF"]["satellite"] = ""
     if len(sources_in_NEQ) == 0:
         apply_datum_cond["CRF"] = ""
 
-    # generate and apply datum matrix based on selected mode (all or TRF)
-    if ParamCS["singlesession_solution_datum_mode"] == "all":
+    # generate and apply datum matrix based on selected mode
+    ## TRF (all or solely stations provided in a priori TRF)
+    if ParamCS["singlesession_solution_trf_datum_mode"] == "all":
         datum_stations = stations_in_NEQ
-        datum_sources = sources_in_NEQ
-
-    elif ParamCS["singlesession_solution_datum_mode"] == "TRF":
+    elif ParamCS["singlesession_solution_trf_datum_mode"] == "TRF":
         # extract stations not in a priori TRF from log_aprDATA.txt
         with open(common.OUT_PATH / out_path / "log_aprDATA.txt", "r") as file:
             data = file.readlines()
         station_block = [0] * 2
-        source_block = [0] * 2
         for i_line, line in enumerate(data):
             if line.startswith("+STATION"):
                 station_block[0] = i_line + 1
             if line.startswith("-STATION"):
                 station_block[1] = i_line
+        station_block = data[station_block[0] : station_block[1]]
+        station_block = [
+            t.removesuffix("\n") for t in station_block if not t.startswith("*")
+        ]
+
+        ## remove from datum station list
+        datum_stations = list(set(stations_in_NEQ) - set(station_block))
+
+    ## CRF (all or solely sources provided in a priori CRF)
+    if ParamCS["singlesession_solution_crf_datum_mode"] == "all":
+        datum_sources = sources_in_NEQ
+    elif ParamCS["singlesession_solution_crf_datum_mode"] == "CRF":
+        # extract sources not in a priori CRF from log_aprDATA.txt
+        with open(common.OUT_PATH / out_path / "log_aprDATA.txt", "r") as file:
+            data = file.readlines()
+        source_block = [0] * 2
+        for i_line, line in enumerate(data):
             if line.startswith("+SOURCE"):
                 source_block[0] = i_line + 1
             if line.startswith("-SOURCE"):
                 source_block[1] = i_line
-        station_block = data[station_block[0] : station_block[1]]
         source_block = data[source_block[0] : source_block[1]]
-
-        station_block = [
-            t.removesuffix("\n") for t in station_block if not t.startswith("*")
-        ]
         source_block = [
             t.removesuffix("\n") for t in source_block if not t.startswith("*")
         ]
 
         ## remove from datum station/source list
-        datum_stations = list(set(stations_in_NEQ) - set(station_block))
         datum_sources = list(set(sources_in_NEQ) - set(source_block))
 
     ## generate datum matrix
@@ -407,7 +431,18 @@ def _singlesession_solution_per_session(
     )
 
     # solve NEQ system
-    dx, x, Q = solveCOMB(N, b, TRF_reference_epoch, x0)
+    dx, x, Q = solveCOMB(N, b, TRF_reference_epoch, x0, 0)
+
+    # check fulfillment of datum constraints
+    fulfillment_of_constraints = check_fulfillment_of_datum_constraints(
+        dx,
+        {"TRF": x0},
+        apply_datum_cond,
+    )
+
+    # calculate vTPv (see IERS SINEX v2.02 format description)
+    if vTPv is None:
+        vTPv = lTPl - dx.T.dot(b)
 
     sw = BACKWARD_SINGLESESSION_Sol(
         dx.sort_index(), x.sort_index(), lTPl, vTPv, Q.sort_index()
@@ -567,7 +602,7 @@ def solveCOVAR(
     Updates:"""
 
     try:
-        dxGbr = dx_comb.transpose().dot(b_comb)  # for lTPl calculation
+        iter_sessions = list(COMB_sessions["all"]["sessions"].keys())
 
         # get total number of observations, unknowns and constraints to calculate variance factor a posteriori
         num_obs_all, num_unk_all, num_cons_all = (
@@ -575,8 +610,6 @@ def solveCOVAR(
             num_unk_glob + num_red_param,
             sum(num_cons_soft.values()) + num_cons_datum + num_cons_vel,
         )
-
-        iter_sessions = list(COMB_sessions["all"]["sessions"].keys())
 
         num_of_prev_cons_sess_4BWS = {}
         for sess in iter_sessions:
@@ -597,25 +630,28 @@ def solveCOVAR(
             num_unk_all += num_of_prev_red_sess
             num_cons_all += num_of_prev_cons_sess
 
-        # calculate covariance matrix / standard deviation of global parameters
-        ## calculate variance factor a posteriori
-        dof_comb = num_obs_all - num_unk_all + num_cons_all  # degree of freedom
-        vTPv_comb = lTPl_comb - dxGbr  # vTPv of global solution
-        sigma0_2_comb = vTPv_comb / dof_comb  # variance of unit weight a posteriori
+        if not est_singlesession_solution:
+            dxGbr = dx_comb.transpose().dot(b_comb)  # for lTPl calculation
 
-        ## derive covariance matrices and extract variances/ standard deviations for global parameters
-        C_comb = sigma0_2_comb * Q_comb
-        std_dx_comb = _extract_standard_deviation(C_comb)
-        std_dx_comb = std_dx_comb.sort_index()
-        if len(std_dx_comb) != 0:
-            std_x_comb = _error_propagation_estimates(std_dx_comb, mx0)
-        else:
-            std_x_comb = std_dx_comb
+            # calculate covariance matrix / standard deviation of global parameters
+            ## calculate variance factor a posteriori
+            dof_comb = num_obs_all - num_unk_all + num_cons_all  # degree of freedom
+            vTPv_comb = lTPl_comb - dxGbr  # vTPv of global solution
+            sigma0_2_comb = vTPv_comb / dof_comb  # variance of unit weight a posteriori
 
-        ## derive correlations
-        corr_dx_sou = pd.Series()
-        if "RS_RA" in dx_comb.index.get_level_values("Type"):
-            corr_dx_sou = _derive_correlation(C_comb)
+            ## derive covariance matrices and extract variances/ standard deviations for global parameters
+            C_comb = sigma0_2_comb * Q_comb
+            std_dx_comb = _extract_standard_deviation(C_comb)
+            std_dx_comb = std_dx_comb.sort_index()
+            if len(std_dx_comb) != 0:
+                std_x_comb = _error_propagation_estimates(std_dx_comb, mx0)
+            else:
+                std_x_comb = std_dx_comb
+
+            ## derive correlations
+            corr_dx_sou = pd.Series()
+            if "RS_RA" in dx_comb.index.get_level_values("Type"):
+                corr_dx_sou = _derive_correlation(C_comb)
 
         # calculate covariance matrix / standard deviation of session-wise parameters
         path = common.OUT_PATH / out_path / "CACHE_bred"
@@ -636,9 +672,12 @@ def solveCOVAR(
 
                     # calculate variance factor a posteriori
                     dof_BWS = n_BWS - u_BWS + c_BWS  # degree of freedom
-                    sigma0_2_BWS = (
-                        vTPv_BWS / dof_BWS
-                    )  # variance of unit weight a posteriori
+                    if vTPv_BWS:
+                        sigma0_2_BWS = (
+                            vTPv_BWS / dof_BWS
+                        )  # variance of unit weight a posteriori
+                    else:  # TODO if vTPv not provided in SINEX - calculation of s02 missing ...
+                        sigma0_2_BWS = 1
 
                     # derive covariance matrices and extract variances/ standard deviations for session-wise parameters
                     C_BWS = sigma0_2_BWS * csess.Q
@@ -675,18 +714,32 @@ def solveCOVAR(
                     COMB_sessions[sess].BWS["dx"] = csess.dx
                     COMB_sessions[sess].BWS["standard_deviation_dx"] = std_SW
 
-        return (
-            COMB_sessions,
-            num_obs_all,
-            num_unk_all,
-            num_cons_all,
-            vTPv_comb,
-            sigma0_2_comb,
-            C_comb,
-            std_dx_comb,
-            std_x_comb,
-            corr_dx_sou,
-        )
+        if est_singlesession_solution:
+            return (
+                COMB_sessions,
+                num_obs_all,
+                num_unk_all,
+                num_cons_all,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
+        else:
+            return (
+                COMB_sessions,
+                num_obs_all,
+                num_unk_all,
+                num_cons_all,
+                vTPv_comb,
+                sigma0_2_comb,
+                C_comb,
+                std_dx_comb,
+                std_x_comb,
+                corr_dx_sou,
+            )
 
     except Exception:
         LOG.error(
@@ -714,7 +767,11 @@ def _extract_standard_deviation(Covar) -> pd.Series:
         var = [Covar.loc[p, p] for p in Covar.index]
         var = pd.Series(var, index=Covar.index)
         var = var.sort_index()
-        var = var.drop(common.TRANSFORMATION_PARAMETERS_TRF, errors="ignore")
+        var = var[
+            ~var.index.get_level_values("Type").isin(
+                common.TRANSFORMATION_PARAMETERS_TRF
+            )
+        ]
     else:
         raise TypeError("Input matrix must be a pandas DataFrame!")
 
@@ -799,79 +856,96 @@ def solve4addParam(dx_comb, std_dx_comb, std_x_comb):
                 # per station
                 for code in list(set(x_AC.index.get_level_values("Code"))):
                     code_AC = x_AC[x_AC.index.get_level_values("Code") == code]
-                    for startepoch in code_AC.index.get_level_values(
-                        "Start_Epoch"
-                    ):  # per interval
-                        ep_AC = code_AC[
-                            code_AC.index.get_level_values("Start_Epoch") == startepoch
-                        ]
-                        refepoch = ep_AC.index.get_level_values("Ref_Epoch").values[0]
-                        endepoch = ep_AC.index.get_level_values("End_Epoch").values[0]
-                        techn = ep_AC.index.get_level_values("Technique").values[0]
-
-                        ## extract values (cosine and sine)
-                        AC = dx_comb.loc[
-                            techn, type_cosine, code, refepoch, startepoch, endepoch
-                        ]
-                        AS = dx_comb.loc[
-                            techn,
-                            possible_types_SINE[i],
-                            code,
-                            refepoch,
-                            startepoch,
-                            endepoch,
-                        ]
-                        mAC = std_dx_comb.loc[
-                            techn, type_cosine, code, refepoch, startepoch, endepoch
-                        ]
-                        mAS = std_dx_comb.loc[
-                            techn,
-                            possible_types_SINE[i],
-                            code,
-                            refepoch,
-                            startepoch,
-                            endepoch,
-                        ]
-
-                        # calculate estimates amplitude and phase
-                        A2 = pow(AC, 2) + pow(AS, 2)
-                        A = np.sqrt(A2)
-                        phi = np.rad2deg(math.atan2(AS, AC))
-
-                        # calculate standard deviation using error propagation law
-                        mA = np.sqrt(
-                            (pow(-AC / A, 2) * pow(mAC, 2))
-                            + (pow(-AS / A, 2) * pow(mAS, 2))
-                        )
-                        mphi = np.rad2deg(
-                            np.sqrt(
-                                (pow(-AS / A2, 2) * pow(mAC, 2))
-                                + (pow(AC / A2, 2) * pow(mAS, 2))
-                            )
-                        )
-
-                        dx_seasonal_A_phi.extend([A, phi])
-                        mx_seasonal_A_phi.extend([mA, mphi])
-                        indices.extend(
-                            [
-                                (
-                                    techn,
-                                    new_type_A,
-                                    code,
-                                    refepoch,
-                                    startepoch,
-                                    endepoch,
-                                ),
-                                (
-                                    techn,
-                                    new_type_phi,
-                                    code,
-                                    refepoch,
-                                    startepoch,
-                                    endepoch,
-                                ),
+                    for techn in code_AC.index:
+                        technique = techn[CI.index("Technique")]
+                        code_AC_techn = code_AC.xs(technique, level="Technique")
+                        for startepoch in code_AC_techn.index.get_level_values(
+                            "Start_Epoch"
+                        ):  # per interval
+                            ep_AC = code_AC_techn[
+                                code_AC_techn.index.get_level_values("Start_Epoch")
+                                == startepoch
                             ]
-                        )
+                            refepoch = ep_AC.index.get_level_values("Ref_Epoch").values[
+                                0
+                            ]
+                            endepoch = ep_AC.index.get_level_values("End_Epoch").values[
+                                0
+                            ]
+
+                            ## extract values (cosine and sine)
+                            AC = dx_comb.loc[
+                                technique,
+                                type_cosine,
+                                code,
+                                refepoch,
+                                startepoch,
+                                endepoch,
+                            ]
+                            AS = dx_comb.loc[
+                                technique,
+                                possible_types_SINE[i],
+                                code,
+                                refepoch,
+                                startepoch,
+                                endepoch,
+                            ]
+                            mAC = std_dx_comb.loc[
+                                technique,
+                                type_cosine,
+                                code,
+                                refepoch,
+                                startepoch,
+                                endepoch,
+                            ]
+                            mAS = std_dx_comb.loc[
+                                technique,
+                                possible_types_SINE[i],
+                                code,
+                                refepoch,
+                                startepoch,
+                                endepoch,
+                            ]
+
+                            # calculate estimates amplitude and phase
+                            A2 = pow(AC, 2) + pow(AS, 2)
+                            A = np.sqrt(A2)
+                            phi = np.rad2deg(math.atan2(AS, AC))
+
+                            # calculate standard deviation using error propagation law
+                            mA = np.sqrt(
+                                (pow(-AC / A, 2) * pow(mAC, 2))
+                                + (pow(-AS / A, 2) * pow(mAS, 2))
+                            )
+                            mphi = np.rad2deg(
+                                np.sqrt(
+                                    (pow(-AS / A2, 2) * pow(mAC, 2))
+                                    + (pow(AC / A2, 2) * pow(mAS, 2))
+                                )
+                            )
+
+                            dx_seasonal_A_phi.extend([A, phi])
+                            mx_seasonal_A_phi.extend([mA, mphi])
+                            indices.extend(
+                                [
+                                    (
+                                        technique,
+                                        new_type_A,
+                                        code,
+                                        refepoch,
+                                        startepoch,
+                                        endepoch,
+                                    ),
+                                    (
+                                        technique,
+                                        new_type_phi,
+                                        code,
+                                        refepoch,
+                                        startepoch,
+                                        endepoch,
+                                    ),
+                                ]
+                            )
 
         if len(indices) != 0:
             # remove cosine and sine terms from series

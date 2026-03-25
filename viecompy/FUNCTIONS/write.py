@@ -117,8 +117,10 @@ def writeGLOBAL(
                 file.write(
                     "* station\t\t   dx [cm]\t\t   dy [cm]\t\t   dz [cm]\t\t   mx [cm]\t\t   my [cm]\t\t   mz [cm]\t   epoch\t   start\t   end\t\t#sess\n"
                 )
+                technique = "vlbi"
 
                 _writeGLOBAL_TRF(
+                    "vlbi",
                     ["STAX", "STAY", "STAZ"],
                     DX,
                     MX,
@@ -137,6 +139,7 @@ def writeGLOBAL(
                     "* station\t\t  vx [cm/y]\t\t  vy [cm/y]\t\t  vz [cm/y]\t\t  mvx [cm/y]\t  mvy [cm/y]\t  mvz [cm/y]\tepoch\t   start\t   end\t\t#sess\n"
                 )
                 _writeGLOBAL_TRF(
+                    "vlbi",
                     ["VELX", "VELY", "VELZ"],
                     DX,
                     MX,
@@ -157,7 +160,8 @@ def writeGLOBAL(
                     )
 
                     _writeGLOBAL_TRF(
-                        ["STAX_S", "STAY_S", "STAZ_S"],
+                        "vlbi2satellite",
+                        ["STAX", "STAY", "STAZ"],
                         DX,
                         MX,
                         COMB_info["vlbi"]["stations"]["code"],
@@ -175,7 +179,8 @@ def writeGLOBAL(
                         "* station\t\t  vx [cm/y]\t\t  vy [cm/y]\t\t  vz [cm/y]\t\t  mvx [cm/y]\t  mvy [cm/y]\t  mvz [cm/y]\tepoch\t   start\t   end\t\t#sess\n"
                     )
                     _writeGLOBAL_TRF(
-                        ["VELX_S", "VELY_S", "VELZ_S"],
+                        "vlbi2satellite",
+                        ["VELX", "VELY", "VELZ"],
                         DX,
                         MX,
                         COMB_info["vlbi"]["stations"]["code"],
@@ -208,6 +213,7 @@ def writeGLOBAL(
                     "* station period\t\tAR\t\t\tAE\t\t\tAN\t\t\tmAR\t\t\tmAE\t\t\tmAN\t\t phiR\t phiE\t phiN\t mphiR\t mphiE\t mphiN\n"
                 )
                 _writeGLOBAL_SEASA(
+                    "vlbi",
                     DX,
                     MX,
                     COMB_info["vlbi"]["stations"]["code"],
@@ -220,6 +226,30 @@ def writeGLOBAL(
                 )
             file.write("-TRF/SEASONAL_VARIATION\n")
             file.write(block_separator)
+
+            if ParamCS["vlbi_satellite"] == "separate":
+                file.write("+TRF/SEASONAL_VARIATION - SATELLITE\n")
+                if True in check4amplitudes.values():
+                    file.write(
+                        "* period [solar days], amplitudes in REN and formal errors [cm], phases in REN and formal errors [deg]\n"
+                    )
+                    file.write(
+                        "* station period\t\tAR\t\t\tAE\t\t\tAN\t\t\tmAR\t\t\tmAE\t\t\tmAN\t\t phiR\t phiE\t phiN\t mphiR\t mphiE\t mphiN\n"
+                    )
+                    _writeGLOBAL_SEASA(
+                        "vlbi2satellite",
+                        DX,
+                        MX,
+                        COMB_info["vlbi"]["stations"]["code"],
+                        check4amplitudes,
+                        indices_per_amplitude,
+                        COMB_info["common"]["stations"]["seasonal_variations"][
+                            "period_sol"
+                        ],
+                        file,
+                    )
+                file.write("-TRF/SEASONAL_VARIATION - SATELLITE\n")
+                file.write(block_separator)
 
             # 4: EOP/PARAMETERIZATION
             file.write("+EOP/PARAMETERIZATION\n")
@@ -464,24 +494,19 @@ def _writeGLOBAL_TRFPARAM(
                     add = []
                 datum_definition_fulfillment.append(
                     _format_list_of_values(
-                        "datum definition fulfillment (satellite observations) (NNT [m])",
+                        "\t\t\t\t\t\t\t  (NNT* [m])",
                         info_constraints["datum"]["fulfillment_of_constraints"]["TRF"][
                             "satellite"
                         ]["NNT"].to_list(),
                         add,
-                    )
+                    ).replace("\n", "")
+                    + "\t (*VLBI observations to satellites)\n"
                 )
             if (
                 "NNR"
                 in info_constraints["datum"]["TRF"]["apply_conditions"]["satellite"]
             ):
-                if (
-                    "NNT"
-                    in info_constraints["datum"]["TRF"]["apply_conditions"]["satellite"]
-                ):
-                    tmp = "\t\t\t\t\t\t\t\t\t\t\t\t\t   (NNR [m^2])"
-                else:
-                    tmp = "datum definition fulfillment (satellite observations) (NNR [m^2])"
+                tmp = "\t\t\t\t\t\t\t  (NNR* [m^2])"
 
                 if (
                     "+ rates"
@@ -499,7 +524,8 @@ def _writeGLOBAL_TRFPARAM(
                             "satellite"
                         ]["NNR"].to_list(),
                         add,
-                    )
+                    ).replace("\n", "")
+                    + "\t (*VLBI observations to satellites)\n"
                 )
 
     list_of_datum_stations = _format_list("datum stations", sorted(datum_stations))
@@ -578,7 +604,14 @@ def _writeGLOBAL_TRFPARAM(
 
 
 def _writeGLOBAL_TRF(
-    indices, DX, MX, station_codes, station_intervals, station_participation, file
+    technique,
+    indices,
+    DX,
+    MX,
+    station_codes,
+    station_intervals,
+    station_participation,
+    file,
 ):
     stations_sorted = sorted(
         set(
@@ -588,7 +621,11 @@ def _writeGLOBAL_TRF(
             ]
         )
     )
-    DX_STA = DX[DX.index.get_level_values("Type") == indices[0]]
+    mask1 = DX.index.get_level_values("Technique") == technique  # technique
+    mask2 = DX.index.get_level_values("Type") == indices[0]  # coord x
+    mask = mask1 & mask2
+
+    DX_STA = DX[mask]
     for sta in stations_sorted:
         intervals = station_intervals[sta]
         participation = station_participation[sta]
@@ -623,6 +660,7 @@ def _writeGLOBAL_TRF(
 
 
 def _writeGLOBAL_SEASA(
+    technique,
     DX,
     MX,
     station_codes,
@@ -634,14 +672,18 @@ def _writeGLOBAL_SEASA(
     list_of_estimated_amplitudes = [
         k for k in check4amplitudes if check4amplitudes[k] == True
     ]
-    stations = DX[
-        DX.index.get_level_values("Type")
-        == indices_per_amplitude[list_of_estimated_amplitudes[0]][0][0]
-    ].index.get_level_values("Code")
+    stations = set(
+        DX[
+            DX.index.get_level_values("Type")
+            == indices_per_amplitude[list_of_estimated_amplitudes[0]][0][0]
+        ].index.get_level_values("Code")
+    )
     names = [station_codes[t] for t in stations]
     names, stations_sorted = map(
         list, zip(*sorted(zip(names, stations), key=lambda x: x[0].casefold()))
     )
+
+    DX = DX[DX.index.get_level_values("Technique") == technique]
 
     for sta in stations_sorted:
         file.write(" {:8s}\n".format(station_codes[sta]))
@@ -893,7 +935,7 @@ def writeSESSIONWISE(
     COMB_x0,
     COMB_mx0,
     COMB_info,
-    list_of_reduced_parameter,
+    list_of_sessionwise_parameter,
     out_folder,
     case,
 ):
@@ -907,8 +949,8 @@ def writeSESSIONWISE(
     :type COMB_mx0: pandas Series
     :param COMB_info: information on global solution regarding stations and sources
     :type COMB_info: dictionary
-    :param list_of_reduced_parameter: list of reduced parameters [type, code]
-    :type list_of_reduced_parameter: list of tuples
+    :param list_of_sessionwise_parameter: list of sessionwise parameters [type, code]
+    :type list_of_sessionwise_parameter: list of tuples
     :param out_folder: full path of output file
     :type out_folder: str
     :param case: case backward or session-wise and additional information (formal error/datum mode)
@@ -925,8 +967,10 @@ def writeSESSIONWISE(
         sort_index = sorted(range(len(list_of_epochs)), key=lambda k: list_of_epochs[k])
         list_of_sessions_sorted = [list_of_sessions[i] for i in sort_index]
 
-        # get list of reduced parameter types
-        list_of_reduced_parameter_types = set([t[0] for t in list_of_reduced_parameter])
+        # get list of parameter types
+        list_of_sessionwise_parameter_types = set(
+            [t[0] for t in list_of_sessionwise_parameter]
+        )
 
         for param in [
             ["STAX"],
@@ -936,7 +980,7 @@ def writeSESSIONWISE(
             ["TGNTOT"],
             ["TROTOT"],
         ]:
-            if len(set(param) & list_of_reduced_parameter_types) != 0:
+            if len(set(param) & list_of_sessionwise_parameter_types) != 0:
                 st = time.time()
                 if len(param) == 1:
                     param = param[0]
@@ -993,15 +1037,15 @@ def writeSESSIONWISE(
                     if param == "TRF":
                         file.write("+TRF/COORDINATES\n")
                         file.write(
-                            "* station\t\t   x [m]\t\t   y [m]\t\t   z [m]\t  mx [m]\t  my [m]\t  mz [m]\t\tepoch  session epoch\t  session\t\t\t\t\t    x0 [m]\t\t  y0 [m]\t\t  z0 [m]\t mx0 [m]\t my0 [m]\t mz0 [m]\tnote\n"
+                            "* station\t\t\tx [m]\t\t\t\ty [m]\t\t\t\tz [m]\t\t  mx [m]\t  my [m]\t  mz [m]\t\tepoch  session epoch\t  session\t\t\t\t\t   x0 [m]\t\t\t   y0 [m]\t\t\t   z0 [m]\t\t mx0 [m]\t my0 [m]\t mz0 [m]\tnote\n"
                         )
                         _writeSESSIONWISE_TRF(
-                            list_of_reduced_parameter,
+                            list_of_sessionwise_parameter,
                             list_of_sessions_sorted,
                             COMB_sessions,
                             COMB_info["vlbi"]["stations"]["code"],
-                            COMB_x0,
-                            COMB_mx0,
+                            COMB_x0 if case[0] == "BACKWARD" else pd.Series(),
+                            COMB_mx0 if case[0] == "BACKWARD" else pd.Series(),
                             file,
                         )
                         file.write("-TRF/COORDINATES\n")
@@ -1014,7 +1058,7 @@ def writeSESSIONWISE(
                             "* [mas] for NUT_X and NUT_Y, [mas] for UT, XPO, YPO\n* parameter dx [mas/ms] mx [mas/ms]\t\tepoch\t session\n"
                         )
                         _writeSESSIONWISE_EOP(
-                            list_of_reduced_parameter_types,
+                            list_of_sessionwise_parameter_types,
                             list_of_sessions_sorted,
                             COMB_sessions,
                             file,
@@ -1027,16 +1071,16 @@ def writeSESSIONWISE(
                         file.write("+CRF/COORDINATES\n")
                         file.writelines(
                             [
-                                "* station\t Ra\t\t\t\t\t De\t\t\t\t\t mRa\t mDe\t\tepoch  session epoch session\t Ra0\t\t\t\t De0\t\t\t\t mRa0\t mDe0\n",
-                                '* \t\t\t h\t m\t\ts\t\t °\t \'\t\t"\t\t s\t\t "\t\t\t\t\t\t\t\t\t\t\t h\t m\t\ts\t\t °\t \'\t\t"\t\t s\t\t "\n',
+                                "* station\tRa\t\t\t\t\t\tDe\t\t\t\t\t\t mRa\t\t\t mDe\t\t\t\tepoch session epoch session\t\t\t\t\t\tRa0\t\t\t\t\t\tDe0\t\t\t\t\t\t mRa0\t\t\t mDe0\n",
+                                '* \t\t\th\t m\t\ts\t\t\t°\t \'\t\t"\t\t\t s\t\t\t\t "\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\th\t m\t\ts\t\t\t°\t \'\t\t"\t\t\t s\t\t\t\t "\n',
                             ]
                         )
                         _writeSESSIONWISE_CRF(
-                            list_of_reduced_parameter,
+                            list_of_sessionwise_parameter,
                             list_of_sessions_sorted,
                             COMB_sessions,
-                            COMB_x0,
-                            COMB_mx0,
+                            COMB_x0 if case[0] == "BACKWARD" else pd.Series(),
+                            COMB_mx0 if case[0] == "BACKWARD" else pd.Series(),
                             file,
                         )
                         file.write("-CRF/COORDINATES\n")
@@ -1074,26 +1118,26 @@ def writeSESSIONWISE(
 
 
 def _writeSESSIONWISE_TRF(
-    list_of_reduced_parameter,
+    list_of_sessionwise_parameter,
     list_of_sessions_sorted,
     COMB_sessions,
     station_codes,
-    COMB_x0,
-    COMB_mx0,
+    x0,
+    mx0,
     file,
 ):
     """This function is used to write TRF estimates of session-wise/backward solution to file.
 
-    :param list_of_reduced_parameter: reduced parameter
-    :type list_of_reduced_parameter: list
+    :param list_of_sessionwise_parameter: sessionwise parameter
+    :type list_of_sessionwise_parameter: list
     :param list_of_sessions_sorted: sorted sessions
     :type list_of_sessions_sorted: list
     :param COMB_sessions: objects of class Session
     :type COMB_sessions: dictionary
-    :param COMB_x0: values of a priori values
-    :type COMB_x0: pandas Series
-    :param COMB_mx0: uncertainties of a priori values
-    :type COMB_mx0: pandas Series
+    :param x0: values of a priori values
+    :type x0: pandas Series
+    :param mx0: uncertainties of a priori values
+    :type mx0: pandas Series
     :param file: file
     :type file: TextIOWrapper
 
@@ -1101,184 +1145,170 @@ def _writeSESSIONWISE_TRF(
     Generated by: Lisa Kern, 10-2023
     Updates:
     """
-    list_of_reduced_STA = set(
-        [t[1] for t in list_of_reduced_parameter if t[0] == "STAX"]
+    list_of_sessionwise_STA = set(
+        [t[1] for t in list_of_sessionwise_parameter if t[0] == "STAX"]
     )
-    stations_sorted = sorted(set([station_codes[t] for t in list_of_reduced_STA]))
+    stations_sorted = sorted(set([station_codes[t] for t in list_of_sessionwise_STA]))
 
     xyz_types = [["STAX", "STAY", "STAZ"]]
-    est_satobs = 1 if "STAX_S" in [t[0] for t in list_of_reduced_parameter] else 0
-    if est_satobs:
-        xyz_types.append(["STAX_S", "STAY_S", "STAZ_S"])
+
+    flag_BWS = 1  # check if backward or single-session solution is derived (x0!)
+    if x0.size == 0:
+        flag_BWS = 0
 
     for red_sta in stations_sorted:
         for xyz_type in xyz_types:
-            if xyz_type[0] == "STAX":
-                add, note = "", ""
-            else:
-                add, note = "*", "*derived from VLBI observations to satellite"
             for sess in list_of_sessions_sorted:
                 sess_x = COMB_sessions[sess].BWS["x"]
+                if not flag_BWS:
+                    x0 = sess_x.subtract(COMB_sessions[sess].BWS["dx"])
                 sess_std = COMB_sessions[sess].BWS["standard_deviation_dx"]
                 code = list(station_codes.keys())[
                     list(station_codes.values()).index(red_sta)
                 ]
 
-                # TODO
-                techn = list(set(sess_x.index.get_level_values("Technique")))
-                if len(techn) > 1:
-                    LOG.error(
-                        common.ERROR_COLOR[0]
-                        + "More than one technique included in NEQs, generating output for both not implemented yet!"
-                        + common.ERROR_COLOR[1]
+                technique = list(
+                    set(
+                        sess_x.loc[
+                            sess_x.index.get_level_values("Type").isin(
+                                ["STAX", "STAY", "STAZ"]
+                            )
+                        ].index.get_level_values("Technique")
                     )
-                techn = techn[0]
-
-                find_red_sta = set(
-                    [
-                        t[CI.index("Code")]
-                        for t in sess_x.index
-                        if t[CI.index("Type")] == xyz_type[0]
-                    ]
                 )
-                if code in find_red_sta:
-                    for epoch in sess_x.loc[techn, xyz_type[0], code].keys():
-                        ref_epoch, start_epoch, end_epoch = (
-                            epoch[0],
-                            epoch[1],
-                            epoch[2],
-                        )
-                        line = _format_SESSIONWISE(
-                            "TRF",
-                            [
-                                red_sta + add,
-                                sess_x.loc[
-                                    techn,
-                                    xyz_type[0],
-                                    code,
-                                    ref_epoch,
-                                    start_epoch,
-                                    end_epoch,
-                                ],
-                                sess_x.loc[
-                                    techn,
-                                    xyz_type[1],
-                                    code,
-                                    ref_epoch,
-                                    start_epoch,
-                                    end_epoch,
-                                ],
-                                sess_x.loc[
-                                    techn,
-                                    xyz_type[2],
-                                    code,
-                                    ref_epoch,
-                                    start_epoch,
-                                    end_epoch,
-                                ],
-                                sess_std.loc[
-                                    techn,
-                                    xyz_type[0],
-                                    code,
-                                    ref_epoch,
-                                    start_epoch,
-                                    end_epoch,
-                                ],
-                                sess_std.loc[
-                                    techn,
-                                    xyz_type[1],
-                                    code,
-                                    ref_epoch,
-                                    start_epoch,
-                                    end_epoch,
-                                ],
-                                sess_std.loc[
-                                    techn,
-                                    xyz_type[2],
-                                    code,
-                                    ref_epoch,
-                                    start_epoch,
-                                    end_epoch,
-                                ],
-                                ref_epoch,
-                                COMB_sessions["all"]["sessions"][sess][0],
-                                sess,
-                                COMB_x0.loc[
-                                    techn,
-                                    xyz_type[0],
-                                    code,
-                                    ref_epoch,
-                                    start_epoch,
-                                    end_epoch,
-                                ],
-                                COMB_x0.loc[
-                                    techn,
-                                    xyz_type[1],
-                                    code,
-                                    ref_epoch,
-                                    start_epoch,
-                                    end_epoch,
-                                ],
-                                COMB_x0.loc[
-                                    techn,
-                                    xyz_type[2],
-                                    code,
-                                    ref_epoch,
-                                    start_epoch,
-                                    end_epoch,
-                                ],
-                                COMB_mx0.loc[
-                                    techn,
-                                    xyz_type[0],
-                                    code,
-                                    ref_epoch,
-                                    start_epoch,
-                                    end_epoch,
-                                ],
-                                COMB_mx0.loc[
-                                    techn,
-                                    xyz_type[1],
-                                    code,
-                                    ref_epoch,
-                                    start_epoch,
-                                    end_epoch,
-                                ],
-                                COMB_mx0.loc[
-                                    techn,
-                                    xyz_type[2],
-                                    code,
-                                    ref_epoch,
-                                    start_epoch,
-                                    end_epoch,
-                                ],
-                                note,
-                            ],
-                        )
-                        file.write(line)
+                for techn in technique:
+                    if techn != "vlbi2satellite":
+                        add, note = "", ""
                     else:
-                        continue
+                        add, note = "*", "*derived from VLBI observations to satellite"
+
+                    find_red_sta = set(
+                        [
+                            t[CI.index("Code")]
+                            for t in sess_x.index
+                            if t[CI.index("Type")] == xyz_type[0]
+                        ]
+                    )
+                    if code in find_red_sta:
+                        for epoch in sess_x.loc[techn, xyz_type[0], code].keys():
+                            ref_epoch, start_epoch, end_epoch = (
+                                epoch[0],
+                                epoch[1],
+                                epoch[2],
+                            )
+                            line = _format_SESSIONWISE(
+                                "TRF",
+                                [
+                                    red_sta + add,
+                                    sess_x.loc[
+                                        techn,
+                                        xyz_type[0],
+                                        code,
+                                        ref_epoch,
+                                        start_epoch,
+                                        end_epoch,
+                                    ],
+                                    sess_x.loc[
+                                        techn,
+                                        xyz_type[1],
+                                        code,
+                                        ref_epoch,
+                                        start_epoch,
+                                        end_epoch,
+                                    ],
+                                    sess_x.loc[
+                                        techn,
+                                        xyz_type[2],
+                                        code,
+                                        ref_epoch,
+                                        start_epoch,
+                                        end_epoch,
+                                    ],
+                                    sess_std.loc[
+                                        techn,
+                                        xyz_type[0],
+                                        code,
+                                        ref_epoch,
+                                        start_epoch,
+                                        end_epoch,
+                                    ],
+                                    sess_std.loc[
+                                        techn,
+                                        xyz_type[1],
+                                        code,
+                                        ref_epoch,
+                                        start_epoch,
+                                        end_epoch,
+                                    ],
+                                    sess_std.loc[
+                                        techn,
+                                        xyz_type[2],
+                                        code,
+                                        ref_epoch,
+                                        start_epoch,
+                                        end_epoch,
+                                    ],
+                                    ref_epoch,
+                                    COMB_sessions["all"]["sessions"][sess][0],
+                                    sess,
+                                    x0.loc[
+                                        techn,
+                                        xyz_type[0],
+                                        code,
+                                        ref_epoch,
+                                        start_epoch,
+                                        end_epoch,
+                                    ],
+                                    x0.loc[
+                                        techn,
+                                        xyz_type[1],
+                                        code,
+                                        ref_epoch,
+                                        start_epoch,
+                                        end_epoch,
+                                    ],
+                                    x0.loc[
+                                        techn,
+                                        xyz_type[2],
+                                        code,
+                                        ref_epoch,
+                                        start_epoch,
+                                        end_epoch,
+                                    ],
+                                    # mx0.loc[techn, xyz_type[0], code, ref_epoch, start_epoch, end_epoch],
+                                    # mx0.loc[techn, xyz_type[1], code, ref_epoch, start_epoch, end_epoch],
+                                    # mx0.loc[techn, xyz_type[2], code, ref_epoch, start_epoch, end_epoch],
+                                    0,
+                                    0,
+                                    0,
+                                    note,
+                                ],
+                            )
+                            file.write(line)
+                        else:
+                            continue
 
 
 def _writeSESSIONWISE_CRF(
-    list_of_reduced_parameter,
+    list_of_sessionwise_parameter,
     list_of_sessions_sorted,
     COMB_sessions,
-    COMB_x0,
-    COMB_mx0,
+    x0,
+    mx0,
     file,
 ):
     """This function is used to write CRF estimates of session-wise/backward solution to file.
 
-    :param list_of_reduced_parameter: reduced parameter
-    :type list_of_reduced_parameter: set
+    :param list_of_sessionwise_parameter: sessionwise parameter
+    :type list_of_sessionwise_parameter: set
     :param list_of_sessions_sorted: sorted sessions
     :type list_of_sessions_sorted: list
     :param COMB_sessions: objects of class Session
     :type COMB_sessions: dictionary
-    :param COMB_x0: values of a priori values
-    :type COMB_x0: pandas Series
-    :param COMB_mx0: uncertainties of a priori values
-    :type COMB_mx0: pandas Series
+    :param x0: values of a priori values
+    :type x0: pandas Series
+    :param mx0: uncertainties of a priori values
+    :type mx0: pandas Series
     :param file: file
     :type file: TextIOWrapper
 
@@ -1286,20 +1316,26 @@ def _writeSESSIONWISE_CRF(
     Generated by: Lisa Kern, 10-2023
     Updates:
     """
-    list_of_reduced_SOU = set(
-        [t[1] for t in list_of_reduced_parameter if t[0] == "RS_RA"]
+    list_of_sessionwise_SOU = set(
+        [t[1] for t in list_of_sessionwise_parameter if t[0] == "RS_RA"]
     )
 
     techn = "vlbi"
 
-    for name_red_sou in list_of_reduced_SOU:
+    flag_combined_x0 = x0.size != 0  # check for
+
+    for red_sou in list_of_sessionwise_SOU:
         for sess in list_of_sessions_sorted:
             sess_x = COMB_sessions[sess].BWS["x"]
+            if not flag_combined_x0:
+                x0 = sess_x.subtract(COMB_sessions[sess].BWS["dx"])
             sess_std = COMB_sessions[sess].BWS["standard_deviation_dx"]
 
-            find_red_sou = set([t[1] for t in sess_x.index])
-            if name_red_sou in find_red_sou:
-                for epoch in sess_x.loc[techn, "RS_RA", name_red_sou].keys():
+            red_sou_sess = sess_x[
+                sess_x.index.get_level_values("Type") == "RS_RA"
+            ].index.get_level_values("Code")
+            if red_sou in red_sou_sess:
+                for epoch in sess_x.loc[techn, "RS_RA", red_sou].keys():
                     ref_epoch, start_epoch, end_epoch = (
                         epoch[0],
                         epoch[1],
@@ -1308,11 +1344,11 @@ def _writeSESSIONWISE_CRF(
                     line = _format_SESSIONWISE(
                         "CRF",
                         [
-                            name_red_sou,
+                            red_sou,
                             sess_x.loc[
                                 techn,
                                 "RS_RA",
-                                name_red_sou,
+                                red_sou,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
@@ -1320,7 +1356,7 @@ def _writeSESSIONWISE_CRF(
                             sess_x.loc[
                                 techn,
                                 "RS_DE",
-                                name_red_sou,
+                                red_sou,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
@@ -1328,7 +1364,7 @@ def _writeSESSIONWISE_CRF(
                             sess_std.loc[
                                 techn,
                                 "RS_RA",
-                                name_red_sou,
+                                red_sou,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
@@ -1336,7 +1372,7 @@ def _writeSESSIONWISE_CRF(
                             sess_std.loc[
                                 techn,
                                 "RS_DE",
-                                name_red_sou,
+                                red_sou,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
@@ -1344,52 +1380,38 @@ def _writeSESSIONWISE_CRF(
                             ref_epoch,
                             COMB_sessions["all"]["sessions"][sess][0],
                             sess,
-                            COMB_x0.loc[
+                            x0.loc[
                                 techn,
                                 "RS_RA",
-                                name_red_sou,
+                                red_sou,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            COMB_x0.loc[
+                            x0.loc[
                                 techn,
                                 "RS_DE",
-                                name_red_sou,
+                                red_sou,
                                 ref_epoch,
                                 start_epoch,
                                 end_epoch,
                             ],
-                            COMB_mx0.loc[
-                                techn,
-                                "RS_RA",
-                                name_red_sou,
-                                ref_epoch,
-                                start_epoch,
-                                end_epoch,
-                            ],
-                            COMB_mx0.loc[
-                                techn,
-                                "RS_DE",
-                                name_red_sou,
-                                ref_epoch,
-                                start_epoch,
-                                end_epoch,
-                            ],
+                            # mx0.loc[techn, "RS_RA", red_sou, ref_epoch, start_epoch, end_epoch],
+                            # mx0.loc[techn, "RS_DE", red_sou, ref_epoch, start_epoch, end_epoch],
+                            0,
+                            0,
                         ],
                     )
                     file.write(line)
-                else:
-                    continue
 
 
 def _writeSESSIONWISE_EOP(
-    list_of_reduced_parameter_types, list_of_sessions_sorted, COMB_sessions, file
+    list_of_sessionwise_parameter_types, list_of_sessions_sorted, COMB_sessions, file
 ):
     """This function is used to write EOP estimates of session-wise/backward solution to file.
 
-    :param list_of_reduced_parameter_types: reduced parameter types
-    :type list_of_reduced_parameter_types: set
+    :param list_of_sessionwise_parameter_types: sessionwise parameter types
+    :type list_of_sessionwise_parameter_types: set
     :param list_of_sessions_sorted: sorted sessions
     :type list_of_sessions_sorted: list
     :param COMB_sessions: objects of class Session
@@ -1401,64 +1423,58 @@ def _writeSESSIONWISE_EOP(
     Generated by: Lisa Kern, 10-2023
     Updates:
     """
-    check4EOP = list(set(common.EOP) & list_of_reduced_parameter_types)
+    check4EOP = list(set(common.EOP) & list_of_sessionwise_parameter_types)
     check4EOP.sort()
     for red_eop in check4EOP:
         for sess in list_of_sessions_sorted:
             sess_dx = COMB_sessions[sess].BWS["dx"]
             sess_std = COMB_sessions[sess].BWS["standard_deviation_dx"]
 
-            # TODO
-            techn = list(set(sess_dx.index.get_level_values("Technique")))
-            if len(techn) > 1:
-                LOG.error(
-                    common.ERROR_COLOR[0]
-                    + "More than one technique included in NEQs, generating output for both not implemented yet!"
-                    + common.ERROR_COLOR[1]
-                )
-            techn = techn[0]
-
-            find_red_eop = set([t[CI.index("Type")] for t in sess_dx.index])
-            if red_eop in find_red_eop:
-                for epoch in sess_dx.loc[techn, red_eop, "----"].keys():
-                    ref_epoch, start_epoch, end_epoch = (
-                        epoch[0],
-                        epoch[1],
-                        epoch[2],
-                    )
-                    line = _format_SESSIONWISE(
-                        "EOP",
-                        [
-                            red_eop,
-                            sess_dx.loc[
-                                techn,
+            technique = list(set(sess_dx.index.get_level_values("Technique")))
+            for techn in technique:
+                find_red_eop = sess_dx[
+                    sess_dx.index.get_level_values("Technique") == techn
+                ].index.get_level_values("Type")
+                if red_eop in find_red_eop:
+                    for epoch in sess_dx.loc[techn, red_eop, "----"].keys():
+                        ref_epoch, start_epoch, end_epoch = (
+                            epoch[0],
+                            epoch[1],
+                            epoch[2],
+                        )
+                        line = _format_SESSIONWISE(
+                            "EOP",
+                            [
                                 red_eop,
-                                "----",
+                                sess_dx.loc[
+                                    techn,
+                                    red_eop,
+                                    "----",
+                                    ref_epoch,
+                                    start_epoch,
+                                    end_epoch,
+                                ],
+                                sess_std.loc[
+                                    techn,
+                                    red_eop,
+                                    "----",
+                                    ref_epoch,
+                                    start_epoch,
+                                    end_epoch,
+                                ],
                                 ref_epoch,
-                                start_epoch,
-                                end_epoch,
+                                sess,
                             ],
-                            sess_std.loc[
-                                techn,
-                                red_eop,
-                                "----",
-                                ref_epoch,
-                                start_epoch,
-                                end_epoch,
-                            ],
-                            ref_epoch,
-                            sess,
-                        ],
-                    )
-                    file.write(line)
-                else:
-                    continue
+                        )
+                        file.write(line)
+                    else:
+                        continue
 
 
 def _writeSESSIONWISE_TRO(param, list_of_sessions_sorted, COMB_sessions, file):
     """This function is used to write tropospheric estimates of session-wise/backward solution to file.
 
-    :param param: reduced parameter type
+    :param param: sessionwise parameter type
     :type param: str
     :param list_of_sessions_sorted: sorted sessions
     :type list_of_sessions_sorted: list
@@ -1475,66 +1491,60 @@ def _writeSESSIONWISE_TRO(param, list_of_sessions_sorted, COMB_sessions, file):
         sess_dx = COMB_sessions[sess].BWS["dx"]
         sess_std = COMB_sessions[sess].BWS["standard_deviation_dx"]
 
-        # TODO
-        techn = list(set(sess_dx.index.get_level_values("Technique")))
-        if len(techn) > 1:
-            LOG.error(
-                common.ERROR_COLOR[0]
-                + "More than one technique included in NEQs, generating output for both not implemented yet!"
-                + common.ERROR_COLOR[1]
-            )
-        techn = techn[0]
-
-        find_red_tro = set([t[CI.index("Type")] for t in sess_dx.index])
-        if param in find_red_tro:
-            stations = set(
-                sess_dx[
-                    sess_dx.index.get_level_values("Type") == param
-                ].index.get_level_values("Code")
-            )
-            for code in stations:
-                for epoch in sess_dx.loc[techn, param, code].keys():
-                    ref_epoch, start_epoch, end_epoch = (
-                        epoch[0],
-                        epoch[1],
-                        epoch[2],
-                    )
-                    line = _format_SESSIONWISE(
-                        "TRO",
-                        [
-                            param,
-                            COMB_sessions["all"]["stations"][code]["name"],
-                            sess_dx.loc[
-                                techn,
+        technique = list(set(sess_dx.index.get_level_values("Technique")))
+        for techn in technique:
+            find_red_tro = sess_dx[
+                sess_dx.index.get_level_values("Technique") == techn
+            ].index.get_level_values("Type")
+            if param in find_red_tro:
+                stations = set(
+                    sess_dx[
+                        sess_dx.index.get_level_values("Type") == param
+                    ].index.get_level_values("Code")
+                )
+                for code in stations:
+                    for epoch in sess_dx.loc[techn, param, code].keys():
+                        ref_epoch, start_epoch, end_epoch = (
+                            epoch[0],
+                            epoch[1],
+                            epoch[2],
+                        )
+                        line = _format_SESSIONWISE(
+                            "TRO",
+                            [
                                 param,
-                                code,
+                                COMB_sessions["all"]["stations"][code]["name"],
+                                sess_dx.loc[
+                                    techn,
+                                    param,
+                                    code,
+                                    ref_epoch,
+                                    start_epoch,
+                                    end_epoch,
+                                ]
+                                * 100,  # m -> cm
+                                sess_std.loc[
+                                    techn,
+                                    param,
+                                    code,
+                                    ref_epoch,
+                                    start_epoch,
+                                    end_epoch,
+                                ]
+                                * 100,  # m -> cm
                                 ref_epoch,
-                                start_epoch,
-                                end_epoch,
-                            ]
-                            * 100,  # m -> cm
-                            sess_std.loc[
-                                techn,
-                                param,
-                                code,
-                                ref_epoch,
-                                start_epoch,
-                                end_epoch,
-                            ]
-                            * 100,  # m -> cm
-                            ref_epoch,
-                            sess,
-                        ],
-                    )
-                    file.write(line)
-            else:
-                continue
+                                sess,
+                            ],
+                        )
+                        file.write(line)
+                else:
+                    continue
 
 
 def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_folder):
     """This function is used to write results of global solution to a file.
 
-    :param case: TRF or CRF + index
+    :param case: TRF or CRF + technique
     :type case: list
     :param COMB_info: information on global solution regarding stations and sources
     :type COMB_info: dictionary
@@ -1561,16 +1571,27 @@ def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
     """
 
     try:
+        # check for additional estimates from VLBI observations to satellites
+        vlbi_est = (
+            COMB_info["vlbi"]["stations"]["observation_types"]
+            if "observation_types" in COMB_info["vlbi"]["stations"]
+            else ""
+        )
+        if vlbi_est == "quasar + satellite (separate)" and case[1] == "vlbi2satellite":
+            add = "(estimated from satellite observations)"
+        elif vlbi_est == "quasar + satellite (combined)":
+            add = "(jointly estimated from quasar and satellite observations)"
+        else:
+            add = ""
+
         # filter TRF data
         if case[0] == "TRF":
-            if case[1] == "STAX":
-                indices_pos = ["STAX", "STAY", "STAZ"]
-                indices_vel = ["VELX", "VELY", "VELZ"]
+            indices_pos = ["STAX", "STAY", "STAZ"]
+            indices_vel = ["VELX", "VELY", "VELZ"]
+            if case[1] == "vlbi":
                 out_path = out_folder / "TRF_catalog.txt"
                 out_path_vievs = out_folder / "TRF_catalog_VieVS.txt"
-            elif case[1] == "STAX_S":
-                indices_pos = ["STAX_S", "STAY_S", "STAZ_S"]
-                indices_vel = ["VELX_S", "VELY_S", "VELZ_S"]
+            elif case[1] == "vlbi2satellite":
                 out_path = out_folder / "TRF_catalog_satellite.txt"
                 out_path_vievs = out_folder / "TRF_catalog_VieVS_satellite.txt"
 
@@ -1586,13 +1607,13 @@ def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                 )
             ]
 
-            techn = "vlbi"  # TODO
+            techn = case[1]
 
             # sorted list of stations
             global_stations = list(
                 set(
                     [
-                        (COMB_info[techn]["stations"]["code"][t[0]], t[1], t[2], t[3])
+                        (COMB_info["vlbi"]["stations"]["code"][t[0]], t[1], t[2], t[3])
                         for t in X.loc[techn, indices_pos[0]].index
                     ]
                 )
@@ -1625,7 +1646,9 @@ def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                         "\t\t\t\t\t\t\tSTATION POSITIONS AT EPOCH "
                         + reference_epochs[0]
                         + " AND VELOCITIES \n"
-                        + "\t\t\t\t\t\t\t\t\t\t\t\tVLBI STATIONS\n"
+                        + "\t\t\t\t\t\t\t\t\t\t\t\tVLBI STATIONS "
+                        + add
+                        + "\n"
                         + "\t\t\t\t\t\t\t\t\t(generated "
                         + datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                         + ")\n"
@@ -1644,10 +1667,12 @@ def writeCatalog(case, COMB_info, X, MX, CORR, object_dict, BWS_X, x0, mx0, out_
                         "\t\t\t\t\t\t\tSTATION POSITIONS AT EPOCHS "
                         + ", ".join(reference_epochs)
                         + " AND VELOCITIES* \n"
-                        + "\t\t\t\t\t\t\t\t\t\t\t\tVLBI STATIONS\n"
+                        + "\t\t\t\t\t\t\t\t\t\t\t\tVLBI STATIONS "
+                        + add
+                        + "\n"
                         + "\t\t\t\t\t\t(generated "
                         + datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                        + ", (*)velocities were not estimated!)\n"
+                        + ", *velocities were not estimated!)\n"
                     )
                     file.write(
                         "\nDOMES NB. SITE NAME\t\t   TECH. ID.\t\tX/Vx\t\t  Y/Vy\t\t\tZ/Vz\t Sigmas\t\t\t\t\tDATA_REF   DATA_START   DATA_END  \n"
@@ -2100,7 +2125,9 @@ def writeEOXY(
                 + COMB_sessions["all"]["a priori"]["reference_frames"]["CRF"]["frame"]
                 + "\n",
                 "EOP_SUBDAILY\t\t"
-                + COMB_sessions["all"]["a priori"]["parameterization"]["OceanTides"]
+                + ",".join(
+                    COMB_sessions["all"]["a priori"]["parameterization"]["OceanTides"]
+                )
                 + "\n",
                 "EOP_APRIORI\t\t\t"
                 + COMB_sessions["all"]["a priori"]["parameterization"]["EOP"]
@@ -2400,9 +2427,7 @@ def _format_list_of_values(
                 in_type, list_of_values[0], list_of_values[1], list_of_values[2]
             )
     else:
-        use_format = (
-            " {:s}:\t {:>+8f}, {:>+8f}, {:>+8f}  |  {:>+8f}, {:>+8f}, {:>+8f}\n"
-        )
+        use_format = " {:s}:\t {:+12.3e}, {:+12.3e}, {:+12.3e}  |  {:+12.3e}, {:+12.3e}, {:+12.3e}\n"
         formatting_list = use_format.format(
             in_type,
             list_of_values[0],
@@ -2508,26 +2533,26 @@ def _format_SESSIONWISE(in_type, columns) -> str:
     Updates:
     """
 
-    format4TRF = " {:8s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>10.3f}\t{:>10.3f}\t{:24s}\t{:>+14.4f}\t{:>+14.4f}\t{:>+14.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:30s}\n"
-    format4CRF = " {:8s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\t{:>10.3f}\t{:>10.3f}\t{:10s}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.0f}\t{:>+2.0f}\t{:>+2.4f}\t{:>+2.4f}\t{:>+2.4f}\n"
+    format4TRF = " {:8s}\t{:>+17.7f}\t{:>+17.7f}\t{:>+17.7f}\t{:>+8.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:>10.3f}\t{:>10.3f}\t{:24s}\t{:>+17.7f}\t{:>+17.7f}\t{:>+17.7f}\t{:>+8.4f}\t{:>+8.4f}\t{:>+8.4f}\t{:30s}\n"
+    format4CRF = " {:8s}\t{:>+3.0f} {:>+3.0f}\t{:>+12.8f}\t{:>+3.0f}\t{:>+3.0f}\t{:>+12.8f}\t{:>+12.8f}\t{:>+12.8f}\t{:>10.3f}\t{:>10.3f}\t{:24s}\t{:>+3.0f}\t{:>+3.0f}\t{:>+12.8f}\t{:>+3.0f}\t{:>+3.0f}\t{:>+12.8f}\t{:>+12.8f}\t{:>+12.8f}\n"
     format4EOP = " {:8s}\t{:>+10.5f}\t{:>+10.6f}\t{:>10.3f}\t{:10s}\n"
     format4TRO = " {:8s}\t{:8s}\t{:>+10.6f}\t{:>+10.6f}\t{:>10.3f}\t{:10s}\n"
 
     if in_type == "TRF":
         line = format4TRF.format(
             columns[0],
-            round(columns[1], 4),
-            round(columns[2], 4),
-            round(columns[3], 4),
+            round(columns[1], 7),
+            round(columns[2], 7),
+            round(columns[3], 7),
             round(columns[4], 4),
             round(columns[5], 4),
             round(columns[6], 4),
             round(columns[7], 3),
             round(columns[8], 3),
             columns[9],
-            round(columns[10], 4),
-            round(columns[11], 4),
-            round(columns[12], 4),
+            round(columns[10], 7),
+            round(columns[11], 7),
+            round(columns[12], 7),
             round(columns[13], 4),
             round(columns[14], 4),
             round(columns[15], 4),
@@ -2556,23 +2581,23 @@ def _format_SESSIONWISE(in_type, columns) -> str:
             columns[0],
             ra_dms[0],
             ra_dms[1],
-            round(ra_dms[2], 4),
+            round(ra_dms[2], 8),
             de_dms[0],
             de_dms[1],
-            round(de_dms[2], 4),
-            round(mra_dms[2], 4) if mra_dms[0:2] == [0, 0] else 9.9999,
-            round(mde_dms[2], 4) if mde_dms[0:2] == [0, 0] else 9.9999,
+            round(de_dms[2], 8),
+            round(mra_dms[2], 8) if mra_dms[0:2] == [0, 0] else 9.9999,
+            round(mde_dms[2], 8) if mde_dms[0:2] == [0, 0] else 9.9999,
             round(columns[5], 3),
             round(columns[6], 3),
             columns[7],
             ra0_dms[0],
             ra0_dms[1],
-            round(ra0_dms[2], 4),
+            round(ra0_dms[2], 8),
             de0_dms[0],
             de0_dms[1],
-            round(de0_dms[2], 4),
-            round(mra0_dms[2], 4) if mra0_dms[0:2] == [0, 0] else 9.9999,
-            round(mde0_dms[2], 4) if mde0_dms[0:2] == [0, 0] else 9.9999,
+            round(de0_dms[2], 8),
+            round(mra0_dms[2], 8) if mra0_dms[0:2] == [0, 0] else 9.9999,
+            round(mde0_dms[2], 8) if mde0_dms[0:2] == [0, 0] else 9.9999,
         )
 
     elif in_type == "EOP":

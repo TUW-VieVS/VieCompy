@@ -41,6 +41,7 @@ def compute_solution(
         COMB_solution["b"],
         COMB_solution["TRF_reference_epoch"],
         COMB_solution["x0"],
+        1,
     )
 
     if COMB_solution["estimate"]["total_number_of_parameters"] != 0:

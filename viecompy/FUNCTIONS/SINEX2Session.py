@@ -10,6 +10,7 @@ import pandas as pd
 import pickle
 import time
 import toml
+import re
 import sys
 import traceback
 
@@ -352,12 +353,14 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> dict:
         ## define and read MASTER session
         SNX_NEQ_method, PARAMETERIZATION_MASTER = read.readSNX(
             PathCS[technique_in_path],
+            PathCS[technique + "_parameterization_type"],
             os.path.join(common.OUT_PATH, PathCS["path_out"]),
             list(sinex_files.keys())[0],
             0,
             len(sinex_files),
-            1,
+            0,
         )
+
         # check for satellite observations
         if PARAMETERIZATION_MASTER["observation_types"] != "":
             COMB_info["stations"]["observation_types"] = PARAMETERIZATION_MASTER[
@@ -400,7 +403,7 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> dict:
                 else:
                     LOG.error(
                         common.ERROR_COLOR[0]
-                        + "Check parameterization of vlbi observations to satellites! Process stops ..."
+                        + "Check parameterization of vlbi observations to satellites! Enter separate or combined! Process stops ..."
                         + common.ERROR_COLOR[1]
                     )
                     exit()
@@ -433,6 +436,7 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> dict:
             start_time = time.time()
             read.readSNX_parallel(
                 PathCS[technique_in_path],
+                PathCS[technique + "_parameterization_type"],
                 os.path.join(common.OUT_PATH, PathCS["path_out"]),
                 list(sinex_files.keys())[1:],
                 1,
@@ -480,6 +484,7 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> dict:
             ParamCS["maxRMS"],
             COMB_info["stations"]["ID"].by_code,
             COMB_info["stations"]["user_defined_discontinuities"],
+            ParamCS["est_singlesession_solution"],
             PathCS["path_out"],
         )
         LOG.info(
@@ -503,9 +508,9 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> dict:
             }
 
         TECH_sessions["all"]["a priori"]["parameterization"] = {
-            "NutationModel": PARAMETERIZATION_MASTER["NutationModel"],
+            "NutationModel": PARAMETERIZATION_MASTER.get("NutationModel", ""),
             "EOP": PARAMETERIZATION_MASTER["EOP"],
-            "OceanTides": PARAMETERIZATION_MASTER["OceanTides"][0],
+            "OceanTides": PARAMETERIZATION_MASTER.get("OceanTides", ""),
         }
 
         TECH_sessions["removed"]["RMS"].extend(sess_removed)
@@ -742,6 +747,7 @@ def _generate_multiindex_4_NEQ(
     """
 
     # set up columns
+    col_technique = [technique] * len(NEQ_type)
     col_type = list(NEQ_type)
     col_code = list(NEQ_code)
     col_refepoch = list(NEQ_refepoch)
@@ -770,12 +776,16 @@ def _generate_multiindex_4_NEQ(
         col_endepoch = [None] * len(col_refepoch)
 
         # adjust reference epoch for station/ source coordinates and replace source code with IERS name
-        flag_sta = list(
-            map(
-                lambda x: x in ["STAX", "STAY", "STAZ", "STAX_S", "STAY_S", "STAZ_S"],
-                col_type,
+        if aprioriTRF != {}:  # single-session solutions are performed
+            flag_sta = list(
+                map(
+                    lambda x: x
+                    in ["STAX", "STAY", "STAZ", "STAX_S", "STAY_S", "STAZ_S"],
+                    col_type,
+                )
             )
-        )
+        else:
+            flag_sta = [bool(False)] * len(col_code)
 
         for idx, item in enumerate(col_code):
             if flag_sta[idx]:
@@ -785,9 +795,10 @@ def _generate_multiindex_4_NEQ(
 
             if flag_sou[idx]:
                 col_code[idx] = SNX_sources[item][0]
-                col_refepoch[idx] = aprioriCRF[col_code[idx]]["mean_epoch"]
-                col_startepoch[idx] = aprioriCRF[col_code[idx]]["start_epoch"]
-                col_endepoch[idx] = aprioriCRF[col_code[idx]]["end_epoch"]
+                if aprioriCRF:
+                    col_refepoch[idx] = aprioriCRF[col_code[idx]]["mean_epoch"]
+                    col_startepoch[idx] = aprioriCRF[col_code[idx]]["start_epoch"]
+                    col_endepoch[idx] = aprioriCRF[col_code[idx]]["end_epoch"]
 
             if flag_eop[idx]:
                 col_startepoch[idx] = 0.0
@@ -799,10 +810,26 @@ def _generate_multiindex_4_NEQ(
             np.array(col_endepoch),
         )
 
+    # VLBI observations to satellite
+    ## switch from vlbi/STAX_S/... to vlbi2satellite/STAX
+    if technique == "vlbi":
+        if "STAX_S" in col_type:
+            flag_vlbi2satellite = list(
+                map(
+                    lambda x: x in ["STAX_S", "STAY_S", "STAZ_S"],
+                    col_type,
+                )
+            )
+            col_technique = [
+                "vlbi2satellite" if t else s
+                for s, t in zip(col_technique, flag_vlbi2satellite)
+            ]
+            col_type = [re.sub(r"^(STA[XYZ])_S$", r"\1", t) for t in col_type]
+
     # generate MultiIndex
     MI = pd.MultiIndex.from_arrays(
         [
-            [technique] * len(col_type),
+            col_technique,
             col_type,
             col_code,
             col_refepoch,
@@ -929,9 +956,9 @@ def _generate_Session_parallel(
     maxRMS,
     station_codes,
     user_defined_discontinuities,
+    est_singlesession_solution,
     path_out,
 ) -> tuple[list, dict, dict, float, float]:
-
     with concurrent.futures.ProcessPoolExecutor() as executor:
         result = executor.map(
             _generate_Session,
@@ -943,6 +970,7 @@ def _generate_Session_parallel(
             itertools.repeat(user_defined_discontinuities),
             list(range(1, len(session_files) + 1)),
             itertools.repeat(len(session_files) + 1),
+            itertools.repeat(est_singlesession_solution),
             itertools.repeat(path_out),
         )
 
@@ -1088,6 +1116,7 @@ def _generate_Session(
     user_defined_discontinuities,
     current_number_of_session,
     max_number_of_sessions,
+    est_singlesession_solution,
     path_out,
 ) -> tuple[
     str,
@@ -1149,13 +1178,14 @@ def _generate_Session(
 
         ## skip sessions with big a posteriori sigma
         if estimates_in_sinex:
-            sigma0_2 = float(
-                SNX.statistics["VARIANCE_FACTOR"]
-            )  # variance factor/ variance of unit weight a posteriori
-            sigma0 = np.sqrt(sigma0_2)  # skip sessions with mo > maxRMS
-            if sigma0 > float(maxRMS):
-                return current_snx, [], []  # skip session with high RMS
-            del sigma0_2, sigma0
+            if maxRMS < 999:
+                sigma0_2 = float(
+                    SNX.statistics["VARIANCE_FACTOR"]
+                )  # variance factor/ variance of unit weight a posteriori
+                sigma0 = np.sqrt(sigma0_2)  # skip sessions with mo > maxRMS
+                if sigma0 > float(maxRMS):
+                    return current_snx, [], []  # skip session with high RMS
+                del sigma0_2, sigma0
 
         ## session reference epoch
         midnight_of_session = (  # TODO wrong for SLR
@@ -1234,7 +1264,7 @@ def _generate_Session(
             )
 
         ## read a priori reference frame
-        if technique == "vlbi" and "CRF" in parameterization_session:
+        if technique == "vlbi" and parameterization_session.get("CRF", "") != "":
             aprioriCRF = read.read_a_priori_CRF(
                 technique,
                 common.CRF_PATH / "APRIORI",
@@ -1297,8 +1327,8 @@ def _generate_Session(
             SNX.NormalEquationVector["Code"],
             SNX.NormalEquationVector["Ref_Epoch"],
             SNX.sources,
-            aprioriTRF,
-            aprioriCRF,
+            aprioriTRF if not est_singlesession_solution else {},
+            aprioriCRF if not est_singlesession_solution else {},
             [SNX.header["start_time_mjd"], SNX.header["end_time_mjd"]],
         )
 
@@ -1325,41 +1355,13 @@ def _generate_Session(
             SNX.NormalEquationVector["Code"],
             SNX.NormalEquationVector["Ref_Epoch"],
             SNX.sources,
-            aprioriTRF,
-            aprioriCRF,
+            aprioriTRF if not est_singlesession_solution else {},
+            aprioriCRF if not est_singlesession_solution else {},
             [SNX.header["start_time_mjd"], SNX.header["end_time_mjd"]],
         )
-
-        if len(SNX.apriori["Estimated_value"].values) != len(multiIndex_x0):
-            x0_SINEX = pd.Series([])
-            LOG.warning(
-                common.WARNING_COLOR[0]
-                + "\t_generate_Session: A priori transformation not implemented for x0 yet!"
-                + common.WARNING_COLOR[1]
-            )
-        else:
-            x0_SINEX = pd.Series(
-                SNX.apriori["Estimated_value"].values, index=multiIndex_x0
-            )
+        x0_SINEX = pd.Series(SNX.apriori["Estimated_value"].values, index=multiIndex_x0)
         x0_RF = pd.concat([aprioriTRF["x0"], aprioriCRF["x0"]])
         mx0_RF = pd.concat([aprioriTRF["x0_unc"], aprioriCRF["x0_unc"]])
-
-        ### check if parameters in NEQ are valid/known
-        parameters_in_NEQ = N.index.get_level_values("Type").unique()
-        parameters_not_in_NEQ = [
-            parameter
-            for parameter in parameters_in_NEQ
-            if parameter not in list(common.KNOWN_PARAMETERS.keys())
-        ]
-        if len(parameters_not_in_NEQ) > 0:
-            LOG.error(
-                common.ERROR_COLOR[0]
-                + "Unknown parameters in SINEX file! ("
-                + ", ".join(parameters_not_in_NEQ)
-                + ") Process stops ..."
-                + common.ERROR_COLOR[1]
-            )
-            exit()
 
         ############################################### Session object ################################################
         session = Session(

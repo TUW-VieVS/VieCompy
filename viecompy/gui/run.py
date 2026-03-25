@@ -44,7 +44,7 @@ def gui_to_parameters(self) -> dict:
 
     for param_name, dropdown_field in GUI_TO_PARAMS["dropdowns"]:
         val: str = eval(f"self.{dropdown_field}").currentText()
-        if param_name == "singlesession_solution_datum_mode":
+        if param_name == "singlesession_solution_trf_datum_mode":
             if val == "all stations":
                 val = "all"
             elif val == "TRF stations":

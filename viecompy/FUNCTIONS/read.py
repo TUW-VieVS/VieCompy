@@ -18,7 +18,10 @@ import traceback
 from collections import defaultdict, Counter
 
 from . import adaptNEQ
+from . import check
 from . import common
+from .. import parameterizationSINEX
+from . import plot
 from . import transform_basic
 from . import transform_coord
 
@@ -44,7 +47,7 @@ SINEX_vec_col = [
     "Std_Dev",
 ]
 
-known_SINEX_NEQ_store_format = ["VIE_C", "DGF_A"]
+known_SINEX_NEQ_store_format = ["VIE_C", "DGF_A", "ESA_B"]
 
 SINEX_parameter_CDP2DOMES = [
     "STAX",
@@ -323,17 +326,9 @@ def read_input_files(ParamCS, PathCS) -> dict:
 
                     ## check DOMES
                     inc_sites = [[t.split()[0], t.split()[2]] for t in LTIE["SITE/ID"]]
-
-                    x = 0
-
                 else:
                     missing_coloc_info.append(coloc)
                     continue
-
-                del data
-
-        x = 0
-
         return COMB_info
     except Exception:
         LOG.error(
@@ -534,6 +529,7 @@ def _read_input_files_vlbi(ParamCS, PathCS):
                         + "\tEnter 'yes' if you want to use the existing database, else a new database is "
                         "generated: " + common.WARNING_COLOR[1]
                     )
+                    # user_input = "yes"
                     if user_input.lower() == "yes":
                         LOG.info("\tExisting ESMGFZ/ntl_xyz.db used!")
                         # get timespan
@@ -1134,7 +1130,11 @@ def _esmgfzntl2db(path2data, applyNTLtype) -> tuple[list, dict]:
         else:
             if NTSL_convdict[applyNTLtype[i_t]] in folders:
                 if (
-                    len(os.listdir(path2data / NTSL_convdict[applyNTLtype[i_t]]))
+                    len(
+                        os.listdir(
+                            os.path.join(path2data, NTSL_convdict[applyNTLtype[i_t]])
+                        )
+                    )
                     != num_sta0
                 ):
                     LOG.error(
@@ -1159,7 +1159,7 @@ def _esmgfzntl2db(path2data, applyNTLtype) -> tuple[list, dict]:
 
     with concurrent.futures.ProcessPoolExecutor() as executor:
         result = executor.map(
-            _esmgfzntl2db_perstation,
+            _esmgfzntl2db_perStation,
             itertools.repeat(path2data),
             itertools.repeat(applyNTLtype),
             station_list,
@@ -1190,7 +1190,7 @@ def _esmgfzntl2db(path2data, applyNTLtype) -> tuple[list, dict]:
     return [first_epoch_mjd, last_epoch_mjd], resolution
 
 
-def _esmgfzntl2db_perstation(
+def _esmgfzntl2db_perStation(
     path2data, applyNTLtype, station, detrend_refepoch
 ) -> pd.DataFrame:
     """This function reads .txt files (e.g., provided by the GFZ) containing information on
@@ -1212,7 +1212,7 @@ def _esmgfzntl2db_perstation(
 
     header_map = {"duV": "V", "duNS": "N", "duEW": "E"}
 
-    stationcode = station[4:]
+    station_code = station[4:]
     prefix = "ESMGFZ_"
 
     # per to-be applied correction
@@ -1288,6 +1288,7 @@ def _esmgfzntl2db_perstation(
         data = data.set_index("RefEpoch")
 
         # detrend data per coordinate type
+        data_orig = copy.deepcopy(data)
         find_refepoch = data.index[np.argmin(np.abs(data.index - detrend_refepoch))]
         offset = data.loc[find_refepoch]
         data[new_coordinate] = data[new_coordinate].apply(
@@ -1300,12 +1301,17 @@ def _esmgfzntl2db_perstation(
             data[col] = data[col] - trend
             slope_yr_mm = slope * 1000 * (365.25 / (data.index[1] - data.index[0]))
 
+        # plot origin data and detrended data
+        plot_NTL = 0
+        if plot_NTL:
+            plot.plot_origVSmodNTL(data_orig, data, station)
+
         if i_NTLtype == 0:
             ntlxyz = data
         else:
             ntlxyz = pd.concat([ntlxyz, data], axis=1)
 
-    ntlxyz["Code"] = stationcode
+    ntlxyz["Code"] = station_code
     ntlxyz = ntlxyz.reset_index()
     return ntlxyz
 
@@ -1362,6 +1368,61 @@ def _read_station_catalog(path):
     return df
 
 
+def read_a_priori_EOP(
+    filepath,
+    case,
+):
+    if case == "C04":
+        cols = [
+            "YR",
+            "MM",
+            "DD",
+            "HH",
+            "MJD",
+            "x",
+            "y",
+            "UT1_UTC",
+            "dX",
+            "dY",
+            "xrt",
+            "yrt",
+            "LOD",
+            "x_Er",
+            "y_Er",
+            "UT1_UTC_Er",
+            "dX_Er",
+            "dY_Er",
+            "xrt_Er",
+            "yrt_Er",
+            "LOD_Er",
+        ]
+
+        df = pd.read_csv(filepath, sep=r"\s+", comment="#", header=None, names=cols)
+
+        # reformat MJD (index): x [as], y [as], UT1-UTC [s], dX [as], dY [as], LOD [s]
+        df = df.set_index("MJD")
+        for t in [
+            "YR",
+            "MM",
+            "DD",
+            "HH",
+            "xrt",
+            "yrt",
+            "x_Er",
+            "y_Er",
+            "UT1_UTC_Er",
+            "dX_Er",
+            "dY_Er",
+            "xrt_Er",
+            "yrt_Er",
+            "LOD_Er",
+        ]:
+            del df[t]
+        df = df * 1000  # units from [as] and [s] -> [mas] and [ms]
+
+        return df
+
+
 def read_a_priori_TRF(
     technique,
     TRF_PATH,
@@ -1408,8 +1469,9 @@ def read_a_priori_TRF(
             "itrf2014": "ITRF2014-IVS-TRF.snx",
             "itrf2020": "ITRF2020-IVS-TRF.snx",
             "itrf2020_u2023": "ITRF2020-u2023-IVS-TRF.snx",
+            "itrf2020_u2024": "ITRF2020-u2024-IVS-TRF.snx",
             "dtrf2020": "DTRF2020_VLBI.snx",
-            "vievstrf": "vievsTrf_FICTIVE_IAG2025.txt",  # TODO IAG2025
+            "vievstrf": "vievsTrf.txt",
             "slrf2020 (23-10-02)": "SLRF2020_POS+VEL_2023.10.02.snx",
         }
 
@@ -1418,6 +1480,7 @@ def read_a_priori_TRF(
             "itrf2014",
             "itrf2020",
             "itrf2020_u2023",
+            "itrf2020_u2024",
             "dtrf2020",
             "slrf2020 (23-10-02)",
         ]:
@@ -2037,6 +2100,68 @@ def read_a_priori_CRF(
             + common.ERROR_COLOR[1]
         )
         exit()
+
+
+def read_a_priori_TRF_PSD(path):
+    """This function reads the Post Seismic Deformation (PSD) file and returns a dataframe with relevant information on
+    respective antennas.
+
+    :param path: path to PSD file
+    :type path: str
+
+    :return: PSD information
+    :rtype: pd.DataFrame
+
+    External calls:
+    Generated by: Lisa Kern, 01-2026
+    Updates:
+    """
+    # check if file/format is known
+    filename = path.split("/")[-1]
+    if filename not in ["ITRF2020-psd-vlbi.dat", "ITRF2020-u2023-psd-vlbi.dat"]:
+        LOG.error(
+            common.ERROR_COLOR[0] + "PSD format/file not known!" + common.ERROR_COLOR[1]
+        )
+
+    # read file
+    with open(path, "r") as file:
+        data = file.readlines()
+
+    indices = []
+    values = np.zeros([len(data), 5])
+    first_line = 0
+    for i_line, line in enumerate(data):
+        line_split = line.split()
+
+        first_line += 1
+        if first_line == 4:
+            first_line = 1
+            del current_station, cind
+
+        if first_line == 1:
+            current_station = line_split[2]
+            cind = [
+                line_split[-1].lower(),
+                "PSD" + line_split[4],
+                current_station,
+                None,
+                transform_basic.yydoysssss2mjd(line_split[3]),
+                None,
+            ]
+        else:
+            cind[CI.index("Type")] = "PSD" + line_split[0]
+
+        cval = np.fromstring(line[34:72], sep=" ", dtype=float)
+        indices.append(tuple(cind))
+        values[i_line, 0 : len(cval)] = cval
+
+    psd = pd.DataFrame(
+        values,
+        index=pd.MultiIndex.from_tuples(indices, names=common.MULTIINDEX_LEVELS),
+        columns=["mode", "A1", "t1", "A2", "t2"],
+    )
+
+    return psd
 
 
 def aprioriTRF2db(TRF_PATH, trf_file, OUT_PATH, additional_breaks) -> dict:
@@ -2663,11 +2788,14 @@ def _generate_x0_dataframe(
     return x0_dict, collected_indices, collected_values
 
 
-def readSNX_parallel(filepath_in, filepath_out, filenames, check_parameterization):
+def readSNX_parallel(
+    filepath_in, parameterization_type, filepath_out, filenames, check_parameterization
+):
     with concurrent.futures.ProcessPoolExecutor() as executor:
         result = executor.map(
             readSNX,
             itertools.repeat(filepath_in),
+            itertools.repeat(parameterization_type),
             itertools.repeat(filepath_out),
             filenames,
             list(range(1, len(filenames) + 1)),
@@ -2682,17 +2810,20 @@ def readSNX_parallel(filepath_in, filepath_out, filenames, check_parameterizatio
 
 
 def readSNX(
-    filepath_in,
-    filepath_out,
-    filename,
-    current_number_of_session,
-    max_number_of_sessions,
-    check_parameterization,
+    filepath_in: str,
+    parameterization_type: str,
+    filepath_out: str,
+    filename: str,
+    current_number_of_session: int,
+    max_number_of_sessions: int,
+    check_parameterization: int,
 ):
     """This function is used to read SINEX files. Works for SINEX file version 2.10.
 
     :param filepath_in: filepath to SINEX files
     :type filepath_in: str
+    :param parameterization_type: AC and parameterization type/code (see parameterizationSINEX.py)
+    :type parameterization_type: str
     :param filepath_out: output folder
     :type filepath_out: str
     :param filename: filename of SINEX files
@@ -2733,10 +2864,19 @@ def readSNX(
     header_info = _get_header(filename, data[0])
 
     ## check observation type and agency code
-    if not (
-        header_info["observation_code"] == "R" and header_info["agency_code"] == "VIE"
-    ) and not (
-        header_info["observation_code"] == "L" and header_info["agency_code"] == "DGF"
+    if (
+        not (
+            header_info["observation_code"] == "R"
+            and header_info["agency_code"] == "VIE"  # VLBI - VIE
+        )
+        and not (
+            header_info["observation_code"] == "L"
+            and header_info["agency_code"] == "DGF"  # SLR - DGF
+        )
+        and not (
+            header_info["observation_code"] == "R"
+            and header_info["agency_code"] == "ESA"  # VLBI - ESA
+        )
     ):
         LOG.error(
             common.ERROR_COLOR[0]
@@ -2752,11 +2892,11 @@ def readSNX(
     SNX_blocks["NEQ_storing_method"] = "None"  # not known
     tmp = [t.split(" ")[0] for t in list(SNX_blocks.keys())]
     for m, bs in common.SINEX_NEQ_storing.items():
-        check = 0
+        check_param = 0
         for b in bs:
             if b in tmp:
-                check = check + 1
-        if check == len(bs):
+                check_param = check_param + 1
+        if check_param == len(bs):
             SNX_blocks["NEQ_storing_method"] = header_info["agency_code"] + "_" + m
             break
 
@@ -2772,17 +2912,19 @@ def readSNX(
     file_reference = {}
     for row in SNX_blocks["FILE/REFERENCE"]:
         row = row.split()
-        if row[0] in common.SINEX_REFERENCE_BLOCK:
-            tmp = row[0]
-            file_reference[tmp] = " ".join(row[1:])
-        else:
-            file_reference[tmp] = file_reference[tmp] + " " + " ".join(row[1:])
+        file_reference[row[0]] = " ".join(row[1:])
 
     ################################################## +FILE/COMMENT ##################################################
     if header_info["observation_code"] == "R" and header_info["agency_code"] == "VIE":
-        file_comment = _get_snx_file_comment_vie(SNX_blocks["FILE/COMMENT"])
+        parameterization = _get_snx_parameterization_vie(SNX_blocks["FILE/COMMENT"])
     elif header_info["observation_code"] == "L" and header_info["agency_code"] == "DGF":
-        file_comment = _get_snx_file_comment_dgf(SNX_blocks["FILE/COMMENT"])
+        # TODO define respective parameter in parameterizationSINEX
+        parameterization = (
+            []
+        )  # _get_snx_parameterization_dgf(SNX_blocks["FILE/COMMENT"])
+    elif header_info["observation_code"] == "R" and header_info["agency_code"] == "ESA":
+        parameterization = getattr(parameterizationSINEX, parameterization_type)
+        parameterization["observation_types"] = ""
     else:
         LOG.error(
             common.ERROR_COLOR[0]
@@ -2877,6 +3019,9 @@ def readSNX(
     for row in SNX_blocks["SOLUTION/STATISTICS"]:
         row = row.split()
         solution_statistics["_".join(row[0:-1])] = float(row[-1])
+    solution_statistics = check.check_SNX_statisticsblk(
+        solution_statistics, current_number_of_session == 0
+    )
 
     ############################################### +SOLUTION/ESTIMATE ################################################
     solution_estimates = []
@@ -2897,6 +3042,45 @@ def readSNX(
             solution_estimates,
             columns=SINEX_vec_col,
         )
+
+        # check parameters/units in estimates/NEQ
+        param_and_unit = (
+            solution_estimates.drop_duplicates(["Type", "Unit"])
+            .set_index("Type")["Unit"]
+            .to_dict()
+        )
+        for k, v in param_and_unit.items():
+            if v == "ma/d" or v == "masD":
+                param_and_unit[k] = "mas/d"
+
+        param_not_known = [
+            p
+            for p in param_and_unit.keys()
+            if p not in list(common.KNOWN_PARAMETERS.keys())
+        ]
+        param_change_unit = {
+            p: {"unit_from": param_and_unit[p], "unit_to": common.KNOWN_PARAMETERS[p]}
+            for p in param_and_unit.keys() & common.KNOWN_PARAMETERS.keys()
+            if param_and_unit[p] != common.KNOWN_PARAMETERS[p]
+        }
+        if len(param_not_known) > 0:
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + "Unknown parameters ("
+                + ", ".join(param_not_known)
+                + ") in SINEX file! Process stops ..."
+                + common.ERROR_COLOR[1]
+            )
+            exit()
+        if len(param_change_unit) > 0:
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + "Wrong unit for parameter ("
+                + ", ".join(param_change_unit.keys())
+                + ") in SINEX! Process stops ..."
+                + common.ERROR_COLOR[1]
+            )
+            exit()
 
     ############################################## +SOLUTION/APRIORI ##################################################
     solution_apriori = []
@@ -2927,8 +3111,7 @@ def readSNX(
             ),
             sites,
         )
-
-    if SNX_blocks["NEQ_storing_method"] == "DGF_A":  # DGFI
+    elif SNX_blocks["NEQ_storing_method"] == "DGF_A":  # DGFI
         SNX_NEQ = _read_snx_neq_dgf(
             SNX_blocks["SOLUTION/MATRIX_APRIORI U INFO"],
             SNX_blocks["SOLUTION/MATRIX_ESTIMATE U COVA"],
@@ -2944,60 +3127,89 @@ def readSNX(
         )
 
         # adjust EOP parameterization
-        SNX_NEQ, solution_statistics = adaptNEQ.transformEOPparameterization(
-            SNX_NEQ, solution_statistics
+        SNX_NEQ, solution_statistics = adaptNEQ.transform_EOP_parameterization(
+            SNX_NEQ,
+            solution_apriori,
+            solution_statistics,
+            parameterization,
+            current_number_of_session == 0,
         )  # offset/offset+rate to PWLO at midnight
+
+    elif SNX_blocks["NEQ_storing_method"] == "ESA_B":  # ESA
+        SNX_NEQ = _read_snx_neq_vie(
+            SNX_blocks["SOLUTION/NORMAL_EQUATION_VECTOR"],
+            SNX_blocks["SOLUTION/NORMAL_EQUATION_MATRIX L"],
+            (
+                SNX_blocks["SOLUTION/NORMAL_CALIBRATION LOADING_EFFECT"]
+                if "SOLUTION/NORMAL_CALIBRATION LOADING_EFFECT" in SNX_blocks
+                else None
+            ),
+            sites,
+        )
+
+        # adjust EOP parameterization
+        SNX_NEQ, solution_statistics = adaptNEQ.transform_EOP_parameterization(
+            SNX_NEQ,
+            solution_apriori,
+            solution_statistics,
+            parameterization,
+            current_number_of_session == 0,
+        )  # offset/offset+rate to PWLO at midnight
+    else:
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "Error! NEQ storing method not know!"
+            + common.ERROR_COLOR[1]
+        )
+        exit()
 
     ###################################################################################################################
     ## check a priori parameterization of session-wise data
-    if check_parameterization:
-        if current_number_of_session == 0:
-            master_apriori_parameterization = file_comment
-            # save parameterization in output folder
-            with open(
-                os.path.join(filepath_out, "session_parameterization.toml"),
-                "w",
-            ) as file:
-                toml.dump(file_comment, file)
-        else:
-            # compare slave with master parameterization
-            slave_apriori_parameterization = file_comment
-            master_apriori_parameterization = toml.load(
-                os.path.join(filepath_out, "session_parameterization.toml")
+    if current_number_of_session == 0:
+        master_apriori_parameterization = parameterization
+        # save parameterization in output folder
+        with open(
+            os.path.join(filepath_out, "session_parameterization.toml"),
+            "w",
+        ) as file:
+            toml.dump(parameterization, file)
+    if check_parameterization and current_number_of_session != 0:
+        # compare slave with master parameterization
+        slave_apriori_parameterization = parameterization
+        master_apriori_parameterization = toml.load(
+            os.path.join(filepath_out, "session_parameterization.toml")
+        )
+        flag_errors = _check_apriori_parameterization(
+            slave_apriori_parameterization, master_apriori_parameterization
+        )
+        if len(flag_errors) != 0:
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + "\tSession "
+                + filename
+                + " has a different a priori parameterization"
+                " (see remove_sessions.txt for more information)! "
+                "Stop processing ..." + common.ERROR_COLOR[1]
             )
-            flag_errors = _check_apriori_parameterization(
-                slave_apriori_parameterization, master_apriori_parameterization
-            )
-            if len(flag_errors) != 0:
-                LOG.error(
-                    common.ERROR_COLOR[0]
-                    + "\tSession "
-                    + filename
-                    + " has a different a priori parameterization"
-                    " (see remove_sessions.txt for more information)! "
-                    "Stop processing ..." + common.ERROR_COLOR[1]
-                )
 
-                with open(
-                    os.path.join(filepath_out, "remove_sessions.txt"), "a"
-                ) as file:
-                    file.write(
-                        filename
-                        + ": "
-                        + ", ".join(
-                            [
-                                i
-                                + " ("
-                                + str(flag_errors[i][0])
-                                + ", "
-                                + str(flag_errors[i][1])
-                                + ")"
-                                for i in flag_errors
-                            ]
-                        )
-                        + "\n"
+            with open(os.path.join(filepath_out, "remove_sessions.txt"), "a") as file:
+                file.write(
+                    filename
+                    + ": "
+                    + ", ".join(
+                        [
+                            i
+                            + " ("
+                            + str(flag_errors[i][0])
+                            + ", "
+                            + str(flag_errors[i][1])
+                            + ")"
+                            for i in flag_errors
+                        ]
                     )
-                exit()
+                    + "\n"
+                )
+            exit()
 
     SNX = SINEX(
         header_info,
@@ -3019,10 +3231,7 @@ def readSNX(
     ) as file:
         pickle.dump(SNX, file)
 
-    if check_parameterization and current_number_of_session == 0:
-        return SNX_blocks["NEQ_storing_method"], master_apriori_parameterization
-    else:
-        return SNX_blocks["NEQ_storing_method"]
+    return SNX_blocks["NEQ_storing_method"], master_apriori_parameterization
 
 
 def _extract_SNX_block(data, list_of_blocks) -> dict:
@@ -3101,7 +3310,7 @@ def _get_header(filename, header_line) -> dict:
     return header_info
 
 
-def _get_snx_file_comment_vie(data) -> dict:
+def _get_snx_parameterization_vie(data) -> dict:
     """This function makes a dictionary out of the FILE/COMMENT block of a SINEX file.
 
     :param data: FILE/COMMENT block
@@ -3271,7 +3480,7 @@ def _get_snx_file_comment_vie(data) -> dict:
     return data_dict
 
 
-def _get_snx_file_comment_dgf(data) -> dict:
+def _get_snx_parameterization_dgf(data) -> dict:
     """This function makes a dictionary out of the FILE/COMMENT block of a SINEX file.
 
     :param data: FILE/COMMENT block
@@ -3349,7 +3558,7 @@ def _get_snx_file_comment_dgf(data) -> dict:
         "a priori values"
     ].split()[1:3]
     data_dict["TRF"] = " ".join(data_dict["TRF"])
-
+    data_dict["observation_types"] = ""
     return data_dict
 
 

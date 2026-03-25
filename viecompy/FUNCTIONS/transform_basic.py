@@ -188,6 +188,9 @@ def dms2d(d, m, s):
 
     try:
         sign = np.sign(d)
+        if math.isnan(d):
+            return [d, d, d]
+
         # convert decimal degrees to degrees, minutes and seconds
         if type(d) != int and m == 0 and s == 0:
             d = abs(d)
@@ -276,7 +279,7 @@ def hms2rad(input_value) -> float:
             return rad
         elif len(input_value) == 1:  # rad to hms
             deg = np.rad2deg(input_value[0])
-            dms = dms2d(deg, 0, 0)
+            dms = dms2d(deg / 15, 0, 0)
             return dms
 
     except Exception:

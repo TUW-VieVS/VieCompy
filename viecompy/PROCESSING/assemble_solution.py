@@ -41,6 +41,7 @@ from viecompy.FUNCTIONS import check
 from viecompy.FUNCTIONS import common
 
 LOG = logging.getLogger(__name__)
+CI = common.MULTIINDEX_LEVELS
 
 
 def assemble_techniquewise_solution(
@@ -166,30 +167,27 @@ def assemble_combined_solution(
         0
     ]
 
-    ######################################### introduce of global ties ################################################
-    x = 0  # todo Seitz_Angermann_Bloßfeld...2012
-
     ######################################## check for velocity ties ##################################################
-    # TODO and seasonal!
     LOG.info("G ... Check for velocity ties")
-    if ParamCS["VELXYZ"]:
-        # update dict
-        COMB_solution["constraints"]["velocity"] = {}
-        COMB_solution["constraints"]["velocity"]["velcons"] = (
-            COMB_info["vlbi"]["stations"]["velcons"]
-            if ParamCS["station_add_constant_velocity_constraints"]
-            else []
-        )
-        COMB_solution["constraints"]["velocity"]["velties"] = (
-            COMB_info["vlbi"]["stations"]["velties"]
-            if ParamCS["station_add_velocity_ties_constraints"]
-            else []
-        )
-        # TODO hier gehts weiter - read velcons/velties files and read local ties
-        # save ties somewhere
-        # make new pathcs for local ties
+    # technique-wise solution
+    # inter/intra velocity ties (i.e., between two co-located stations, between estimation intervals of one station)
+    ## update dict
+    COMB_solution["constraints"]["velocity"] = {}
+    COMB_solution["constraints"]["velocity"]["velcons"] = (
+        COMB_info["vlbi"]["stations"]["velcons"]
+        if ParamCS["station_add_constant_velocity_constraints"]
+        else []
+    )
+    COMB_solution["constraints"]["velocity"]["velties"] = (
+        COMB_info["vlbi"]["stations"]["velties"]
+        if ParamCS["station_add_velocity_ties_constraints"]
+        else []
+    )
 
-        # form constraint matrix
+    if ParamCS["VELXYZ"] and any(
+        v != [] for v in COMB_solution["constraints"]["velocity"].values()
+    ):
+        ## form constraint matrix
         (
             COMB_solution["constraints"]["velocity"]["B"],
             COMB_solution["constraints"]["velocity"]["total_number_of_constraints"],
@@ -200,12 +198,13 @@ def assemble_combined_solution(
             COMB_solution["constraints"]["velocity"]["velcons"],
             COMB_solution["constraints"]["velocity"]["velties"],
             COMB_info["vlbi"]["stations"]["code"],
-            COMB_info["vlbi"]["stations"]["observation_interval"],
+            ParamCS,
         )
     else:
+        COMB_solution["constraints"]["velocity"]["total_number_of_constraints"] = 0
         LOG.debug(" ... no velocity ties are considered ... continuing process")
 
-    ######################################## introduce/select local ties ##############################################
+    #################################### introduce/select local/global ties ###########################################
     x = 0  # todo
 
     ##################################### applying datum conditions ###################################################
@@ -256,13 +255,13 @@ def assemble_combined_solution(
             COMB_solution["reference_coordinates"],
             COMB_solution["constraints"]["datum"]["total_number_of_constraints"],
         ) = applyCONS.generate_matrix_for_datum_constraints(
-            {v: k for k, v in COMB_info["vlbi"]["stations"]["code"].items()},  # TODO
-            COMB_info["vlbi"]["stations"]["datum"],  # TODO
+            {v: k for k, v in COMB_info["vlbi"]["stations"]["code"].items()},
+            COMB_info["vlbi"]["stations"]["datum"],
             [
                 COMB_solution["constraints"]["datum"]["TRF"]["scaling_translation"],
                 COMB_solution["constraints"]["datum"]["TRF"]["scaling_rotation"],
             ],
-            COMB_info["vlbi"]["sources"]["datum"],  # TODO
+            COMB_info["vlbi"]["sources"]["datum"],
             COMB_solution["constraints"]["datum"]["CRF"]["scaling_rotation"],
             COMB_solution["N"],
             COMB_solution["x0"],
@@ -292,10 +291,7 @@ def assemble_combined_solution(
         # del COMB_solution["constraints"]["datum"]["B"]
 
         ## apply velocity constraints (ties/constant velocity)
-        if (
-            "velocity" in COMB_solution["constraints"]
-            and COMB_solution["constraints"]["velocity"]["B"] is not None
-        ):
+        if COMB_solution["constraints"]["velocity"]["total_number_of_constraints"] != 0:
             (
                 COMB_solution["N"],
                 COMB_solution["b"],

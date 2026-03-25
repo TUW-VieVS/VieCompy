@@ -3,7 +3,9 @@ import matplotlib.dates as mdates
 import matplotlib.cm as cm
 import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter
 import numpy as np
+import scipy.stats as st
 import os
 import re
 import sys
@@ -216,8 +218,8 @@ def plot_network(
                         plate.append([float(t) for t in line.split(",")])
 
             lon_datum, lat_datum, nam_datum = [], [], []
-            lon_reduced, lat_reduced = [], []
-            lon_remaining, lat_remaining = [], []
+            lon_reduced, lat_reduced, nam_reduced = [], [], []
+            lon_remaining, lat_remaining, nam_remaining = [], [], []
 
             object_list = list(
                 x0.index.get_level_values("Code")[
@@ -241,9 +243,11 @@ def plot_network(
                 elif COMB_sessions["all"]["stations"][code]["name"] in reduced:
                     lon_reduced.append(lon)
                     lat_reduced.append(lat)
+                    nam_reduced.append(COMB_sessions["all"]["stations"][code]["name"])
                 else:
                     lon_remaining.append(lon)
                     lat_remaining.append(lat)
+                    nam_remaining.append(COMB_sessions["all"]["stations"][code]["name"])
 
             labels, colors, colorsd = [], [], []
             if len(lon_remaining) != 0:
@@ -276,6 +280,18 @@ def plot_network(
                 labels.append("datum stations")
                 colors.append(c_datum)
                 colorsd.append(c_datumd)
+
+            plot_station_names = True
+            if plot_station_names:
+                if len(lon_datum) != 0:
+                    fig.text(
+                        x=lon_datum,
+                        y=lat_datum,
+                        text=nam_datum,
+                        font="6p,Arial,black",
+                        offset="0.12c/0.12c",
+                        justify="LM",
+                    )
 
             # export a separate legend figure (since fig.legend() is computationally expensive ...)
             if len(labels) != 0:
@@ -467,3 +483,64 @@ def plot_network(
             + common.ERROR_COLOR[1]
         )
         exit()
+
+
+def plot_origVSmodNTL(data_orig, data_mod, station):
+    ntl_types = list(set([t.split("_")[0] for t in data_orig.columns]))
+
+    for ntl_type in ntl_types:
+        columns = [ntl_type + t for t in ["_X", "_Y", "_Z"]]
+        orig = data_orig.loc[:, columns] * 1000
+        mod = data_mod.loc[:, columns] * 1000
+
+        fig, axes = plt.subplots(3, 1, figsize=(12, 7), sharex=True)
+
+        for ax, c in zip(axes, columns):
+            ax2 = ax.twinx()
+
+            ax.plot(
+                [mjd2datetime(t) for t in orig.index],
+                orig[c],
+                lw=1.2,
+                alpha=0.6,
+                label="original",
+            )
+            ax.plot(
+                [mjd2datetime(t) for t in mod.index],
+                mod[c],
+                lw=1.6,
+                alpha=0.9,
+                label="detrended/removed offset at 2015.0",
+            )
+
+            t = [mjd2datetime(t) for t in mod.index]
+            slope, intercept, r, p, _ = st.linregress(mod.index, mod[c])
+            trend = slope * mod.index + intercept
+            ax2.plot(
+                t,
+                trend,
+                color="red",
+                lw=1.2,
+                alpha=0.9,
+                label="fitted line to detrended data",
+            )
+
+            ax.set_ylabel(c + "[mm]")
+            ax2.set_ylabel("remaining trend")
+            ax2.tick_params(axis="y", colors="red")
+            ax2.spines["right"].set_color("red")
+            ax.set_ylim([-10, 10])
+            ax2.set_ylim([-1e-10, 1e-10])
+            ax2.yaxis.set_major_formatter(FuncFormatter(lambda y, _: f"{y:.0e}"))
+
+            ax.grid(True, alpha=0.25)
+
+            if "_X" in c:
+                h1, l1 = ax.get_legend_handles_labels()
+                h2, l2 = ax2.get_legend_handles_labels()
+                ax.legend(h1 + h2, l1 + l2, frameon=False, loc="upper right")
+
+        fig.suptitle(f"{station} - {ntl_type}")
+        fig.tight_layout()
+        plt.show()
+        x = 0

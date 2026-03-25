@@ -3,19 +3,20 @@
 #######################################################################################################################
 ########################################### input/output files ########################################################
 vlbi_path_in="D:/Data4VieCompy/SINEX/REFSOL"
+vlbi_parameterization_type=""
 slr_path_in=""
 path_out=""
 ############################################# additional files ########################################################
 ## general
-path_station_ntlcorr="viecompy/DATA/COMB/TRF/NTSL/DGFI (GGFC)"
-path_station_localties="viecompy/DATA/COMB/TRF/LOCALTIE/ITRF2020-TIE-SNX"
+path_station_ntlcorr="viecompy/DATA/COMB/TRF/NTSL/ESMGFZ"
+path_station_localties="viecompy/DATA/COMB/TRF/TIES/LOCAL/ITRF2020-TIE-SNX"
 ## VLBI
 vlbi_path_station_codes="viecompy/DATA/COMB/TRF/ns-codes.txt"
 vlbi_path_station_datum="viecompy/DATA/COMB/TRF/DATUM/VLBI_TRF_datum_vie2020.txt"
 vlbi_path_station_reduce="viecompy/DATA/COMB/TRF/REDUCE/EVGA2025_viecompy2024.txt"
 vlbi_path_station_additional_breaks="viecompy/DATA/COMB/TRF/DISCONT/VLBI_discont_itrf2020.txt"
-vlbi_path_station_constant_velocity="viecompy/DATA/COMB/TRF/VELOC/VELCONS/EVGA2025_viecompy2024.txt"
-vlbi_path_station_velocity_ties="viecompy/DATA/COMB/TRF/VELOC/VELTIES/EVGA2025_viecompy2024.txt"
+vlbi_path_station_constant_velocity="viecompy/DATA/COMB/TRF/TIES/VELOCITY/VELCONS/EVGA2025_viecompy2024.txt"
+vlbi_path_station_velocity_ties="viecompy/DATA/COMB/TRF/TIES/VELOCITY/VELTIES/EVGA2025_viecompy2024.txt"
 vlbi_path_station_seasvar="viecompy/DATA/COMB/TRF/STSEASON/test_stseason.txt"
 vlbi_path_source_datum="viecompy/DATA/COMB/CRF/DATUM/icrf3sx_defining_IERS_OK.txt"
 vlbi_path_source_reduce="viecompy/DATA/COMB/CRF/REDUCE/special_handling_39.txt"
