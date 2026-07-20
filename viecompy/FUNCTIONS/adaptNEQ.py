@@ -30,71 +30,78 @@ CI = common.MULTIINDEX_LEVELS
 
 terms_zonal_tide_full = np.array(
     [
-        [1, 0, 2, 2, 2, -0.0235, 0.0000],
-        [2, 0, 2, 0, 1, -0.0404, 0.0000],
-        [2, 0, 2, 0, 2, -0.0987, 0.0000],
-        [0, 0, 2, 2, 1, -0.0508, 0.0000],
-        [0, 0, 2, 2, 2, -0.1231, 0.0000],
-        [1, 0, 2, 0, 0, -0.0385, 0.0000],
-        [1, 0, 2, 0, 1, -0.4108, 0.0000],
-        [1, 0, 2, 0, 2, -0.9926, 0.0000],
-        [3, 0, 0, 0, 0, -0.0179, 0.0000],
-        [-1, 0, 2, 2, 1, -0.0818, 0.0000],
-        [-1, 0, 2, 2, 2, -0.1974, 0.0000],
-        [1, 0, 0, 2, 0, -0.0761, 0.0000],
-        [2, 0, 2, -2, 2, 0.0216, 0.0000],
-        [0, 1, 2, 0, 2, 0.0254, 0.0000],
-        [0, 0, 2, 0, 0, -0.2989, 0.0000],
-        [0, 0, 2, 0, 1, -3.1873, 0.2010],
-        [0, 0, 2, 0, 2, -7.8468, 0.5320],
-        [2, 0, 0, 0, -1, 0.0216, 0.0000],
-        [2, 0, 0, 0, 0, -0.3384, 0.0000],
-        [2, 0, 0, 0, 1, 0.0179, 0.0000],
-        [0, -1, 2, 0, 2, -0.0244, 0.0000],
-        [0, 0, 0, 2, -1, 0.0470, 0.0000],
-        [0, 0, 0, 2, 0, -0.7341, 0.0000],
-        [0, 0, 0, 2, 1, -0.0526, 0.0000],
-        [0, -1, 0, 2, 0, -0.0508, 0.0000],
-        [1, 0, 2, -2, 1, 0.0498, 0.0000],
-        [1, 0, 2, -2, 2, 0.1006, 0.0000],
-        [1, 1, 0, 0, 0, 0.0395, 0.0000],
-        [-1, 0, 2, 0, 0, 0.0470, 0.0000],
-        [-1, 0, 2, 0, 1, 0.1767, 0.0000],
-        [-1, 0, 2, 0, 2, 0.4352, 0.0000],
-        [1, 0, 0, 0, -1, 0.5339, 0.0000],
-        [1, 0, 0, 0, 0, -8.4046, 0.2500],
-        [1, 0, 0, 0, 1, 0.5443, 0.0000],
-        [0, 0, 0, 1, 0, 0.0470, 0.0000],
-        [1, -1, 0, 0, 0, -0.0555, 0.0000],
-        [-1, 0, 0, 2, -1, 0.1175, 0.0000],
-        [-1, 0, 0, 2, 0, -1.8236, 0.0000],
-        [-1, 0, 0, 2, 1, 0.1316, 0.0000],
-        [1, 0, -2, 2, -1, 0.0179, 0.0000],
-        [-1, -1, 0, 2, 0, -0.0855, 0.0000],
-        [0, 2, 2, -2, 2, -0.0573, 0.0000],
-        [0, 1, 2, -2, 1, 0.0329, 0.0000],
-        [0, 1, 2, -2, 2, -1.8847, 0.0000],
-        [0, 0, 2, -2, 0, 0.2510, 0.0000],
-        [0, 0, 2, -2, 1, 1.1703, 0.0000],
-        [0, 0, 2, -2, 2, -49.7174, 0.4330],
-        [0, 2, 0, 0, 0, -0.1936, 0.0000],
-        [2, 0, 0, -2, -1, 0.0489, 0.0000],
-        [2, 0, 0, -2, 0, -0.5471, 0.0000],
-        [2, 0, 0, -2, 1, 0.0367, 0.0000],
-        [0, -1, 2, -2, 1, -0.0451, 0.0000],
-        [0, 1, 0, 0, -1, 0.0921, 0.0000],
-        [0, -1, 2, -2, 2, 0.8281, 0.0000],
-        [0, 1, 0, 0, 0, -15.8887, 0.1530],
-        [0, 1, 0, 0, 1, -0.1382, 0.0000],
-        [1, 0, 0, -1, 0, 0.0348, 0.0000],
-        [2, 0, -2, 0, 0, -0.1372, 0.0000],
-        [-2, 0, 2, 0, 1, 0.4211, 0.0000],
-        [-1, 1, 0, 1, 0, -0.0404, 0.0000],
-        [0, 0, 0, 0, 2, 7.8998, 0.0000],
-        [0, 0, 0, 0, 1, -1617.2681, 0.0000],
+        # l l' F  D Omega   Bi      Ci      Bi'     Ci'
+        [1, 0, 2, 2, 2, -0.0235, 0.0000, 0.2617, 0.0000],
+        [2, 0, 2, 0, 1, -0.0404, 0.0000, 0.3706, 0.0000],
+        [2, 0, 2, 0, 2, -0.0987, 0.0000, 0.9041, 0.0000],
+        [0, 0, 2, 2, 1, -0.0508, 0.0000, 0.4499, 0.0000],
+        [0, 0, 2, 2, 2, -0.1231, 0.0000, 1.0904, 0.0000],
+        [1, 0, 2, 0, 0, -0.0385, 0.0000, 0.2659, 0.0000],
+        [1, 0, 2, 0, 1, -0.4108, 0.0000, 2.8298, 0.0000],
+        [1, 0, 2, 0, 2, -0.9926, 0.0000, 6.8291, 0.0000],
+        [3, 0, 0, 0, 0, -0.0179, 0.0000, 0.1222, 0.0000],
+        [-1, 0, 2, 2, 1, -0.0818, 0.0000, 0.5384, 0.0000],
+        [-1, 0, 2, 2, 2, -0.1974, 0.0000, 1.2978, 0.0000],
+        [1, 0, 0, 2, 0, -0.0761, 0.0000, 0.4976, 0.0000],
+        [2, 0, 2, -2, 2, 0.0216, 0.0000, -0.1060, 0.0000],
+        [0, 1, 2, 0, 2, 0.0254, 0.0000, -0.1211, 0.0000],
+        [0, 0, 2, 0, 0, -0.2989, 0.0000, 1.3804, 0.0000],
+        [0, 0, 2, 0, 1, -3.1873, 0.2010, 14.6890, 0.9266],
+        [0, 0, 2, 0, 2, -7.8468, 0.5320, 36.0910, 2.4469],
+        [2, 0, 0, 0, -1, 0.0216, 0.0000, -0.0988, 0.0000],
+        [2, 0, 0, 0, 0, -0.3384, 0.0000, 1.5433, 0.0000],
+        [2, 0, 0, 0, 1, 0.0179, 0.0000, -0.0813, 0.0000],
+        [0, -1, 2, 0, 2, -0.0244, 0.0000, 0.1082, 0.0000],
+        [0, 0, 0, 2, -1, 0.0470, 0.0000, -0.2004, 0.0000],
+        [0, 0, 0, 2, 0, -0.7341, 0.0000, 3.1240, 0.0000],
+        [0, 0, 0, 2, 1, -0.0526, 0.0000, 0.2235, 0.0000],
+        [0, -1, 0, 2, 0, -0.0508, 0.0000, 0.2073, 0.0000],
+        [1, 0, 2, -2, 1, 0.0498, 0.0000, -0.1312, 0.0000],
+        [1, 0, 2, -2, 2, 0.1006, 0.0000, -0.2640, 0.0000],
+        [1, 1, 0, 0, 0, 0.0395, 0.0000, -0.0968, 0.0000],
+        [-1, 0, 2, 0, 0, 0.0470, 0.0000, -0.1099, 0.0000],
+        [-1, 0, 2, 0, 1, 0.1767, 0.0000, -0.4115, 0.0000],
+        [-1, 0, 2, 0, 2, 0.4352, 0.0000, -1.0093, 0.0000],
+        [1, 0, 0, 0, -1, 0.5339, 0.0000, -1.2224, 0.0000],
+        [1, 0, 0, 0, 0, -8.4046, 0.2500, 19.1647, 0.5701],
+        [1, 0, 0, 0, 1, 0.5443, 0.0000, -1.2360, 0.0000],
+        [0, 0, 0, 1, 0, 0.0470, 0.0000, -0.1000, 0.0000],
+        [1, -1, 0, 0, 0, -0.0555, 0.0000, 0.1169, 0.0000],
+        [-1, 0, 0, 2, -1, 0.1175, 0.0000, -0.2332, 0.0000],
+        [-1, 0, 0, 2, 0, -1.8236, 0.0000, 3.6018, 0.0000],
+        [-1, 0, 0, 2, 1, 0.1316, 0.0000, -0.2587, 0.0000],
+        [1, 0, -2, 2, -1, 0.0179, 0.0000, -0.0344, 0.0000],
+        [-1, -1, 0, 2, 0, -0.0855, 0.0000, 0.1542, 0.0000],
+        [0, 2, 2, -2, 2, -0.0573, 0.0000, 0.0395, 0.0000],
+        [0, 1, 2, -2, 1, 0.0329, 0.0000, -0.0173, 0.0000],
+        [0, 1, 2, -2, 2, -1.8847, 0.0000, 0.9726, 0.0000],
+        [0, 0, 2, -2, 0, 0.2510, 0.0000, -0.0910, 0.0000],
+        [0, 0, 2, -2, 1, 1.1703, 0.0000, -0.4135, 0.0000],
+        [0, 0, 2, -2, 2, -49.7174, 0.4330, 17.1056, 0.1490],
+        [0, 2, 0, 0, 0, -0.1936, 0.0000, 0.0666, 0.0000],
+        [2, 0, 0, -2, -1, 0.0489, 0.0000, -0.0154, 0.0000],
+        [2, 0, 0, -2, 0, -0.5471, 0.0000, 0.1670, 0.0000],
+        [2, 0, 0, -2, 1, 0.0367, 0.0000, -0.0108, 0.0000],
+        [0, -1, 2, -2, 1, -0.0451, 0.0000, 0.0082, 0.0000],
+        [0, 1, 0, 0, -1, 0.0921, 0.0000, -0.0167, 0.0000],
+        [0, -1, 2, -2, 2, 0.8281, 0.0000, -0.1425, 0.0000],
+        [0, 1, 0, 0, 0, -15.8887, 0.1530, 2.7332, 0.0263],
+        [0, 1, 0, 0, 1, -0.1382, 0.0000, 0.0225, 0.0000],
+        [1, 0, 0, -1, 0, 0.0348, 0.0000, -0.0053, 0.0000],
+        [2, 0, -2, 0, 0, -0.1372, 0.0000, -0.0079, 0.0000],
+        [-2, 0, 2, 0, 1, 0.4211, 0.0000, -0.0203, 0.0000],
+        [-1, 1, 0, 1, 0, -0.0404, 0.0000, 0.0008, 0.0000],
+        [0, 0, 0, 0, 2, 7.8998, 0.0000, 0.1460, 0.0000],
+        [0, 0, 0, 0, 1, -1617.2681, 0.0000, -14.9471, 0.0000],
     ],
     dtype=float,
 )
+
+eop_groups = {
+    "XYPO": ["XPO", "YPO"],
+    "UT": ["UT"],
+    "NUTXY": ["NUT_X", "NUT_Y"],
+}
 
 
 class SINGLESESSION:
@@ -282,30 +289,36 @@ def _adjust_snx_neq_dgf2C(currentNEQ, x, x0, statistics):
 
     # calculate lTPl from vTPv - if not in SINEX
     if "WEIGHTED SQUARE SUM OF O-C" not in statistics:
-        statistics["WEIGHTED_SQUARE_SUM_OF_O-C"] = statistics[
-            "SQUARE_SUM_OF_RESIDUALS_(VTPV)"
-        ] + dx.dot(b)
-
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "lTPl value is not provided in the SINEX file. Process stops ..."
+            + common.ERROR_COLOR[1]
+        )
+        exit()
     return {"N": N, "b": b_df}, statistics
 
 
 def transform_EOP_parameterization(
-    currentNEQ, x0, statistics, parameterization, flag_print2console
+    currentNEQ: dict,
+    x0: pd.DataFrame,
+    statistics: dict,
+    parameterization: dict,
+    flag_print2console: int,
 ):
-    """This function is used to transform the a priori EOP parameterization information to PWLO format.
+    """This function is used to transform the a priori EOP parameterization information.
 
     :param currentNEQ: current NEQ information
     :type currentNEQ: dict
-    :param statistics: statistics block of sinex file
-    :type statistics: dict
     :param x0: a priori block of sinex file
     :type x0: pd.DataFrame
-    :param parameterization: a priori models/corrections applied to ERP/EOP
+    :param statistics: statistics of adjustment
+    :type statistics: dict
+    :param parameterization: "current"/"target" a priori parameterization/models/corrections
     :type parameterization: dict
     :param flag_print2console: flag for printing information to console
     :type flag_print2console: bool
 
-    :return: updated NEQ information
+    :return: updated NEQ and apriori information
     :rtype: dict
 
     External calls:
@@ -318,87 +331,184 @@ def transform_EOP_parameterization(
     N = currentNEQ["N"]
     b = currentNEQ["b"]
 
-    # check current parameterization (offset OR offset+rate, reference epoch)
-    eop_in_neq = list(set([t for t in b["Type"].values if t in common.EOP_SINEX]))
-    curr_eop_param = {}
-    check_eop_in_neq = copy.deepcopy(eop_in_neq)
+    potential_regularized_erp = ["UT", "LOD"]
+    d = []
 
-    ## determine PWLO epochs (midnights before and after session)
-    epoch_in_neq = list(set(b[b["Type"].isin(eop_in_neq)]["Ref_Epoch"]))
-    if len(epoch_in_neq) > 1:
-        LOG.error(
-            common.ERROR_COLOR[0]
-            + "\ttransform_EOP_parameterization: Different EOP epochs in SINEX file. Process stops ..."
-            + common.ERROR_COLOR[1]
+    ###################################################################################################################
+    # The following steps are performed to transform the parameterization of EOP.
+    # 1) Reduction: reverse tidal signal corrections UT/LOD (according to Petit and Luzum (2010))
+    # 2) Transformation: PWLO <-> OR/O
+    # 3) Reapplication: reapply tidal signal corrections at new epochs (according to Petit and Luzum (2010))
+    ###################################################################################################################
+    # get correction terms
+    if (
+        parameterization["target"]["EOP_parameterization"]
+        != parameterization["current"]["EOP_parameterization"]
+        and potential_regularized_erp
+    ):
+        if flag_print2console:
+            LOG.info(
+                " - EOP parameterization needs to be transformed! The following model corrections are reversed:"
+            )
+        ## get correction terms for old and new epochs and derive translation vector for transformation
+        d = _get_tidalUTCorrections(
+            b[b["Type"].isin(potential_regularized_erp)],
+            parameterization,
+            flag_print2console,
         )
-        exit()
-    epoch_in_neq = epoch_in_neq[0]
-    depoch = epoch_in_neq - math.floor(epoch_in_neq)
-    if depoch < 0.5:
-        pwlo_epochs = [math.floor(epoch_in_neq) - 1, math.floor(epoch_in_neq) + 1]
-    else:
-        pwlo_epochs = [math.floor(epoch_in_neq), math.floor(epoch_in_neq) + 2]
+
+    # transformation
+    # A) OR -> PWLO
+    if (
+        parameterization["target"]["EOP_parameterization"] == "PWLO"
+        and parameterization["current"]["EOP_parameterization"] == "OR"
+    ):
+        N, b, x0, statistics = _transform_OR2PWLO(
+            N, b, x0, d, statistics, parameterization, flag_print2console
+        )
+        parameterization["current"]["EOP_parameterization"] = parameterization[
+            "target"
+        ]["EOP_parameterization"]
+        parameterization["current"]["EOP_epochs"] = parameterization["target"][
+            "EOP_epochs"
+        ]
+
+    # B) PWLO -> OR (only for writing SINEX file, VieCompy does only work with PWLO!)
+    if (
+        parameterization["target"]["EOP_parameterization"] == "OR"
+        and parameterization["current"]["EOP_parameterization"] == "PWLO"
+    ):
+        LOG.warning(
+            common.WARNING_COLOR[0]
+            + "\ttransform_EOP_parameterization: EOP parameterization is transformed"
+            " from PWLO to offset/rate for the generation of a new SINEX file. "
+            "Process stops afterwards!" + common.WARNING_COLOR[1]
+        )
+        N, b, x0, statistics = _transform_PWLO2OR(
+            N, b, x0, statistics, parameterization, flag_print2console
+        )
+        parameterization["current"]["EOP_parameterization"] = parameterization[
+            "target"
+        ]["EOP_parameterization"]
+        parameterization["current"]["EOP_epochs"] = parameterization["target"][
+            "EOP_epochs"
+        ]
+
+    ###################################################################################################################
+    # 4) Transform a priori values
+    ###################################################################################################################
+    if parameterization["target"]["EOP"] != parameterization["current"]["EOP"]:
+        if flag_print2console:
+            LOG.info(" - EOP apriori values need to be transformed!")
+        b, x0, statistics = transform_EOP_aprioriValues(
+            N, b, x0, statistics, parameterization["target"]["EOP"], flag_print2console
+        )
+        parameterization["current"]["EOP"] = parameterization["target"]["EOP"]
+
+    currentNEQ["N"] = N
+    currentNEQ["b"] = b
+    return currentNEQ, x0, statistics
+
+
+def _get_rate_parameter(eop: str):
+    """Get rate parameter belonging to EOP offset parameter."""
+    if eop in ["XPO", "YPO"]:
+        return eop + "R"
+    if eop == "UT":
+        return "LOD"
+    if eop in ["NUT_X", "NUT_Y"]:
+        return eop.replace("_", "R_", 1)
+    return None
+
+
+def _transform_OR2PWLO(
+    N: pd.DataFrame,
+    b: pd.DataFrame,
+    x0: pd.DataFrame,
+    di: pd.DataFrame,
+    statistics: dict,
+    parameterization: dict,
+    flag_print2console: int,
+):
+    """This function is used to transform EOP from offset/rate parameterization to PWLO.
+
+    :param N: normal matrix
+    :type N: pd.DataFrame
+    :param b: normal vector
+    :type b: pd.DataFrame
+    :param x0: a priori block
+    :type x0: pd.DataFrame
+    :param di: translation vector
+    :type di: pd.DataFrame
+    :param statistics: statistics of adjustment
+    :type statistics: dict
+    :param parameterization: "current"/"target" a priori parameterization/models/corrections
+    :type parameterization: dict
+    :param flag_print2console: flag for printing information to console
+    :type flag_print2console: bool
+
+    :return: transformed NEQ information, a priori vector and statistics
+    :rtype: pd.DataFrame
+
+    External calls:
+    Generated by: Lisa Kern, 05-2026
+    Updates:
+    """
+
+    # check current and target parameterization
+    eop_in_neq = sorted(set([t for t in b["Type"].values if t in common.EOP_SINEX]))
+    curr_eop_param = {}
+    check_eop_in_neq = set(eop_in_neq)
+
+    pwlo_epochs = parameterization["target"]["EOP_epochs"]
 
     ## check parameterization and current epochs
-    for eop in eop_in_neq:
-        find_eop = b[b["Type"] == eop].index.tolist()
-        num_eop = len(find_eop)
-        entries_refep = list(set([t for t in b.loc[find_eop]["Ref_Epoch"]]))
-        ## polar motion
-        if eop in ["XPO", "YPO"]:
-            curr_eop_param["XYPO"] = {"parameter": ["XPO", "YPO"]}
-            if eop + "R" in eop_in_neq:  # check if rates exist
-                curr_eop_param["XYPO"]["method"] = "offset + rate"
-                curr_eop_param["XYPO"]["adjust_epoch"] = "yes"
-                check_eop_in_neq.remove(eop + "R")
+    for eop_group, eop_parameters in eop_groups.items():
+        eop_parameters_in_neq = [p for p in eop_parameters if p in eop_in_neq]
+        if len(eop_parameters_in_neq) == 0:
+            continue
+
+        curr_eop_param[eop_group] = {"parameter": eop_parameters_in_neq}
+
+        methods = []
+        adjust_epochs = []
+
+        for eop in eop_parameters_in_neq:
+            find_eop = b[b["Type"] == eop].index.tolist()
+            num_eop = len(find_eop)
+            entries_refep = sorted(set(b.loc[find_eop]["Ref_Epoch"]))
+
+            rate_parameter = _get_rate_parameter(eop)
+
+            if rate_parameter in eop_in_neq:
+                method = "offset + rate"
+                adjust_epoch = "yes"
+                check_eop_in_neq.remove(rate_parameter)
             else:
-                curr_eop_param["XYPO"]["method"] = (
-                    "offset" if num_eop == 1 else "offsets"
-                )
+                method = "offset" if num_eop == 1 else "offsets"
+
                 if entries_refep == pwlo_epochs or (
                     num_eop == 1 and entries_refep[0] in pwlo_epochs
                 ):
-                    curr_eop_param["XYPO"]["adjust_epoch"] = "no"
+                    adjust_epoch = "no"
                 else:
-                    curr_eop_param["XYPO"]["adjust_epoch"] = "yes"
+                    adjust_epoch = "yes"
+
+            methods.append(method)
+            adjust_epochs.append(adjust_epoch)
+
             check_eop_in_neq.remove(eop)
 
-        ## UT/LOD
-        if eop == "UT":
-            curr_eop_param["UT"] = {"parameter": [eop]}
-            if "LOD" in eop_in_neq:  # check if rate exist
-                curr_eop_param["UT"]["parameter"].append("LOD")
-                curr_eop_param["UT"]["method"] = "offset + rate"
-                curr_eop_param["UT"]["adjust_epoch"] = "yes"
-                check_eop_in_neq.remove("LOD")
-            else:
-                curr_eop_param["UT"]["method"] = "offset" if num_eop == 1 else "offsets"
-                if entries_refep == pwlo_epochs or (
-                    num_eop == 1 and entries_refep[0] in pwlo_epochs
-                ):
-                    curr_eop_param["UT"]["adjust_epoch"] = "no"
-                else:
-                    curr_eop_param["UT"]["adjust_epoch"] = "yes"
-            check_eop_in_neq.remove(eop)
+        if len(set(methods)) > 1 or len(set(adjust_epochs)) > 1:
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + "\t_transform_OR2PWLO: Inconsistent EOP parameterization within "
+                f"{eop_group}. Process stops ..." + common.ERROR_COLOR[1]
+            )
+            exit()
 
-        ## nutation offsets
-        if eop in ["NUT_X", "NUT_Y"]:
-            curr_eop_param["NUTXY"] = {"parameter": ["NUT_X", "NUT_Y"]}
-            if eop.replace("_", "R_", 1) in eop_in_neq:  # check if rates exist
-                curr_eop_param["NUTXY"]["method"] = "offset + rate"
-                curr_eop_param["NUTXY"]["adjust_epoch"] = "yes"
-                check_eop_in_neq.remove(eop.replace("_", "R_", 1))
-            else:
-                curr_eop_param["NUTXY"]["method"] = (
-                    "offset" if num_eop == 1 else "offsets"
-                )
-                if entries_refep == pwlo_epochs or (
-                    num_eop == 1 and entries_refep[0] in pwlo_epochs
-                ):
-                    curr_eop_param["NUTXY"]["adjust_epoch"] = "no"
-                else:
-                    curr_eop_param["NUTXY"]["adjust_epoch"] = "yes"
-            check_eop_in_neq.remove(eop)
+        curr_eop_param[eop_group]["method"] = methods[0]
+        curr_eop_param[eop_group]["adjust_epoch"] = adjust_epochs[0]
 
     if len(check_eop_in_neq) > 0:
         LOG.error(
@@ -408,68 +518,48 @@ def transform_EOP_parameterization(
             + common.ERROR_COLOR[1]
         )
         exit()
-    del check_eop_in_neq, entries_refep, find_eop, eop, depoch, num_eop
+    del check_eop_in_neq, entries_refep, find_eop, eop, num_eop
 
-    # 1) Reduction: reduce tidal signal corrections (according to Petit and Luzum (2010))
-    ## check which EOP need to be regularized (= reverse tidal corrections and reapply after linear transformation)
-    regularized_erp = [
-        p
-        for k, v in curr_eop_param.items()
-        if k != "NUTXY" and v["adjust_epoch"] == "yes"
-        for p in v["parameter"]
-    ]
-    if len(regularized_erp) != 0:
-        if flag_print2console:
-            LOG.info(
-                " ERP need to be regularized before they are transformed! The following model corrections are reversed:"
-            )
-        derp = _get_tidalERPCorrections(
-            b[b["Type"].isin(regularized_erp)], parameterization, flag_print2console
-        )
-        b, statistics["WEIGHTED_SQUARE_SUM_OF_O-C"] = _applyTidalVariations(
-            derp, b, N, statistics["WEIGHTED_SQUARE_SUM_OF_O-C"], "reverse"
-        )
-
-    # 2) Linear parameter transformation (Parameter/Epoch transformation based on reduced values)
+    ###################################################################################################################
+    # Perform linear parameter transformation (Parameter/Epoch transformation based on reduced values)
     if flag_print2console:
-        LOG.info(" Performing linear parameter transformation ...")
-    ## generate empty transformation matrices/vectors
-    R = np.eye(len(N), len(N))  # linear transformation matrix
-    t = np.zeros(
-        len(N)
-    )  # additive offset vector (forward - if new a priori values are introduced)
-    d = np.zeros(len(N))  # additive offset vector (inverse)
+        LOG.info(" Performing transformation of EOP parameterization ...")
 
-    ### Parameter transformation (offset + rate to PWLO (at midnights before and after session))
+    ## Generate transformation matrix
+    R = np.eye(len(N), len(N))  # linear transformation matrix
+    ### A) parameter transformation (offset + rate to PWLO (at midnights before and after session))
     for eop in curr_eop_param.keys():
         if curr_eop_param[eop]["method"] == "offset + rate":
             for p in curr_eop_param[eop]["parameter"]:
+                rate_parameter = _get_rate_parameter(p)
+
                 ### polar motion
                 if p in ["XPO", "YPO"]:
                     indices = (
                         b[b["Type"] == p].index.tolist()
-                        + b[b["Type"] == p + "R"].index.tolist()
+                        + b[b["Type"] == rate_parameter].index.tolist()
                     )
+
                 ### nutation offsets
                 elif p in ["NUT_X", "NUT_Y"]:
                     indices = (
                         b[b["Type"] == p].index.tolist()
-                        + b[b["Type"] == p.replace("_", "R_", 1)].index.tolist()
+                        + b[b["Type"] == rate_parameter].index.tolist()
                     )
                 ### UT - LOD
                 elif p == "UT":
                     indices = (
                         b[b["Type"] == "UT"].index.tolist()
-                        + b[b["Type"] == "LOD"].index.tolist()
+                        + b[b["Type"] == rate_parameter].index.tolist()
                     )
                 else:
                     break
+
                 #### form transformation matrix and adapt indices of dataframes
-                Ri, ti, di, new_index = _form_transformation_matrix_OR2PWLO(
+                Ri, new_index = _form_transformation_matrix_OR2PWLO(
                     indices, b, pwlo_epochs
                 )
                 R[np.ix_(indices, indices)] = R[np.ix_(indices, indices)] @ Ri
-                t[indices], d[indices] = ti, di
                 b.loc[indices, new_index.keys()] = pd.DataFrame(
                     new_index, index=indices
                 )
@@ -477,7 +567,7 @@ def transform_EOP_parameterization(
                     new_index, index=indices
                 )
 
-    ### Epoch transformation (offset(s) to PWLO at midnight)
+    ### B) epoch transformation (offset(s) to PWLO at midnight)
     for eop in curr_eop_param.keys():
         if (
             curr_eop_param[eop]["method"] in ["offset", "offsets"]
@@ -485,12 +575,12 @@ def transform_EOP_parameterization(
         ):
             for p in curr_eop_param[eop]["parameter"]:
                 indices = b[b["Type"] == p].index.tolist()
+
                 #### form transformation matrix and adapt indices of dataframes
-                Ri, ti, di, new_index = _form_transformation_matrix_Ot2Oti(
+                Ri, new_index = _form_transformation_matrix_O2PWLO(
                     indices, b, pwlo_epochs
                 )
                 R[np.ix_(indices, indices)] = R[np.ix_(indices, indices)] @ Ri
-                t[indices], d[indices] = ti, di
                 b.loc[indices, new_index.keys()] = pd.DataFrame(
                     new_index, index=indices
                 )
@@ -498,31 +588,402 @@ def transform_EOP_parameterization(
                     new_index, index=indices
                 )
 
-    ## perform transformation (NEQ and x0)
+    ## Generate transformation vectors
+    t = np.zeros(
+        len(N)
+    )  # additive offset vector (forward - if new a priori values are introduced)
+    d = x0.copy().assign(
+        Estimated_value=0, Std_Dev=0
+    )  # additive offset vector (inverse)
+    if len(di) != 0:
+        # ensure right sorting order of d vector
+        keys = ["Type", "Ref_Epoch"]
+        d, di = d.set_index(keys), di.set_index(keys)
+        d.update(di[["Estimated_value"]])
+        d = d.reset_index()
+
+    ## Perform transformation on NEQ, x0 and statistics
     T = np.linalg.inv(R)
     Nt = N.dot(t)
     b_transformed = T.T.dot(b["Estimated_value"] - Nt)
-    N_transformed = T.T.dot(N).dot(T)
+    N_transformed = pd.DataFrame(T.T.dot(N).dot(T))
     statistics["WEIGHTED_SQUARE_SUM_OF_O-C"] = statistics[
         "WEIGHTED_SQUARE_SUM_OF_O-C"
     ] - t @ (2 * b["Estimated_value"] - Nt)
-    x0["Estimated_value"] = R.dot(x0["Estimated_value"]) + d
+    x0["Estimated_value"] = R.dot(x0["Estimated_value"]) + d["Estimated_value"]
     b["Estimated_value"] = b_transformed
-    N = pd.DataFrame(N_transformed)
 
-    # 3) Re-adding of corrections at new epoch
-    if len(regularized_erp) != 0:
-        if flag_print2console:
-            LOG.info(" The following model corrections are reapplied:")
+    return N_transformed, b, x0, statistics
 
-    derp = _get_tidalERPCorrections(
-        b[b["Type"].isin(regularized_erp)], parameterization, flag_print2console
-    )
-    b, statistics["WEIGHTED_SQUARE_SUM_OF_O-C"] = _applyTidalVariations(
-        derp, b, N, statistics["WEIGHTED_SQUARE_SUM_OF_O-C"], "apply"
-    )
 
-    return {"N": N, "b": b}, statistics
+def _transform_OR2PWLO_original(
+    N: pd.DataFrame,
+    b: pd.DataFrame,
+    x0: pd.DataFrame,
+    di: pd.DataFrame,
+    statistics: dict,
+    parameterization: dict,
+    flag_print2console: int,
+):
+    """This function is used to transform EOP from offset/rate parameterization to PWLO.
+
+    :param N: normal matrix
+    :type N: pd.DataFrame
+    :param b: normal vector
+    :type b: pd.DataFrame
+    :param x0: a priori block
+    :type x0: pd.DataFrame
+    :param di: translation vector
+    :type di: pd.DataFrame
+    :param statistics: statistics of adjustment
+    :type statistics: dict
+    :param parameterization: "current"/"target" a priori parameterization/models/corrections
+    :type parameterization: dict
+    :param flag_print2console: flag for printing information to console
+    :type flag_print2console: bool
+
+    :return: transformed NEQ information, a priori vector and statistics
+    :rtype: pd.DataFrame
+
+    External calls:
+    Generated by: Lisa Kern, 05-2026
+    Updates:
+    """
+
+    # check current and target parameterization
+    eop_in_neq = sorted(set([t for t in b["Type"].values if t in common.EOP_SINEX]))
+    curr_eop_param = {}
+    check_eop_in_neq = set(eop_in_neq)
+
+    pwlo_epochs = parameterization["target"]["EOP_epochs"]
+
+    ## check parameterization and current epochs
+    for eop_group, eop_parameters in eop_groups.items():
+        eop_parameters_in_neq = [p for p in eop_parameters if p in eop_in_neq]
+        if len(eop_parameters_in_neq) == 0:
+            continue
+
+        curr_eop_param[eop_group] = {"parameter": eop_parameters_in_neq}
+
+        methods = []
+        adjust_epochs = []
+
+        for eop in eop_parameters_in_neq:
+            find_eop = b[b["Type"] == eop].index.tolist()
+            num_eop = len(find_eop)
+            entries_refep = sorted(set(b.loc[find_eop]["Ref_Epoch"]))
+
+            rate_parameter = _get_rate_parameter(eop)
+
+            if rate_parameter in eop_in_neq:
+                method = "offset + rate"
+                adjust_epoch = "yes"
+                check_eop_in_neq.remove(rate_parameter)
+            else:
+                method = "offset" if num_eop == 1 else "offsets"
+
+                if entries_refep == pwlo_epochs or (
+                    num_eop == 1 and entries_refep[0] in pwlo_epochs
+                ):
+                    adjust_epoch = "no"
+                else:
+                    adjust_epoch = "yes"
+
+            methods.append(method)
+            adjust_epochs.append(adjust_epoch)
+
+            check_eop_in_neq.remove(eop)
+
+        if len(set(methods)) > 1 or len(set(adjust_epochs)) > 1:
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + "\t_transform_OR2PWLO: Inconsistent EOP parameterization within "
+                f"{eop_group}. Process stops ..." + common.ERROR_COLOR[1]
+            )
+            exit()
+
+        curr_eop_param[eop_group]["method"] = methods[0]
+        curr_eop_param[eop_group]["adjust_epoch"] = adjust_epochs[0]
+
+    if len(check_eop_in_neq) > 0:
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "\ttransform_EOP_parameterization: some of the EOP parameter in NEQ are not known. "
+            "Please check the EOP parameter/parameterization! Process stops ..."
+            + common.ERROR_COLOR[1]
+        )
+        exit()
+    del check_eop_in_neq, entries_refep, find_eop, eop, num_eop
+
+    ###################################################################################################################
+    # Perform linear parameter transformation (Parameter/Epoch transformation based on reduced values)
+    if flag_print2console:
+        LOG.info(" Performing transformation of EOP parameterization ...")
+
+    ## Generate transformation matrix
+    R = np.eye(len(N), len(N))  # linear transformation matrix
+    ### A) parameter transformation (offset + rate to PWLO (at midnights before and after session))
+    for eop in curr_eop_param.keys():
+        if curr_eop_param[eop]["method"] == "offset + rate":
+            for p in curr_eop_param[eop]["parameter"]:
+                rate_parameter = _get_rate_parameter(p)
+
+                ### polar motion
+                if p in ["XPO", "YPO"]:
+                    indices = (
+                        b[b["Type"] == p].index.tolist()
+                        + b[b["Type"] == rate_parameter].index.tolist()
+                    )
+
+                ### nutation offsets
+                elif p in ["NUT_X", "NUT_Y"]:
+                    indices = (
+                        b[b["Type"] == p].index.tolist()
+                        + b[b["Type"] == rate_parameter].index.tolist()
+                    )
+                ### UT - LOD
+                elif p == "UT":
+                    indices = (
+                        b[b["Type"] == "UT"].index.tolist()
+                        + b[b["Type"] == rate_parameter].index.tolist()
+                    )
+                else:
+                    break
+
+                #### form transformation matrix and adapt indices of dataframes
+                Ri, new_index = _form_transformation_matrix_OR2PWLO(
+                    indices, b, pwlo_epochs
+                )
+                R[np.ix_(indices, indices)] = R[np.ix_(indices, indices)] @ Ri
+                b.loc[indices, new_index.keys()] = pd.DataFrame(
+                    new_index, index=indices
+                )
+                x0.loc[indices, new_index.keys()] = pd.DataFrame(
+                    new_index, index=indices
+                )
+
+    ### B) epoch transformation (offset(s) to PWLO at midnight)
+    for eop in curr_eop_param.keys():
+        if (
+            curr_eop_param[eop]["method"] in ["offset", "offsets"]
+            and curr_eop_param[eop]["adjust_epoch"] == "yes"
+        ):
+            for p in curr_eop_param[eop]["parameter"]:
+                indices = b[b["Type"] == p].index.tolist()
+
+                #### form transformation matrix and adapt indices of dataframes
+                Ri, new_index = _form_transformation_matrix_O2PWLO(
+                    indices, b, pwlo_epochs
+                )
+                R[np.ix_(indices, indices)] = R[np.ix_(indices, indices)] @ Ri
+                b.loc[indices, new_index.keys()] = pd.DataFrame(
+                    new_index, index=indices
+                )
+                x0.loc[indices, new_index.keys()] = pd.DataFrame(
+                    new_index, index=indices
+                )
+
+    ## Generate transformation vectors
+    t = np.zeros(
+        len(N)
+    )  # additive offset vector (forward - if new a priori values are introduced)
+    d = x0.copy().assign(
+        Estimated_value=0, Std_Dev=0
+    )  # additive offset vector (inverse)
+    if len(di) != 0:
+        # ensure right sorting order of d vector
+        keys = ["Type", "Ref_Epoch"]
+        d, di = d.set_index(keys), di.set_index(keys)
+        d.update(di[["Estimated_value"]])
+        d = d.reset_index()
+
+    ## Perform transformation on NEQ, x0 and statistics
+    T = np.linalg.inv(R)
+    Nt = N.dot(t)
+    b_transformed = T.T.dot(b["Estimated_value"] - Nt)
+    N_transformed = pd.DataFrame(T.T.dot(N).dot(T))
+    statistics["WEIGHTED_SQUARE_SUM_OF_O-C"] = statistics[
+        "WEIGHTED_SQUARE_SUM_OF_O-C"
+    ] - t @ (2 * b["Estimated_value"] - Nt)
+    x0["Estimated_value"] = R.dot(x0["Estimated_value"]) + d["Estimated_value"]
+    b["Estimated_value"] = b_transformed
+
+    return N_transformed, b, x0, statistics
+
+
+def _transform_PWLO2OR(
+    N: pd.DataFrame,
+    b: pd.DataFrame,
+    x0: pd.DataFrame,
+    statistics: dict,
+    parameterization: dict,
+    flag_print2console: int,
+):
+    """This function is used to transform EOP from PWLO parameterization to offset/rate parameterization.
+
+    :param N: normal matrix
+    :type N: pd.DataFrame
+    :param b: normal vector
+    :type b: pd.DataFrame
+    :param x0: a priori block
+    :type x0: pd.DataFrame
+    :param statistics: statistics of adjustment
+    :type statistics: dict
+    :param parameterization: "current"/"target" a priori parameterization/models/corrections
+    :type parameterization: dict
+    :param flag_print2console: flag for printing information to console
+    :type flag_print2console: bool
+
+    :return: transformed NEQ information, a priori vector and statistics
+    :rtype: pd.DataFrame
+
+    External calls:
+    Generated by: Lisa Kern, 05-2026
+    Updates:
+    """
+
+    # check current and target parameterization
+    eop_in_neq = sorted(set([t for t in b["Type"].values if t in common.EOP_SINEX]))
+    curr_eop_param = {}
+    check_eop_in_neq = set(eop_in_neq)
+
+    offset_parameters = common.EOP
+    rate_parameters = [
+        _get_rate_parameter(p)
+        for p in offset_parameters
+        if _get_rate_parameter(p) is not None
+    ]
+
+    ## check if current parameterization already contains rates
+    rates_in_neq = [p for p in rate_parameters if p in eop_in_neq]
+
+    if len(rates_in_neq) > 0:
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "\t_transform_PWLO2OR: The current EOP parameterization seems to contain "
+            f"rate parameters: {rates_in_neq}. Process stops ..."
+            + common.ERROR_COLOR[1]
+        )
+        exit()
+
+    or_epoch = parameterization["target"]["EOP_epochs"]
+
+    ## check parameterization and current epochs
+    for eop_group, eop_parameters in eop_groups.items():
+        eop_parameters_in_neq = [p for p in eop_parameters if p in eop_in_neq]
+        if len(eop_parameters_in_neq) == 0:
+            continue
+
+        curr_eop_param[eop_group] = {"parameter": eop_parameters_in_neq}
+
+        methods = []
+        adjust_epochs = []
+
+        for eop in eop_parameters_in_neq:
+            find_eop = b[b["Type"] == eop].index.tolist()
+            num_eop = len(find_eop)
+            entries_refep = sorted(set(b.loc[find_eop]["Ref_Epoch"]))
+
+            if len(entries_refep) == 2:
+                method = "PWLO"
+                adjust_epoch = "yes"
+            elif len(entries_refep) == 1:
+                method = "offset"
+                if entries_refep[0] != or_epoch:
+                    adjust_epoch = "yes"
+                else:
+                    adjust_epoch = "no"
+            else:
+                LOG.error(
+                    common.ERROR_COLOR[0]
+                    + "\t_transform_PWLO2OR: The current EOP parameterization seems to contain "
+                    f"more than 2 PWLO for {eop}. The transformation of 3 offsets to one offset"
+                    f" and rate has not been implemented yet. Process stops ..."
+                    + common.ERROR_COLOR[1]
+                )
+                exit()
+
+            methods.append(method)
+            adjust_epochs.append(adjust_epoch)
+
+            check_eop_in_neq.remove(eop)
+
+        if len(set(methods)) > 1 or len(set(adjust_epochs)) > 1:
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + "\t_transform_OR2PWLO: Inconsistent EOP parameterization within "
+                f"{eop_group}. Process stops ..." + common.ERROR_COLOR[1]
+            )
+            exit()
+
+        curr_eop_param[eop_group]["method"] = methods[0]
+        curr_eop_param[eop_group]["adjust_epoch"] = adjust_epochs[0]
+
+    if len(check_eop_in_neq) > 0:
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "\ttransform_EOP_parameterization: some of the EOP parameter in NEQ are not known. "
+            "Please check the EOP parameter/parameterization! Process stops ..."
+            + common.ERROR_COLOR[1]
+        )
+        exit()
+    del check_eop_in_neq, entries_refep, find_eop, eop, num_eop
+
+    ###################################################################################################################
+    # Perform linear parameter transformation (Parameter/Epoch transformation based on reduced values)
+    if flag_print2console:
+        LOG.info(" Performing linear parameter transformation ...")
+
+    ## Generate transformation matrix
+    R = np.eye(len(N), len(N))  # linear transformation matrix
+    ### A) parameter transformation (PWLO to offset + rate at mid-session)
+    for eop in curr_eop_param.keys():
+        if curr_eop_param[eop]["method"] == "PWLO":
+            for p in curr_eop_param[eop]["parameter"]:
+                indices = b[b["Type"] == p].sort_values("Ref_Epoch").index.tolist()
+
+                #### form transformation matrix and adapt indices of dataframes
+                Ri, new_index = _form_transformation_matrix_PWLO2OR(
+                    indices,
+                    b,
+                    or_epoch,
+                )
+
+                R[np.ix_(indices, indices)] = R[np.ix_(indices, indices)] @ Ri
+                b.loc[indices, new_index.keys()] = pd.DataFrame(
+                    new_index,
+                    index=indices,
+                )
+                x0.loc[indices, new_index.keys()] = pd.DataFrame(
+                    new_index,
+                    index=indices,
+                )
+
+    ###################################################################################################################
+    # Perform transformation on NEQ, x0 and statistics
+    ###################################################################################################################
+    N_index = N.index
+    N_columns = N.columns
+
+    N_array = N.to_numpy(dtype=float)
+    b_estimated = b["Estimated_value"].to_numpy(dtype=float)
+    x0_estimated = x0["Estimated_value"].to_numpy(dtype=float)
+
+    T = np.linalg.inv(R)
+    Nt = N_array.dot(t)
+
+    b_transformed = T.T.dot(b_estimated - Nt)
+    N_transformed = T.T.dot(N_array).dot(T)
+
+    statistics["WEIGHTED_SQUARE_SUM_OF_O-C"] = statistics[
+        "WEIGHTED_SQUARE_SUM_OF_O-C"
+    ] - t @ (2 * b_estimated - Nt)
+
+    x0["Estimated_value"] = R.dot(x0_estimated) + d
+    b["Estimated_value"] = b_transformed
+    N = pd.DataFrame(N_transformed, index=N_index, columns=N_columns)
+
+    return N, b, x0, statistics
 
 
 def _get_tidalERPCorrections(b_erp, parameterization, flag_print2console):
@@ -532,7 +993,7 @@ def _get_tidalERPCorrections(b_erp, parameterization, flag_print2console):
 
     :param b_erp: right-hand side vector of EOP entries
     :type b_erp: pd.DataFrame
-    :param parameterization: a priori models/corrections applied to ERP/EOP
+    :param parameterization: a priori models/corrections applied to ERP/EOP which are transformed
     :type parameterization: dict
     :param flag_print2console: flag for printing information to console
     :type flag_print2console: bool
@@ -559,36 +1020,107 @@ def _get_tidalERPCorrections(b_erp, parameterization, flag_print2console):
 
     # UT/LOD
     ## tidal variations (Defraigne and Smits)
-    if "UT" in derp["Type"].to_list() or "LOD" in derp["Type"].to_list():
-        if parameterization["tidal_UT_variations"] is not None:
-            derp = _calc_tidefreeER(derp, parameterization["tidal_UT_variations"])
+    if tidal_UT_variations := parameterization.get("tidal_UT_variations"):
+        derp = _calc_tidefreeER(derp, tidal_UT_variations)
 
     # ERP
     ## high frequency variations (diurnal/subdiurnal ocean tides and the Earth's triaxiality)
-    if parameterization["ocean_tides"] is not None:
-        derp = _calc_highfreqERP_OceanTides(
-            derp, parameterization["ocean_tides"], flag_print2console
-        )
-    if parameterization["libration_PM"] is not None:
-        derp = _calc_highfreqERP_Libration(
-            derp, "PM", parameterization["libration_PM"], flag_print2console
-        )
-    if parameterization["libration_UT"] is not None:
-        derp = _calc_highfreqERP_Libration(
-            derp, "UT", parameterization["libration_UT"], flag_print2console
-        )
+    if ocean_tides := parameterization.get("ocean_tides"):
+        derp = _calc_highfreqERP_OceanTides(derp, ocean_tides, flag_print2console)
+    if libration_PM := parameterization.get("libration_PM"):
+        derp = _calc_highfreqERP_Libration(derp, "PM", libration_PM, flag_print2console)
+    if libration_UT := parameterization.get("libration_UT"):
+        derp = _calc_highfreqERP_Libration(derp, "UT", libration_UT, flag_print2console)
 
     return derp
 
 
-def _calc_tidefreeER(derp, model):
+def _get_tidalUTCorrections(b_erp, parameterization, flag_print2console):
+    """This function is used to collect all ERP corrections to account for long term tidal variations in the Earth
+    rotation (UT/LOD) and high frequency variations for diurnal/subdiurnal ocean tides and the Earth's triaxiality
+    (ERP) at the given epochs.
+
+    :param b_erp: right-hand side vector of EOP entries
+    :type b_erp: pd.DataFrame
+    :param parameterization: a priori models/corrections applied to ERP/EOP which are transformed
+    :type parameterization: dict
+    :param flag_print2console: flag for printing information to console
+    :type flag_print2console: bool
+
+    :return: array with translation vector for EOP transformation of NEQ system
+    :rtype: pd.DataFrame
+
+    External calls:
+    Generated by: Lisa Kern, 02-2026
+    Updates:
+    """
+    # set up empty translation vector d
+    d = copy.deepcopy(b_erp)
+    d = d.reset_index(drop=True)
+    d["Estimated_value"] = np.zeros([len(b_erp), 1])
+
+    # set up empty correction vector
+    epochs = (
+        parameterization["current"]["EOP_epochs"]
+        + parameterization["target"]["EOP_epochs"]
+    )
+    r = pd.concat(
+        [b_erp.copy().assign(Ref_Epoch=epoch, Estimated_value=0) for epoch in epochs],
+        ignore_index=True,
+    )
+    del r["Index"]
+
+    # calculate Terrestrial Time of parameter epochs (correct for TAI-UTC)
+    tai_utc = _calc_difference_TAI_UTC(r["Ref_Epoch"].to_list())
+    r["Ref_Epoch_TT"] = r["Ref_Epoch"] + (32.184 + tai_utc) / 86400
+    r["julian_centuries"] = (
+        r["Ref_Epoch_TT"] - 51544.5
+    ) / 36525  # julian centuries since J2000.0
+
+    # UT/LOD
+    ## tidal variations (Defraigne and Smits)
+    if tidal_UT_variations := parameterization["current"].get("tidal_UT_variations"):
+        if flag_print2console:
+            LOG.info(f" - UT tidal variations: {tidal_UT_variations}")
+        r_rdot = _calc_tidefreeER(
+            r, tidal_UT_variations
+        )  # corrections r and rates rdot
+
+        if (
+            parameterization["target"]["EOP_parameterization"] == "PWLO"
+            and parameterization["current"]["EOP_parameterization"] == "OR"
+        ):
+            ti = parameterization["current"]["EOP_epochs"][0]
+
+            # corrections r(t) = dut(t)
+            r = r_rdot[r_rdot["Type"].eq("UT")].copy()
+
+            # correction rate at ti rdot(ti) = dlod
+            rdot_ti = r_rdot.loc[r_rdot["Type"].eq("LOD") & r_rdot["Ref_Epoch"].eq(ti)][
+                "Estimated_value"
+            ].iloc[0]
+
+            # correction at ti and t1, t2, ... (tn)
+            r_ti = r.loc[r["Ref_Epoch"].eq(ti)]["Estimated_value"].iloc[0]
+            r_tn = r.loc[~r["Ref_Epoch"].eq(ti)].copy()
+
+            # d(t) = r(tn) - r(ti) - (t - ti) * rdot(ti)
+            d = r_tn.copy()
+            d["Estimated_value"] = (
+                r_tn["Estimated_value"] - r_ti - (r_tn["Ref_Epoch"] - ti) * rdot_ti
+            )
+
+    return d
+
+
+def _calc_tidefreeER(r, model):
     """This function is used to calculate/get zonal Earth tides from Earth's rotational parameters (UT/LOD).
     Based on IERS Conventions 2010 (chapter 8) and RG_ZONT2 subroutine, part of the IERS Conventions software
     collection.
 
-    :param derp: array with corrections for UT/LOD
-    :type derp: pd.DataFrame
-    :type derp: str
+    :param r: empty array for corrections for UT/LOD
+    :type r: pd.DataFrame
+    :type r: str
     :param model: model for tidal UT variations ("UT1S_all" or "UT1R_<35d")
     :type model: str
 
@@ -599,15 +1131,6 @@ def _calc_tidefreeER(derp, model):
     Generated by: Lisa Kern, 02-2026
     Updates:
     """
-    mask = derp["Type"].isin(["UT", "LOD"])
-
-    # calculate corrections at current epoch
-    jc = derp.loc[mask, "julian_centuries"]
-
-    ## get fundamental arguments from IERS Conv. (only lunisolar arguments)
-    FA = _get_fundamental_arguments(jc, "0")
-
-    LOG.info(f" - UT tidal variations: {model}")
     if model == "UT1S":  # all constituents
         terms_zonal_tide = terms_zonal_tide_full
     elif model == "UT1R":  # < 35d
@@ -616,24 +1139,45 @@ def _calc_tidefreeER(derp, model):
         LOG.error(
             common.ERROR_COLOR[0]
             + "_calc_tidalERPCorrections: tidal UT variation setting not known, please"
-            "select either UT1R (<35d) or UT1S (all). Process stops ..."
-            + common.ERROR_COLOR[1]
+            " select either UT1R or UT1S. Process stops ..." + common.ERROR_COLOR[1]
         )
         exit()
 
-    phi = terms_zonal_tide[:, 0:5].dot(FA)
-    d = terms_zonal_tide[:, 5].reshape(-1, 1).T.dot(np.sin(phi)) + terms_zonal_tide[
-        :, 6
-    ].T.dot(np.cos(phi))
-    if set(derp.loc[mask, "Unit"].unique()) == {"ms"}:
-        d = d[0] / 10  # [ms]
-    else:
-        exit()
+    mask_ut = r["Type"].eq("UT")
+    mask_lod = r["Type"].eq("LOD")
 
-    derp.loc[mask, "Estimated_value"] = (
-        derp.loc[mask, "Estimated_value"].to_numpy(dtype=float) + d
-    )
-    return derp
+    # UT
+    ## calculate corrections at current epoch
+    jc_ut = r.loc[mask_ut, "julian_centuries"]
+
+    ### get fundamental arguments from IERS Conv. (only lunisolar arguments)
+    FA_ut = _get_fundamental_arguments(jc_ut, "0")
+
+    phi_ut = terms_zonal_tide[:, 0:5].dot(FA_ut)
+    dut = (
+        terms_zonal_tide[:, 5].reshape(1, -1).dot(np.sin(phi_ut))
+        + terms_zonal_tide[:, 6].reshape(1, -1).dot(np.cos(phi_ut))
+    ).ravel()
+    dut = dut / 10.0  # 10^-4 s -> ms
+    r.loc[mask_ut, "Estimated_value"] += dut
+
+    # LOD
+    ## calculate corrections at current epoch
+    jc_lod = r.loc[mask_lod, "julian_centuries"]
+
+    ### get fundamental arguments from IERS Conv. (only lunisolar arguments)
+    FA_lod = _get_fundamental_arguments(jc_lod, "0")
+
+    phi_lod = terms_zonal_tide[:, 0:5].dot(FA_lod)
+    dlod = (
+        terms_zonal_tide[:, 7].reshape(1, -1).dot(np.cos(phi_lod))
+        + terms_zonal_tide[:, 8].reshape(1, -1).dot(np.sin(phi_lod))
+    ).ravel()
+
+    dlod = dlod / 100.0  # 10^-5 s -> ms
+    r.loc[mask_lod, "Estimated_value"] += -dlod
+
+    return r
 
 
 def _calc_highfreqERP_OceanTides(derp, model, flag_print2console):
@@ -684,7 +1228,7 @@ def _calc_highfreqERP_OceanTides(derp, model, flag_print2console):
     else:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "Model for high frequency variations in ERP cause by ocean tides is not known. Process stops ..."
+            + "Model for high frequency variations in ERP caused by ocean tides is not known. Process stops ..."
             + common.ERROR_COLOR[1]
         )
         exit()
@@ -793,14 +1337,14 @@ def _calc_highfreqERP_Libration(derp, PMorUT, model, flag_print2console):
                     )
                     d = (
                         d * 1e-3 if derp.loc[ind]["Unit"] == "mas" else exit()
-                    )  # as to mas
+                    )  # muas to mas
                 elif derp.loc[ind]["Type"] == "YPO":
                     d = np.cos(arg[:, i_ind]).T.dot(ycos) + np.sin(arg[:, i_ind]).T.dot(
                         ysin
                     )
                     d = (
                         d * 1e-3 if derp.loc[ind]["Unit"] == "mas" else exit()
-                    )  # as to mas
+                    )  # muas to mas
                 else:
                     exit()
                 derp.loc[ind, "Estimated_value"] += d
@@ -821,6 +1365,7 @@ def _calc_highfreqERP_Libration(derp, PMorUT, model, flag_print2console):
 
             ARG = np.array(
                 [
+                    # gamma l l' F D Omega UT1_sin UT1_cos LOD_sin LOD_cos [mus]
                     [2, -2, 0, -2, 0, -2, 0.05, -0.03, -0.3, -0.6],
                     [2, 0, 0, -2, -2, -2, 0.06, -0.03, -0.4, -0.7],
                     [2, -1, 0, -2, 0, -2, 0.35, -0.20, -2.4, -4.2],
@@ -1056,7 +1601,7 @@ def _applyTidalVariations(derp, b, N, lTPl, mode):
     """
     # set up correction vector
     dx = pd.Series(np.zeros(len(N)))
-    dx[derp["Index"].to_numpy(dtype=int)] = derp["Estimated_value"].to_numpy(
+    dx[derp["Index"].to_numpy(dtype=int) - 1] = derp["Estimated_value"].to_numpy(
         dtype=float
     )
     Ndx = N.dot(dx)
@@ -1160,7 +1705,7 @@ def _calc_difference_TAI_UTC(epochs):
     return tai_utc
 
 
-def _form_transformation_matrix_Ot2Oti(indices, b, pwlo_epochs):
+def _form_transformation_matrix_O2PWLO(indices, b, pwlo_epochs):
     """This function is used to form the transformation matrix for a priori adjusting the parameterization of e.g. EOP
      from offset at a certain epoch t to midnight epoch ti.
 
@@ -1168,10 +1713,10 @@ def _form_transformation_matrix_Ot2Oti(indices, b, pwlo_epochs):
     :type indices: list
     :param b: normal equation vector
     :type b: pd.Series
-    :param epochs: PWLO epochs
-    :type epochs: list
+    :param pwlo_epochs: PWLO epochs
+    :type pwlo_epochs: list
 
-    :return: transformation matrix/vectors, new indices
+    :return: transformation matrix, new indices
     :rtype: np.array, pd.Series, list
 
     External calls:
@@ -1181,6 +1726,9 @@ def _form_transformation_matrix_Ot2Oti(indices, b, pwlo_epochs):
 
     R = np.zeros((len(indices), len(indices)))
 
+    if len(indices) == 1:  # one offset - no transformation
+        R[0] = 1
+        return R, {}
     if len(indices) == 2:  # two offsets at not pwlo epochs/midnight
         t1c = b.loc[indices[0], "Ref_Epoch"]  # current epochs
         t2c = b.loc[indices[1], "Ref_Epoch"]
@@ -1192,37 +1740,29 @@ def _form_transformation_matrix_Ot2Oti(indices, b, pwlo_epochs):
         R[1, 1] = 1 + (t2n - t2c) / (t2c - t1c)
 
         new_indices = {"Ref_Epoch": [t1n, t2n]}
-    elif (
-        len(indices) == 1
-    ):  # one offset at not midnight (assume tight constraints eop[t] = eop[ti])
-        R[0, 0] = 1
-        new_indices = {"Ref_Epoch": [pwlo_epochs[0]]}  # replace reference epoch
     else:
         LOG.error(
             common.ERROR_COLOR[0]
-            + "_form_transformation_matrix_Ot2Oti: More than two estimates for EOP "
+            + "form_transformation_matrix_O2PWLO: More than two estimates for EOP "
             "available. Process stops ..." + common.ERROR_COLOR[1]
         )
         exit()
 
-    # conformal a priori values
-    t, d = np.zeros([len(R), 1]), np.zeros([len(R), 1])
-
-    return R, t, d, new_indices
+    return R, new_indices
 
 
 def _form_transformation_matrix_OR2PWLO(indices, b, pwlo_epochs):
-    """This function is used to form the transformation matrix for a priori adjusting the parameterization of e.g. EOP
+    """This function is used to form the transformation matrix for a priori adjusting the parameterization of EOP
      from offset + rate to PWLO.
 
     :param indices: indices of affected parameter in NEQ
     :type indices: list
     :param b: normal equation vector
     :type b: pd.Series
-    :param epochs: PWLO epochs
-    :type epochs: list
+    :param pwlo_epochs: PWLO epochs
+    :type pwlo_epochs: list
 
-    :return: transformation matrix/vectors, new indices
+    :return: transformation matrix, new indices
     :rtype: np.array, pd.Series
 
     External calls:
@@ -1234,27 +1774,68 @@ def _form_transformation_matrix_OR2PWLO(indices, b, pwlo_epochs):
     index_offset = indices[0]
     index_rate = indices[1]
 
-    # current reference epoch and PWLO epochs (midnights before and after session [t1; t1 + 2]
+    # current reference epoch and PWLO epochs
     tc = b.loc[index_offset, "Ref_Epoch"]
-    t1n = pwlo_epochs[0]
-    t2n = pwlo_epochs[1]
 
     if b.iloc[index_rate]["Type"] == "LOD":  # LOD = negative derivative
-        R = np.array([[1, -(t1n - tc)], [1, -(t2n - tc)]])
+        sign = -1
     else:
-        R = np.array([[1, t1n - tc], [1, t2n - tc]])
+        sign = 1
+
+    R = np.array([[1, sign * (tn - tc)] for tn in pwlo_epochs])
 
     # adjust dataframe information
     new_indices = {
-        "Ref_Epoch": [t1n, t2n],
-        "Type": [b.loc[index_offset, "Type"]] * 2,
-        "Unit": [b.loc[index_offset, "Unit"]] * 2,
+        "Ref_Epoch": pwlo_epochs,
+        "Type": [b.loc[index_offset, "Type"]] * len(pwlo_epochs),
+        "Unit": [b.loc[index_offset, "Unit"]] * len(pwlo_epochs),
     }
 
-    # conformal a priori values
-    t, d = np.zeros(2), np.zeros(2)
+    return R, new_indices
 
-    return R, t, d, new_indices
+
+def _form_transformation_matrix_PWLO2OR(indices, b, or_epoch):
+    """This function is used to form the transformation matrix for a priori adjusting the parameterization of EOP
+     from PWLO to offset + rate.
+
+    :param indices: indices of affected parameter in NEQ
+    :type indices: list
+    :param b: normal equation vector
+    :type b: pd.Series
+    :param or_epoch: offset+rate epoch
+    :type or_epoch: list
+
+    :return: transformation matrix, new indices
+    :rtype: np.array, pd.Series
+
+    External calls:
+    Generated by: Lisa Kern, 06-2026
+    Updates:
+    """
+
+    # EOP
+    index = indices[0]
+
+    # current reference epochs and new OR epoch
+    t1c = min(b.loc[indices, "Ref_Epoch"].values)
+    t2c = max(b.loc[indices, "Ref_Epoch"].values)
+    dtc = t2c - t1c
+    tn = or_epoch[0]
+
+    if b.iloc[index]["Type"] == "UT":  # LOD = negative derivative
+        R = np.array([[(t2c - tn) / dtc, (tn - t1c) / dtc], [1 / dtc, -1 / dtc]])
+    else:
+        R = np.array([[(t2c - tn) / dtc, (tn - t1c) / dtc], [-1 / dtc, 1 / dtc]])
+
+    # adjust dataframe information
+    rate_parameter = _get_rate_parameter(b.loc[index, "Type"])
+    new_indices = {
+        "Ref_Epoch": [tn, tn],
+        "Type": [b.loc[index, "Type"], rate_parameter],
+        "Unit": [b.loc[index, "Unit"], common.KNOWN_PARAMETERS[rate_parameter]],
+    }
+
+    return R, new_indices
 
 
 def _form_transformation_matrix_LOD2UT(indices, b):
@@ -1309,6 +1890,147 @@ def _form_transformation_matrix_LOD2UT(indices, b):
         # adjust dataframe information
         b.loc[indices[i], "Type"] = "UT"  # replace reference epoch
     return C, c, b
+
+
+def transform_EOP_aprioriValues(
+    N: pd.DataFrame,
+    b: pd.DataFrame,
+    x0: pd.DataFrame,
+    statistics: dict,
+    target_x0series: str,
+    flag_print2console: int,
+):
+    """This function is used to transform between different a priori sets of EOP values.
+
+    :param N: normal matrix
+    :type N: pd.DataFrame
+    :param b: normal vector
+    :type b: pd.DataFrame
+    :param x0: a priori block
+    :type x0: pd.DataFrame
+    :param statistics: statistics of adjustment
+    :type statistics: dict
+    :param target_x0series: name of target a priori EOP series
+    :type target_x0series: str
+    :param flag_print2console: flag for printing information to console
+    :type flag_print2console: bool
+
+    :return: transformed NEQ information, a priori vector and statistics
+    :rtype: pd.DataFrame
+
+    External calls:
+    Generated by: Lisa Kern, 05-2026
+    Updates:
+    """
+    # get epochs
+    eop_in_neq = x0[x0["Type"].isin(common.EOP)]
+    eop_epochs = sorted(set(eop_in_neq["Ref_Epoch"]))
+
+    # load target EOP values
+    if target_x0series == "C04_20_1962_now":
+        cols = [
+            "YR",
+            "MM",
+            "DD",
+            "HH",
+            "MJD",
+            "XPO",
+            "YPO",
+            "UT",
+            "NUT_X",
+            "NUT_Y",
+            "XPOR",
+            "YPOR",
+            "LOD",
+            "XPO_Er",
+            "YPO_Er",
+            "UT_Er",
+            "NUT_X_Er",
+            "NUT_Y_Er",
+            "XPOR_Er",
+            "YPOR_Er",
+            "LOD_Er",
+        ]
+        path = os.path.join(common.EOP_PATH, "apriori/" + target_x0series + ".txt")
+        x0_series = pd.read_csv(path, comment="#", sep=r"\s+", names=cols)
+        x0_series = x0_series.set_index("MJD")
+
+        ## extract values which could be relevant for interpolation
+        x0_series = x0_series.loc[
+            range(int(min(eop_epochs) - 5), int(max(eop_epochs) + 5))
+        ]
+
+        rows = []
+
+        for idx, row in eop_in_neq.iterrows():
+            typ = row["Type"]
+            mjd = row["Ref_Epoch"]
+
+            if not mjd.is_integer():
+                num_epochs_interpolation = 4  # before and after
+                epochs_interpolation = list(
+                    range(
+                        math.floor(mjd) - num_epochs_interpolation + 1,
+                        math.floor(mjd) + 1,
+                    )
+                ) + list(
+                    range(math.ceil(mjd), math.ceil(mjd) + num_epochs_interpolation)
+                )
+                values_interpolation = x0_series.loc[epochs_interpolation, typ]
+
+                lagrange_interpolation = sc.interpolate.CubicSpline(
+                    values_interpolation.index, values_interpolation.values
+                )
+                new_value = lagrange_interpolation(mjd) * 1000.0
+
+                # lagrange_interpolation = np.polyfit(values_interpolation.index - math.floor(mjd), values_interpolation.values, len(values_interpolation) - 1)
+                # lagrange_interpolation = np.poly1d(lagrange_interpolation)
+                # new_value = lagrange_interpolation(mjd - math.floor(mjd)) * 1000.0
+            else:
+                new_value = x0_series.loc[mjd, typ] * 1000.0
+
+            rows.append(
+                {
+                    "Index": row["Index"],
+                    "Type": typ,
+                    "Ref_Epoch": mjd,
+                    "Estimated_value": new_value,
+                }
+            )
+
+        x0_new = pd.DataFrame(rows)
+
+    else:
+        LOG.error(
+            common.ERROR_COLOR[0]
+            + "transform_EOP_aprioriSeries: not implemented yet! Process stops ..."
+            + common.ERROR_COLOR[1]
+        )
+        exit()
+
+    # replace old a priori values in x0 with new ones
+    x0_updated = x0.copy()
+    x0_updated.loc[eop_in_neq.index, "Estimated_value"] = x0_new[
+        "Estimated_value"
+    ].to_numpy()
+
+    # calculate translation vector t
+    t = x0_updated["Estimated_value"].to_numpy() - x0["Estimated_value"].to_numpy()
+
+    ###################################################################################################################
+    # Perform parameter transformation
+    if flag_print2console:
+        LOG.info(" Performing transformation of EOP a priori values ...")
+
+    ## Perform transformation on NEQ, x0 and statistics
+    Nt = N.dot(t)
+    b_transformed = b["Estimated_value"] - Nt
+    statistics["WEIGHTED_SQUARE_SUM_OF_O-C"] = statistics[
+        "WEIGHTED_SQUARE_SUM_OF_O-C"
+    ] - t @ (2 * b["Estimated_value"] - Nt)
+    b["Estimated_value"] = b_transformed
+
+    return b, x0_updated, statistics
 
 
 def adapt_x0(x0, code2name, vties, reference_epochs):
@@ -2849,6 +3571,18 @@ def _reduction_per_session(
             pickle.dump(Nb_red, new_file)
         del Nb_red
     else:
+        # check est/red/fix
+        tmp = N.index.difference(index_est.union(index_red).union(index_fix))
+        if len(tmp) != 0:
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + "_reduction_per_session: Number of estimated/reduced/fixed parameter does not add up correctly! Parameters ("
+                + ",".join(set(tmp.get_level_values("Type")))
+                + ") might be fixed to their a priori value unintentionally! Process stops!"
+                + common.ERROR_COLOR[1]
+            )
+            exit()
+
         ## check condition number of N22
         check_cond = 0  # performance of np.linalg.cond() is bad
         if check_cond:

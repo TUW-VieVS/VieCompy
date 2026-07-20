@@ -1347,6 +1347,8 @@ def applySOFT(ParamGS, PathCS) -> tuple[dict, dict]:
             "RS_DER",
         ]
         + common.SHA
+        + common.ORB_OSC
+        + common.ORB_DYN
     ]
     parameters_SNX_possible_cons = set(
         [

@@ -37,47 +37,59 @@ class Main(QWidget):
         return errors
 
 
-class Logo(QGroupBox):
+class Logo(QtWidgets.QGroupBox):
     def __init__(self):
         super().__init__("")
-        self._label = QtWidgets.QLabel(self)
-        self._label.setAlignment(QtCore.Qt.AlignCenter)
-        self._label.setSizePolicy(
-            QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding
+
+        self.setSizePolicy(
+            QtWidgets.QSizePolicy.Expanding,
+            QtWidgets.QSizePolicy.Expanding,
         )
-        self._label.setMinimumHeight(400)
+        self.setMinimumSize(1, 1)
 
         lay = QtWidgets.QVBoxLayout(self)
-        lay.addWidget(self._label)
+        lay.setContentsMargins(4, 4, 4, 4)
 
-        self._pm_orig = QtGui.QPixmap("viecompy/gui/VieCompy_logo.png")
-        self._apply_scaled_pixmap()
+        self._logo = LogoImage("viecompy/gui/VieCompy_logo.png")
+        lay.addWidget(self._logo)
 
-    def resizeEvent(self, e):
-        super().resizeEvent(e)
-        self._apply_scaled_pixmap()
+    def minimumSizeHint(self):
+        return QtCore.QSize(1, 1)
 
-    def _apply_scaled_pixmap(self):
-        if self._pm_orig.isNull():
+    def sizeHint(self):
+        return QtCore.QSize(250, 150)
+
+
+class LogoImage(QtWidgets.QWidget):
+    def __init__(self, path):
+        super().__init__()
+        self._pixmap = QtGui.QPixmap(path)
+
+        self.setSizePolicy(
+            QtWidgets.QSizePolicy.Ignored,
+            QtWidgets.QSizePolicy.Ignored,
+        )
+        self.setMinimumSize(1, 1)
+
+    def paintEvent(self, event):
+        if self._pixmap.isNull():
             return
-        rect = self._label.contentsRect()
-        if rect.isEmpty():
-            return
 
-        target_w = max(int(rect.width() * 2), 800)  # min width ~600 px
-        target_w = min(target_w, self._pm_orig.width())
-        target_size = QtCore.QSize(target_w, rect.height())
+        painter = QtGui.QPainter(self)
+        painter.setRenderHint(QtGui.QPainter.SmoothPixmapTransform)
 
-        pm = self._pm_orig.scaled(
-            target_size,
-            QtCore.Qt.KeepAspectRatio,  # no distortion
+        available = self.rect().adjusted(2, 2, -2, -2)
+
+        scaled = self._pixmap.scaled(
+            available.size(),
+            QtCore.Qt.KeepAspectRatio,
             QtCore.Qt.SmoothTransformation,
         )
-        pm.setDevicePixelRatio(self.devicePixelRatioF())  # HiDPI crispness
-        self._label.setPixmap(pm)
 
-    def check(self) -> List[str]:
-        return []
+        x = available.x() + (available.width() - scaled.width()) // 2
+        y = available.y() + (available.height() - scaled.height()) // 2
+
+        painter.drawPixmap(x, y, scaled)
 
 
 class Info(QGroupBox):

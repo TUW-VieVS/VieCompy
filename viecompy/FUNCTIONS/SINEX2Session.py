@@ -353,13 +353,18 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> dict:
         ## define and read MASTER session
         SNX_NEQ_method, PARAMETERIZATION_MASTER = read.readSNX(
             PathCS[technique_in_path],
-            PathCS[technique + "_parameterization_type"],
+            PathCS[technique + "_parameterSINEX_type"],
             os.path.join(common.OUT_PATH, PathCS["path_out"]),
             list(sinex_files.keys())[0],
             0,
             len(sinex_files),
             0,
+            ParamCS["perform_a_priori_transformations"],
         )
+
+        TECH_sessions["all"]["a priori"]["agency_code"] = PARAMETERIZATION_MASTER[
+            "agency_code"
+        ]
 
         # check for satellite observations
         if PARAMETERIZATION_MASTER["observation_types"] != "":
@@ -401,12 +406,13 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> dict:
                         f"\tFinal parameterization is updated in final_parameterization.toml!"
                     )
                 else:
-                    LOG.error(
-                        common.ERROR_COLOR[0]
-                        + "Check parameterization of vlbi observations to satellites! Enter separate or combined! Process stops ..."
-                        + common.ERROR_COLOR[1]
-                    )
-                    exit()
+                    if ParamCS["STAXYZ"]:
+                        LOG.error(
+                            common.ERROR_COLOR[0]
+                            + "Check parameterization of vlbi observations to satellites! Enter separate or combined! Process stops ..."
+                            + common.ERROR_COLOR[1]
+                        )
+                        exit()
             else:
                 LOG.error(
                     common.ERROR_COLOR[0]
@@ -436,10 +442,11 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> dict:
             start_time = time.time()
             read.readSNX_parallel(
                 PathCS[technique_in_path],
-                PathCS[technique + "_parameterization_type"],
+                PathCS[technique + "_parameterSINEX_type"],
                 os.path.join(common.OUT_PATH, PathCS["path_out"]),
                 list(sinex_files.keys())[1:],
                 1,
+                ParamCS["perform_a_priori_transformations"],
             )
 
             LOG.info(
@@ -510,7 +517,11 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> dict:
         TECH_sessions["all"]["a priori"]["parameterization"] = {
             "NutationModel": PARAMETERIZATION_MASTER.get("NutationModel", ""),
             "EOP": PARAMETERIZATION_MASTER["EOP"],
-            "OceanTides": PARAMETERIZATION_MASTER.get("OceanTides", ""),
+            "OceanTides": PARAMETERIZATION_MASTER.get("ocean_tides", ""),
+            "Libration": {
+                "UT": PARAMETERIZATION_MASTER.get("libration_UT", ""),
+                "PM": PARAMETERIZATION_MASTER.get("libration_PM", ""),
+            },
         }
 
         TECH_sessions["removed"]["RMS"].extend(sess_removed)
@@ -647,12 +658,21 @@ def _get_station_information(
         else:
             for sta in find_code:
                 if (
-                    new_SNX_sites_dict[code]["Description"]
-                    in sta["DESCRIPTION"].strip()
+                    new_SNX_sites_dict[code]["Description"].lower()
+                    in sta["DESCRIPTION"].strip().lower()
                 ):
                     list_of_names.append(sta["SITE"])
                     list_of_domes.append(sta["DOMES"])
                     break
+                else:
+                    LOG.error(
+                        common.ERROR_COLOR[0]
+                        + "\tFor station with CDP "
+                        + code
+                        + " no entry in the currently selected file with station codes has been found! Process stops ...!"
+                        + common.ERROR_COLOR[1]
+                    )
+                    exit()
         list_of_firstObsMJD.append(
             new_SNX_sites_dict[code]["first_obs"]
         )  # list of first observations per station [MJD]
@@ -810,10 +830,9 @@ def _generate_multiindex_4_NEQ(
             np.array(col_endepoch),
         )
 
-    # VLBI observations to satellite
-    ## switch from vlbi/STAX_S/... to vlbi2satellite/STAX
+    # VLBI observations to satellite (switch from vlbi/... to vlbi2satellite/...)
     if technique == "vlbi":
-        if "STAX_S" in col_type:
+        if "STAX_S" in col_type:  # type = STAX_S to STAX
             flag_vlbi2satellite = list(
                 map(
                     lambda x: x in ["STAX_S", "STAY_S", "STAZ_S"],
@@ -825,6 +844,17 @@ def _generate_multiindex_4_NEQ(
                 for s, t in zip(col_technique, flag_vlbi2satellite)
             ]
             col_type = [re.sub(r"^(STA[XYZ])_S$", r"\1", t) for t in col_type]
+        if any([t.startswith("ORB") for t in col_type]):  # type = orbital parameters
+            flag_vlbi2satellite = list(
+                map(
+                    lambda x: x in common.ORB_OSC + common.ORB_DYN,
+                    col_type,
+                )
+            )
+            col_technique = [
+                "vlbi2satellite" if t else s
+                for s, t in zip(col_technique, flag_vlbi2satellite)
+            ]
 
     # generate MultiIndex
     MI = pd.MultiIndex.from_arrays(
@@ -929,6 +959,17 @@ def _collect_combined_information(
                         set(combined_dict[identifier].epochs[code])
                     )
                     combined_dict[identifier].epochs[code].sort()
+
+            if identifier in common.ORB_OSC + common.ORB_DYN:
+                if identifier not in combined_dict:
+                    combined_dict[identifier] = Parameter([])
+                combined_dict[identifier].epochs.extend(
+                    [
+                        [t, sess_epochs[1], sess_epochs[2]]
+                        for t in session_dict[identifier].epochs
+                    ]
+                )
+                combined_dict[identifier].epochs.sort()
 
     elif case == "x0":
         combined_dict["x0"] = pd.concat(
@@ -1433,34 +1474,44 @@ def _generate_Station(STA_names, STA_codes, STA_domes, aprioriTRF, SNX) -> dict:
     sess_STA = dict()
     for i, code in enumerate(STA_codes):
         domes = STA_domes[i]
-        ## collect station information from SINEX
-        entries_with_code_in_SNX = _filter_dataframe(SNX.apriori, "Code", domes)
-        ## station is not found in SNX APRIORI - code changed?
-        if len(entries_with_code_in_SNX) == 0:
-            entries_with_code_in_SNX = _filter_dataframe(SNX.apriori, "Code", "0000")
-            if len(_filter_dataframe(entries_with_code_in_SNX, "Type", "STAX")) > 1:
-                LOG.error(
-                    common.ERROR_COLOR[0]
-                    + "\tThere are more stations with code 0 in SINEX file!"
-                    + common.ERROR_COLOR[1]
+
+        if "STAX" in SNX.NormalEquationVector:
+            ## collect station information from SINEX
+            entries_with_code_in_SNX = _filter_dataframe(SNX.apriori, "Code", domes)
+
+            ## station is not found in SNX APRIORI - code changed?
+            if len(entries_with_code_in_SNX) == 0:
+                entries_with_code_in_SNX = _filter_dataframe(
+                    SNX.apriori, "Code", "0000"
                 )
-                exit()
-            elif len(_filter_dataframe(entries_with_code_in_SNX, "Type", "STAX")) == 1:
-                ## replace placeholder code 0 with real code
-                SNX.apriori["Code"] = SNX.apriori["Code"].replace("0000", domes)
-                SNX.NormalEquationVector["Code"] = SNX.NormalEquationVector[
-                    "Code"
-                ].replace("0000", domes)
-                if estimates_in_sinex:
-                    SNX.estimates["Code"] = SNX.estimates["Code"].replace("0000", domes)
-            else:
-                LOG.error(
-                    common.ERROR_COLOR[0]
-                    + f"\t_generate_Station: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
-                    + common.ERROR_COLOR[1]
-                )
-                exit()
-        del entries_with_code_in_SNX
+                if len(_filter_dataframe(entries_with_code_in_SNX, "Type", "STAX")) > 1:
+                    LOG.error(
+                        common.ERROR_COLOR[0]
+                        + "\tThere are more stations with code 0 in SINEX file!"
+                        + common.ERROR_COLOR[1]
+                    )
+                    exit()
+                elif (
+                    len(_filter_dataframe(entries_with_code_in_SNX, "Type", "STAX"))
+                    == 1
+                ):
+                    ## replace placeholder code 0 with real code
+                    SNX.apriori["Code"] = SNX.apriori["Code"].replace("0000", domes)
+                    SNX.NormalEquationVector["Code"] = SNX.NormalEquationVector[
+                        "Code"
+                    ].replace("0000", domes)
+                    if estimates_in_sinex:
+                        SNX.estimates["Code"] = SNX.estimates["Code"].replace(
+                            "0000", domes
+                        )
+                else:
+                    LOG.error(
+                        common.ERROR_COLOR[0]
+                        + f"\t_generate_Station: an error occurred in line {traceback.extract_tb(sys.exc_info()[2])[-1].lineno}!"
+                        + common.ERROR_COLOR[1]
+                    )
+                    exit()
+            del entries_with_code_in_SNX
 
         ### generate new object
         sess_STA[domes] = Station(
@@ -1522,6 +1573,7 @@ def _generate_Parameter(SNX):
     """
 
     sess_parameter = dict()  # parameter per session
+    ########################################### Earth Orientation Parameter ###########################################
     for param in common.EOP:  # extract epochs of estimation per EOP
         # Parameter object per parameter
         param_epochs = list(
@@ -1532,6 +1584,8 @@ def _generate_Parameter(SNX):
         param_epochs.sort()
         sess_parameter[param] = Parameter(param_epochs)
     del param, param_epochs
+
+    ############################################## Atmospheric Parameter ##############################################
     for (
         param
     ) in (
@@ -1550,4 +1604,16 @@ def _generate_Parameter(SNX):
             # dictionary with all epochs from all sessions
         sess_parameter[param] = Parameter(param_dict)
     del param, param_dict, code, param_epochs_code
+
+    ################################################# Orbit Parameter #################################################
+    for param in common.ORB_OSC + common.ORB_DYN:
+        # Parameter object per parameter
+        param_epochs = list(
+            SNX.NormalEquationVector.loc[SNX.NormalEquationVector["Type"] == param][
+                "Ref_Epoch"
+            ]
+        )
+        param_epochs.sort()
+        sess_parameter[param] = Parameter(param_epochs)
+
     return sess_parameter

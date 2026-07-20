@@ -141,12 +141,14 @@ def prepare_neq(
     ########################################## scaling of parameters/ NEQ #############################################
     LOG.info("C ... Scaling/transforming of parameters in NEQ")
     if 0:
-        TECH_solution["x0"] = adaptNEQ.changeUNIT(
-            TECH_solution["x0"],
-            ["STAX", "STAY", "STAZ"],
-            1000,
-            PathCS["path_out"],
-        )
+        if ParamCS["ORB_OSC"]:
+            TECH_solution["x0"] = adaptNEQ.changeUNIT(
+                TECH_solution["x0"],
+                ["ORBECC"],
+                1
+                / 29600000,  # use semi-major axis [m] to transform e [-] to epsilon [m]
+                PathCS["path_out"],
+            )
     else:
         LOG.info(" ... nothing to scale ... continuing process")
 

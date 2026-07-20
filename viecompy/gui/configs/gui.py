@@ -12,7 +12,6 @@ GUI_DEFAULTS = {
         "self.tab_general.others.others_backwardsolution.cb_out_backward_solution_trf": True,
         "self.tab_general.others.others_backwardsolution.cb_out_backward_solution_tropo": False,
         "self.tab_general.others.others_backwardsolution.cb_out_backward_solution_eop": False,
-        "self.tab_general.others.others_backwardsolution.cb_out_backward_solution_eoxy": False,
         "self.tab_general.others.cb_sss": False,
         "self.tab_general.others.others_singlesessionsolution.cb_out_singlesession_solution_trf": False,
         "self.tab_general.others.others_singlesessionsolution.cb_out_singlesession_solution_tropo": False,
@@ -289,10 +288,6 @@ GUI_TO_PARAMS = {
         (
             "out_backward_solution_eop",
             "tab_general.others.others_backwardsolution.cb_out_backward_solution_eop",
-        ),
-        (
-            "out_backward_solution_eoxy",
-            "tab_general.others.others_backwardsolution.cb_out_backward_solution_eoxy",
         ),
         (
             "out_backward_solution_tropo",

@@ -241,7 +241,6 @@ class OthersBackwardSolution(QGroupBox):
         self.cb_out_backward_solution_trf = QCheckBox("station coordinates")
         ## EOP output
         self.cb_out_backward_solution_eop = QCheckBox("EOP")
-        self.cb_out_backward_solution_eoxy = QCheckBox(".eoxy file")
         ## TRO output
         self.cb_out_backward_solution_tropo = QCheckBox("troposphere")
 
@@ -252,11 +251,6 @@ class OthersBackwardSolution(QGroupBox):
             self.cb_out_backward_solution_tropo,
         )
 
-        self.cb_out_backward_solution_eoxy.setEnabled(False)
-        self.cb_out_backward_solution_eop.toggled.connect(
-            self.cb_out_backward_solution_eoxy.setEnabled
-        )
-
         grid_layout = QGridLayout()
 
         grid_layout.addWidget(self.label_bws, 0, 1, 1, 5)
@@ -264,7 +258,6 @@ class OthersBackwardSolution(QGroupBox):
         grid_layout.addWidget(self.cb_out_backward_solution_trf, 1, 2)
         grid_layout.addWidget(self.cb_out_backward_solution_tropo, 1, 3)
         grid_layout.addWidget(self.cb_out_backward_solution_eop, 1, 4)
-        grid_layout.addWidget(self.cb_out_backward_solution_eoxy, 1, 5)
 
         grid_layout.setColumnMinimumWidth(1, 420)  # same note width in both boxes
         for c in (2, 3, 4, 5):

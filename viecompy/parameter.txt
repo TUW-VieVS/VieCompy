@@ -1,6 +1,7 @@
 #######################################################################################################################
 #                                          Parameterization for Combination                                           #
 #######################################################################################################################
+perform_a_priori_transformations = 0                      # define target parameterization in parameterizationSINEX.txt
 ################################################# geodetic techniques #################################################
 vlbi = 1
 slr = 0
@@ -26,6 +27,23 @@ NUT_Y = 0
 TROTOT = 2
 TGNTOT = 2
 TGETOT = 2
+ORB_OSC = 0                             # osculating elements
+ORBSMA = 1
+ORBECC = 1
+ORBINC = 1
+ORBRAN = 1
+ORBAOP = 1
+ORBAOL = 1
+ORB_DYN = 0                             # dynamical parameter (solar radiation pressure)
+ORB_D0 = 0
+ORB_Y0 = 0
+ORB_B0 = 0
+ORB_DC = 0
+ORB_YC = 0
+ORB_BC = 0
+ORB_DS = 0
+ORB_YS = 0
+ORB_BS = 0
 ############################################## soft constraints #######################################################
 cons_TROTOT_rel_cm = 1.5
 cons_TGETOT_rel_cm = 0.05
@@ -54,7 +72,7 @@ station_reduce_externalNTLcorrectionsATM = 0      # NTL corrections in atmospher
 station_reduce_externalNTLcorrectionsHYD = 0
 station_reduce_externalNTLcorrectionsOCN = 0
 station_fixEOP_network_size = 0                   # fix EOPs for sessions with less than n stations
-station_estSTA_criteria = [15, 5]              # criteria for global estimation of station coordinates (default [15, 5])
+station_estSTA_criteria = [15, 5]              # criteria for global estimation of station coordinates (typically [15, 5])
 station_reference_epoch = 2015
 station_add_additionalbreaks = 0
 station_add_constant_velocity_constraints = 1
@@ -73,16 +91,15 @@ est_backward_solution = 0
 out_backward_solution_trf = 1
 out_backward_solution_eop = 1
 out_backward_solution_tropo = 0
-out_backward_solution_eoxy = 1
-########################################### session-wise solution / output ############################################
+########################################## single session solution / output ###########################################
 est_singlesession_solution = 0
-singlesession_solution_trf_datum_mode = "TRF"     # "all" or "TRF" (all stations or solely stations included in a priori TRF)
-singlesession_solution_crf_datum_mode = "CRF"     # "all" or "CRF" (all stations or solely stations included in a priori CRF)
+singlesession_solution_trf_datum_mode = "all"     # "all" or "TRF" (all stations or solely stations included in a priori TRF)
+singlesession_solution_crf_datum_mode = "all"     # "all" or "CRF" (all stations or solely stations included in a priori CRF)
 out_singlesession_solution_trf = 1
 out_singlesession_solution_eop = 1
 out_singlesession_solution_tropo = 1
 ###################################### additional parameter - VLBI to satellite #######################################
-vlbi_satellite = ""                   # "separate" or "combined" (quasar, satellite)
+vlbi_satellite = "separate"                   # "separate" or "combined" (quasar, satellite)
 vlbi_satellite_datum_TRF_NNT = 0
 vlbi_satellite_datum_TRF_NNR = 0
 vlbi_satellite_datum_TRF_NNS = 0

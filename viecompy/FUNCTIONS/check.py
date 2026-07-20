@@ -84,7 +84,7 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
             ParamCS[t] = 0
         for t in ["TROTOT", "TGNTOT", "TGETOT"]:
             ParamCS[t] = 2
-        for t in ["STAXYZ", "EOP", "SOURADE"]:
+        for t in ["STAXYZ", "SOURADE"] + common.EOP:
             if ParamCS[t] == 1:
                 ParamCS[t] = 2
         ParamCS["station_estSTA_criteria"] = [0, 0]
@@ -410,6 +410,26 @@ def check_input_parameterization(ParamCS, PathCS) -> tuple[dict, dict]:
             + common.WARNING_COLOR[1]
         )
 
+    # check if "ORB_OSC" or/and "ORB_DYN is defined, if yes apply value to all respective orbit parameter
+
+    if "ORB_OSC" in ParamCS:
+        ParamCS["ORBSMA"] = ParamCS["ORB_OSC"]
+        ParamCS["ORBECC"] = ParamCS["ORB_OSC"]
+        ParamCS["ORBINC"] = ParamCS["ORB_OSC"]
+        ParamCS["ORBRAN"] = ParamCS["ORB_OSC"]
+        ParamCS["ORBAOP"] = ParamCS["ORB_OSC"]
+        ParamCS["ORBAOL"] = ParamCS["ORB_OSC"]
+    if "ORB_DYN" in ParamCS:
+        ParamCS["ORB_D0"] = ParamCS["ORB_DYN"]
+        ParamCS["ORB_Y0"] = ParamCS["ORB_DYN"]
+        ParamCS["ORB_B0"] = ParamCS["ORB_DYN"]
+        ParamCS["ORB_DC"] = ParamCS["ORB_DYN"]
+        ParamCS["ORB_YC"] = ParamCS["ORB_DYN"]
+        ParamCS["ORB_BC"] = ParamCS["ORB_DYN"]
+        ParamCS["ORB_DS"] = ParamCS["ORB_DYN"]
+        ParamCS["ORB_YS"] = ParamCS["ORB_DYN"]
+        ParamCS["ORB_BS"] = ParamCS["ORB_DYN"]
+
     # check datum settings
     allowed_methods = (
         "Helmert Rendering",
@@ -705,24 +725,10 @@ def check_SNX_statisticsblk(solution_statistics, flag_print2console):
                     + common.ERROR_COLOR[1]
                 )
             if s == "NUMBER_OF_DEGREES_OF_FREEDOM":  # throw warning
-                if flag_print2console:
-                    LOG.warning(
-                        common.WARNING_COLOR[0]
-                        + "Information on degree of freedom is missing in the SINEX file! Dof is derived as n_obs - n_unk, this assumes that n_cons is zero!"
-                        + common.WARNING_COLOR[1]
-                    )
                 solution_statistics[s] = (
                     solution_statistics["NUMBER_OF_OBSERVATIONS"]
                     - solution_statistics["NUMBER_OF_UNKNOWNS"]
                 )
-            elif s == "SQUARE_SUM_OF_RESIDUALS_(VTPV)":
-                if flag_print2console:
-                    LOG.warning(
-                        common.WARNING_COLOR[0]
-                        + "Information on vTPv is missing in the SINEX file! vTPv will be derived using lTPl - dxT*b!"
-                        + common.WARNING_COLOR[1]
-                    )
-                solution_statistics[s] = None
             else:
                 solution_statistics[s] = None
     return solution_statistics
@@ -1591,7 +1597,7 @@ def check_source_information(TECH_sessions, TECH_info_sources) -> tuple[dict, di
 
 
 def check_parameterization_of_combined_solution(
-    technique, ParamCS, out_path, TECH_info, global_parameters, dict_of_sessions
+    technique, ParamCS, out_path, TECH_info, parameters, dict_of_sessions
 ) -> tuple[list, list, list, dict]:
     """This function determines the number of estimated and reduced parameters, writes them to console and checks
     which parameters need to be in combined N-matrix (=N11) and which need to be reduced (=N22).
@@ -1605,8 +1611,8 @@ def check_parameterization_of_combined_solution(
     :type out_path: WindowsPath
     :param TECH_info: information on combined solution regarding stations and sources
     :type TECH_info: dictionary
-    :param global_parameters: objects of class Parameter
-    :type global_parameters: dictionary of objects
+    :param parameters: objects of class Parameter
+    :type parameters: dictionary of objects
     :param dict_of_sessions: sessions
     :type dict_of_sessions: dictionary
 
@@ -1739,7 +1745,10 @@ def check_parameterization_of_combined_solution(
                 if (
                     obstypes4STA == "quasar + satellite (separate)"
                 ):  # if estimates from satellite observations are available, add additional parameters is separate estimation is enabled
-                    if ParamCS["vlbi_satellite"] == "separate":
+                    if (
+                        ParamCS["vlbi_satellite"] == "separate"
+                        or ParamCS["STAXYZ"] == 0
+                    ):
                         new_index_pos.extend(
                             [
                                 (
@@ -2048,25 +2057,25 @@ def check_parameterization_of_combined_solution(
 
     ## EOP, ZWD, tropo gradients - time steps
     LOG.info("\t... processing EOP, atmospheric parameter")
-    for param in global_parameters.keys():
+    for param in parameters.keys():
         if param in common.EOP:  # EOP
             ### EOPs are fixed
             if ParamCS[param] == 0:
-                for mjd in global_parameters[param].epochs:
+                for mjd in parameters[param].epochs:
                     index_fix = [
                         *index_fix,
                         (technique, param, "----", mjd[0], mjd[1], mjd[2]),
                     ]
             ### EOPs are estimated
             if ParamCS[param] == 1:
-                for mjd in global_parameters[param].epochs:
+                for mjd in parameters[param].epochs:
                     index_est = [
                         *index_est,
                         (technique, param, "----", mjd[0], mjd[1], mjd[2]),
                     ]
             # EOPs are reduced
             elif ParamCS[param] == 2:
-                for mjd in global_parameters[param].epochs:
+                for mjd in parameters[param].epochs:
                     index_red = [
                         *index_red,
                         (technique, param, "----", mjd[0], mjd[1], mjd[2]),
@@ -2078,14 +2087,64 @@ def check_parameterization_of_combined_solution(
                     _collect_indices,
                     itertools.repeat(technique),
                     itertools.repeat(param),
-                    [x for x in global_parameters[param].epochs],  # codes
-                    [x for x in global_parameters[param].epochs.values()],  # epochs
+                    [x for x in parameters[param].epochs],  # codes
+                    [x for x in parameters[param].epochs.values()],  # epochs
                 )
             result = list(result)
             index_red_param = sum(
                 [list(itertools.chain(result[i])) for i, t in enumerate(result)], []
             )
             index_red = [*index_red, *index_red_param]
+
+    ## Orbits
+    ### Oscillating elements
+    if any([ParamCS[t] for t in common.ORB_OSC + common.ORB_DYN]):
+        LOG.info(" ... processing orbital parameter")
+        for param in parameters.keys():
+            if param in common.ORB_OSC:  # orbit - osculating elements
+                ### fixed
+                if ParamCS[param] == 0:
+                    for mjd in parameters[param].epochs:
+                        index_fix = [
+                            *index_fix,
+                            ("vlbi2satellite", param, "0001", mjd[0], None, None),
+                        ]
+                ###  estimated
+                if ParamCS[param] == 1:
+                    for mjd in parameters[param].epochs:
+                        index_est = [
+                            *index_est,
+                            ("vlbi2satellite", param, "0001", mjd[0], None, None),
+                        ]
+                # reduced
+                elif ParamCS[param] == 2:
+                    for mjd in parameters[param].epochs:
+                        index_red = [
+                            *index_red,
+                            ("vlbi2satellite", param, "0001", mjd[0], None, None),
+                        ]
+            if param in common.ORB_DYN:  # orbit - dynamical parameters
+                ### fixed
+                if ParamCS[param] == 0:
+                    for mjd in parameters[param].epochs:
+                        index_fix = [
+                            *index_fix,
+                            ("vlbi2satellite", param, "0001", mjd[0], None, None),
+                        ]
+                ###  estimated
+                if ParamCS[param] == 1:
+                    for mjd in parameters[param].epochs:
+                        index_est = [
+                            *index_est,
+                            ("vlbi2satellite", param, "0001", mjd[0], None, None),
+                        ]
+                # reduced
+                elif ParamCS[param] == 2:
+                    for mjd in parameters[param].epochs:
+                        index_red = [
+                            *index_red,
+                            ("vlbi2satellite", param, "0001", mjd[0], None, None),
+                        ]
 
     ## calculate dimensions for new N-matrix = number of estimated global parameters
     index_est, index_red, index_fix = (
@@ -2119,6 +2178,12 @@ def check_parameterization_of_combined_solution(
     nfix["EOP"] = sum([1 for t in index_fix if t[ci_type] in common.EOP])
     nred["TROTOT"] = sum([1 for t in index_red if t[ci_type] in ["TROTOT"]])
     nred["TGENTOT"] = sum([1 for t in index_red if t[ci_type] in ["TGETOT", "TGNTOT"]])
+    nest["ORB_OSC"] = sum([1 for t in index_est if t[ci_type] in common.ORB_OSC])
+    nred["ORB_OSC"] = sum([1 for t in index_red if t[ci_type] in common.ORB_OSC])
+    nfix["ORB_OSC"] = sum([1 for t in index_fix if t[ci_type] in common.ORB_OSC])
+    nest["ORB_DYN"] = sum([1 for t in index_est if t[ci_type] in common.ORB_DYN])
+    nred["ORB_DYN"] = sum([1 for t in index_red if t[ci_type] in common.ORB_DYN])
+    nfix["ORB_DYN"] = sum([1 for t in index_fix if t[ci_type] in common.ORB_DYN])
 
     ## fix EOP for VLBI sessions with less than n stations
     if ParamCS["station_fixEOP_network_size"] != 0:
@@ -2525,6 +2590,8 @@ def print_statistics(nest, nred, nfix):
         "Zenith wet delays",
         "Gradients",
         "EOP",
+        "Orbital parameter (osculating)",
+        "Orbital parameter (dynamical)",
     ]
     dict_indices = [
         "STA",
@@ -2535,6 +2602,8 @@ def print_statistics(nest, nred, nfix):
         "TGENTOT",
         "TROTOT",
         "EOP",
+        "ORB_OSC",
+        "ORB_DYN",
     ]
 
     LOG.info(
@@ -2815,7 +2884,7 @@ def check_fulfillment_of_datum_constraints(
                 datum_cond_fulfillment["TRF"]["quasar"]["NNR_rate"] = fulfillment[1]
         ###############################################################################################################
         # additional check for TRF derived from VLBI observations to satellites
-        if "satellite" in apply_datum_cond["TRF"]:
+        if apply_datum_cond["TRF"]["satellite"]:
             LOG.info("Check for VLBI observations to satellite:")
             STAXYZ = list(
                 set(

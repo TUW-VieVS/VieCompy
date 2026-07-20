@@ -164,31 +164,11 @@ def generate_output(ParamCS, PathCS, COMB_info, COMB_sessions, COMB_solution, no
                 COMB_sessions,
                 COMB_solution["x0"],
                 COMB_solution["mx0"],
+                COMB_solution["constraints"]["soft"]["parameter"],
                 COMB_info,
                 list_of_sessionwise_parameter,
                 common.OUT_PATH / PathCS["path_out"],
                 case,
-            )
-
-        ## eoxy file
-        if (
-            ParamCS["out_backward_solution_eop"]
-            and ParamCS["out_backward_solution_eoxy"]
-            and len(
-                set([t[0] for t in list_of_sessionwise_parameter]) & set(common.EOP)
-            )
-            != 0
-        ):
-            write.writeEOXY(
-                COMB_sessions,
-                [
-                    COMB_info["vlbi"]["stations"]["session_participation"],
-                    COMB_info["vlbi"]["stations"]["activity"],
-                ],
-                COMB_info["vlbi"]["stations"]["ID"].by_name,
-                COMB_solution["constraints"]["soft"]["parameter"],
-                list_of_sessionwise_parameter,
-                common.OUT_PATH / PathCS["path_out"],
             )
 
         LOG.info(

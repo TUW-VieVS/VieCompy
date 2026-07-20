@@ -95,14 +95,14 @@ KNOWN_PARAMETERS = {
     "TGETOT": "m",  # tropospheric gradient in east (wet + dry) [m]
     "XPO": "mas",  # X polar motion [mas]
     "YPO": "mas",  # Y polar motion [mas]
-    "XPOR": "mas/d",  # X polar motion rate [mas/d]
-    "YPOR": "mas/d",  # Y polar motion rate [mas/d]
+    "XPOR": ["mas/d", "ma/d"],  # X polar motion rate [mas/d]
+    "YPOR": ["mas/d", "ma/d"],  # Y polar motion rate [mas/d]
     "UT": "ms",  # delta time UT1-UTC [ms]
     "LOD": "ms",  # length of day [ms]
     "NUT_X": "mas",  # nutation correction X [mas]
     "NUT_Y": "mas",  # nutation correction Y [mas]
-    "NUTR_X": "mas",  # nutation rate X [mas]
-    "NUTR_Y": "mas",  # nutation rate Y [mas]
+    "NUTR_X": ["mas/d", "ma/d"],  # nutation rate X [mas/d]
+    "NUTR_Y": ["mas/d", "ma/d"],  # nutation rate Y [mas/d]
     "RS_RA": "rad",  # radio source right ascension [rad]
     "RS_DE": "rad",  # radio source declination [rad]
     "RS_RAR": "rad/yr",  # radio source right ascension rate [rad/y]
@@ -128,6 +128,21 @@ KNOWN_PARAMETERS = {
     "ARSa": "m",  # seasonal harmonic amplitude (radial, sine, annual) [m]
     "AESa": "m",  # seasonal harmonic amplitude (east, sine, annual) [m]
     "ANSa": "m",  # seasonal harmonic amplitude (north, sine, annual) [m]
+    "ORBSMA": "m",  # orbit parameter (semi-major axis) [m]
+    "ORBECC": "-",  # orbit parameter (eccentricity) [-]
+    "ORBINC": "mas",  # orbit parameter (inclination) [mas]
+    "ORBRAN": "mas",  # orbit parameter (right ascension of the ascending node) [mas]
+    "ORBAOP": "mas",  # orbit parameter (argument of perigee) [mas]
+    "ORBAOL": "mas",  # orbit parameter (argument of latitude) [mas]
+    "ORB_D0": "nm/s2",  # orbit parameter (solar radiation pressure D0) [nm/s2]
+    "ORB_Y0": "nm/s2",  # orbit parameter (solar radiation pressure Y0) [nm/s2]
+    "ORB_B0": "nm/s2",  # orbit parameter (solar radiation pressure B0) [nm/s2]
+    "ORB_DC": "nm/s2",  # orbit parameter (solar radiation pressure DC) [nm/s2]
+    "ORB_YC": "nm/s2",  # orbit parameter (solar radiation pressure YC) [nm/s2]
+    "ORB_BC": "nm/s2",  # orbit parameter (solar radiation pressure BC) [nm/s2]
+    "ORB_DS": "nm/s2",  # orbit parameter (solar radiation pressure DS) [nm/s2]
+    "ORB_YS": "nm/s2",  # orbit parameter (solar radiation pressure YS) [nm/s2]
+    "ORB_BS": "nm/s2",  # orbit parameter (solar radiation pressure BS) [nm/s2]
 }
 
 EOP = ["XPO", "YPO", "UT", "NUT_X", "NUT_Y"]  # Earth Orientation Parameters
@@ -158,6 +173,25 @@ SHA = [
     "AESa",
     "ANSa",
 ]  # seasonal harmonic amplitudes
+ORB_OSC = [
+    "ORBSMA",
+    "ORBECC",
+    "ORBINC",
+    "ORBRAN",
+    "ORBAOP",
+    "ORBAOL",
+]  # orbital parameter - osculating elements
+ORB_DYN = [
+    "ORB_D0",
+    "ORB_Y0",
+    "ORB_B0",
+    "ORB_DC",
+    "ORB_YC",
+    "ORB_BC",
+    "ORB_DS",
+    "ORB_YS",
+    "ORB_BS",
+]  # orbital parameter - dynamic parameter
 
 # terrestrial transformation parameters
 TRANSFORMATION_PARAMETERS_TRF = [

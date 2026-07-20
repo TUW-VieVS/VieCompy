@@ -7,6 +7,7 @@ import os
 import pathlib
 import pandas as pd
 import pickle
+from scipy.linalg import cho_factor, cho_solve, pinvh, LinAlgError
 import shutil
 import sys
 import traceback
@@ -380,69 +381,73 @@ def _singlesession_solution_per_session(
         datum_sources = list(set(sources_in_NEQ) - set(source_block))
 
     ## generate datum matrix
-    (
-        B,
-        reference_coordinates,
-        total_number_of_constraints,
-    ) = generate_matrix_for_datum_constraints(
-        {},
-        datum_stations,
-        [
-            ParamCS["datum_TRF_scaling_translation"],
-            ParamCS["datum_TRF_scaling_rotation"],
-        ],
-        datum_sources,
-        ParamCS["datum_CRF_scaling_rotation"],
-        N,
-        x0,
-        apply_datum_cond,
-    )
-
-    TRF_reference_epoch = list(
-        set(reference_coordinates["TRF"].index.get_level_values("Ref_Epoch"))
-    )
-    if len(TRF_reference_epoch) != 1:
-        LOG.error(
-            common.ERROR_COLOR[0]
-            + "There is a problem with the reference epoch!"
-            + common.ERROR_COLOR[1]
+    if ParamCS["STAXYZ"] or ParamCS["SOURADE"]:
+        (
+            B,
+            reference_coordinates,
+            total_number_of_constraints,
+        ) = generate_matrix_for_datum_constraints(
+            {},
+            datum_stations,
+            [
+                ParamCS["datum_TRF_scaling_translation"],
+                ParamCS["datum_TRF_scaling_rotation"],
+            ],
+            datum_sources,
+            ParamCS["datum_CRF_scaling_rotation"],
+            N,
+            x0,
+            apply_datum_cond,
         )
-        exit()
-    else:
-        TRF_reference_epoch = TRF_reference_epoch[0]
 
-    ## apply datum conditions
-    (
-        N,
-        b,
-    ) = applyDATUM(
-        B,
-        [
-            ParamCS["datum_TRF_scaling_translation"],
-            ParamCS["datum_TRF_scaling_rotation"],
-        ],
-        ParamCS["datum_CRF_scaling_rotation"],
-        N,
-        b,
-        apply_datum_cond,
-        ParamCS["datum_method"],
-        ParamCS["datum_TRF_formal_error"],
-        0,
-    )
+        TRF_reference_epoch = list(
+            set(reference_coordinates["TRF"].index.get_level_values("Ref_Epoch"))
+        )
+        if len(TRF_reference_epoch) != 1:
+            LOG.error(
+                common.ERROR_COLOR[0]
+                + "There is a problem with the reference epoch!"
+                + common.ERROR_COLOR[1]
+            )
+            exit()
+        else:
+            TRF_reference_epoch = TRF_reference_epoch[0]
+
+        ## apply datum conditions
+        (
+            N,
+            b,
+        ) = applyDATUM(
+            B,
+            [
+                ParamCS["datum_TRF_scaling_translation"],
+                ParamCS["datum_TRF_scaling_rotation"],
+            ],
+            ParamCS["datum_CRF_scaling_rotation"],
+            N,
+            b,
+            apply_datum_cond,
+            ParamCS["datum_method"],
+            ParamCS["datum_TRF_formal_error"],
+            0,
+        )
+    else:
+        TRF_reference_epoch = 0
 
     # solve NEQ system
     dx, x, Q = solveCOMB(N, b, TRF_reference_epoch, x0, 0)
 
     # check fulfillment of datum constraints
-    fulfillment_of_constraints = check_fulfillment_of_datum_constraints(
-        dx,
-        {"TRF": x0},
-        apply_datum_cond,
-    )
+    check_sw_fulfillment = 0
+    if check_sw_fulfillment:
+        fulfillment_of_constraints = check_fulfillment_of_datum_constraints(
+            dx,
+            {"TRF": x0},
+            apply_datum_cond,
+        )
 
     # calculate vTPv (see IERS SINEX v2.02 format description)
-    if vTPv is None:
-        vTPv = lTPl - dx.T.dot(b)
+    vTPv = lTPl - dx.T.dot(b)
 
     sw = BACKWARD_SINGLESESSION_Sol(
         dx.sort_index(), x.sort_index(), lTPl, vTPv, Q.sort_index()
@@ -694,7 +699,7 @@ def solveCOVAR(
                     with open(path / sess, "rb") as file:
                         csess = pickle.load(file)
                     n_SW = COMB_sessions[sess].info.number_of_observations
-                    u_SW = COMB_sessions[sess].info.number_of_unknowns
+                    u_SW = COMB_sessions[sess].info.number_of_unknowns - num_fix_param
                     c_SW = (
                         num_of_prev_cons_sess_4BWS[sess] + num_cons_soft[sess]
                         if sess in num_cons_soft
