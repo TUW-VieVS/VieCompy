@@ -179,7 +179,7 @@ def plot_network(
     try:
         import pygmt
 
-        pygmt.config(FONT_LABEL="8p")
+        pygmt.config(FONT_LABEL="8p,Helvetica,black")
 
         if TRForCRF == "TRF":
             out_filename = "VLBI_station_network.png"
@@ -288,7 +288,7 @@ def plot_network(
                         x=lon_datum,
                         y=lat_datum,
                         text=nam_datum,
-                        font="6p,Arial,black",
+                        font="6p,Helvetica,black",
                         offset="0.12c/0.12c",
                         justify="LM",
                     )

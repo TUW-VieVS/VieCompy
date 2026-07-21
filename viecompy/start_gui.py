@@ -414,13 +414,11 @@ if __name__ == "__main__":
     app.setStyle("Fusion")
     font = QtGui.QFont("Segoe UI", 8)
     app.setFont(font)
-    app.setStyleSheet(
-        """
+    app.setStyleSheet("""
         QGroupBox::title {
             font-weight: 600;      /* or: font: bold; */
         }
-    """
-    )
+    """)
 
     window = Window()
     window.show()

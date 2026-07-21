@@ -183,7 +183,7 @@ class Trf(QGroupBox):
         grid_layout.addWidget(self.path_constant_velocity, 5, 2)
 
         grid_layout.setColumnStretch(0, 1)
-        grid_layout.setColumnStretch(1, 0.5)
+        grid_layout.setColumnStretch(1, 1)
         grid_layout.setColumnStretch(2, 3)
 
         self.setLayout(grid_layout)
@@ -284,7 +284,7 @@ class Crf(QGroupBox):
         grid_layout.addWidget(self.path_fixed_sources, 3, 2)
 
         grid_layout.setColumnStretch(0, 1)
-        grid_layout.setColumnStretch(1, 0.5)
+        grid_layout.setColumnStretch(1, 1)
         grid_layout.setColumnStretch(2, 3)
 
         self.setLayout(grid_layout)

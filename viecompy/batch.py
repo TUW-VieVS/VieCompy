@@ -1,5 +1,5 @@
-""" This script is used to run the main.py script inside a loop to process multiple input folders using the currently
-saved parameter.txt. """
+"""This script is used to run the main.py script inside a loop to process multiple input folders using the currently
+saved parameter.txt."""
 
 import os
 import subprocess
