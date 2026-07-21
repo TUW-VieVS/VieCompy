@@ -129,7 +129,7 @@ KNOWN_PARAMETERS = {
     "AESa": "m",  # seasonal harmonic amplitude (east, sine, annual) [m]
     "ANSa": "m",  # seasonal harmonic amplitude (north, sine, annual) [m]
     "ORBSMA": "m",  # orbit parameter (semi-major axis) [m]
-    "ORBECC": "-",  # orbit parameter (eccentricity) [-]
+    "ORBECC": "m",  # orbit parameter (eccentricity) [m]
     "ORBINC": "mas",  # orbit parameter (inclination) [mas]
     "ORBRAN": "mas",  # orbit parameter (right ascension of the ascending node) [mas]
     "ORBAOP": "mas",  # orbit parameter (argument of perigee) [mas]

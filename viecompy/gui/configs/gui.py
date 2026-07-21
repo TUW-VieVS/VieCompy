@@ -18,6 +18,7 @@ GUI_DEFAULTS = {
         "self.tab_general.others.others_singlesessionsolution.cb_out_singlesession_solution_eop": False,
         "self.tab_general.advancedsettings.cb_vlbi2sat": False,
         # Estimation
+        "self.tab_estimation.apr_transfo.cb_apr_eop_transfo": False,
         "self.tab_estimation.additional.cb_criteria_for_global_est": True,
         "self.tab_estimation.additional.cb_fix_EOP": False,
         "self.tab_estimation.additional.cb_estimate_STAVAR": False,
@@ -69,7 +70,8 @@ GUI_DEFAULTS = {
     },
     "QComboBox": {
         # General
-        "self.tab_general.others.others_singlesessionsolution.cobo_sss_datum_method": "all stations",
+        "self.tab_general.others.others_singlesessionsolution.cobo_sss_datum_method_trf": "all",
+        "self.tab_general.others.others_singlesessionsolution.cobo_sss_datum_method_crf": "all",
         "self.tab_general.advancedsettings.advanced_vlbi2satellite.cobo_vlbi2sat_estmode": "combined",
         # TRF/CRF & Datum
         "self.tab_trfcrf_datum.constraints.cobo_datum_method": "Helmert Rendering",
@@ -80,6 +82,7 @@ GUI_DEFAULTS = {
     "QLineEdit": {
         # General
         "self.tab_general.input.path_VLBI.edit": "viecompy/DATA/SNX/",
+        "self.tab_general.input.path_VLBI_codes.edit": "viecompy/DATA/COMB/TRF/ns-codes.txt",
         "self.tab_general.input.path_SLR.edit": "viecompy/DATA/SNX/",
         "self.tab_general.input.path_out": "",
         "self.tab_general.others.max_variance": "",
@@ -139,6 +142,50 @@ GUI_DEFAULTS = {
         "self.tab_estimation.general.rb_nutdy_red": True,
         "self.tab_estimation.general.rb_zwd_red": True,
         "self.tab_estimation.general.rb_grad_red": True,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbsma_est": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbsma_fix": True,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbsma_red": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbecc_est": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbecc_fix": True,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbecc_red": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbinc_est": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbinc_fix": True,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbinc_red": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbran_est": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbran_fix": True,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbran_red": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaop_est": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaop_fix": True,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaop_red": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaol_est": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaol_fix": True,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaol_red": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbd0_est": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbd0_fix": True,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbd0_red": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orby0_est": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orby0_fix": True,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orby0_red": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbb0_est": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbb0_fix": True,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbb0_red": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbdc_est": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbdc_fix": True,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbdc_red": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbyc_est": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbyc_fix": True,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbyc_red": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbc_est": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbc_fix": True,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbc_red": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbds_est": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbds_fix": True,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbds_red": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbys_est": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbys_fix": True,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbs_est": False,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbs_fix": True,
+        "self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbs_red": False,
     },
 }
 GUI_SETTINGS_FILE = "viecompy/.gui_settings"
@@ -191,6 +238,96 @@ GUI_TO_PARAMS = {
         ("TROTOT", None, None, "tab_estimation.general.rb_zwd_red"),
         ("TGNTOT", None, None, "tab_estimation.general.rb_grad_red"),
         ("TGETOT", None, None, "tab_estimation.general.rb_grad_red"),
+        (
+            "ORBSMA",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbsma_fix",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbsma_est",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbsma_red",
+        ),
+        (
+            "ORBECC",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbecc_fix",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbecc_est",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbecc_red",
+        ),
+        (
+            "ORBINC",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbinc_fix",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbinc_est",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbinc_red",
+        ),
+        (
+            "ORBRAN",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbran_fix",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbran_est",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbran_red",
+        ),
+        (
+            "ORBAOP",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbaop_fix",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbaop_est",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbaop_red",
+        ),
+        (
+            "ORBAOL",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbaol_fix",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbaol_est",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbaol_red",
+        ),
+        (
+            "ORB_D0",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbd0_fix",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbd0_est",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbd0_red",
+        ),
+        (
+            "ORB_Y0",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orby0_fix",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orby0_est",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orby0_red",
+        ),
+        (
+            "ORB_B0",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbb0_fix",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbb0_est",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbb0_red",
+        ),
+        (
+            "ORB_DC",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbdc_fix",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbdc_est",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbdc_red",
+        ),
+        (
+            "ORB_YC",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbyc_fix",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbyc_est",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbyc_red",
+        ),
+        (
+            "ORB_BC",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbbc_fix",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbbc_est",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbbc_red",
+        ),
+        (
+            "ORB_DS",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbds_fix",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbds_est",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbds_red",
+        ),
+        (
+            "ORB_YS",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbys_fix",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbys_est",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbys_red",
+        ),
+        (
+            "ORB_BS",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbbs_fix",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbbs_est",
+            "tab_estimation.add_vlbi2sat.rb_vlbi_orbbs_red",
+        ),
     ),
     "soft_constraints": (
         (
@@ -307,6 +444,10 @@ GUI_TO_PARAMS = {
             "tab_general.others.others_singlesessionsolution.cb_out_singlesession_solution_tropo",
         ),
         # Estimation
+        (
+            "perform_a_priori_transformations",
+            "tab_estimation.apr_transfo.cb_apr_eop_transfo",
+        ),
         ("STAAR", "tab_estimation.additional.cb_estimate_AR"),
         ("STAAE", "tab_estimation.additional.cb_estimate_AE"),
         ("STAAN", "tab_estimation.additional.cb_estimate_AN"),
@@ -366,7 +507,11 @@ GUI_TO_PARAMS = {
     "dropdowns": (
         (
             "singlesession_solution_trf_datum_mode",
-            "tab_general.others.others_singlesessionsolution.cobo_sss_datum_method",
+            "tab_general.others.others_singlesessionsolution.cobo_sss_datum_method_trf",
+        ),
+        (
+            "singlesession_solution_crf_datum_mode",
+            "tab_general.others.others_singlesessionsolution.cobo_sss_datum_method_crf",
         ),
         (
             "vlbi_satellite",
@@ -438,8 +583,9 @@ GUI_TO_PARAMS = {
 }
 
 GUI_TO_PATHS = {
-    "constants": (("vlbi_path_station_codes", "viecompy/DATA/COMB/TRF/ns-codes.txt"),),
+    "constants": (),
     "lineedits": (
+        ("vlbi_path_station_codes", "tab_general.input.path_VLBI_codes.edit"),
         ("vlbi_path_in", "tab_general.input.path_VLBI.edit"),
         ("slr_path_in", "tab_general.input.path_SLR.edit"),
         ("path_out", "tab_general.input.path_out"),
@@ -448,6 +594,7 @@ GUI_TO_PATHS = {
             "tab_trfcrf_datum.trf.path_additional_breaks.edit",
         ),
         ("path_STA_localties", "tab_combination.ties.path_local_ties.edit"),
+        ("vlbi_parameterSINEX_type", "tab_estimation.apr_transfo.le_apr_eop_transfo"),
         ("vlbi_path_station_seasvar", "tab_estimation.additional.path_STAVAR.edit"),
         ("path_station_ntlcorr", "tab_estimation.additional.path_ntsl_apply.edit"),
         ("vlbi_path_station_datum", "tab_trfcrf_datum.trf.path_datum_stations.edit"),

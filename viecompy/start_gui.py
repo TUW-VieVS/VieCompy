@@ -80,35 +80,35 @@ if __name__ == "__main__":
             self.tabs.addTab(self.tab_general, "General")
             self.tabs.addTab(self.tab_estimation, "Estimation")
             self.tabs.addTab(self.tab_trfcrf_datum, "TRF/CRF && Datum")
-            self.tabs.addTab(self.tab_combination, "Combination")
+            # self.tabs.addTab(self.tab_combination, "Combination")
 
             ## connect input of tabs
             ### check if more than one technique selected to enable introduction of ties
-            self.tab_general.input.cb_VLBI.toggled.connect(
-                lambda: common.disable_on_2buttons_checked_AND(
-                    self.tab_general.input.cb_VLBI.isChecked(),
-                    self.tab_general.input.cb_SLR.isChecked(),
-                    self.tab_combination.ties.cb_local_ties,
-                    self.tab_combination.ties.path_local_ties,
-                    # self.tab_combination.ties.cb_global_ties,
-                )
-            )
-            self.tab_combination.ties.cb_local_ties.setEnabled(False)
-            self.tab_combination.ties.path_local_ties.setEnabled(False)
-            self.tab_combination.ties.cb_global_ties.setEnabled(False)
+            # self.tab_general.input.cb_VLBI.toggled.connect(
+            #     lambda: common.disable_on_2buttons_checked_AND(
+            #         self.tab_general.input.cb_VLBI.isChecked(),
+            #         self.tab_general.input.cb_SLR.isChecked(),
+            #         self.tab_combination.ties.cb_local_ties,
+            #         self.tab_combination.ties.path_local_ties,
+            #         # self.tab_combination.ties.cb_global_ties,
+            #     )
+            # )
+            # self.tab_combination.ties.cb_local_ties.setEnabled(False)
+            # self.tab_combination.ties.path_local_ties.setEnabled(False)
+            # self.tab_combination.ties.cb_global_ties.setEnabled(False)
 
-            self.tab_general.input.cb_SLR.toggled.connect(
-                lambda: common.disable_on_2buttons_checked_AND(
-                    self.tab_general.input.cb_VLBI.isChecked(),
-                    self.tab_general.input.cb_SLR.isChecked(),
-                    self.tab_combination.ties.cb_local_ties,
-                    self.tab_combination.ties.path_local_ties,
-                    # self.tab_combination.ties.cb_global_ties,
-                )
-            )
-            self.tab_combination.ties.cb_local_ties.setEnabled(False)
-            self.tab_combination.ties.path_local_ties.setEnabled(False)
-            self.tab_combination.ties.cb_global_ties.setEnabled(False)
+            # self.tab_general.input.cb_SLR.toggled.connect(
+            #     lambda: common.disable_on_2buttons_checked_AND(
+            #         self.tab_general.input.cb_VLBI.isChecked(),
+            #         self.tab_general.input.cb_SLR.isChecked(),
+            #         self.tab_combination.ties.cb_local_ties,
+            #         self.tab_combination.ties.path_local_ties,
+            #         # self.tab_combination.ties.cb_global_ties,
+            #     )
+            # )
+            # self.tab_combination.ties.cb_local_ties.setEnabled(False)
+            # self.tab_combination.ties.path_local_ties.setEnabled(False)
+            # self.tab_combination.ties.cb_global_ties.setEnabled(False)
 
             ### check if single-session solution is checked and disable global features
             self.tab_general.others.cb_sss.toggled.connect(
@@ -117,7 +117,6 @@ if __name__ == "__main__":
                     self.tab_general.others.cb_max_variance,
                     self.tab_general.others.cb_catalog,
                     self.tab_general.others.cb_plot,
-                    self.tab_estimation.general,
                     self.tab_estimation.additional.cb_fix_EOP,
                     self.tab_estimation.additional.cb_criteria_for_global_est,
                     self.tab_estimation.additional.label_num_sess,
@@ -140,7 +139,7 @@ if __name__ == "__main__":
                     self.tab_trfcrf_datum.trf.cb_constant_velocity,
                     self.tab_trfcrf_datum.crf.cb_source_reduce_selection,
                     self.tab_trfcrf_datum.crf.cb_source_fix_selection,
-                    self.tab_combination.ties.label_ties,
+                    # self.tab_combination.ties.label_ties,
                 )
             )
             self.tab_general.others.cb_sss.toggled.connect(
@@ -149,6 +148,13 @@ if __name__ == "__main__":
                     self.tab_estimation.general.sss_globalest_warning,
                 )
             )
+            self.tab_general.others.cb_sss.toggled.connect(
+                lambda: common.display_if_checked(
+                    self.tab_general.others.cb_sss.isChecked(),
+                    self.tab_estimation.add_vlbi2sat.sss_globalest_warning,
+                )
+            )
+            self.tab_general.others.cb_sss.toggled.connect(self.set_sss_estimation_mode)
 
             ### check if estimates from VLBI observations to satellite are handled separately
             self.tab_general.advancedsettings.advanced_vlbi2satellite.cobo_vlbi2sat_estmode.currentIndexChanged.connect(
@@ -340,6 +346,65 @@ if __name__ == "__main__":
                     self.current_gui_settings[widget_type][widget_name] = eval(call)
             with open(gui.configs.gui.GUI_SETTINGS_FILE, "w") as f:
                 toml.dump(self.current_gui_settings, f)
+
+        def set_sss_estimation_mode(self, checked):
+            if checked:
+                reduce_buttons = [
+                    self.tab_estimation.general.rb_ant_coords_red,
+                    self.tab_estimation.general.rb_source_coords_red,
+                    self.tab_estimation.general.rb_xpo_red,
+                    self.tab_estimation.general.rb_ypo_red,
+                    self.tab_estimation.general.rb_ut1_red,
+                    self.tab_estimation.general.rb_nutdx_red,
+                    self.tab_estimation.general.rb_nutdy_red,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbsma_red,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbecc_red,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbinc_red,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbran_red,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaop_red,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaol_red,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbd0_red,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orby0_red,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbb0_red,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbdc_red,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbyc_red,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbc_red,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbds_red,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbys_red,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbs_red,
+                ]
+
+                for rb in reduce_buttons:
+                    rb.setEnabled(True)
+                    rb.setChecked(True)
+
+                estimate_buttons = [
+                    self.tab_estimation.general.rb_ant_coords_est,
+                    self.tab_estimation.general.rb_source_coords_est,
+                    self.tab_estimation.general.rb_xpo_est,
+                    self.tab_estimation.general.rb_ypo_est,
+                    self.tab_estimation.general.rb_ut1_est,
+                    self.tab_estimation.general.rb_nutdx_est,
+                    self.tab_estimation.general.rb_nutdy_est,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbsma_est,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbecc_est,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbinc_est,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbran_est,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaop_est,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaol_est,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbd0_est,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orby0_est,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbb0_est,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbdc_est,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbyc_est,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbc_est,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbds_est,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbys_est,
+                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbs_est,
+                ]
+
+                for rb in estimate_buttons:
+                    rb.setEnabled(False)
 
     os.environ.setdefault("QT_AUTO_SCREEN_SCALE_FACTOR", "1")
     QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_EnableHighDpiScaling, True)

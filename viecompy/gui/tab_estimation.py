@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import QHBoxLayout
 from PyQt5.QtWidgets import QLineEdit
 from PyQt5.QtWidgets import QLabel
 from PyQt5.QtWidgets import QRadioButton
+from PyQt5.QtWidgets import QTabWidget
 from PyQt5.QtWidgets import QVBoxLayout
 from PyQt5.QtWidgets import QWidget
 from PyQt5.QtWidgets import QSpacerItem
@@ -32,23 +33,88 @@ from .common import get_folder
 
 
 class Main(QWidget):
-    def __init__(self, write_gui_settings: Callable):
+    def __init__(self, write_gui_settings):
         super().__init__()
 
+        tabs = QTabWidget()
+
+        # ---------- General ----------
+        general_page = QWidget()
+        layout = QVBoxLayout(general_page)
+
+        self.apr_transfo = A_priori_transformation(write_gui_settings)
         self.general = General(write_gui_settings)
         self.additional = AdditionalParameter(write_gui_settings)
         self.soft = SoftConstraints(write_gui_settings)
-        vbox = QVBoxLayout()
-        vbox.addWidget(self.general)
-        vbox.addWidget(self.additional)
-        vbox.addWidget(self.soft)
-        self.setLayout(vbox)
+
+        layout.addWidget(self.apr_transfo)
+        layout.addWidget(self.general)
+        layout.addWidget(self.additional)
+        layout.addWidget(self.soft)
+
+        # ---------- Additional ----------
+        additional_page = QWidget()
+        additional_layout = QVBoxLayout(additional_page)
+        additional_layout.setAlignment(Qt.AlignTop)
+
+        self.add_vlbi2sat = Add_VLBI2satellite(write_gui_settings)
+
+        additional_layout.addWidget(self.add_vlbi2sat)
+
+        tabs.addTab(general_page, "General")
+        tabs.addTab(additional_page, "Additional")
+
+        main_layout = QVBoxLayout(self)
+        main_layout.addWidget(tabs)
+
+        self.tabs = tabs
+
+    def check(self):
+        errors = []
+
+        for widget in (
+            self.apr_transfo,
+            self.general,
+            self.additional,
+            self.soft,
+        ):
+            errors.extend(widget.check())
+
+        return errors
+
+
+class A_priori_transformation(QGroupBox):
+    def __init__(self, write_gui_settings: Callable):
+        super().__init__("A priori Transformation")
+
+        # perform EOP transformation
+        self.cb_apr_eop_transfo = QCheckBox("Perform EOP transformation")
+        self.cb_apr_eop_transfo.toggled.connect(lambda: write_gui_settings())
+        self.le_apr_eop_transfo = QLineEdit()
+        self.le_apr_eop_transfo.textChanged.connect(lambda: write_gui_settings())
+        self.le_apr_eop_transfo.setEnabled(False)
+        self.la_apr_eop_transfo = QLabel(
+            '<span style="color: gray; font-style: italic;">'
+            "(current/target parameterization information extracted from parameterSINEX.py)</span>"
+        )
+        self.cb_apr_eop_transfo.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_apr_eop_transfo.isChecked(),
+                self.le_apr_eop_transfo,
+            )
+        )
+
+        # add widgets
+        # layout
+        grid_layout = QGridLayout()
+        grid_layout.addWidget(self.cb_apr_eop_transfo, 0, 0)
+        grid_layout.addWidget(self.le_apr_eop_transfo, 0, 1)
+        grid_layout.addWidget(self.la_apr_eop_transfo, 0, 2)
+
+        self.setLayout(grid_layout)
 
     def check(self) -> List[str]:
-        errors = []
-        for widget_ind in range(self.layout().count()):
-            errors.extend(self.layout().itemAt(widget_ind).widget().check())
-        return errors
+        return []
 
 
 class General(QGroupBox):
@@ -64,14 +130,21 @@ class General(QGroupBox):
         self.rb_ant_coords_fix = QRadioButton("")
         self.rb_ant_coords_red = QRadioButton("")
         self.rb_ant_coords_red.setEnabled(False)
-        group_together(self, self.rb_ant_coords_est, self.rb_ant_coords_fix)
+        group_together(
+            self, self.rb_ant_coords_est, self.rb_ant_coords_fix, self.rb_ant_coords_red
+        )
 
         # CRF
         self.rb_source_coords_est = QRadioButton("")
         self.rb_source_coords_fix = QRadioButton("")
         self.rb_source_coords_red = QRadioButton("")
         self.rb_source_coords_red.setEnabled(False)
-        group_together(self, self.rb_source_coords_est, self.rb_source_coords_fix)
+        group_together(
+            self,
+            self.rb_source_coords_est,
+            self.rb_source_coords_fix,
+            self.rb_source_coords_red,
+        )
 
         # EOP
         self.rb_xpo_est = QRadioButton("")
@@ -141,7 +214,7 @@ class General(QGroupBox):
 
         ## warning label if single-session solution is active
         self.sss_globalest_warning = QLabel(
-            "Single-session solution mode is active! \nAll parameters within the NEQs are estimated \nsession-wise!",
+            "Single-session solution mode is active! \nParameters can either be reduced \n(=session-wise estimated) or fixed!",
             self,
         )
         self.sss_globalest_warning.setStyleSheet("color: red")
@@ -208,12 +281,16 @@ class General(QGroupBox):
 
     def check(self) -> List[str]:
         errors = []
-        if not exact_one_selected_of(self.rb_ant_coords_est, self.rb_ant_coords_fix):
-            errors.append("Antenna coords either est or fix")
         if not exact_one_selected_of(
-            self.rb_source_coords_est, self.rb_source_coords_fix
+            self.rb_ant_coords_est, self.rb_ant_coords_fix, self.rb_ant_coords_red
         ):
-            errors.append("Source coords either est or fix")
+            errors.append("Antenna coords estimate or fix or reduce")
+        if not exact_one_selected_of(
+            self.rb_source_coords_est,
+            self.rb_source_coords_fix,
+            self.rb_source_coords_red,
+        ):
+            errors.append("Source coords estimate or fix or reduce")
         if not exact_one_selected_of(self.rb_xpo_est, self.rb_xpo_fix, self.rb_xpo_red):
             errors.append("xpo estimate or fix or reduce")
         if not exact_one_selected_of(self.rb_ypo_est, self.rb_ypo_fix, self.rb_ypo_red):
@@ -473,4 +550,335 @@ class SoftConstraints(QGroupBox):
             self, lambda a: isinstance(a, SingleSoftConstraint)
         ):
             errors.extend(ssc[1].check())
+        return errors
+
+
+class Add_VLBI2satellite(QGroupBox):
+    def __init__(self, write_gui_settings: Callable):
+        super().__init__("VLBI2Satellite")
+        layout = QGridLayout(self)
+
+        # Osculating orbital parameters
+        self.rb_vlbi_orbsma_est = QRadioButton("")
+        self.rb_vlbi_orbsma_fix = QRadioButton("")
+        self.rb_vlbi_orbsma_red = QRadioButton("")
+        group_together(
+            self,
+            self.rb_vlbi_orbsma_est,
+            self.rb_vlbi_orbsma_red,
+            self.rb_vlbi_orbsma_fix,
+        )
+
+        self.rb_vlbi_orbecc_est = QRadioButton("")
+        self.rb_vlbi_orbecc_fix = QRadioButton("")
+        self.rb_vlbi_orbecc_red = QRadioButton("")
+        group_together(
+            self,
+            self.rb_vlbi_orbecc_est,
+            self.rb_vlbi_orbecc_red,
+            self.rb_vlbi_orbecc_fix,
+        )
+
+        self.rb_vlbi_orbinc_est = QRadioButton("")
+        self.rb_vlbi_orbinc_fix = QRadioButton("")
+        self.rb_vlbi_orbinc_red = QRadioButton("")
+        group_together(
+            self,
+            self.rb_vlbi_orbinc_est,
+            self.rb_vlbi_orbinc_red,
+            self.rb_vlbi_orbinc_fix,
+        )
+
+        self.rb_vlbi_orbran_est = QRadioButton("")
+        self.rb_vlbi_orbran_fix = QRadioButton("")
+        self.rb_vlbi_orbran_red = QRadioButton("")
+        group_together(
+            self,
+            self.rb_vlbi_orbran_est,
+            self.rb_vlbi_orbran_red,
+            self.rb_vlbi_orbran_fix,
+        )
+
+        self.rb_vlbi_orbaop_est = QRadioButton("")
+        self.rb_vlbi_orbaop_fix = QRadioButton("")
+        self.rb_vlbi_orbaop_red = QRadioButton("")
+        group_together(
+            self,
+            self.rb_vlbi_orbaop_est,
+            self.rb_vlbi_orbaop_red,
+            self.rb_vlbi_orbaop_fix,
+        )
+
+        self.rb_vlbi_orbaol_est = QRadioButton("")
+        self.rb_vlbi_orbaol_fix = QRadioButton("")
+        self.rb_vlbi_orbaol_red = QRadioButton("")
+        group_together(
+            self,
+            self.rb_vlbi_orbaol_est,
+            self.rb_vlbi_orbaol_red,
+            self.rb_vlbi_orbaol_fix,
+        )
+
+        # Dynamical orbital parameters
+        self.rb_vlbi_orbd0_est = QRadioButton("")
+        self.rb_vlbi_orbd0_fix = QRadioButton("")
+        self.rb_vlbi_orbd0_red = QRadioButton("")
+        group_together(
+            self, self.rb_vlbi_orbd0_est, self.rb_vlbi_orbd0_red, self.rb_vlbi_orbd0_fix
+        )
+
+        self.rb_vlbi_orby0_est = QRadioButton("")
+        self.rb_vlbi_orby0_fix = QRadioButton("")
+        self.rb_vlbi_orby0_red = QRadioButton("")
+        group_together(
+            self, self.rb_vlbi_orby0_est, self.rb_vlbi_orby0_red, self.rb_vlbi_orby0_fix
+        )
+
+        self.rb_vlbi_orbb0_est = QRadioButton("")
+        self.rb_vlbi_orbb0_fix = QRadioButton("")
+        self.rb_vlbi_orbb0_red = QRadioButton("")
+        group_together(
+            self, self.rb_vlbi_orbb0_est, self.rb_vlbi_orbb0_red, self.rb_vlbi_orbb0_fix
+        )
+
+        self.rb_vlbi_orbdc_est = QRadioButton("")
+        self.rb_vlbi_orbdc_fix = QRadioButton("")
+        self.rb_vlbi_orbdc_red = QRadioButton("")
+        group_together(
+            self, self.rb_vlbi_orbdc_est, self.rb_vlbi_orbdc_red, self.rb_vlbi_orbdc_fix
+        )
+
+        self.rb_vlbi_orbyc_est = QRadioButton("")
+        self.rb_vlbi_orbyc_fix = QRadioButton("")
+        self.rb_vlbi_orbyc_red = QRadioButton("")
+        group_together(
+            self, self.rb_vlbi_orbyc_est, self.rb_vlbi_orbyc_red, self.rb_vlbi_orbyc_fix
+        )
+
+        self.rb_vlbi_orbbc_est = QRadioButton("")
+        self.rb_vlbi_orbbc_fix = QRadioButton("")
+        self.rb_vlbi_orbbc_red = QRadioButton("")
+        group_together(
+            self, self.rb_vlbi_orbbc_est, self.rb_vlbi_orbbc_red, self.rb_vlbi_orbbc_fix
+        )
+
+        self.rb_vlbi_orbds_est = QRadioButton("")
+        self.rb_vlbi_orbds_fix = QRadioButton("")
+        self.rb_vlbi_orbds_red = QRadioButton("")
+        group_together(
+            self, self.rb_vlbi_orbds_est, self.rb_vlbi_orbds_red, self.rb_vlbi_orbds_fix
+        )
+
+        self.rb_vlbi_orbys_est = QRadioButton("")
+        self.rb_vlbi_orbys_fix = QRadioButton("")
+        self.rb_vlbi_orbys_red = QRadioButton("")
+        group_together(
+            self, self.rb_vlbi_orbys_est, self.rb_vlbi_orbys_red, self.rb_vlbi_orbys_fix
+        )
+
+        self.rb_vlbi_orbbs_est = QRadioButton("")
+        self.rb_vlbi_orbbs_fix = QRadioButton("")
+        self.rb_vlbi_orbbs_red = QRadioButton("")
+        group_together(
+            self, self.rb_vlbi_orbbs_est, self.rb_vlbi_orbbs_red, self.rb_vlbi_orbbs_fix
+        )
+
+        add_connect_radiobutton(
+            write_gui_settings,
+            self.rb_vlbi_orbsma_red,
+            self.rb_vlbi_orbsma_est,
+            self.rb_vlbi_orbsma_fix,
+            self.rb_vlbi_orbecc_red,
+            self.rb_vlbi_orbecc_est,
+            self.rb_vlbi_orbecc_fix,
+            self.rb_vlbi_orbinc_red,
+            self.rb_vlbi_orbinc_est,
+            self.rb_vlbi_orbinc_fix,
+            self.rb_vlbi_orbran_red,
+            self.rb_vlbi_orbran_est,
+            self.rb_vlbi_orbran_fix,
+            self.rb_vlbi_orbaop_red,
+            self.rb_vlbi_orbaop_est,
+            self.rb_vlbi_orbaop_fix,
+            self.rb_vlbi_orbaol_red,
+            self.rb_vlbi_orbaol_est,
+            self.rb_vlbi_orbaol_fix,
+            self.rb_vlbi_orbd0_red,
+            self.rb_vlbi_orbd0_est,
+            self.rb_vlbi_orbd0_fix,
+            self.rb_vlbi_orby0_red,
+            self.rb_vlbi_orby0_est,
+            self.rb_vlbi_orby0_fix,
+            self.rb_vlbi_orbb0_red,
+            self.rb_vlbi_orbb0_est,
+            self.rb_vlbi_orbb0_fix,
+            self.rb_vlbi_orbdc_red,
+            self.rb_vlbi_orbdc_est,
+            self.rb_vlbi_orbdc_fix,
+            self.rb_vlbi_orbyc_red,
+            self.rb_vlbi_orbyc_est,
+            self.rb_vlbi_orbyc_fix,
+            self.rb_vlbi_orbbc_red,
+            self.rb_vlbi_orbbc_est,
+            self.rb_vlbi_orbbc_fix,
+            self.rb_vlbi_orbds_red,
+            self.rb_vlbi_orbds_est,
+            self.rb_vlbi_orbds_fix,
+            self.rb_vlbi_orbys_red,
+            self.rb_vlbi_orbys_est,
+            self.rb_vlbi_orbys_fix,
+            self.rb_vlbi_orbbs_red,
+            self.rb_vlbi_orbbs_est,
+            self.rb_vlbi_orbbs_fix,
+        )
+
+        ## warning label if single-session solution is active
+        self.sss_globalest_warning = QLabel(
+            "Single-session solution mode is active! \nParameters can either be reduced \n(=session-wise estimated) or fixed!",
+            self,
+        )
+        self.sss_globalest_warning.setStyleSheet("color: red")
+        self.sss_globalest_warning.setVisible(False)
+
+        layout.addWidget(QLabel("estimate"), 0, 3)
+        layout.addWidget(QLabel("fix"), 0, 4)
+        layout.addWidget(QLabel("reduce"), 0, 5)
+
+        layout.addWidget(self.sss_globalest_warning, 6, 0, 3, 1)
+
+        layout.addWidget(
+            QLabel("\tosculating parameters"), 1, 1, alignment=Qt.AlignRight
+        )
+        layout.addWidget(QLabel("semi-major axis"), 1, 2, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_vlbi_orbsma_est, 1, 3)
+        layout.addWidget(self.rb_vlbi_orbsma_fix, 1, 4)
+        layout.addWidget(self.rb_vlbi_orbsma_red, 1, 5)
+
+        layout.addWidget(QLabel("eccentricity"), 2, 2, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_vlbi_orbecc_est, 2, 3)
+        layout.addWidget(self.rb_vlbi_orbecc_fix, 2, 4)
+        layout.addWidget(self.rb_vlbi_orbecc_red, 2, 5)
+
+        layout.addWidget(QLabel("inclination"), 3, 2, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_vlbi_orbinc_est, 3, 3)
+        layout.addWidget(self.rb_vlbi_orbinc_fix, 3, 4)
+        layout.addWidget(self.rb_vlbi_orbinc_red, 3, 5)
+
+        layout.addWidget(
+            QLabel("right ascension of the ascending node"),
+            4,
+            2,
+            alignment=Qt.AlignRight,
+        )
+        layout.addWidget(self.rb_vlbi_orbran_est, 4, 3)
+        layout.addWidget(self.rb_vlbi_orbran_fix, 4, 4)
+        layout.addWidget(self.rb_vlbi_orbran_red, 4, 5)
+
+        layout.addWidget(QLabel("argument of perigee"), 5, 2, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_vlbi_orbaop_est, 5, 3)
+        layout.addWidget(self.rb_vlbi_orbaop_fix, 5, 4)
+        layout.addWidget(self.rb_vlbi_orbaop_red, 5, 5)
+
+        layout.addWidget(QLabel("argument of latitude"), 6, 2, alignment=Qt.AlignRight)
+        layout.addWidget(self.rb_vlbi_orbaol_est, 6, 3)
+        layout.addWidget(self.rb_vlbi_orbaol_fix, 6, 4)
+        layout.addWidget(self.rb_vlbi_orbaol_red, 6, 5)
+
+        layout.addWidget(
+            QLabel("\tdynamical parameters"), 7, 1, alignment=Qt.AlignRight
+        )
+        layout.addWidget(
+            QLabel("solar radiation pressure - D0"), 7, 2, alignment=Qt.AlignRight
+        )
+        layout.addWidget(self.rb_vlbi_orbd0_est, 7, 3)
+        layout.addWidget(self.rb_vlbi_orbd0_fix, 7, 4)
+        layout.addWidget(self.rb_vlbi_orbd0_red, 7, 5)
+
+        layout.addWidget(
+            QLabel("solar radiation pressure - Y0"), 8, 2, alignment=Qt.AlignRight
+        )
+        layout.addWidget(self.rb_vlbi_orby0_est, 8, 3)
+        layout.addWidget(self.rb_vlbi_orby0_fix, 8, 4)
+        layout.addWidget(self.rb_vlbi_orby0_red, 8, 5)
+
+        layout.addWidget(
+            QLabel("solar radiation pressure - B0"), 9, 2, alignment=Qt.AlignRight
+        )
+        layout.addWidget(self.rb_vlbi_orbb0_est, 9, 3)
+        layout.addWidget(self.rb_vlbi_orbb0_fix, 9, 4)
+        layout.addWidget(self.rb_vlbi_orbb0_red, 9, 5)
+
+        layout.addWidget(
+            QLabel("solar radiation pressure - DC"), 10, 2, alignment=Qt.AlignRight
+        )
+        layout.addWidget(self.rb_vlbi_orbdc_est, 10, 3)
+        layout.addWidget(self.rb_vlbi_orbdc_fix, 10, 4)
+        layout.addWidget(self.rb_vlbi_orbdc_red, 10, 5)
+
+        layout.addWidget(
+            QLabel("solar radiation pressure - YC"), 11, 2, alignment=Qt.AlignRight
+        )
+        layout.addWidget(self.rb_vlbi_orbyc_est, 11, 3)
+        layout.addWidget(self.rb_vlbi_orbyc_fix, 11, 4)
+        layout.addWidget(self.rb_vlbi_orbyc_red, 11, 5)
+
+        layout.addWidget(
+            QLabel("solar radiation pressure - BC"), 12, 2, alignment=Qt.AlignRight
+        )
+        layout.addWidget(self.rb_vlbi_orbbc_est, 12, 3)
+        layout.addWidget(self.rb_vlbi_orbbc_fix, 12, 4)
+        layout.addWidget(self.rb_vlbi_orbbc_red, 12, 5)
+
+        layout.addWidget(
+            QLabel("solar radiation pressure - DS"), 13, 2, alignment=Qt.AlignRight
+        )
+        layout.addWidget(self.rb_vlbi_orbds_est, 13, 3)
+        layout.addWidget(self.rb_vlbi_orbds_fix, 13, 4)
+        layout.addWidget(self.rb_vlbi_orbds_red, 13, 5)
+
+        layout.addWidget(
+            QLabel("solar radiation pressure - YS"), 14, 2, alignment=Qt.AlignRight
+        )
+        layout.addWidget(self.rb_vlbi_orbys_est, 14, 3)
+        layout.addWidget(self.rb_vlbi_orbys_fix, 14, 4)
+        layout.addWidget(self.rb_vlbi_orbys_red, 14, 5)
+
+        layout.addWidget(
+            QLabel("solar radiation pressure - BS"), 15, 2, alignment=Qt.AlignRight
+        )
+        layout.addWidget(self.rb_vlbi_orbbs_est, 15, 3)
+        layout.addWidget(self.rb_vlbi_orbbs_fix, 15, 4)
+        layout.addWidget(self.rb_vlbi_orbbs_red, 15, 5)
+
+        self.setLayout(layout)
+
+    def check(self) -> List[str]:
+        errors = []
+
+        orbit_parameters = [
+            ("semi-major axis", self.rb_vlbi_orbsma_est, self.rb_vlbi_orbsma_fix),
+            ("eccentricity", self.rb_vlbi_orbecc_est, self.rb_vlbi_orbecc_fix),
+            ("inclination", self.rb_vlbi_orbinc_est, self.rb_vlbi_orbinc_fix),
+            (
+                "right ascension of ascending node",
+                self.rb_vlbi_orbran_est,
+                self.rb_vlbi_orbran_fix,
+            ),
+            ("argument of perigee", self.rb_vlbi_orbaop_est, self.rb_vlbi_orbaop_fix),
+            ("argument of latitude", self.rb_vlbi_orbaol_est, self.rb_vlbi_orbaol_fix),
+            ("D0", self.rb_vlbi_orbd0_est, self.rb_vlbi_orbd0_fix),
+            ("Y0", self.rb_vlbi_orby0_est, self.rb_vlbi_orby0_fix),
+            ("B0", self.rb_vlbi_orbb0_est, self.rb_vlbi_orbb0_fix),
+            ("DC", self.rb_vlbi_orbdc_est, self.rb_vlbi_orbdc_fix),
+            ("YC", self.rb_vlbi_orbyc_est, self.rb_vlbi_orbyc_fix),
+            ("BC", self.rb_vlbi_orbbc_est, self.rb_vlbi_orbbc_fix),
+            ("DS", self.rb_vlbi_orbds_est, self.rb_vlbi_orbds_fix),
+            ("YS", self.rb_vlbi_orbys_est, self.rb_vlbi_orbys_fix),
+            ("BS", self.rb_vlbi_orbbs_est, self.rb_vlbi_orbbs_fix),
+        ]
+
+        for name, est, fix in orbit_parameters:
+            if not exact_one_selected_of(est, fix):
+                errors.append(f"{name}: either estimate or fix must be selected")
+
         return errors

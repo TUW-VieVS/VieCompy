@@ -59,6 +59,9 @@ class Logo(QtWidgets.QGroupBox):
     def sizeHint(self):
         return QtCore.QSize(250, 150)
 
+    def check(self) -> List[str]:
+        return []
+
 
 class LogoImage(QtWidgets.QWidget):
     def __init__(self, path):

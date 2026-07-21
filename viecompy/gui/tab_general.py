@@ -23,6 +23,7 @@ from .common import FileSelect
 from .common import disable_on_button_checked
 from .common import display_if_checked
 from .common import get_folder
+from .common import get_file
 from .common import toggle_label_le_visibility
 
 LOGGER = logging.getLogger(__name__)
@@ -35,7 +36,7 @@ class Main(QWidget):
         self.others = Others(write_gui_settings)
         self.advancedsettings = AdvancedSettings(write_gui_settings)
         vbox = QVBoxLayout()
-        vbox.addWidget(self.input, 1)
+        vbox.addWidget(self.input, 0)
         vbox.addWidget(self.others, 1)
         vbox.addWidget(self.advancedsettings, 0)
         self.setLayout(vbox)
@@ -62,6 +63,8 @@ class InputOutputFiles(QGroupBox):
         self.cb_VLBI.toggled.connect(lambda: write_gui_settings())
 
         self.path_VLBI = FileSelect(write_gui_settings, get_function=get_folder)
+        self.la_VLBI_codes = QLabel("ns-codes:")
+        self.path_VLBI_codes = FileSelect(write_gui_settings, get_function=get_file)
         self.cb_VLBI.stateChanged.connect(
             lambda: disable_on_button_checked(
                 self.cb_VLBI.isChecked(),
@@ -69,12 +72,21 @@ class InputOutputFiles(QGroupBox):
                 self.path_VLBI.load,
             )
         )
+        self.cb_VLBI.stateChanged.connect(
+            lambda: disable_on_button_checked(
+                self.cb_VLBI.isChecked(),
+                self.path_VLBI_codes.edit,
+                self.path_VLBI_codes.load,
+            )
+        )
 
         ## SLR
         self.cb_SLR = QCheckBox("SLR")
         self.cb_SLR.toggled.connect(lambda: write_gui_settings())
+        self.cb_SLR.setEnabled(False)
 
         self.path_SLR = FileSelect(write_gui_settings, get_function=get_folder)
+        self.path_SLR.setEnabled(False)
         self.cb_SLR.stateChanged.connect(
             lambda: disable_on_button_checked(
                 self.cb_SLR.isChecked(),
@@ -91,15 +103,26 @@ class InputOutputFiles(QGroupBox):
         # add widgets
         # layout
         grid_layout = QGridLayout()
+
+        grid_layout.setContentsMargins(10, 10, 10, 10)
+        grid_layout.setHorizontalSpacing(8)
+        grid_layout.setVerticalSpacing(8)
+
         grid_layout.addWidget(self.label_path_in, 0, 0)
 
         grid_layout.addWidget(self.cb_VLBI, 0, 1)
         grid_layout.addWidget(self.path_VLBI, 0, 2)
-        grid_layout.addWidget(self.cb_SLR, 1, 1)
-        grid_layout.addWidget(self.path_SLR, 1, 2)
 
-        grid_layout.addWidget(self.label_path_out, 2, 0)
-        grid_layout.addWidget(self.path_out, 2, 2, 1, 1)
+        grid_layout.addWidget(self.la_VLBI_codes, 1, 1)
+        grid_layout.addWidget(self.path_VLBI_codes, 1, 2)
+
+        grid_layout.addWidget(self.cb_SLR, 2, 1)
+        grid_layout.addWidget(self.path_SLR, 2, 2)
+
+        grid_layout.addWidget(self.label_path_out, 3, 0)
+        grid_layout.addWidget(self.path_out, 3, 2)
+
+        grid_layout.setColumnStretch(2, 1)
 
         self.setLayout(grid_layout)
 
@@ -287,14 +310,24 @@ class OthersSingleSessionSolution(QGroupBox):
 
         # datum mode for Single-session solution
         self.label_sss_dd = QLabel("Apply datum conditions/constraints on:")
-        self.cobo_sss_datum_method = QComboBox()
-        self.cobo_sss_datum_method.addItems(
+        self.label_sss_dd_trf = QLabel("TRF:")
+        self.cobo_sss_datum_method_trf = QComboBox()
+        self.cobo_sss_datum_method_trf.addItems(
             (
-                "all stations",
-                "TRF stations",
+                "all",
+                "TRF",
             )
         )
-        self.cobo_sss_datum_method.activated.connect(write_gui_settings)
+        self.label_sss_dd_crf = QLabel("CRF:")
+        self.cobo_sss_datum_method_crf = QComboBox()
+        self.cobo_sss_datum_method_crf.addItems(
+            (
+                "all",
+                "CRF",
+            )
+        )
+        self.cobo_sss_datum_method_trf.activated.connect(write_gui_settings)
+        self.cobo_sss_datum_method_crf.activated.connect(write_gui_settings)
 
         # generate SSS output
         self.label_sss_out = QLabel("Generate output files for:  ")
@@ -317,7 +350,10 @@ class OthersSingleSessionSolution(QGroupBox):
         grid_layout.addWidget(self.label_sss, 0, 1, 1, 4)
 
         grid_layout.addWidget(self.label_sss_dd, 1, 1)
-        grid_layout.addWidget(self.cobo_sss_datum_method, 1, 2, 1, 1)
+        grid_layout.addWidget(self.label_sss_dd_trf, 1, 2)
+        grid_layout.addWidget(self.cobo_sss_datum_method_trf, 1, 3, 1, 1)
+        grid_layout.addWidget(self.label_sss_dd_crf, 1, 4)
+        grid_layout.addWidget(self.cobo_sss_datum_method_crf, 1, 5, 1, 1)
 
         grid_layout.addWidget(self.label_sss_out, 2, 1)
         grid_layout.addWidget(self.cb_out_singlesession_solution_trf, 2, 2)
