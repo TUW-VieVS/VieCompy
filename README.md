@@ -65,7 +65,7 @@ case, try following:
 
 VieCompy can be run using either configuration files (parameter.txt and path.txt) and executing the main.py script or by
 launching the graphical user interface (GUI, run start_gui.py). Note that the GUI also writes the current settings back to 
-text files.
+text files. For more details, please see CONFIGURATION.md.
 
 # Performance Notes
 To achieve maximum performance, please ensure that your IDE/VM and numerical backend settings are configured appropriately. 
