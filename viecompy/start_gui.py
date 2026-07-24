@@ -272,6 +272,8 @@ if __name__ == "__main__":
             # gui_settings = toml.load(gui.configs.gui.GUI_SETTINGS_FILE)
             gui_settings = {}
             self.load_gui_settings(gui_settings, defaults=gui.configs.gui.GUI_DEFAULTS)
+            self.resize(1200, 800)
+            self.move(150, 50)
             self.show()
 
         def load_gui_settings(self, settings: dict, defaults: dict = None):
@@ -348,63 +350,63 @@ if __name__ == "__main__":
                 toml.dump(self.current_gui_settings, f)
 
         def set_sss_estimation_mode(self, checked):
-            if checked:
-                reduce_buttons = [
-                    self.tab_estimation.general.rb_ant_coords_red,
-                    self.tab_estimation.general.rb_source_coords_red,
-                    self.tab_estimation.general.rb_xpo_red,
-                    self.tab_estimation.general.rb_ypo_red,
-                    self.tab_estimation.general.rb_ut1_red,
-                    self.tab_estimation.general.rb_nutdx_red,
-                    self.tab_estimation.general.rb_nutdy_red,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbsma_red,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbecc_red,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbinc_red,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbran_red,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaop_red,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaol_red,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbd0_red,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orby0_red,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbb0_red,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbdc_red,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbyc_red,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbc_red,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbds_red,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbys_red,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbs_red,
-                ]
+            reduce_buttons = [
+                self.tab_estimation.general.rb_ant_coords_red,
+                self.tab_estimation.general.rb_source_coords_red,
+                self.tab_estimation.general.rb_xpo_red,
+                self.tab_estimation.general.rb_ypo_red,
+                self.tab_estimation.general.rb_ut1_red,
+                self.tab_estimation.general.rb_nutdx_red,
+                self.tab_estimation.general.rb_nutdy_red,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbsma_red,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbecc_red,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbinc_red,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbran_red,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaop_red,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaol_red,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbd0_red,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orby0_red,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbb0_red,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbdc_red,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbyc_red,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbc_red,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbds_red,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbys_red,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbs_red,
+            ]
 
+            estimate_buttons = [
+                self.tab_estimation.general.rb_ant_coords_est,
+                self.tab_estimation.general.rb_source_coords_est,
+                self.tab_estimation.general.rb_xpo_est,
+                self.tab_estimation.general.rb_ypo_est,
+                self.tab_estimation.general.rb_ut1_est,
+                self.tab_estimation.general.rb_nutdx_est,
+                self.tab_estimation.general.rb_nutdy_est,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbsma_est,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbecc_est,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbinc_est,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbran_est,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaop_est,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaol_est,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbd0_est,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orby0_est,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbb0_est,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbdc_est,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbyc_est,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbc_est,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbds_est,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbys_est,
+                self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbs_est,
+            ]
+
+            if checked:
                 for rb in reduce_buttons:
                     rb.setEnabled(True)
                     rb.setChecked(True)
 
-                estimate_buttons = [
-                    self.tab_estimation.general.rb_ant_coords_est,
-                    self.tab_estimation.general.rb_source_coords_est,
-                    self.tab_estimation.general.rb_xpo_est,
-                    self.tab_estimation.general.rb_ypo_est,
-                    self.tab_estimation.general.rb_ut1_est,
-                    self.tab_estimation.general.rb_nutdx_est,
-                    self.tab_estimation.general.rb_nutdy_est,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbsma_est,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbecc_est,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbinc_est,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbran_est,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaop_est,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbaol_est,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbd0_est,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orby0_est,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbb0_est,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbdc_est,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbyc_est,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbc_est,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbds_est,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbys_est,
-                    self.tab_estimation.add_vlbi2sat.rb_vlbi_orbbs_est,
-                ]
-
-                for rb in estimate_buttons:
-                    rb.setEnabled(False)
+            for rb in estimate_buttons:
+                rb.setEnabled(not checked)
 
     os.environ.setdefault("QT_AUTO_SCREEN_SCALE_FACTOR", "1")
     QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_EnableHighDpiScaling, True)

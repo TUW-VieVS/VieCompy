@@ -159,6 +159,13 @@ If parameter.txt - perform_a_priori_transformations is activated, an a priori EO
 		-- EOP
 		-- parameterization 
 
+## Additional settings available in the source code 
+Help: search in respective file for "MANUAL SETTING"
+- write a SINEX file (after a priori transformation): FUNTIONS/read.py - readSNX ("write_sinex_and_exit")
+- add new a priori reference frame: FUNTIONS/read.py - read_a_priori_TRF or read_a_priori_CRF ("name2file", add reading function)
+- change/update backup reference frame: FUNTIONS/read.py - read_a_priori_TRF ("name2file", replace file for "vievstrf")
+- when transforming from offset and rate to PWLO - select EOP interval [24h, 48h]: FUNTIONS/read.py - readSNX ("EOP_interval_for_PWLO")
+
 # VieCompy Performance
 To achieve maximum performance, please ensure that your IDE/VM and numerical backend settings are configured appropriately. E.g., for PyCharm, adjust vmoptions under
 Help -> Edit Custom VM Options ...

@@ -32,24 +32,24 @@ Kern, L. (2025). VLBI global solutions for reference frame studies and observati
 ## Install VieCompy
 	git clone ...
 	cd viecompy  # enter project directory (where this README.md is)
+
+	# Generate and activate virtual environment
 	python -m venv venv  # create virtual environment
-
-	# Activate virtual environment
 	source venv/bin/activate  # Linux
-    	-- or --
-    	.\venv\Scripts\activate.bat  # Windows cmd
-    	-- or --
-    	.\venv\Scripts\activate.ps1  # Windows Power Shell (might require 'set-executionpolicy RemoteSigned' command)
+    -- or --
+    .\venv\Scripts\activate.bat  # Windows cmd
+    -- or --
+    .\venv\Scripts\activate.ps1  # Windows Power Shell (might require 'set-executionpolicy RemoteSigned' command)
 
-    	# Install dependencies
-    	pip install -r requirements.txt  # Ensure active virtual environment
-    	pip install -e .
+    # Install dependencies
+    pip install -r requirements.txt  # ensure active virtual environment
+    pip install -e .
 
-    	# Install GMT
-    	# See below 'Install GMT' for details
+    # Install GMT
+    # See below 'Install GMT' for details
 
-    	# Run tests
-    	python -m pytest
+    # Run tests
+    python -m pytest
 
 ## Install GMT
 Using package pygmt requires GMT to be installed. Follow the install instructions from the official GMT webpage. If multiple

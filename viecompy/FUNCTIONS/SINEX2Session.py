@@ -11,6 +11,7 @@ import pickle
 import time
 import toml
 import re
+import shutil
 import sys
 import traceback
 
@@ -351,7 +352,7 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> dict:
 
         # read session-wise SINEX files, save information in dictionaries and check a priori parameterization
         ## define and read MASTER session
-        SNX_NEQ_method, PARAMETERIZATION_MASTER = read.readSNX(
+        SNX_NEQ_method, PARAMETERIZATION_MASTER, write_sinex_and_exit = read.readSNX(
             PathCS[technique_in_path],
             PathCS[technique + "_parameterSINEX_type"],
             os.path.join(common.OUT_PATH, PathCS["path_out"]),
@@ -457,6 +458,22 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> dict:
                     round((time.time() - start_time) / len(sinex_files), 2),
                 )
             )
+
+        # check if new SINEX files are written - process is stopped
+        if write_sinex_and_exit:
+            LOG.warning(
+                common.WARNING_COLOR[0]
+                + f"\tNewly generated SINEX files can be found here: {os.path.join(common.OUT_PATH, PathCS['path_out'])}\\snx! Process stops!"
+                + common.WARNING_COLOR[1]
+            )
+            shutil.rmtree(os.path.join(common.OUT_PATH, PathCS["path_out"], "CACHE"))
+            shutil.rmtree(
+                os.path.join(common.OUT_PATH, PathCS["path_out"], "CACHE_bred")
+            )
+            shutil.rmtree(
+                os.path.join(common.OUT_PATH, PathCS["path_out"], "CACHE_cred")
+            )
+            exit()
 
         # check stored SINEX information
         ## parameter - perform a priori transformation
