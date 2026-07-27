@@ -761,14 +761,6 @@ def _transform_PWLO2OR(
                     index=indices,
                 )
 
-            LOG.error(
-                common.ERROR_COLOR[0]
-                + "\t_transform_PWLO2OR: Transformation from one offset at a different epoch "
-                "to offset/rate is not possible. Process stops ..."
-                + common.ERROR_COLOR[1]
-            )
-            exit()
-
     ## Generate transformation vectors
     t = np.zeros(
         len(N)

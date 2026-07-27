@@ -173,21 +173,23 @@ class Info(QGroupBox):
         # link README and LICENSE
         readme_path = Path(__file__).resolve().parents[2] / "README.md"
         readme_url = QtCore.QUrl.fromLocalFile(str(readme_path)).toString()
+        config_path = Path(__file__).resolve().parents[2] / "CONFIGURATION.md"
+        config_url = QtCore.QUrl.fromLocalFile(str(config_path)).toString()
         license_path = Path(__file__).resolve().parents[2] / "LICENSE"
         license_url = QtCore.QUrl.fromLocalFile(str(license_path)).toString()
 
-        label_readme_license = QtWidgets.QLabel(
-            f'<a href="{readme_url}">README</a> \t <a href="{license_url}">LICENSE</a>'
+        label_readme_config_license = QtWidgets.QLabel(
+            f'<a href="{readme_url}">README</a> \t <a href="{config_url}">CONFIGURATION</a> \t <a href="{license_url}">LICENSE</a>'
         )
-        label_readme_license.setOpenExternalLinks(True)
-        label_readme_license.setAlignment(
+        label_readme_config_license.setOpenExternalLinks(True)
+        label_readme_config_license.setAlignment(
             QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter
         )
 
-        font = label_readme_license.font()
+        font = label_readme_config_license.font()
         font.setPointSize(10)
-        label_readme_license.setFont(font)
-        label_readme_license.setAlignment(
+        label_readme_config_license.setFont(font)
+        label_readme_config_license.setAlignment(
             QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter
         )
 
@@ -197,7 +199,7 @@ class Info(QGroupBox):
         vbox.addWidget(label_link_reference)
         vbox.addWidget(label_note_git)
         vbox.addWidget(label_link_git)
-        vbox.addWidget(label_readme_license)
+        vbox.addWidget(label_readme_config_license)
 
         self.setLayout(vbox)
 
