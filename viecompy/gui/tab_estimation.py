@@ -317,7 +317,7 @@ class AdditionalParameter(QGroupBox):
     def __init__(self, write_gui_settings: Callable):
         super().__init__("Additional parameters")
         # fix EOP for sessions with less than stations
-        self.cb_fix_EOP = QCheckBox("Fix ERP for sessions with less than")
+        self.cb_fix_EOP = QCheckBox("Fix EOP for sessions with less than")
         self.cb_fix_EOP.toggled.connect(lambda: write_gui_settings())
         self.le_fix_EOP = QLineEdit()
         self.le_fix_EOP.textChanged.connect(lambda: write_gui_settings())
@@ -380,7 +380,7 @@ class AdditionalParameter(QGroupBox):
 
         # TRF - VEL
         self.cb_estimate_STAVEL = QCheckBox(
-            "Estimate station velocity (select reference epoch [years])"
+            "Estimate station velocity (select reference epoch [year])"
         )
         self.cb_estimate_STAVEL.toggled.connect(lambda: write_gui_settings())
         self.le_estimate_STAVEL = QLineEdit()

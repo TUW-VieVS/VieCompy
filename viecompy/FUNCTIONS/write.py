@@ -5,7 +5,6 @@ import numpy as np
 import os
 import re
 import sys
-import textwrap
 import time
 import traceback
 
@@ -827,17 +826,17 @@ def writeGLOBAL(
                 file.write(block_separator)
 
             # 4: EOP/PARAMETERIZATION
-            args = []
+            args, tmp = [], []
             if ParamCS["station_fixEOP_network_size"] != 0:
-                args.append(
-                    " fixed ERP for sessions with network size: <%s\n"
-                    % str(ParamCS[station_fixEOP_network_size])
+                tmp = " fixed EOP for sessions with network size:\t<%s\n" % str(
+                    ParamCS["station_fixEOP_network_size"]
                 )
+                args.append(tmp)
             file.write("+EOP/PARAMETERIZATION\n")
             _writeGLOBAL_parameterPARAM(
                 ParamCS,
                 common.EOP,
-                args,
+                tmp,
                 file,
             )
             file.write("-EOP/PARAMETERIZATION\n")

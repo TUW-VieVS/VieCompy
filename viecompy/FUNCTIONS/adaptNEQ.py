@@ -23,7 +23,6 @@ from . import transform_coord
 from . import common
 from .common import _change_index_in_multiindex
 from . import check
-from . import read
 
 LOG = logging.getLogger(__name__)
 CI = common.MULTIINDEX_LEVELS
@@ -851,7 +850,7 @@ def _get_tidalUTCorrections(b_erp, parameterization, flag_print2console):
     :param parameterization: a priori models/corrections applied to ERP/EOP which are transformed
     :type parameterization: dict
     :param flag_print2console: flag for printing information to console
-    :type flag_print2console: bool
+    :type flag_print2console: int
 
     :return: array with translation vector for EOP transformation of NEQ system
     :rtype: pd.DataFrame
@@ -926,7 +925,6 @@ def _calc_tidefreeER(r, model):
 
     :param r: empty array for corrections for UT/LOD
     :type r: pd.DataFrame
-    :type r: str
     :param model: model for tidal UT variations ("UT1S_all" or "UT1R_<35d")
     :type model: str
 
@@ -1518,7 +1516,7 @@ def _form_transformation_matrix_O2PWLO(indices, b, pwlo_epochs):
     :param indices: indices of affected parameter in NEQ
     :type indices: list
     :param b: normal equation vector
-    :type b: pd.Series
+    :type b: pd.Dataframe
     :param pwlo_epochs: PWLO epochs
     :type pwlo_epochs: list
 
@@ -1564,7 +1562,7 @@ def _form_transformation_matrix_OR2PWLO(indices, b, pwlo_epochs):
     :param indices: indices of affected parameter in NEQ
     :type indices: list
     :param b: normal equation vector
-    :type b: pd.Series
+    :type b: pd.Dataframe
     :param pwlo_epochs: PWLO epochs
     :type pwlo_epochs: list
 
@@ -1607,7 +1605,7 @@ def _form_transformation_matrix_PWLO2OR(indices, b, or_epoch):
     :param indices: indices of affected parameter in NEQ
     :type indices: list
     :param b: normal equation vector
-    :type b: pd.Series
+    :type b: pd.Dataframe
     :param or_epoch: offset+rate epoch
     :type or_epoch: list
 
@@ -2351,8 +2349,8 @@ def _applyNTLcorrections_per_session(
         corrections_at_refepoch = pd.concat([corrections_at_refepoch, c], axis=0)
 
         # check interpolation
-        check = 0
-        if check:
+        check_interp = 0
+        if check_interp:
             color = ["blue", "green", "yellow"]
             for tmp in list(NTLresolution.keys()):
                 for i_t, t in enumerate(["_X", "_Y", "_Z"]):
@@ -3218,14 +3216,16 @@ def reduce_stackNEQ(
     result = list(result)
 
     ## save lTPl values
-    with open(
-        common.OUT_PATH / PathCS["path_out"] / "lTPl_reduced.txt", "w"
-    ) as new_file:
-        sorted_pairs = sorted(
-            [[t[0], t[1]] for t in result], key=lambda x: x[1], reverse=True
-        )
-        for t in sorted_pairs:
-            new_file.write(t[0] + "\t" + str(t[1]) + "\n")
+    print_reduced_lTPl = 0
+    if print_reduced_lTPl:
+        with open(
+            common.OUT_PATH / PathCS["path_out"] / "lTPl_reduced.txt", "w"
+        ) as new_file:
+            sorted_pairs = sorted(
+                [[t[0], t[1]] for t in result], key=lambda x: x[1], reverse=True
+            )
+            for t in sorted_pairs:
+                new_file.write(t[0] + "\t" + str(t[1]) + "\n")
 
     # Stacking
     ## stack lTPl, number of reduced and fixed parameters

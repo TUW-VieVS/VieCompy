@@ -28,7 +28,7 @@ Kern, L. (2025). VLBI global solutions for reference frame studies and observati
 > You should have received a copy of the GNU General Public License
 > along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-# Installation
+# Installation and Development
 ## Install VieCompy
 	git clone ...
 	cd viecompy  # enter project directory (where this README.md is)
@@ -48,9 +48,6 @@ Kern, L. (2025). VLBI global solutions for reference frame studies and observati
     # Install GMT
     # See below 'Install GMT' for details
 
-    # Run tests
-    python -m pytest
-
 ## Install GMT
 Using package pygmt requires GMT to be installed. Follow the install instructions from the official GMT webpage. If multiple
 versions of GMT (eg. GMT5 and GMT6) are installed, one might run into an error like (module not found gmt.dll). in that
@@ -60,6 +57,18 @@ case, try following:
 * Add GMT_LIBRARY_PATH as Windows Path variable (value: bin folder of GMT installation)
 * (In any case, 'gmt --version' must be callable from command prompt, ie on Windows the bin folder must be on PATH)
 
+## Development
+
+Before committing or pushing changes, format the source code and run the test scripts from the VieCompy project directory:
+
+    black .
+    python -m pytest
+
+Both checks are also performed by the GitLab CI pipeline. Running them locally helps prevent formatting or test failures after pushing changes.
+
+## Compatibility
+
+This script supports SINEX files in version 2.02 and has been tested with Python 3.12.10.
 
 ## Run VieCompy
 

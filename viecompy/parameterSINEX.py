@@ -2,7 +2,7 @@
 #                                             Parameterization of SINEX                                               #
 #######################################################################################################################
 # The following file can be used to define additional information on models and parameterization used in input SINEX
-# files, which is not sufficiently provided in the # file itself. In VIE solutions, the header is read and the
+# files, which is not sufficiently provided in the file itself. In VIE solutions, the header is read and the
 # information is extracted directly from it.
 # Parameter and currently implemented models:
 #           TRF                  [itrf2014, itrf2020, itrf2020_u2023, dtrf2020, vievstrf(*)]

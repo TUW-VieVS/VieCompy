@@ -279,8 +279,8 @@ class OthersBackwardSolution(QGroupBox):
         grid_layout.addWidget(self.label_bws, 0, 1, 1, 5)
         grid_layout.addWidget(self.label_bws_out, 1, 1)
         grid_layout.addWidget(self.cb_out_backward_solution_trf, 1, 2)
-        grid_layout.addWidget(self.cb_out_backward_solution_tropo, 1, 3)
-        grid_layout.addWidget(self.cb_out_backward_solution_eop, 1, 4)
+        grid_layout.addWidget(self.cb_out_backward_solution_eop, 1, 3)
+        grid_layout.addWidget(self.cb_out_backward_solution_tropo, 1, 4)
 
         grid_layout.setColumnMinimumWidth(1, 420)  # same note width in both boxes
         for c in (2, 3, 4, 5):
@@ -357,8 +357,8 @@ class OthersSingleSessionSolution(QGroupBox):
 
         grid_layout.addWidget(self.label_sss_out, 2, 1)
         grid_layout.addWidget(self.cb_out_singlesession_solution_trf, 2, 2)
-        grid_layout.addWidget(self.cb_out_singlesession_solution_tropo, 2, 3)
-        grid_layout.addWidget(self.cb_out_singlesession_solution_eop, 2, 4)
+        grid_layout.addWidget(self.cb_out_singlesession_solution_eop, 2, 3)
+        grid_layout.addWidget(self.cb_out_singlesession_solution_tropo, 2, 4)
         grid_layout.addItem(
             QSpacerItem(0, 0, QSizePolicy.Expanding, QSizePolicy.Minimum), 2, 5
         )

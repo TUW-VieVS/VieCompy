@@ -589,7 +589,7 @@ def _form_constraint_matrix_4_DATUM(case, N_index) -> pd.DataFrame:
     return B_empty
 
 
-def _fill_constraint_matrix_4_DATUM(ref_coord, TRFOrCRF) -> np.array:
+def _fill_constraint_matrix_4_DATUM(ref_coord, TRFOrCRF):
     """This function is used to fill the matrix with the datum constraints for terrestrial or celestial datum definition.
 
     :param ref_coord: reference coordinates of conventional frame
@@ -1539,7 +1539,7 @@ def _vstack_or_return(*matrices: np.ndarray, fun=np.vstack) -> np.ndarray:
 
 def _form_constraint_matrix_4_SOFT(
     parameter, constraint, N_index, sorting_order, type_constraint
-) -> tuple[np.array, np.array, np.array, list]:
+):
     """This function is used to form the design matrix H and weight matrix Ph of the pseudo-observations/constraints
     of different parameters (soft constraints).
 

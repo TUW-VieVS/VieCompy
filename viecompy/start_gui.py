@@ -172,18 +172,16 @@ if __name__ == "__main__":
             self.tab_estimation.general.rb_ant_coords_est.toggled.connect(
                 lambda: common.disable_on_button_checked(
                     self.tab_estimation.general.rb_ant_coords_est.isChecked(),
-                    self.tab_estimation.additional.cb_estimate_STAVAR,
-                    self.tab_estimation.additional.cb_estimate_AR,
-                    self.tab_estimation.additional.cb_estimate_AE,
-                    self.tab_estimation.additional.cb_estimate_AN,
-                    self.tab_estimation.additional.path_STAVAR,
-                    self.tab_estimation.additional.cb_estimate_STAVEL,
-                    self.tab_estimation.additional.le_estimate_STAVEL,
-                    self.tab_estimation.additional.cb_criteria_for_global_est,
-                    self.tab_estimation.additional.label_num_sess,
-                    self.tab_estimation.additional.le_num_sess,
-                    self.tab_estimation.additional.label_obs_period,
-                    self.tab_estimation.additional.le_obs_period,
+                    self.tab_general.others.cb_catalog,
+                    self.tab_trfcrf_datum.trf.label_path_datum_stations,
+                    self.tab_trfcrf_datum.trf.path_datum_stations,
+                    self.tab_trfcrf_datum.trf.cb_station_reduce_selection,
+                    self.tab_trfcrf_datum.trf.cb_additional_breaks,
+                    self.tab_trfcrf_datum.trf.cb_constant_velocity,
+                    self.tab_trfcrf_datum.trf.cb_velocity_ties,
+                    self.tab_trfcrf_datum.constraints.cb_apply_TRF_NNS,
+                    self.tab_trfcrf_datum.constraints.cobo_trf_scale_translation,
+                    self.tab_trfcrf_datum.constraints.cobo_trf_scale_rotation,
                 )
             )
             self.tab_estimation.additional.cb_estimate_AR.setEnabled(False)
@@ -191,6 +189,20 @@ if __name__ == "__main__":
             self.tab_estimation.additional.cb_estimate_AN.setEnabled(False)
             self.tab_estimation.additional.path_STAVAR.setEnabled(False)
             self.tab_estimation.additional.le_estimate_STAVEL.setEnabled(False)
+
+            self.tab_general.others.cb_sss.toggled.connect(self.update_datum_controls)
+
+            self.tab_estimation.general.rb_ant_coords_est.toggled.connect(
+                self.update_datum_controls
+            )
+
+            self.tab_estimation.general.rb_source_coords_est.toggled.connect(
+                self.update_datum_controls
+            )
+
+            self.tab_general.advancedsettings.advanced_vlbi2satellite.cobo_vlbi2sat_estmode.currentIndexChanged.connect(
+                self.update_datum_controls
+            )
 
             ### check if source coordinates are estimated + estimate velocities
             self.tab_estimation.general.rb_source_coords_est.toggled.connect(
@@ -212,9 +224,6 @@ if __name__ == "__main__":
                     self.tab_trfcrf_datum.trf.cb_additional_breaks,
                     self.tab_trfcrf_datum.trf.cb_constant_velocity,
                     self.tab_trfcrf_datum.trf.cb_velocity_ties,
-                    self.tab_trfcrf_datum.constraints.cb_apply_TRF_NNT,
-                    self.tab_trfcrf_datum.constraints.cb_apply_TRF_NNR,
-                    self.tab_trfcrf_datum.constraints.cb_apply_TRF_NNS,
                     self.tab_trfcrf_datum.constraints.cobo_trf_scale_translation,
                     self.tab_trfcrf_datum.constraints.cobo_trf_scale_rotation,
                 )
@@ -229,8 +238,6 @@ if __name__ == "__main__":
                     self.tab_trfcrf_datum.crf.path_datum_sources,
                     self.tab_trfcrf_datum.crf.path_reduced_sources,
                     self.tab_trfcrf_datum.crf.path_fixed_sources,
-                    self.tab_trfcrf_datum.constraints.cb_apply_CRF_NNR,
-                    self.tab_trfcrf_datum.constraints.cb_apply_CRF_dz,
                     self.tab_trfcrf_datum.constraints.cobo_crf_scale_rotation,
                 )
             )
@@ -272,6 +279,7 @@ if __name__ == "__main__":
             # gui_settings = toml.load(gui.configs.gui.GUI_SETTINGS_FILE)
             gui_settings = {}
             self.load_gui_settings(gui_settings, defaults=gui.configs.gui.GUI_DEFAULTS)
+            self.update_datum_controls()
             self.resize(1200, 800)
             self.move(150, 50)
             self.show()
@@ -407,6 +415,51 @@ if __name__ == "__main__":
 
             for rb in estimate_buttons:
                 rb.setEnabled(not checked)
+
+            self.update_datum_controls()
+
+        def update_datum_controls(self):
+            sss_enabled = self.tab_general.others.cb_sss.isChecked()
+
+            station_estimated = (
+                self.tab_estimation.general.rb_ant_coords_est.isChecked()
+            )
+            source_estimated = (
+                self.tab_estimation.general.rb_source_coords_est.isChecked()
+            )
+
+            separate_enabled = (
+                self.tab_general.advancedsettings.advanced_vlbi2satellite.cobo_vlbi2sat_estmode.currentText()
+                == "separate"
+            )
+
+            # ---------------- TRF ----------------
+            trf_enabled = station_estimated or sss_enabled
+
+            for cb in (
+                self.tab_trfcrf_datum.constraints.cb_apply_TRF_NNT,
+                self.tab_trfcrf_datum.constraints.cb_apply_TRF_NNR,
+                self.tab_trfcrf_datum.constraints.cb_apply_TRF_NNS,
+            ):
+                cb.setEnabled(trf_enabled)
+
+            satellite_trf_enabled = separate_enabled and trf_enabled
+
+            for cb in (
+                self.tab_trfcrf_datum.constraints.cb_apply_TRF_advancedV2S_NNT,
+                self.tab_trfcrf_datum.constraints.cb_apply_TRF_advancedV2S_NNR,
+                self.tab_trfcrf_datum.constraints.cb_apply_TRF_advancedV2S_NNS,
+            ):
+                cb.setEnabled(satellite_trf_enabled)
+
+            # ---------------- CRF ----------------
+            crf_enabled = source_estimated or sss_enabled
+
+            for cb in (
+                self.tab_trfcrf_datum.constraints.cb_apply_CRF_NNR,
+                self.tab_trfcrf_datum.constraints.cb_apply_CRF_dz,
+            ):
+                cb.setEnabled(crf_enabled)
 
     os.environ.setdefault("QT_AUTO_SCREEN_SCALE_FACTOR", "1")
     QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_EnableHighDpiScaling, True)

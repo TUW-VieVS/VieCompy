@@ -155,7 +155,7 @@ information is extracted directly from it. However, for others, this is not poss
 
 Based on this, a "target" and "current" (or another name, to-be entered in path.txt - vlbi_parameterSINEX_type) parameterization can be defined.
 If parameter.txt - perform_a_priori_transformations is activated, an a priori EOP transformation might be triggered if "current" and "target" to not match in the following settings:
-
+(When working with VIE SINEX files, you do not have to define the current parameterization, since the header provides all necessary information. This is more relevant for other SINEX files.)
 		-- EOP
 		-- parameterization 
 
@@ -169,6 +169,7 @@ Help: search in respective file for "MANUAL SETTING"
 # VieCompy Performance
 To achieve maximum performance, please ensure that your IDE/VM and numerical backend settings are configured appropriately. E.g., for PyCharm, adjust vmoptions under
 Help -> Edit Custom VM Options ...
+
 __________________________________________________________
 * "Fix" refers to fix to a priori value, "estimate" refers to globally estimate and "reduce" refers to session-wise estimate parameters.
 ** Global parameters (EOP, ORB_OSC, ORB_DYN,...) override the individual settings for all parameters within that group (e.g., EOP = XPO, 

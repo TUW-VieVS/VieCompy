@@ -2,7 +2,7 @@ import concurrent
 import copy
 import itertools
 import logging
-from typing import Tuple, List, Union, Any
+from typing import Union, Any
 
 import numpy as np
 import os.path
@@ -17,7 +17,6 @@ import traceback
 
 from pandas import Series
 
-from . import check
 from . import common
 from . import read
 
@@ -467,9 +466,6 @@ def SINEX2Session(sinex_files, ParamCS, PathCS, COMB_info, technique) -> dict:
                 + common.WARNING_COLOR[1]
             )
             shutil.rmtree(os.path.join(common.OUT_PATH, PathCS["path_out"], "CACHE"))
-            shutil.rmtree(
-                os.path.join(common.OUT_PATH, PathCS["path_out"], "CACHE_bred")
-            )
             shutil.rmtree(
                 os.path.join(common.OUT_PATH, PathCS["path_out"], "CACHE_cred")
             )

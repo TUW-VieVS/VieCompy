@@ -2100,51 +2100,51 @@ def check_parameterization_of_combined_solution(
     ### Oscillating elements
     if any([ParamCS[t] for t in common.ORB_OSC + common.ORB_DYN]):
         LOG.info(" ... processing orbital parameter")
-        for param in parameters.keys():
-            if param in common.ORB_OSC:  # orbit - osculating elements
-                ### fixed
-                if ParamCS[param] == 0:
-                    for mjd in parameters[param].epochs:
-                        index_fix = [
-                            *index_fix,
-                            ("vlbi2satellite", param, "0001", mjd[0], None, None),
-                        ]
-                ###  estimated
-                if ParamCS[param] == 1:
-                    for mjd in parameters[param].epochs:
-                        index_est = [
-                            *index_est,
-                            ("vlbi2satellite", param, "0001", mjd[0], None, None),
-                        ]
-                # reduced
-                elif ParamCS[param] == 2:
-                    for mjd in parameters[param].epochs:
-                        index_red = [
-                            *index_red,
-                            ("vlbi2satellite", param, "0001", mjd[0], None, None),
-                        ]
-            if param in common.ORB_DYN:  # orbit - dynamical parameters
-                ### fixed
-                if ParamCS[param] == 0:
-                    for mjd in parameters[param].epochs:
-                        index_fix = [
-                            *index_fix,
-                            ("vlbi2satellite", param, "0001", mjd[0], None, None),
-                        ]
-                ###  estimated
-                if ParamCS[param] == 1:
-                    for mjd in parameters[param].epochs:
-                        index_est = [
-                            *index_est,
-                            ("vlbi2satellite", param, "0001", mjd[0], None, None),
-                        ]
-                # reduced
-                elif ParamCS[param] == 2:
-                    for mjd in parameters[param].epochs:
-                        index_red = [
-                            *index_red,
-                            ("vlbi2satellite", param, "0001", mjd[0], None, None),
-                        ]
+    for param in parameters.keys():
+        if param in common.ORB_OSC:  # orbit - osculating elements
+            ### fixed
+            if ParamCS[param] == 0:
+                for mjd in parameters[param].epochs:
+                    index_fix = [
+                        *index_fix,
+                        ("vlbi2satellite", param, "0001", mjd[0], None, None),
+                    ]
+            ###  estimated
+            if ParamCS[param] == 1:
+                for mjd in parameters[param].epochs:
+                    index_est = [
+                        *index_est,
+                        ("vlbi2satellite", param, "0001", mjd[0], None, None),
+                    ]
+            # reduced
+            elif ParamCS[param] == 2:
+                for mjd in parameters[param].epochs:
+                    index_red = [
+                        *index_red,
+                        ("vlbi2satellite", param, "0001", mjd[0], None, None),
+                    ]
+        if param in common.ORB_DYN:  # orbit - dynamical parameters
+            ### fixed
+            if ParamCS[param] == 0:
+                for mjd in parameters[param].epochs:
+                    index_fix = [
+                        *index_fix,
+                        ("vlbi2satellite", param, "0001", mjd[0], None, None),
+                    ]
+            ###  estimated
+            if ParamCS[param] == 1:
+                for mjd in parameters[param].epochs:
+                    index_est = [
+                        *index_est,
+                        ("vlbi2satellite", param, "0001", mjd[0], None, None),
+                    ]
+            # reduced
+            elif ParamCS[param] == 2:
+                for mjd in parameters[param].epochs:
+                    index_red = [
+                        *index_red,
+                        ("vlbi2satellite", param, "0001", mjd[0], None, None),
+                    ]
 
     ## calculate dimensions for new N-matrix = number of estimated global parameters
     index_est, index_red, index_fix = (
